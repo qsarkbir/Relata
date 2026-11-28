@@ -171,11 +171,17 @@ export function fadedGraphEdges(
   const faded = new Set<string>();
   for (const e of edges) {
     if (e.edgeIds.length === 0) continue;
-    const dated = e.edgeIds.filter((id) => index.datedEdges.has(id));
-    const isOut =
-      dated.length > 0
-        ? dated.every((id) => out.edges.has(id))
-        : out.nodes.has(e.source) || out.nodes.has(e.target);
+    let dated = false;
+    let inTime = false;
+    for (const id of e.edgeIds) {
+      if (!index.datedEdges.has(id)) continue;
+      dated = true;
+      if (!out.edges.has(id)) {
+        inTime = true;
+        break;
+      }
+    }
+    const isOut = dated ? !inTime : out.nodes.has(e.source) || out.nodes.has(e.target);
     if (isOut) faded.add(e.key);
   }
   return faded;

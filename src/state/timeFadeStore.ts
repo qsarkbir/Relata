@@ -1,8 +1,8 @@
 import { createStore } from 'zustand/vanilla';
 import type { StoreApi } from 'zustand/vanilla';
-import { buildTimeIndex, fadedGraphEdges, outOfTime } from '../core/filter';
-import type { TimeIndex } from '../core/filter';
-import type { Dataset } from '../core/model';
+import { fadedGraphEdges, outOfTime } from '../core/filter';
+import type { GraphEdgeRef } from '../core/filter';
+import type { RelataGraph } from '../core/graph';
 import { binCalendarOf, timeWindowOf } from '../core/time';
 import type { DataState } from './dataStore';
 import { dataStore } from './dataStore';
@@ -13,7 +13,7 @@ import { filterStore, selectFilterState } from './filterStore';
 import { graphViewStore, selectGraphOptions } from './graphViewStore';
 import type { GraphViewState } from './graphViewStore';
 import { getNetwork } from './networkView';
-import { resolveSource } from './timeAxis';
+import { getTimeIndex } from './timeAxis';
 import { timeStore } from './timeStore';
 import type { TimeStoreState } from './timeStore';
 import { timelineStore } from './timelineStore';
@@ -63,22 +63,15 @@ export function createTimeFadeStore(sources: TimeFadeSources): {
   readonly stop: () => void;
 } {
   const store = createStore<GraphFade>()(() => NO_FADE);
-  let indexKey: { dataset: Dataset; timeline: unknown } | null = null;
-  let index: TimeIndex | null = null;
+  let cachedGraph: RelataGraph | null = null;
+  let refs: GraphEdgeRef[] = [];
 
   const compute = (): GraphFade => {
     const dataset = sources.data.getState().dataset;
     const { at, mode, windowYears } = sources.time.getState();
     if (dataset === null || at === null) return NO_FADE;
     const timeline = sources.timeline.getState().timeline;
-    if (index === null || indexKey?.dataset !== dataset || indexKey.timeline !== timeline) {
-      index = buildTimeIndex(
-        dataset,
-        resolveSource(dataset, timeline, 'node'),
-        resolveSource(dataset, timeline, 'edge'),
-      );
-      indexKey = { dataset, timeline };
-    }
+    const index = getTimeIndex(dataset, timeline);
     const window = timeWindowOf(
       { at, mode, windowYears },
       binCalendarOf(sources.display.getState().calendar),
@@ -91,10 +84,15 @@ export function createTimeFadeStore(sources: TimeFadeSources): {
     );
     const nodes = new Set<string>();
     for (const id of graph.nodes()) if (out.nodes.has(id)) nodes.add(id);
-    const refs: { key: string; source: string; target: string; edgeIds: readonly string[] }[] = [];
-    graph.forEachEdge((key, attrs, source, target) => {
-      refs.push({ key, source, target, edgeIds: attrs.edgeIds });
-    });
+    if (cachedGraph !== graph) {
+      cachedGraph = graph;
+      refs = graph.mapEdges((key, attrs, source, target) => ({
+        key,
+        source,
+        target,
+        edgeIds: attrs.edgeIds,
+      }));
+    }
     const edges = fadedGraphEdges(index, out, refs);
     return nodes.size === 0 && edges.size === 0 ? NO_FADE : { nodes, edges };
   };

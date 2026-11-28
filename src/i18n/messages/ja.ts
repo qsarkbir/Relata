@@ -999,6 +999,11 @@ export const ja = {
   'map.labels.all': 'すべて',
   'map.labels.selected': '選択中のノード',
   'map.labels.none': '表示しない',
+  'map.playback.title': '再生中の表示',
+  'map.playback.particles': '移動する粒子を表示',
+  'map.playback.degree': '累積次数でノードの大きさを変える',
+  'map.playback.time': '地図の時刻: {time}',
+  'map.playback.outside': '選んだものは現在の再生時刻の外にあります。',
   'map.geo.note':
     'グラフの「地理座標」の配置と共通の設定です。ここを変えると、グラフの配置も同じ出どころで計算し直します。',
   'map.geo.kind': '出どころ',

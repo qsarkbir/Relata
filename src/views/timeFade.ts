@@ -4,6 +4,7 @@ import type { CalendarDisplay, TimeSettings } from '../core/time';
 import { assertNever } from '../core/util/assertNever';
 import { timeFadeStore } from '../state';
 import type { GraphFade } from '../state';
+import { NO_FADE } from '../state/timeFadeStore';
 import { useData, useDisplay, useT, useTime } from './hooks';
 import { renderingsText } from './filter/timeText';
 import type { Translate } from './filter/labels';
@@ -14,10 +15,11 @@ import type { Translate } from './filter/labels';
  * 求めるのは state の派生ストア（`timeFadeStore`）。時刻そのものは購読しないので、集合が変わらない
  * コマでは、呼んだ部品（グラフ）は再描画されない（NFR-05）。
  *
+ * @param active - ビューが見えているか。隠れている間は描画を求めない
  * @returns 薄くするノードの ID と、図のエッジのキー。時刻が無ければ空
  */
-export function useTimeFade(): GraphFade {
-  return useStore(timeFadeStore);
+export function useTimeFade(active = true): GraphFade {
+  return useStore(timeFadeStore, (fade) => (active ? fade : NO_FADE));
 }
 
 /**

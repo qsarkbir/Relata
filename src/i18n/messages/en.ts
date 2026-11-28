@@ -1025,6 +1025,11 @@ export const en = {
   'map.labels.all': 'All',
   'map.labels.selected': 'Selected nodes',
   'map.labels.none': 'None',
+  'map.playback.title': 'During playback',
+  'map.playback.particles': 'Show moving particles',
+  'map.playback.degree': 'Size nodes by cumulative degree',
+  'map.playback.time': 'Map time: {time}',
+  'map.playback.outside': 'This selection is outside the current playback time.',
   'map.geo.note':
     'This setting is shared with the "Geographic" layout of the graph. Changing it recomputes the graph layout with the same source.',
   'map.geo.kind': 'Source',

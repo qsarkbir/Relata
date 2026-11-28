@@ -48,7 +48,7 @@ it('FR-VG-12: 欠損した帯は薄い塗りと閉じた破線になり、束の
       },
     },
     { selected: new Set(), selectedEdgeKeys: new Set(['ef']) },
-  );
+  )(null);
   expect(dataOf(layers, 'map-edge-paths')).toMatchObject([
     { pick: { id: 'ab' } },
     { pick: { id: 'ef' }, color: [25, 25, 25, 255] },

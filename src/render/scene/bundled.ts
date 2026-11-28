@@ -130,6 +130,7 @@ export interface BundleLayoutOptions {
   readonly zoom: number;
   readonly directedStyle: DirectedEdgeStyle;
   readonly edges: readonly BundleDrawEdge[];
+  readonly capturePaths?: boolean;
 }
 
 /** `layoutBundled` の結果。 */
@@ -140,6 +141,8 @@ export interface BundleLayout {
   /** この層で描いたエッジのキー。通常のエッジとしては描かない。 */
   // 【TS】`ReadonlySet<T>` は、読むだけの Set（`add` や `delete` が型に無い）。受け取った側が書き換えない約束。
   readonly handled: ReadonlySet<string>;
+  /** 地図の粒子用の、車線のずらしと端点の切断を加えた中心線。 */
+  readonly paths?: ReadonlyMap<string, readonly EdgePoint[]>;
 }
 
 /** 解決済みの太さの設定。 */
@@ -435,6 +438,7 @@ export function layoutBundled(input: SceneBundling, options: BundleLayoutOptions
   const ribbons: SceneBundleRibbon[] = [];
   const lines: SceneEdge[] = [];
   const handled = new Set<string>();
+  const paths = options.capturePaths === true ? new Map<string, readonly EdgePoint[]>() : undefined;
 
   // 【なぜ】ID の昇順（paths の順に依らない）。同じ入力から同じ SVG になる。
   const sorted = [...input.paths].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -502,6 +506,11 @@ export function layoutBundled(input: SceneBundling, options: BundleLayoutOptions
     const clipped = clipPolyline(base, info.source, info.target);
     if (clipped === null) continue; // 両端のノードが重なる。通常のエッジ（中心どうしの直線）にまかせる。
     handled.add(path.id);
+    if (paths !== undefined)
+      paths.set(
+        path.id,
+        clipped.map(({ x, y }) => ({ x, y })),
+      );
 
     const total = lengthOf(clipped);
     const directedStyle = info.directed ? options.directedStyle : undefined;
@@ -548,6 +557,7 @@ export function layoutBundled(input: SceneBundling, options: BundleLayoutOptions
     },
     lines,
     handled,
+    ...(paths === undefined ? {} : { paths }),
   };
 }
 

@@ -96,6 +96,7 @@ export type { GraphFade, TimeFadeSources } from './timeFadeStore';
 export {
   getPlaybackAxis,
   getTimeAxis,
+  getTimeIndex,
   resolveSource as resolveTimeSource,
   restrictAxis,
 } from './timeAxis';

@@ -6,6 +6,7 @@ import { useFilter, useT } from './hooks';
 import { NeighborEvidence, OriginalEdgeRecords, SelectedEdges } from './ProjectionEvidence';
 import { NodeNeighbors, SelectionCard } from './SelectionCard';
 import { RangeSelectSummary } from './RangeSelectSummary';
+import { useTimeFade } from './timeFade';
 
 /** {@link MapSelectionCard} の props。地図と表で同じ元の ID の選択を読む。 */
 interface Props {
@@ -43,6 +44,7 @@ export function MapSelectionCard({
   onEscape,
 }: Props) {
   const t = useT();
+  const fade = useTimeFade();
   const filters = useFilter(selectFilterState);
   const filtered = getFilterResult(dataset, filters);
   const labels = useMemo(
@@ -72,7 +74,7 @@ export function MapSelectionCard({
   }
 
   const nodeNote = (id: NodeId): string | undefined => {
-    if (placed.has(id)) return undefined;
+    if (placed.has(id)) return fade.nodes.has(id) ? t('map.playback.outside') : undefined;
     if (!filtered.nodeIds.has(id)) return t('map.selection.nodeFiltered');
     if (!graph.hasNode(id)) return t('graph.selection.hidden');
     return t('map.selection.nodeCoordinates');
@@ -115,9 +117,10 @@ export function MapSelectionCard({
           graph={graph}
           edgeKeys={edgeKeys}
           records={records}
-          edgeNote={(key) =>
-            endpointsPlaced(key) ? undefined : t('map.selection.edgeCoordinates')
-          }
+          edgeNote={(key) => {
+            if (!endpointsPlaced(key)) return t('map.selection.edgeCoordinates');
+            return fade.edges.has(key) ? t('map.playback.outside') : undefined;
+          }}
         />
       )}
       {originalOnly.length > 0 && (

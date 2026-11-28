@@ -1,10 +1,18 @@
 import Graph from 'graphology';
+import { Layer } from '@deck.gl/core';
 import { describe, expect, it } from 'vitest';
 import type { RelataGraph } from '../core/graph';
 import { mercator } from '../core/layout/geo';
 import { toNodeId, toNodeTypeId } from '../core/model';
-import { buildBundleGraph, bundleEdges } from '../render/bundling';
-import { buildMapScene, mapLabels, toDeckPosition, type MapNetwork } from './scene';
+import { buildBundleGraph, bundleEdges, weightsFor } from '../render/bundling';
+import { networkLayers } from './networkLayers';
+import {
+  buildMapScene,
+  mapLabels,
+  toDeckPosition,
+  updateMapGeometry,
+  type MapNetwork,
+} from './scene';
 
 const a = toNodeId('a');
 const b = toNodeId('b');
@@ -85,9 +93,122 @@ describe('FR-MP-02: Web メルカトルの地図のシーン', () => {
     expect(bands.bundle?.ribbons.map((ribbon) => ribbon.edgeId)).toEqual(['ab']);
     expect(bands.bundle?.widthScale).toMatchObject({ maxWeight: 3, kind: 'sqrt' });
     expect(bands.edges.map((edge) => edge.role)).toContain('highlight');
+    expect(bands.bundlePaths?.get('ab')?.length).toBeGreaterThan(2);
+    const hidden = updateMapGeometry(bands, bands, undefined, {
+      ...bundled,
+      weights: weightsFor(bundled.graph, []),
+    });
+    expect(hidden.nodes).toBe(bands.nodes);
+    expect(hidden.bundle?.ribbons).toHaveLength(0);
+    expect(hidden.bundle?.widthScale).toEqual(bands.bundle?.widthScale); // 全期間の目盛り
+    expect(hidden.bundlePaths?.get('ab')).toEqual(bands.bundlePaths?.get('ab'));
     const overlay = buildMapScene({ ...input, bundled: { ...bundled, style: 'overlay' } }, 7);
     expect(overlay.bundle?.ribbons).toHaveLength(0);
     expect(overlay.edges.map((edge) => edge.role)).toContain('overlay');
+  });
+
+  it('FR-MP-03・FR-VG-07: 矢じりは当日の点の縁で止まり、点が重なると中心線になる', () => {
+    const network = {
+      ...fixture(),
+      positions: new Map([
+        [a, { x: 0, y: 0 }],
+        [b, { x: (15 * 360) / 512, y: 0 }],
+        [c, { x: 60, y: 15 }],
+      ]),
+    };
+    const base = buildMapScene(network, 0);
+    const smallRadii = new Map([
+      [a, 3],
+      [b, 3],
+    ]);
+    const small = updateMapGeometry(base, base, smallRadii, undefined);
+    const target = small.nodes.find((node) => node.id === b);
+    const tip = small.edges[0]?.head?.[0];
+    if (tip === undefined || target === undefined) throw new Error('矢じりか点が無い');
+    expect(target.x - tip.x).toBeCloseTo(3.5, 5);
+    const crowded = updateMapGeometry(
+      base,
+      small,
+      new Map([
+        [a, 10],
+        [b, 10],
+      ]),
+      undefined,
+    );
+    expect(crowded.edges[0]).toMatchObject({ path: [{ type: 'M' }, { type: 'L' }] });
+    expect(crowded.edges[0]?.head).toBeUndefined();
+    expect(crowded.edges[0]?.path[1]).toMatchObject({ x: target.x, y: target.y });
+    const rewind = updateMapGeometry(base, crowded, smallRadii, undefined);
+    expect(rewind.edges[0]?.head?.[0]).toEqual(tip);
+    const aGrows = updateMapGeometry(
+      base,
+      rewind,
+      new Map([
+        [a, 4],
+        [b, 3],
+      ]),
+      undefined,
+    );
+    expect(aGrows.edges[0]).not.toBe(rewind.edges[0]);
+    expect(aGrows.edges[1]).toBe(rewind.edges[1]);
+    expect(updateMapGeometry(base, aGrows, undefined, undefined).edges).toEqual(base.edges);
+  });
+
+  it('FR-MP-03: 往復の車線が消えても通常のエッジと粒子の経路が残る', () => {
+    const fixtureNetwork = fixture();
+    fixtureNetwork.graph.addEdgeWithKey('ba', b, a, fixtureNetwork.graph.getEdgeAttributes('ab'));
+    const x = (15 * 360) / 512;
+    const positions = new Map([
+      [a, { x: 0, y: 0 }],
+      [b, { x, y: 0 }],
+    ]);
+    const candidates = [
+      { id: 'ab', x1: 0, y1: 0, x2: x, y2: 0, directed: true, weight: 1 },
+      { id: 'ba', x1: x, y1: 0, x2: 0, y2: 0, directed: true, weight: 1 },
+    ];
+    const paths = candidates.map((edge) => ({
+      id: edge.id,
+      bundled: true,
+      directed: true,
+      points: [edge.x1, 0, x / 2, 0, edge.x2, 0],
+    }));
+    const bundled = { paths, graph: buildBundleGraph(paths, candidates) };
+    const network = { ...fixtureNetwork, positions, bundled };
+    const base = buildMapScene(network, 0);
+    const radii = new Map([
+      [a, 10],
+      [b, 10],
+    ]);
+    const both = updateMapGeometry(base, base, radii, bundled);
+    expect(both.edges).toEqual([]);
+    expect(both.bundlePaths?.get('ab')?.[0]?.y).toBeCloseTo(7.5);
+    expect(both.bundlePaths?.get('ba')?.[0]?.y).toBeCloseTo(-7.5);
+
+    const one = updateMapGeometry(base, both, radii, {
+      ...bundled,
+      weights: weightsFor(bundled.graph, ['ab']),
+    });
+    expect(one.bundlePaths?.has('ab')).toBe(false);
+    expect(one.edges.filter((edge) => edge.id === 'ab')).toMatchObject([
+      { path: [{ type: 'M' }, { type: 'L' }] },
+    ]);
+    const layers = networkLayers(
+      one,
+      network,
+    )({
+      opacity: new Map([['ba', 0]]),
+      fadedNodes: new Set(),
+      radii,
+      particles: new Map([['ab', 0.5]]),
+    });
+    const particleLayer = layers.find(
+      (layer) => layer instanceof Layer && layer.id === 'map-particles',
+    );
+    if (!(particleLayer instanceof Layer)) throw new Error('粒子の層が無い');
+    expect(particleLayer.props.data).toEqual([[263.5, 256]]);
+    const restored = updateMapGeometry(base, one, radii, bundled);
+    expect(restored.edges).toEqual([]);
+    expect(restored.bundlePaths).toEqual(both.bundlePaths);
   });
 
   it('NFR-09・FR-TB-02: 選択中の右書きラベルは、画面座標で点の左に置き重なりを解消する', () => {

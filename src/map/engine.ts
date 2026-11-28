@@ -25,6 +25,7 @@ import { MapboxOverlay } from '@deck.gl/mapbox';
 import type { PickingInfo } from '@deck.gl/core';
 import type { GeoBBox } from '../core/geo';
 import type { MapViewport } from '../core/project/mapView';
+import { weightsFor } from '../render/bundling/bundleGraph';
 import {
   attributionFor,
   buildStyle,
@@ -43,9 +44,24 @@ import {
   viewportToCamera,
   WORLD_BBOX,
 } from './viewport';
-import { buildMapScene, mapLabels, type MapNetwork, type MapScene } from './scene';
+import {
+  buildMapScene,
+  mapLabels,
+  updateMapGeometry,
+  type MapNetwork,
+  type MapScene,
+} from './scene';
 import { networkLayers, type MapPick } from './networkLayers';
 import { createLabelOverlay } from './labelOverlay';
+import { timeWindowOf, type TimeSettings } from '../core/time';
+import {
+  indexMapPlayback,
+  degreeRadius,
+  mapPlaybackFrame,
+  type MapPlaybackFrame,
+  type MapPlaybackOptions,
+  type MapTimeIndex,
+} from './playback';
 import './map.css';
 
 // 絶対 URL にして渡す（基準の違う場所から読まれても迷わないように）。モジュールを読んだときに 1 回だけ。
@@ -157,6 +173,17 @@ export interface MapEngine {
    * @param onPick - 地図上で押したノードかエッジ（背景なら null）
    */
   setNetwork(network: MapNetwork, onPick: (pick: MapPick | null) => void): void;
+  /**
+   * 日付の索引や再生中の見た目を設定する。時刻そのものは共有の時計から受け取る。
+   * @param options - 日付の出どころ、区切り、表示の設定
+   * @param time - 共有の現在時刻
+   */
+  setPlayback(options: MapPlaybackOptions, time: TimeSettings): void;
+  /**
+   * 共有の時計が進んだとき、地図の表示を更新する。ここで時刻は進めない。
+   * @param time - 共有の現在時刻
+   */
+  setTime(time: TimeSettings): void;
   /** 表示中のタイルなどを読み終えたか（テストの待ち合わせ用）。 */
   isLoaded(): boolean;
   /** 地図を壊して、DOM と WebGL の資源を解放する。何度呼んでもよい。 */
@@ -312,7 +339,16 @@ export function createMapEngine(
   map.addControl(overlay);
   const labelOverlay = createLabelOverlay(container);
   let network: MapNetwork | null = null;
+  let baseScene: MapScene | null = null;
   let scene: MapScene | null = null;
+  let draw: ReturnType<typeof networkLayers> | null = null;
+  let playback: MapPlaybackOptions | null = null;
+  let timeIndex: MapTimeIndex | null = null;
+  let radius: (degree: number) => number = () => 0;
+  let time: TimeSettings | null = null;
+  let frame: MapPlaybackFrame | null = null;
+  let excluded = new Set<string>();
+  let bandWeights: Float64Array | undefined;
   let labelFrame: number | null = null;
   const scheduleLabels = (): void => {
     if (labelFrame !== null || network === null) return;
@@ -320,14 +356,92 @@ export function createMapEngine(
       labelFrame = null;
       if (scene === null || network === null) return;
       labelOverlay.update(
-        mapLabels(scene, network, readViewport(map), sizeOf(container), labelOverlay.textWidth),
+        mapLabels(
+          scene,
+          network,
+          readViewport(map),
+          sizeOf(container),
+          labelOverlay.textWidth,
+          frame,
+        ),
       );
     });
   };
+  const indexTime = (): void => {
+    if (network === null || playback === null) return;
+    timeIndex = indexMapPlayback(network.graph, network.positions, playback.dates, playback.axis);
+    radius = degreeRadius(timeIndex, playback.nodeSize);
+  };
+  const refresh = (): void => {
+    if (network === null || baseScene === null || scene === null) return;
+    const window =
+      time === null || playback === null ? null : timeWindowOf(time, playback.calendar);
+    const previous = frame;
+    frame =
+      window !== null && playback !== null && timeIndex !== null
+        ? mapPlaybackFrame(timeIndex, window, playback.settings, radius, previous)
+        : null;
+    const bundle = network.bundled;
+    let weightsChanged = false;
+    if (bundle !== undefined && scene.bundle?.style === 'bands') {
+      const nextExcluded = new Set<string>();
+      if (frame !== null)
+        for (const [id, level] of frame.opacity)
+          if (level === 0 && bundle.graph.edgeIndex.has(id)) nextExcluded.add(id);
+      // 時刻が進んでも、現れているエッジの集合が同じコマでは帯の頂点を作り直さない。
+      if (
+        excluded.size !== nextExcluded.size ||
+        [...excluded].some((id) => !nextExcluded.has(id))
+      ) {
+        excluded = nextExcluded;
+        bandWeights =
+          excluded.size === 0
+            ? undefined
+            : weightsFor(
+                bundle.graph,
+                [...bundle.graph.edgeIndex.keys()].filter((id) => !excluded.has(id)),
+              );
+        weightsChanged = true;
+      }
+    }
+    if (
+      frame?.radii !== previous?.radii ||
+      weightsChanged ||
+      (draw === null && (frame?.radii.size ?? 0) > 0)
+    ) {
+      scene = updateMapGeometry(
+        baseScene,
+        scene,
+        frame?.radii,
+        bundle === undefined || bandWeights === undefined
+          ? bundle
+          : { ...bundle, weights: bandWeights },
+      );
+      draw = null;
+    }
+    draw ??= networkLayers(scene, network);
+    overlay.setProps({ layers: draw(frame) });
+    if (network.labels === 'all' || (network.labels === 'selected' && network.selected.size > 0)) {
+      const ids = network.labels === 'all' ? network.positions.keys() : network.selected;
+      for (const id of ids) {
+        if (
+          previous?.radii.get(id) !== frame?.radii.get(id) ||
+          previous?.fadedNodes.has(id) !== frame?.fadedNodes.has(id)
+        ) {
+          scheduleLabels();
+          break;
+        }
+      }
+    }
+  };
   const rebuildScene = (): void => {
     if (network === null) return;
-    scene = buildMapScene(network, map.getZoom());
-    overlay.setProps({ layers: networkLayers(scene, network) });
+    baseScene = buildMapScene(network, map.getZoom());
+    scene = baseScene;
+    excluded = new Set();
+    bandWeights = undefined;
+    draw = null;
+    refresh();
   };
 
   const attributionEl = document.createElement('div');
@@ -447,9 +561,26 @@ export function createMapEngine(
       onPick = listener;
       if (network === next) return;
       if (network?.graph !== next.graph) labelOverlay.resetMeasurements();
+      const inputChanged = network?.graph !== next.graph || network.positions !== next.positions;
       network = next;
+      if (inputChanged) indexTime();
       rebuildScene();
       scheduleLabels();
+    },
+    setPlayback(next, current) {
+      const datesChanged = playback?.dates !== next.dates || playback.axis !== next.axis;
+      playback = next;
+      time = current;
+      if (datesChanged) indexTime();
+      else if (timeIndex !== null) radius = degreeRadius(timeIndex, next.nodeSize);
+      refresh();
+      scheduleLabels();
+    },
+    setTime(next) {
+      if (time?.at === next.at && time.mode === next.mode && time.windowYears === next.windowYears)
+        return;
+      time = next;
+      refresh();
     },
     isLoaded: () => map.loaded(),
     destroy() {

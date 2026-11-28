@@ -38,7 +38,7 @@ export function MainViews() {
         className="main-view"
         hidden={mainView !== 'graph'}
       >
-        <GraphView />
+        <GraphView active={mainView === 'graph'} />
       </div>
       <div
         id={tabPanelElementId(MAIN_VIEW_PANEL_PREFIX, 'map')}

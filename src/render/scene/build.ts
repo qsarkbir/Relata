@@ -16,7 +16,13 @@ import {
 import type { NodeId, NodeShape, NodeTypeId } from '../../core/model';
 import { assertNever } from '../../core/util/assertNever';
 import { detectDirection, type TextDirection } from '../text/direction';
-import { layoutBundled, type BundleDrawEdge, type SceneBundling } from './bundled';
+import {
+  layoutBundled,
+  type BundleDrawEdge,
+  type BundleLayout,
+  type BundleLayoutOptions,
+  type SceneBundling,
+} from './bundled';
 import type {
   PathCommand,
   Scene,
@@ -135,6 +141,8 @@ export interface BuildSceneOptions {
    * `zoom` 倍して使う。ズームでは `graph` を作り直さず、この関数を呼び直すだけでよい（太さとずらしは px）。
    */
   readonly bundled?: SceneBundling;
+  /** 地図の再生で使う経路の計画と、束の中心線を伝える。 */
+  readonly captureGeometry?: boolean;
   /**
    * 文字のフォント。CSS の `font-family` と同じ書き方の一覧（例: `Amiri, serif`、
    * `'Times New Roman', serif`）。測定と描画で同じものを使う。既定 `sans-serif`。
@@ -225,6 +233,53 @@ function shiftLabel(l: SceneLabel, dx: number, dy: number): SceneLabel {
   return { ...l, x: l.x + dx, y: l.y + dy };
 }
 
+/** 通常のエッジで、端点の半径が変わっても使い回せる情報。 */
+export interface SceneEdgePlan {
+  readonly id: string;
+  readonly source: NodeId;
+  readonly target: NodeId;
+  readonly width: number;
+  readonly bend: number;
+  readonly direction: DirectedEdgeStyle | undefined;
+  readonly dashed: boolean;
+  readonly attrMissing: boolean;
+}
+
+/**
+ * 現在の端点の半径を使って、通常のエッジと矢じりを切り出す。
+ * @param plan - 半径に依らない経路の情報
+ * @param source - 始点
+ * @param target - 終点
+ * @returns 通常のエッジの図形
+ */
+export function drawSceneEdge(
+  plan: SceneEdgePlan,
+  source: SceneNode,
+  target: SceneNode,
+): SceneEdge {
+  const geometry = edgeGeometry(
+    source,
+    target,
+    shapeExtent(source.shape, source.r) + source.strokeWidth / 2,
+    shapeExtent(target.shape, target.r) + target.strokeWidth / 2,
+    plan.width,
+    plan.bend,
+    plan.direction,
+  );
+  return {
+    id: plan.id,
+    source: source.id,
+    target: target.id,
+    ...geometry,
+    width: geometry.shaftWidth ?? plan.width,
+    color: DEFAULT_EDGE_COLOR,
+    opacity: DEFAULT_EDGE_OPACITY,
+    directed: plan.direction !== undefined,
+    dashed: plan.dashed,
+    ...(plan.attrMissing ? { attrMissing: true } : {}),
+  };
+}
+
 /**
  * グラフと地図で共通のネットワークの図形を、余白や原点の移動を加えずに作る。
  * 位置だけを `zoom` 倍し、半径・線幅などは画面の px のまま計算する。
@@ -240,7 +295,11 @@ export function buildSceneNetwork(
   positions: ReadonlyMap<NodeId, { readonly x: number; readonly y: number }>,
   encoding: SceneEncoding = {},
   options: BuildSceneOptions = {},
-): Pick<Scene, 'nodes' | 'edges' | 'bundle' | 'omitted'> {
+): Pick<Scene, 'nodes' | 'edges' | 'bundle' | 'omitted'> & {
+  readonly bundleLayout?: BundleLayoutOptions;
+  readonly bundlePaths?: BundleLayout['paths'];
+  readonly edgePlans?: readonly SceneEdgePlan[];
+} {
   const zoom =
     options.zoom !== undefined && Number.isFinite(options.zoom) && options.zoom > 0
       ? options.zoom
@@ -300,6 +359,8 @@ export function buildSceneNetwork(
   const rawEdges: SceneEdge[] = [];
   // 束ねた描画（FR-VG-13、14）。束ねた経路のあるエッジは、ここで帯や線にし、下のループでは描かない。
   let bundleLayer: SceneBundle | undefined;
+  let bundleLayout: BundleLayoutOptions | undefined;
+  let bundlePaths: BundleLayout['paths'];
   let bundledKeys: ReadonlySet<string> = new Set();
   if (options.bundled !== undefined) {
     const drawEdges: BundleDrawEdge[] = [];
@@ -326,17 +387,21 @@ export function buildSceneNetwork(
         })(),
       });
     });
-    const layout = layoutBundled(options.bundled, {
+    bundleLayout = {
       zoom,
       directedStyle: options.directedStyle ?? 'arrow',
       edges: drawEdges,
-    });
+      capturePaths: options.captureGeometry === true,
+    };
+    const layout = layoutBundled(options.bundled, bundleLayout);
     bundleLayer = layout.bundle;
+    bundlePaths = layout.paths;
     bundledKeys = layout.handled;
     rawEdges.push(...layout.lines);
   }
   let edgesWithoutEndpoint = 0;
   let widthMatched = 0;
+  const edgePlans: SceneEdgePlan[] | undefined = options.captureGeometry === true ? [] : undefined;
   graph.forEachEdge((key, attrs, source, target) => {
     const s = byId.get(source as NodeId);
     const t = byId.get(target as NodeId);
@@ -347,7 +412,8 @@ export function buildSceneNetwork(
 
     const w = encoding.widths?.get(key);
     if (w !== undefined) widthMatched += 1;
-    if (bundledKeys.has(key)) return; // 帯や線として描いた（上）
+    const bundled = bundledKeys.has(key);
+    if (bundled && edgePlans === undefined) return;
     const width =
       w !== undefined && Number.isFinite(w.width) ? Math.max(0, w.width) : DEFAULT_EDGE_WIDTH;
     const reverseWidth = directedWidths.get(JSON.stringify([target, source]));
@@ -358,33 +424,28 @@ export function buildSceneNetwork(
         : options.edgeShape === 'arc'
           ? distance * 0.2
           : 0;
-    const geometry = edgeGeometry(
-      s,
-      t,
-      shapeExtent(s.shape, s.r) + s.strokeWidth / 2,
-      shapeExtent(t.shape, t.r) + t.strokeWidth / 2,
-      width,
-      bend,
-      attrs.directed ? (options.directedStyle ?? 'arrow') : undefined,
-    );
-    rawEdges.push({
+    const attrMissing = options.missingEdges?.has(key) === true;
+    const plan: SceneEdgePlan = {
       id: key,
       source: s.id,
       target: t.id,
-      ...geometry,
-      width: geometry.shaftWidth ?? width,
-      color: DEFAULT_EDGE_COLOR,
-      opacity: DEFAULT_EDGE_OPACITY,
-      directed: attrs.directed,
-      dashed: w?.missing === true || options.missingEdges?.has(key) === true,
-      ...(options.missingEdges?.has(key) === true ? { attrMissing: true } : {}),
-    });
+      width,
+      bend,
+      direction: attrs.directed ? (options.directedStyle ?? 'arrow') : undefined,
+      dashed: w?.missing === true || attrMissing,
+      attrMissing,
+    };
+    edgePlans?.push(plan);
+    if (!bundled) rawEdges.push(drawSceneEdge(plan, s, t));
   });
 
   return {
     nodes: rawNodes,
     edges: rawEdges,
     ...(bundleLayer === undefined ? {} : { bundle: bundleLayer }),
+    ...(bundleLayout === undefined ? {} : { bundleLayout }),
+    ...(bundlePaths === undefined ? {} : { bundlePaths }),
+    ...(edgePlans === undefined ? {} : { edgePlans }),
     omitted: {
       nodesWithoutPosition: missingPos,
       edgesWithoutEndpoint,
