@@ -33,7 +33,9 @@ export interface BundlingOutcome {
   readonly graph: BundleGraph;
   /** この結果を作ったときの強さ。いまの設定と違えば「束ね直す」を促す。 */
   readonly strength: number;
+  /** この結果を作ったときの最初の段階の反復回数。省略は既定値（いまの設定と違えば「束ね直す」を促す）。 */
   readonly iterations?: number;
+  /** この結果を作ったときの ε の比率（平均端点間距離に対する割合）。省略は既定値。 */
   readonly epsilonRatio?: number;
   /**
    * この結果を作ったときの入力の素（`BundlingRequest.sources`）。
@@ -68,7 +70,9 @@ export interface BundlingRequest {
   readonly sources: readonly unknown[];
   /** 束ねる強さ（0〜1）。入力の素に含めない（変えても自動では計算しない）。 */
   readonly strength: number;
+  /** 最初の段階の反復回数。省略は既定値。入力の素に含めない（変えても自動では計算しない）。 */
   readonly iterations?: number;
+  /** ε の比率（平均端点間距離に対する割合）。省略は既定値。入力の素に含めない。 */
   readonly epsilonRatio?: number;
   /**
    * 確認を求めるエッジ数の境目。これを超える本数のときは `confirm` で止まる（D-55。既定の 5,000）。

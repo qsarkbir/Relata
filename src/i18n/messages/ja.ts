@@ -363,6 +363,7 @@ export const ja = {
   'filter.summary.geoSourcePoint': 'ノードの座標',
   'filter.summary.geoSourceAttrs': '座標の属性: {lat}、{lon}',
   'filter.summary.geoPass': '通す仲介の型: {types}',
+  'filter.summary.geoJoin': '・',
   'filter.issue.geo-no-coordinates':
     'データに座標を持つノードがありません。何も絞り込まれません。座標の出どころを確認してください。',
   'filter.certainty': '確からしさ',

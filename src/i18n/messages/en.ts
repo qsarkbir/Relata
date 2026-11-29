@@ -375,6 +375,7 @@ export const en = {
   'filter.summary.geoSourcePoint': 'Node coordinates',
   'filter.summary.geoSourceAttrs': 'Coordinate fields: {lat}, {lon}',
   'filter.summary.geoPass': 'Intermediary types kept: {types}',
+  'filter.summary.geoJoin': ' · ',
   'filter.issue.geo-no-coordinates':
     'No node has coordinates in the data, so nothing is filtered. Check the coordinate source.',
   'filter.certainty': 'Certainty',

@@ -7,6 +7,7 @@ import type { BundlingController, BundlingView } from '../state';
 import { useT, useUi } from './hooks';
 import { getNumberFormat } from './intl';
 import { formatPercent } from './percent';
+import { DraftNumberInput } from './ui/DraftNumberInput';
 import { Field } from './ui/Field';
 
 /** {@link BundlingStatus} の props。 */
@@ -157,36 +158,31 @@ export function BundlingControls({ settings, view, onChange, controller }: Contr
         />
       </Field>
       <Field label={t('graph.bundle.iterations')}>
-        <input
-          type="number"
+        <DraftNumberInput
           min={iterations.min}
           max={iterations.max}
+          integer
           step="1"
           value={settings.iterations ?? iterations.defaultValue}
           disabled={!settings.enabled}
-          onChange={(e) => {
-            const value = e.currentTarget.valueAsNumber;
-            if (Number.isInteger(value) && value >= iterations.min && value <= iterations.max) {
-              const parsed = parseBundlingView({ ...settings, iterations: value });
-              if (parsed.ok) onChange(parsed.value);
-            }
+          onCommit={(value) => {
+            const parsed = parseBundlingView({ ...settings, iterations: value });
+            if (parsed.ok) onChange(parsed.value);
           }}
         />
       </Field>
       <Field label={t('graph.bundle.epsilon')}>
-        <input
-          type="number"
+        {/* 【なぜ】画面は百分率（%）で入力し、設定は比率で持つ。検査も表示の単位（%）で行う。 */}
+        <DraftNumberInput
           min={epsilonRatio.min * 100}
           max={epsilonRatio.max * 100}
           step="0.1"
-          value={Number(((settings.epsilonRatio ?? epsilonRatio.defaultValue) * 100).toFixed(6))}
+          value={settings.epsilonRatio ?? epsilonRatio.defaultValue}
+          format={(ratio) => String(Number((ratio * 100).toFixed(6)))}
           disabled={!settings.enabled}
-          onChange={(e) => {
-            const value = e.currentTarget.valueAsNumber / 100;
-            if (value >= epsilonRatio.min && value <= epsilonRatio.max) {
-              const parsed = parseBundlingView({ ...settings, epsilonRatio: value });
-              if (parsed.ok) onChange(parsed.value);
-            }
+          onCommit={(percent) => {
+            const parsed = parseBundlingView({ ...settings, epsilonRatio: percent / 100 });
+            if (parsed.ok) onChange(parsed.value);
           }}
         />
       </Field>
