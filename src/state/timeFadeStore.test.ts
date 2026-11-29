@@ -91,4 +91,19 @@ describe('FR-TM-02: 薄くする要素の派生ストア（NFR-05）', () => {
     });
     expect(fade.getState().nodes.has('p2')).toBe(false);
   });
+  it('FR-TM-03: データを閉じると、時刻があってもいったん解除していても空に戻る', () => {
+    const { fade, time, data, filter } = setup();
+    const dataset = data.getState().dataset;
+    time.getState().seek(g(1510));
+    expect(fade.getState().nodes.has('p2')).toBe(true);
+    data.getState().setDataset(null);
+    expect(fade.getState().nodes.size).toBe(0);
+    data.getState().setDataset(dataset);
+    filter.getState().setShowIsolated(true);
+    time.getState().seek(g(1510));
+    expect(fade.getState().nodes.has('p2')).toBe(true);
+    time.getState().clear();
+    data.getState().setDataset(null);
+    expect(fade.getState().nodes.size + fade.getState().edges.size).toBe(0);
+  });
 });

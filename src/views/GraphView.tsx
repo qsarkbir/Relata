@@ -38,6 +38,7 @@ import {
   mapViewStore,
   selectedGraphEdges,
   selectionStore,
+  timeFadeStore,
   uiStore,
 } from '../state';
 import { useData, useSelection, useT, useUi } from './hooks';
@@ -110,9 +111,10 @@ function zoomAround(factor: number, x: number, y: number): void {
 
 /**
  * Workerの位置をSVGへ描き、選択・検索・固定・保存・SVG出力を操作する。
+ * @param props - ビューが見えているか。隠れている間は再生で SVG を描き直さない。
  * @returns データがない場合はnull、それ以外はグラフの操作領域
  */
-export function GraphView() {
+export function GraphView({ active = true }: { readonly active?: boolean }) {
   const dataset = useData((s) => s.dataset);
   const stored = useStore(graphViewStore, (s) => s.view);
   const view = stored ?? DEFAULT_GRAPH_VIEW;
@@ -227,7 +229,7 @@ export function GraphView() {
   const measureText = useMemo(() => createGraphMeasure(), []);
   // 【なぜ】再生の「時刻の外」は、配置やシーンの組み立てには入れない（再生のたびに再配置・再構築しない。R-17）。
   //   組み立て済みのシーンに、薄くする印だけを後から付ける。フィルタ、件数、指標には関わらない。
-  const timeFade = useTimeFade();
+  const timeFade = useTimeFade(active);
   // 【なぜ】半径・線の太さ・文字・矢じりは、拡大しても設定した px のままにする（利用者の報告）。
   //   図全体を scale() で拡大せず、シーンの側で位置だけを倍率に合わせて作る（buildScene の zoom）。
   //   倍率が変わるとシーンを作り直すので、重い図は、拡大の操作が止まってから作り直し、その間は
@@ -512,6 +514,7 @@ export function GraphView() {
     setFigureSource({
       title: dataset.meta.title,
       build: (request) => {
+        const exportFade = timeFadeStore.getState();
         const options = {
           labels: view.labels,
           largeLabelCount: view.largeLabelCount,
@@ -526,8 +529,8 @@ export function GraphView() {
           ...(bundled === undefined ? {} : { bundled }),
           // 【なぜ】画面で薄く表示している要素を、書き出しでも薄くする（画面と図を食い違わせない）。
           // 利用者が「書き出し」のダイアログで外したときと、何も薄くしていないときは付けない。
-          ...(request.timeFade && (timeFade.nodes.size > 0 || timeFade.edges.size > 0)
-            ? { timeFade }
+          ...(request.timeFade && (exportFade.nodes.size > 0 || exportFade.edges.size > 0)
+            ? { timeFade: exportFade }
             : {}),
           title: dataset.meta.title,
         };
@@ -583,7 +586,6 @@ export function GraphView() {
     measureText,
     missingMarks,
     bundled,
-    timeFade,
     t,
     nf,
   ]);
@@ -1064,7 +1066,7 @@ export function GraphView() {
                 />
               </svg>
             </div>
-            <TimeFadeNote fade={timeFade} />
+            {active && <TimeFadeNote fade={timeFade} />}
             {(selectedId !== undefined || selectedEdges.size > 0) && (
               <SelectionCard
                 bodyId="graph-card-body"

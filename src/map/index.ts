@@ -41,3 +41,4 @@ export { clampViewport, fitViewport, sameViewport, WORLD_BBOX } from './viewport
 export type { FitOptions } from './viewport';
 export type { MapNetwork, MapScene } from './scene';
 export type { MapPick } from './networkLayers';
+export type { MapPlaybackOptions, MapPlaybackVisibility } from './playback';

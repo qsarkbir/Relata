@@ -3,20 +3,32 @@ import { useStore } from 'zustand';
 // 【TS】`import type` は型だけを取り込み、実行時には消える（JavaScript に何も残らない）。地図の部品の本体
 //       （maplibre-gl と deck.gl を含む大きな塊）は、下の `import('../map')` で地図を初めて開くときに読む。
 //       型だけの import は、この「遅延して読む」性質を損なわない。
-import type { MapEngine, MapNetwork, MapPick } from '../map';
+import type { MapEngine, MapNetwork, MapPick, MapPlaybackOptions } from '../map';
 import { sameGeoSource } from '../core/geo';
 import { resolveGeoSource } from '../core/project';
 import { mercator } from '../core/layout/geo';
+import { binCalendarOf } from '../core/time';
 import type { NodeId } from '../core/model';
 import {
   graphViewStore,
+  getTimeAxis,
+  getTimeIndex,
   mapBundlingController,
   mapViewStore,
   placeNodes,
   selectedGraphEdges,
   selectionStore,
+  timeStore,
 } from '../state';
-import { useData, useMapView, useSelection, useT, useUi } from './hooks';
+import {
+  useData,
+  useDisplay,
+  useMapView,
+  useSelection,
+  useT,
+  useTimelineView,
+  useUi,
+} from './hooks';
 import { getNumberFormat } from './intl';
 import { MainViewTabs } from './MainViewTabs';
 import { MapSettings } from './MapSettings';
@@ -32,6 +44,7 @@ import { Icon, IconButton } from './ui/icons';
 import { StatusMessage } from './ui/StatusMessage';
 import { Toolbar, ToolbarGroup } from './ui/Toolbar';
 import { tRich } from './richText';
+import { useTimeStateText } from './timeFade';
 import './graph.css';
 import './map.css';
 
@@ -42,6 +55,17 @@ type EngineStatus = 'loading' | 'ready' | 'webgl2-unavailable' | 'init-failed' |
 interface Props {
   /** いま見えているか（「グラフ｜地図」の切り替えで隠れている間は false。戻ったときに大きさを合わせ直す）。 */
   readonly active: boolean;
+}
+
+// この小さな注記だけが表示上の時刻を購読し、地図の画面全体を毎コマ描き直さない。
+function MapTimeNote() {
+  const t = useT();
+  const time = useTimeStateText();
+  return time === '' ? null : (
+    <p className="graph-time-note" data-testid="map-time-note" dir="auto">
+      <bdi>{t('map.playback.time', { time })}</bdi>
+    </p>
+  );
 }
 
 /**
@@ -63,6 +87,8 @@ export function MapView({ active }: Props) {
   const locale = useUi((s) => s.locale);
   const nf = getNumberFormat(locale);
   const dataset = useData((s) => s.dataset);
+  const timeline = useTimelineView((s) => s.timeline);
+  const display = useDisplay((s) => s.calendar);
   const map = useMapView((s) => s.map);
   const geoSource = useMapView((s) => s.geoSource);
   const graphView = useStore(graphViewStore, (s) => s.view);
@@ -163,6 +189,19 @@ export function MapView({ active }: Props) {
       map.labels,
       bundled,
     ],
+  );
+  const playback = useMemo<MapPlaybackOptions | null>(
+    () =>
+      dataset === null
+        ? null
+        : {
+            dates: getTimeIndex(dataset, timeline),
+            axis: getTimeAxis(dataset, timeline, display),
+            calendar: binCalendarOf(display),
+            settings: map.playback,
+            nodeSize: map.encoding.nodeSize,
+          },
+    [dataset, timeline, display, map.playback, map.encoding.nodeSize],
   );
 
   // 最新の値を、地図の部品の作成（1 回だけ）から読むための参照。
@@ -266,6 +305,23 @@ export function MapView({ active }: Props) {
     if (active && engineReady && mapNetwork !== null)
       engineRef.current?.setNetwork(mapNetwork, pickOnMap);
   }, [active, engineReady, mapNetwork, pickOnMap]);
+
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!active || !engineReady || engine === null || playback === null) return;
+    // 同じ時計の値で再開する。隠れている間は WebGL にコマを送らない。
+    engine.setPlayback(playback, timeStore.getState());
+    return timeStore.subscribe((s) => {
+      engine.setTime(s);
+    });
+  }, [active, engineReady, playback]);
+
+  const subscribePlaybackVisibility = useCallback<MapEngine['onPlaybackVisibility']>(
+    (listener) =>
+      (engineReady ? engineRef.current?.onPlaybackVisibility(listener) : undefined) ??
+      (() => undefined),
+    [engineReady],
+  );
 
   // ---- 表示範囲が未保存（null）のあいだは、データの座標に合わせる。返った値は保存しない（null のまま）。
   // 【なぜ】フィルタの変更のたびに動かすと、見ている場所から飛ぶ。データか出どころが変わったときだけ合わせる。
@@ -456,8 +512,9 @@ export function MapView({ active }: Props) {
                 </div>
               )}
               <MapUnplaced placement={placement} onPick={pick} selected={selected} />
+              {active && status === 'ready' && <MapTimeNote />}
             </div>
-            {hasSelection && (
+            {active && hasSelection && (
               <MapSelectionCard
                 dataset={dataset}
                 graph={graph}
@@ -465,6 +522,7 @@ export function MapView({ active }: Props) {
                 selectedEdges={selectedEdges}
                 edgeKeys={selectedEdgeList}
                 placed={positions}
+                subscribePlaybackVisibility={subscribePlaybackVisibility}
                 {...(network?.projection.kind === 'applied'
                   ? { viaType: network.projection.options.via }
                   : {})}

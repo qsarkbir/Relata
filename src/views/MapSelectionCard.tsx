@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import type { MapEngine } from '../map';
 import type { RelataGraph } from '../core/graph';
 import { toNodeId, type Dataset, type EdgeId, type NodeId, type NodeTypeId } from '../core/model';
 import { getFilterResult, selectFilterState } from '../state';
@@ -15,11 +16,16 @@ interface Props {
   readonly selectedEdges: ReadonlySet<EdgeId>;
   readonly edgeKeys: readonly string[];
   readonly placed: Pick<ReadonlySet<NodeId>, 'has'>;
+  readonly subscribePlaybackVisibility: MapEngine['onPlaybackVisibility'];
   readonly viaType?: NodeTypeId;
   readonly heading: string;
   readonly expanded: boolean;
   readonly onToggle: () => void;
   readonly onEscape: () => void;
+}
+
+function sameIds<T>(before: readonly T[], after: readonly T[]): boolean {
+  return before.length === after.length && before.every((id, i) => id === after[i]);
 }
 
 /**
@@ -36,6 +42,7 @@ export function MapSelectionCard({
   selectedEdges,
   edgeKeys,
   placed,
+  subscribePlaybackVisibility,
   viaType,
   heading,
   expanded,
@@ -43,6 +50,24 @@ export function MapSelectionCard({
   onEscape,
 }: Props) {
   const t = useT();
+  const [outside, setOutside] = useState<{ nodes: readonly NodeId[]; edges: readonly string[] }>({
+    nodes: [],
+    edges: [],
+  });
+  useEffect(
+    () =>
+      subscribePlaybackVisibility((visibility) => {
+        // 地図のフレームに合わせる。出入りで薄くなった関係も濃さが残っている間は時刻の内側とする。
+        const nodes = [...selected].filter((id) => visibility?.fadedNodes.has(id) === true);
+        const edges = edgeKeys.filter((key) => visibility?.opacity.get(key) === 0);
+        setOutside((previous) =>
+          sameIds(previous.nodes, nodes) && sameIds(previous.edges, edges)
+            ? previous
+            : { nodes, edges },
+        );
+      }),
+    [selected, edgeKeys, subscribePlaybackVisibility],
+  );
   const filters = useFilter(selectFilterState);
   const filtered = getFilterResult(dataset, filters);
   const labels = useMemo(
@@ -72,7 +97,7 @@ export function MapSelectionCard({
   }
 
   const nodeNote = (id: NodeId): string | undefined => {
-    if (placed.has(id)) return undefined;
+    if (placed.has(id)) return outside.nodes.includes(id) ? t('map.playback.outside') : undefined;
     if (!filtered.nodeIds.has(id)) return t('map.selection.nodeFiltered');
     if (!graph.hasNode(id)) return t('graph.selection.hidden');
     return t('map.selection.nodeCoordinates');
@@ -115,9 +140,10 @@ export function MapSelectionCard({
           graph={graph}
           edgeKeys={edgeKeys}
           records={records}
-          edgeNote={(key) =>
-            endpointsPlaced(key) ? undefined : t('map.selection.edgeCoordinates')
-          }
+          edgeNote={(key) => {
+            if (!endpointsPlaced(key)) return t('map.selection.edgeCoordinates');
+            return outside.edges.includes(key) ? t('map.playback.outside') : undefined;
+          }}
         />
       )}
       {originalOnly.length > 0 && (

@@ -1,5 +1,10 @@
-import { aggregateTimeline, resolveTimelineSource, timelineSourceOptions } from '../core/filter';
-import type { FilterState, TimeSource } from '../core/filter';
+import {
+  aggregateTimeline,
+  buildTimeIndex,
+  resolveTimelineSource,
+  timelineSourceOptions,
+} from '../core/filter';
+import type { FilterState, TimeIndex, TimeSource } from '../core/filter';
 import { sameTimeSource } from '../core/filter';
 import type { Dataset } from '../core/model';
 import type { TimelineSettings } from '../core/project';
@@ -20,6 +25,25 @@ export function resolveSource(
   target: 'node' | 'edge',
 ): TimeSource | undefined {
   return resolveTimelineSource(timelineSourceOptions(dataset, target), settings[target]);
+}
+
+let spanCache: { dataset: Dataset; timeline: TimelineSettings; index: TimeIndex } | null = null;
+
+/**
+ * グラフと地図で、年表の出どころから読んだ同じ時期の索引を使う。
+ * @param dataset - データセット
+ * @param timeline - 年表の設定
+ * @returns 要素ごとの日付の幅
+ */
+export function getTimeIndex(dataset: Dataset, timeline: TimelineSettings): TimeIndex {
+  if (spanCache?.dataset === dataset && spanCache.timeline === timeline) return spanCache.index;
+  const index = buildTimeIndex(
+    dataset,
+    resolveSource(dataset, timeline, 'node'),
+    resolveSource(dataset, timeline, 'edge'),
+  );
+  spanCache = { dataset, timeline, index };
+  return index;
 }
 
 // 【なぜ】軸の計算は全要素を数えるので、再生の 1 コマごとには作り直さない。入力（データ、年表の設定、暦）が

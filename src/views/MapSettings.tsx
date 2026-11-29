@@ -215,6 +215,28 @@ export function MapSettings({ dataset, geoAttrs, bundlingView }: Props) {
           </select>
         </Field>
       </CollapsibleSection>
+      <CollapsibleSection title={t('map.playback.title')}>
+        <Field label={t('map.playback.particles')} inline>
+          <input
+            type="checkbox"
+            checked={map.playback.particles}
+            onChange={(e) => {
+              patchMap({ playback: { ...map.playback, particles: e.currentTarget.checked } });
+            }}
+          />
+        </Field>
+        <Field label={t('map.playback.degree')} inline>
+          <input
+            type="checkbox"
+            checked={map.playback.cumulativeDegree}
+            onChange={(e) => {
+              patchMap({
+                playback: { ...map.playback, cumulativeDegree: e.currentTarget.checked },
+              });
+            }}
+          />
+        </Field>
+      </CollapsibleSection>
     </>
   );
 }

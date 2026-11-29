@@ -1,5 +1,6 @@
 /** ブラウザがアラビア文字と混在する文字を組版する SVG のラベル層（NFR-09、D-53）。 */
 import type { SceneLabel } from '../render/scene/types';
+import { FADED_OPACITY } from '../render/scene/timeFade';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -37,6 +38,7 @@ export function createLabelOverlay(host: HTMLElement) {
         text.setAttribute('unicode-bidi', 'embed');
         // SVG の start は書字方向の先頭。右から左の文字では右端が基準になる。
         text.setAttribute('text-anchor', 'start');
+        if (label.faded === true) text.setAttribute('opacity', String(FADED_OPACITY));
         // 利用者のラベルに < や & があっても、SVG の構造や外部通信を作ることはない。
         text.textContent = label.text;
         children.append(text);
