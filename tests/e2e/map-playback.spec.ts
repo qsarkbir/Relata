@@ -17,6 +17,14 @@ function project({
     certainty: 'certain',
     calendar: 'gregorian',
   });
+  // 【なぜ】地図のエッジは「開始の日付の幅」（年代の不確かさ）の間に徐々に現れる（設計書 §9.2、D-56）。
+  //   徐々に濃くなる様子を画素で確かめるため、開始を幅のある年代（from〜to のどこか）にする。
+  const fuzzy = (from: ReturnType<typeof date>, to: ReturnType<typeof date>) => ({
+    ...from,
+    latest: to.latest,
+    label: `${from.label}–${to.label}`,
+    certainty: 'probable',
+  });
   const nodes = [
     { id: 'source', lon: -4, lat: 0 },
     { id: 'target', lon: 4, lat: 0 },
@@ -38,7 +46,7 @@ function project({
       source: 'source',
       target: 'target',
       directed: true,
-      time: { kind: 'span', start: date(1501), end: date(1504) },
+      time: { kind: 'span', start: fuzzy(date(1501), date(1504)), end: date(1504) },
     },
     {
       id: 'context',
@@ -47,7 +55,7 @@ function project({
       directed: false,
       time: {
         kind: 'span',
-        start: date(1500),
+        start: fuzzy(date(1500), simultaneousPaint ? date(1501, 12, 31) : date(1505)),
         end: simultaneousPaint ? date(1501, 12, 31) : date(1505),
       },
     },

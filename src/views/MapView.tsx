@@ -155,19 +155,16 @@ export function MapView({ active }: Props) {
     () => new Map(placement?.placed.map((node) => [node.id, mercator(node)])),
     [placement],
   );
-  // 【なぜ】useBundling は項目ごとに依存を見る。`map.bundling` の参照が同じなら、同じ見た目の値を返す。
-  const bundlingSettings = useMemo(
-    () => ({ ...map.bundling, enabled: map.bundling.enabled && active }),
-    [map.bundling, active],
-  );
   const bundlingView = useBundling({
     graph,
     positions,
     layoutBusy: false,
-    // 【なぜ】地図のタブが隠れている間は束ねる計算をしない（`active` が false なら無効として渡す）。
-    //   無効にすると controller は前の結果と計算を捨てる。開き直したら `enabled` が戻り、そのときの
-    //   最新のグラフ・座標で 1 回だけ計算し直す（隠れている間に入力が何度変わっても 1 回）。
-    settings: bundlingSettings,
+    settings: map.bundling,
+    // 【なぜ】地図のタブが隠れている間は、controller に新しい入力を伝えない（束ねる計算をしない）。
+    //   無効（enabled: false）として渡すと controller が前の結果を捨て、タブを開き直すたびに同じ入力で
+    //   計算し直してしまう。伝えるのを止めるだけなら、開き直したときに入力が変わっていなければ前の結果を
+    //   そのまま使い、変わっていれば最新のグラフ・座標で 1 回だけ計算する（隠れている間に何度変わっても 1 回）。
+    paused: !active,
     controller: mapBundlingController,
     taskKey: 'map.bundleTask',
   });
