@@ -316,6 +316,13 @@ export function MapView({ active }: Props) {
     });
   }, [active, engineReady, playback]);
 
+  const subscribePlaybackVisibility = useCallback<MapEngine['onPlaybackVisibility']>(
+    (listener) =>
+      (engineReady ? engineRef.current?.onPlaybackVisibility(listener) : undefined) ??
+      (() => undefined),
+    [engineReady],
+  );
+
   // ---- 表示範囲が未保存（null）のあいだは、データの座標に合わせる。返った値は保存しない（null のまま）。
   // 【なぜ】フィルタの変更のたびに動かすと、見ている場所から飛ぶ。データか出どころが変わったときだけ合わせる。
   // 【なぜ】隠れている間（枠が 0×0）は合わせず、`fitted` も更新しない。0×0 で合わせると結果が壊れ、
@@ -507,7 +514,7 @@ export function MapView({ active }: Props) {
               <MapUnplaced placement={placement} onPick={pick} selected={selected} />
               {active && status === 'ready' && <MapTimeNote />}
             </div>
-            {hasSelection && (
+            {active && hasSelection && (
               <MapSelectionCard
                 dataset={dataset}
                 graph={graph}
@@ -515,6 +522,7 @@ export function MapView({ active }: Props) {
                 selectedEdges={selectedEdges}
                 edgeKeys={selectedEdgeList}
                 placed={positions}
+                subscribePlaybackVisibility={subscribePlaybackVisibility}
                 {...(network?.projection.kind === 'applied'
                   ? { viaType: network.projection.options.via }
                   : {})}

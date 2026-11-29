@@ -12,13 +12,14 @@ function project(count: number) {
     attrs: {},
     geo: { kind: 'point', lon: -14 + (i % 100) * 0.28, lat: 24 + Math.floor(i / 100) * 0.22 },
   }));
-  const date = (year: number) => ({
-    earliest: gregorianToJdn(year, 1, 1),
-    latest: gregorianToJdn(year, 1, 1),
+  const date = (day: number, label: string) => ({
+    earliest: day,
+    latest: day,
     calendar: 'gregorian',
     certainty: 'certain',
-    label: String(year),
+    label,
   });
+  const start = gregorianToJdn(1500, 1, 1);
   const edges = nodes.flatMap((node, i) =>
     [1, 3, 101, 206].map((offset, j) => ({
       id: `e${String(i)}-${String(j)}`,
@@ -27,7 +28,12 @@ function project(count: number) {
       directed: true,
       weight: 1,
       attrs: {},
-      time: { kind: 'span', start: date(1500 + (i % 13)), end: date(1545 + (i % 7)) },
+      time: {
+        kind: 'span',
+        // 40 年に初日を散らし、測定の途中と終盤にも累積次数を増やす。
+        start: date(start + ((i * 13 + j * 29) % 14610), 'Arrival'),
+        end: date(gregorianToJdn(1545 + (i % 7), 1, 1), 'End'),
+      },
     })),
   );
   return {
@@ -67,11 +73,12 @@ function project(count: number) {
   };
 }
 
-// Windows の実機でも測れるよう、利用者が指定した場合は通常の Chromium と Direct3D の GPU を使う。
+// 明示した場合は Windows の実機 GPU で合否を判定する。通常の headless はソフトウェア描画の診断にも使う。
+const qualifyGpu = process.env.RELATA_MAP_GPU === '1';
 test.use({
   locale: 'en-US',
   viewport: { width: 1280, height: 900 },
-  ...(process.env.RELATA_MAP_GPU === '1'
+  ...(qualifyGpu
     ? {
         channel: 'chromium',
         launchOptions: { args: ['--enable-gpu', '--use-angle=d3d11'] },
@@ -165,12 +172,17 @@ test('NFR-05: 2,000 ノードの実際の地図 WebGL 描画を再生中に測�
         browser: await page.evaluate(() => navigator.userAgent),
         renderer,
         method:
-          'Count animation frames with a nonempty instanced WebGL draw (at least 2,000 instances) on the deck canvas during shared playback. Overlapping time spans, visible arrows, particles and cumulative node sizes, no bundling, simple background. Parallel metrics computation cancelled when present.',
+          'Count animation frames with a nonempty instanced WebGL draw (at least 2,000 instances) on the deck canvas during shared playback. Edge arrivals spread across 40 years, visible arrows, particles and varying cumulative node sizes, no bundling, simple background. Parallel metrics computation cancelled when present.',
       },
       null,
       2,
     ),
   });
+  if (qualifyGpu) {
+    expect(renderer).toBeTruthy();
+    expect(renderer).not.toMatch(/swiftshader|software/iu);
+    expect(measurement.fps).toBeGreaterThanOrEqual(30);
+  }
 });
 
 test('NFR-03: 5,000 ノード、20,000 エッジの地図を操作できる', async ({ page }, info) => {

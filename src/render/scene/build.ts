@@ -192,6 +192,15 @@ export function shapeExtent(shape: NodeShape, r: number): number {
 }
 
 /**
+ * 線の半分を含めたノードの外接半径。
+ * @param node - 形、公称の半径、線幅
+ * @returns 図の端点の切断とラベルに使う外接半径
+ */
+export function nodeExtent(node: Pick<SceneNode, 'shape' | 'r' | 'strokeWidth'>): number {
+  return shapeExtent(node.shape, node.r) + node.strokeWidth / 2;
+}
+
+/**
  * 有限で 0 以上の数かを調べ、そうでなければ既定値を返す。
  *
  * @param v - 入力
@@ -260,8 +269,8 @@ export function drawSceneEdge(
   const geometry = edgeGeometry(
     source,
     target,
-    shapeExtent(source.shape, source.r) + source.strokeWidth / 2,
-    shapeExtent(target.shape, target.r) + target.strokeWidth / 2,
+    nodeExtent(source),
+    nodeExtent(target),
     plan.width,
     plan.bend,
     plan.direction,
@@ -374,8 +383,8 @@ export function buildSceneNetwork(
         sourceId: s.id,
         targetId: t.id,
         directed: attrs.directed,
-        source: { x: s.x, y: s.y, extent: shapeExtent(s.shape, s.r) + s.strokeWidth / 2 },
-        target: { x: t.x, y: t.y, extent: shapeExtent(t.shape, t.r) + t.strokeWidth / 2 },
+        source: { x: s.x, y: s.y, extent: nodeExtent(s) },
+        target: { x: t.x, y: t.y, extent: nodeExtent(t) },
         dashed: encoding.widths?.get(key)?.missing === true || flagged,
         attrMissing: flagged,
         highlighted:
@@ -392,6 +401,7 @@ export function buildSceneNetwork(
       directedStyle: options.directedStyle ?? 'arrow',
       edges: drawEdges,
       capturePaths: options.captureGeometry === true,
+      ...(options.captureGeometry === true ? { pathCache: new WeakMap() } : {}),
     };
     const layout = layoutBundled(options.bundled, bundleLayout);
     bundleLayer = layout.bundle;
@@ -486,7 +496,7 @@ export function layoutNodeLabels(
   for (const n of labelNodes) {
     const text = graph.getNodeAttribute(n.id, 'label');
     if (text.trim() === '') continue; // 空のラベルは出さない
-    const ext = shapeExtent(n.shape, n.r) + n.strokeWidth / 2 + LABEL_GAP;
+    const ext = nodeExtent(n) + LABEL_GAP;
     const dir = detectDirection(text);
     // 右から左のラベルは、ノードの左側に置き、文字は左へ伸ばす（text-anchor=end）。
     const x = dir === 'rtl' ? n.x - ext : n.x + ext;
@@ -550,7 +560,7 @@ export function buildScene(
     maxY = Math.max(maxY, y1);
   };
   for (const n of rawNodes) {
-    const e = shapeExtent(n.shape, n.r) + n.strokeWidth / 2;
+    const e = nodeExtent(n);
     grow(n.x - e, n.y - e, n.x + e, n.y + e);
   }
   // 【なぜ】ノードだけで範囲を決めると、ノードより太いエッジの両端が SVG の外に切れる。

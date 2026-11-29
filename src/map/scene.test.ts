@@ -88,12 +88,31 @@ describe('FR-MP-02: Web メルカトルの地図のシーン', () => {
     const edges = [{ id: 'ab', x1: -10, y1: 0, x2: 10, y2: 0, directed: true, weight: 3 }];
     const { paths } = bundleEdges(edges);
     const bundled = { paths, graph: buildBundleGraph(paths, edges), scale: 'sqrt' as const };
-    const input = { ...network, bundled, selectedEdgeKeys: new Set(['ab']) };
+    const input = {
+      ...network,
+      positions: new Map([...network.positions, [c, { x: 50, y: 10 }]]),
+      bundled,
+      selectedEdgeKeys: new Set(['ab']),
+    };
     const bands = buildMapScene(input, 4);
     expect(bands.bundle?.ribbons.map((ribbon) => ribbon.edgeId)).toEqual(['ab']);
     expect(bands.bundle?.widthScale).toMatchObject({ maxWeight: 3, kind: 'sqrt' });
     expect(bands.edges.map((edge) => edge.role)).toContain('highlight');
     expect(bands.bundlePaths?.get('ab')?.length).toBeGreaterThan(2);
+    const unrelated = updateMapGeometry(bands, bands, new Map([[c, 12]]), bundled);
+    expect(unrelated.bundle?.ribbons[0]).toBe(bands.bundle?.ribbons[0]);
+    expect(unrelated.bundlePaths?.get('ab')).toBe(bands.bundlePaths?.get('ab'));
+    expect(unrelated.edges[0]).toBe(bands.edges[0]);
+    const variedShape = {
+      ...bands,
+      nodes: bands.nodes.map((node) =>
+        node.id === a ? { ...node, shape: 'square' as const } : node,
+      ),
+    };
+    const resized = updateMapGeometry(variedShape, variedShape, new Map([[a, 12]]), bundled);
+    expect(resized.bundleLayout?.edges[0]?.source.extent).toBeCloseTo(
+      12 * Math.sqrt(Math.PI / 2) + 0.5,
+    );
     const hidden = updateMapGeometry(bands, bands, undefined, {
       ...bundled,
       weights: weightsFor(bundled.graph, []),
@@ -192,10 +211,7 @@ describe('FR-MP-02: Web メルカトルの地図のシーン', () => {
     expect(one.edges.filter((edge) => edge.id === 'ab')).toMatchObject([
       { path: [{ type: 'M' }, { type: 'L' }] },
     ]);
-    const layers = networkLayers(
-      one,
-      network,
-    )({
+    const layers = networkLayers(one.zoom, network)(one, {
       opacity: new Map([['ba', 0]]),
       fadedNodes: new Set(),
       radii,

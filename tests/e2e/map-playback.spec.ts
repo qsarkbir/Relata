@@ -6,10 +6,13 @@ import { openProject, saveProjectFile, startApp } from './support';
 
 test.use({ locale: 'en-US', viewport: { width: 1280, height: 900 } });
 
-function project() {
-  const date = (year: number) => ({
-    earliest: gregorianToJdn(year, 1, 1),
-    latest: gregorianToJdn(year, 1, 1),
+function project({
+  at,
+  simultaneousPaint = false,
+}: { at?: number; simultaneousPaint?: boolean } = {}) {
+  const date = (year: number, month = 1, day = 1) => ({
+    earliest: gregorianToJdn(year, month, day),
+    latest: gregorianToJdn(year, month, day),
     label: String(year),
     certainty: 'certain',
     calendar: 'gregorian',
@@ -25,6 +28,9 @@ function project() {
     type: 'person',
     attrs: {},
     geo: { kind: 'point', lon, lat },
+    ...(id === 'south-west' && simultaneousPaint
+      ? { time: { kind: 'span', start: date(1501) } }
+      : {}),
   }));
   const edges = [
     {
@@ -39,7 +45,11 @@ function project() {
       source: 'south-west',
       target: 'south-east',
       directed: false,
-      time: { kind: 'span', start: date(1500), end: date(1505) },
+      time: {
+        kind: 'span',
+        start: date(1500),
+        end: simultaneousPaint ? date(1501, 12, 31) : date(1505),
+      },
     },
   ].map((e) => ({ ...e, weight: 1, attrs: {} }));
   return {
@@ -60,6 +70,7 @@ function project() {
         },
         view: {
           timeline: { target: 'edge', width: 1 },
+          ...(at === undefined ? {} : { time: { at, mode: 'window', windowYears: 1 } }),
           map: { background: 'simple', viewport: { lon: 0, lat: 0, zoom: 4 } },
           workspace: { mainView: 'map', tab: 'timeline', open: true, height: 250 },
         },
@@ -85,17 +96,20 @@ async function mapMarks(page: Page, bundled = false) {
       const y = Math.round(canvas.height / 2);
       const pixel = (dx: number, dy: number) =>
         Array.from(ctx.getImageData(x + dx, y + dy, 1, 1).data).slice(0, 3);
+      const distance = (a: number[], b: number[]) =>
+        a.reduce((n, c, i) => n + Math.abs(c - (b[i] ?? 0)), 0);
       const particles = (dy: number) => {
         const row = ctx.getImageData(x - 75, y + dy, 150, 1).data;
         const locations: number[] = [];
         for (let i = 0; i < row.length; i += 4)
-          if (row[i] === 240 && row[i + 1] === 176 && row[i + 2] === 31) locations.push(i / 4 - 75);
+          if (distance([240, 176, 31], [row[i] ?? 0, row[i + 1] ?? 0, row[i + 2] ?? 0]) <= 12)
+            locations.push(i / 4 - 75);
         return locations;
       };
-      const distance = (a: number[], b: number[]) =>
-        a.reduce((n, c, i) => n + Math.abs(c - (b[i] ?? 0)), 0);
       return {
         line: distance(pixel(-40, 0), pixel(-40, -10)),
+        contextLine: distance(pixel(-40, 46), pixel(-40, 36)),
+        contextNode: distance(pixel(-91, 46), pixel(-121, 46)),
         enlarged: distance(pixel(91, 6), pixel(91, 0)) < 15,
         travel: bundled
           ? Array.from({ length: 46 }, (_, dy) => particles(dy)).flat()
@@ -155,6 +169,59 @@ test('FR-MP-03・FR-TM-03: 年表を動かすと地図で関係が現れ、粒�
       time: { mode: 'cumulative' },
     },
   });
+});
+
+test('FR-MP-03: 半径が変わるコマでも無関係な点と線の濃さが更新される', async ({ page }) => {
+  await startApp(page);
+  await openProject(page, project({ simultaneousPaint: true }));
+  await expect(page.locator('#deckgl-overlay')).toBeVisible();
+  const slider = page.getByRole('slider', { name: 'Time', exact: true });
+  await slider.fill('0');
+  await expect(page.getByTestId('map-time-note')).toContainText('1500');
+  await expect.poll(async () => (await mapMarks(page)).line).toBe(0);
+  const before = await mapMarks(page);
+  expect(before.enlarged).toBe(false);
+  expect(before.contextLine).toBeGreaterThan(0);
+  expect(before.contextNode).toBeGreaterThan(0);
+
+  // 北の点だけが大きくなる。南の点と線は形を変えず濃くなる。
+  await slider.fill('1');
+  await expect.poll(async () => (await mapMarks(page)).enlarged).toBe(true);
+  const after = await mapMarks(page);
+  expect(after.contextLine).toBeGreaterThan(before.contextLine + 10);
+  expect(after.contextNode).toBeGreaterThan(before.contextNode + 10);
+
+  await slider.fill('2');
+  await expect(page.getByTestId('map-time-note')).toContainText('1502');
+  const steady = await mapMarks(page);
+  expect(steady.contextLine).toBeCloseTo(after.contextLine, 0);
+  expect(steady.contextNode).toBeCloseTo(after.contextNode, 0);
+});
+
+test('FR-MP-03: 選択カードは帯状の退出中を表示中とし、地図に戻ったら現在の時刻を読む', async ({
+  page,
+}) => {
+  await startApp(page);
+  // 窓の始まりはエッジの終了日より 13 日後。30 日の退出の間は地図でまだ選べる。
+  await openProject(page, project({ at: gregorianToJdn(1505, 1, 13) }));
+  const map = page.locator('.map-engine');
+  await expect.poll(async () => (await mapMarks(page)).line).toBeGreaterThan(10);
+  const box = await map.boundingBox();
+  if (box === null) throw new Error('No map');
+  await map.click({ position: { x: box.width / 2 - 40, y: box.height / 2 } });
+  const card = page.locator('#map-card-body');
+  const outside = 'This selection is outside the current playback time.';
+  await expect(card.getByRole('region', { name: 'Selected edges' })).toBeVisible();
+  await expect(card).not.toContainText(outside);
+
+  await page.getByRole('tab', { name: 'Graph', exact: true }).click();
+  await expect(card).toHaveCount(0);
+  await page.getByRole('button', { name: 'Next step', exact: true }).click();
+  await page.getByRole('tab', { name: 'Map', exact: true }).click();
+  await expect(card).toContainText(outside);
+  await expect.poll(async () => (await mapMarks(page)).line).toBe(0);
+  await page.getByRole('button', { name: 'Clear time', exact: true }).click();
+  await expect(card).not.toContainText(outside);
 });
 
 test('FR-MP-03・FR-VG-14: 時刻で束の帯を変え、粒子が束を通っても Worker は再起動しない', async ({

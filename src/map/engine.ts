@@ -58,8 +58,10 @@ import {
   indexMapPlayback,
   degreeRadius,
   mapPlaybackFrame,
+  sameMapTime,
   type MapPlaybackFrame,
   type MapPlaybackOptions,
+  type MapPlaybackVisibility,
   type MapTimeIndex,
 } from './playback';
 import './map.css';
@@ -184,6 +186,8 @@ export interface MapEngine {
    * @param time - 共有の現在時刻
    */
   setTime(time: TimeSettings): void;
+  /** 今描いている濃さを渡し、以後の変化を通知する。戻り値は購読を解く。 */
+  onPlaybackVisibility(listener: (visibility: MapPlaybackVisibility | null) => void): () => void;
   /** 表示中のタイルなどを読み終えたか（テストの待ち合わせ用）。 */
   isLoaded(): boolean;
   /** 地図を壊して、DOM と WebGL の資源を解放する。何度呼んでもよい。 */
@@ -347,6 +351,7 @@ export function createMapEngine(
   let radius: (degree: number) => number = () => 0;
   let time: TimeSettings | null = null;
   let frame: MapPlaybackFrame | null = null;
+  const visibilityListeners = new Set<(visibility: MapPlaybackVisibility | null) => void>();
   let excluded = new Set<string>();
   let bandWeights: Float64Array | undefined;
   let labelFrame: number | null = null;
@@ -417,10 +422,11 @@ export function createMapEngine(
           ? bundle
           : { ...bundle, weights: bandWeights },
       );
-      draw = null;
     }
-    draw ??= networkLayers(scene, network);
-    overlay.setProps({ layers: draw(frame) });
+    draw ??= networkLayers(scene.zoom, network);
+    overlay.setProps({ layers: draw(scene, frame) });
+    if (frame?.opacity !== previous?.opacity || frame?.fadedNodes !== previous?.fadedNodes)
+      for (const listener of visibilityListeners) listener(frame);
     if (network.labels === 'all' || (network.labels === 'selected' && network.selected.size > 0)) {
       const ids = network.labels === 'all' ? network.positions.keys() : network.selected;
       for (const id of ids) {
@@ -577,10 +583,16 @@ export function createMapEngine(
       scheduleLabels();
     },
     setTime(next) {
-      if (time?.at === next.at && time.mode === next.mode && time.windowYears === next.windowYears)
-        return;
+      if (sameMapTime(time, next)) return;
       time = next;
       refresh();
+    },
+    onPlaybackVisibility(listener) {
+      visibilityListeners.add(listener);
+      listener(frame);
+      return () => {
+        visibilityListeners.delete(listener);
+      };
     },
     isLoaded: () => map.loaded(),
     destroy() {
@@ -588,6 +600,7 @@ export function createMapEngine(
       destroyed = true;
       observer.disconnect();
       listeners.clear();
+      visibilityListeners.clear();
       if (labelFrame !== null) cancelAnimationFrame(labelFrame);
       labelOverlay.destroy();
       // 【なぜ】canvas は壊す前に取っておく。壊した後は取れず、WebGL の文脈（ブラウザが同時に持てる数に

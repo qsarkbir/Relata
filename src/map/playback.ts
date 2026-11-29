@@ -5,7 +5,7 @@ import type { TimeIndex, TimeSpan } from '../core/filter';
 import type { RelataGraph } from '../core/graph';
 import { toNodeId, type CalendarId, type NodeId } from '../core/model';
 import type { MapPlaybackSettings } from '../core/project';
-import type { TimeAxis, TimeWindow } from '../core/time';
+import type { TimeAxis, TimeSettings, TimeWindow } from '../core/time';
 
 type LocatedNodes = Pick<ReadonlySet<NodeId>, 'has'>;
 
@@ -49,6 +49,9 @@ export interface MapPlaybackFrame {
   readonly particles: ReadonlyMap<string, number>;
 }
 
+/** 選択の詳細が読む、その時点の地図の濃さ。 */
+export type MapPlaybackVisibility = Pick<MapPlaybackFrame, 'opacity' | 'fadedNodes'>;
+
 function upperBound<T>(items: readonly T[], at: number, value: (item: T) => number): number {
   let lo = 0;
   let hi = items.length;
@@ -85,7 +88,7 @@ export function indexMapPlayback(
   const nodes = new Map<NodeId, readonly TimeSpan[]>();
   for (const { id, spans } of time.nodes) {
     const node = toNodeId(id);
-    if (located.has(node)) nodes.set(node, spans);
+    if (spans.length > 0 && located.has(node)) nodes.set(node, spans);
   }
   const spansByEdge = new Map(time.edges.map(({ id, spans }) => [id, spans]));
   const arrivals = new Map<NodeId, number[]>();
@@ -137,6 +140,20 @@ export function indexMapPlayback(
     degrees.set(id, groups);
   }
   return { nodes, edges, degrees, maxDegree };
+}
+
+/**
+ * 同じ時刻のコマか。速度は時計が次の時刻を求めるときだけ使う。
+ * @param previous - 前に描いた時間の状態
+ * @param next - 新しい時間の状態
+ * @returns 時刻・方式・窓の幅が同じとき true
+ */
+export function sameMapTime(previous: TimeSettings | null, next: TimeSettings): boolean {
+  return (
+    previous?.at === next.at &&
+    previous.mode === next.mode &&
+    previous.windowYears === next.windowYears
+  );
 }
 
 /** 地図の移動窓からの退出を滑らかにする日数は、窓幅の 10%、最大 30 日。 */

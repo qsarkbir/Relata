@@ -8,6 +8,7 @@ import {
   buildSceneNetwork,
   drawSceneEdge,
   layoutNodeLabels,
+  nodeExtent,
   type SceneEncoding,
 } from '../render/scene/build';
 import { layoutBundled, type SceneBundling } from '../render/scene/bundled';
@@ -99,7 +100,7 @@ export function updateMapGeometry(
   const input = current.bundleLayout;
   const updateExtent = (id: NodeId, point: { x: number; y: number; extent: number }) => {
     const node = changed.has(id) ? byId.get(id) : undefined;
-    return node === undefined ? point : { ...point, extent: node.r + node.strokeWidth / 2 };
+    return node === undefined ? point : { ...point, extent: nodeExtent(node) };
   };
   const bundleLayout =
     input === undefined || changed.size === 0

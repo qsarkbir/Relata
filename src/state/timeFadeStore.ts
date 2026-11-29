@@ -68,8 +68,13 @@ export function createTimeFadeStore(sources: TimeFadeSources): {
 
   const compute = (): GraphFade => {
     const dataset = sources.data.getState().dataset;
+    if (dataset === null) {
+      cachedGraph = null;
+      refs = [];
+      return NO_FADE;
+    }
     const { at, mode, windowYears } = sources.time.getState();
-    if (dataset === null || at === null) return NO_FADE;
+    if (at === null) return NO_FADE;
     const timeline = sources.timeline.getState().timeline;
     const index = getTimeIndex(dataset, timeline);
     const window = timeWindowOf(

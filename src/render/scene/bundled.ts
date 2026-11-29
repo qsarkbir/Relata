@@ -131,6 +131,23 @@ export interface BundleLayoutOptions {
   readonly directedStyle: DirectedEdgeStyle;
   readonly edges: readonly BundleDrawEdge[];
   readonly capturePaths?: boolean;
+  /** 地図だけが、同じズーム・描き方での再生中に共有する。 */
+  readonly pathCache?: WeakMap<BundledPath, CachedBundlePath>;
+}
+
+interface CachedBundlePath {
+  readonly paint: string;
+  readonly info: BundleDrawEdge;
+  readonly ownWidth: number;
+  readonly widths: readonly number[];
+  readonly shifts: readonly number[];
+  readonly center: readonly EdgePoint[] | undefined;
+  readonly ribbon: SceneBundleRibbon | null;
+  readonly lines: readonly SceneEdge[];
+}
+
+function sameSections(a: readonly number[], b: readonly number[]): boolean {
+  return a.length === b.length && a.every((value, i) => b[i] === value);
 }
 
 /** `layoutBundled` の結果。 */
@@ -439,6 +456,7 @@ export function layoutBundled(input: SceneBundling, options: BundleLayoutOptions
   const lines: SceneEdge[] = [];
   const handled = new Set<string>();
   const paths = options.capturePaths === true ? new Map<string, readonly EdgePoint[]>() : undefined;
+  const paint = JSON.stringify([options.zoom, options.directedStyle, style, color, opacity]);
 
   // 【なぜ】ID の昇順（paths の順に依らない）。同じ入力から同じ SVG になる。
   const sorted = [...input.paths].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -481,6 +499,20 @@ export function layoutBundled(input: SceneBundling, options: BundleLayoutOptions
         }
       });
     }
+    const cached = options.pathCache?.get(path);
+    if (
+      cached?.info === info &&
+      cached.paint === paint &&
+      cached.ownWidth === ownWidth &&
+      sameSections(cached.widths, segWidth) &&
+      sameSections(cached.shifts, segShift)
+    ) {
+      handled.add(path.id);
+      if (cached.center !== undefined) paths?.set(path.id, cached.center);
+      if (cached.ribbon !== null) ribbons.push(cached.ribbon);
+      lines.push(...cached.lines);
+      continue;
+    }
     // 点の半幅とずらしは、隣り合う区間の平均（端は片側）。
     const avg = (a: readonly number[], i: number): number => {
       const l = i > 0 ? a[i - 1] : undefined;
@@ -506,21 +538,20 @@ export function layoutBundled(input: SceneBundling, options: BundleLayoutOptions
     const clipped = clipPolyline(base, info.source, info.target);
     if (clipped === null) continue; // 両端のノードが重なる。通常のエッジ（中心どうしの直線）にまかせる。
     handled.add(path.id);
-    if (paths !== undefined)
-      paths.set(
-        path.id,
-        clipped.map(({ x, y }) => ({ x, y })),
-      );
+    const center = paths === undefined ? undefined : clipped.map(({ x, y }) => ({ x, y }));
+    if (center !== undefined) paths?.set(path.id, center);
 
     const total = lengthOf(clipped);
     const directedStyle = info.directed ? options.directedStyle : undefined;
 
+    const firstLine = lines.length;
+    let ribbon: SceneBundleRibbon | null = null;
     if (style === 'overlay') {
       lines.push(
         overlayLine(path.id, info, clipped, ownWidth, total, directedStyle, color, opacity),
       );
     } else {
-      const ribbon = bandRibbon(path.id, clipped, ownWidth, total, directedStyle);
+      ribbon = bandRibbon(path.id, clipped, ownWidth, total, directedStyle);
       if (ribbon !== null) ribbons.push(ribbon);
       // 選んだノードのエッジは、帯の上に細い線で強調する。欠損のエッジは、細い破線で示す。
       if (info.highlighted)
@@ -541,6 +572,16 @@ export function layoutBundled(input: SceneBundling, options: BundleLayoutOptions
           thinLine(path.id, info, clipped, MISSING_LINE_WIDTH, color, 0.9, true, 'missing'),
         );
     }
+    options.pathCache?.set(path, {
+      paint,
+      info,
+      ownWidth,
+      widths: segWidth,
+      shifts: segShift,
+      center,
+      ribbon,
+      lines: lines.slice(firstLine),
+    });
   }
   return {
     bundle: {

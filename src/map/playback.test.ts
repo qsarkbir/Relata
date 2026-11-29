@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { buildTimeIndex } from '../core/filter';
 import type { RelataGraph } from '../core/graph';
 import { toEdgeId, toNodeId, toNodeTypeId, type Dataset, type FuzzyDate } from '../core/model';
-import { makeTimeAxis } from '../core/time';
-import { degreeRadius, indexMapPlayback, mapPlaybackFrame } from './playback';
+import { DEFAULT_TIME_SETTINGS, makeTimeAxis } from '../core/time';
+import { degreeRadius, indexMapPlayback, mapPlaybackFrame, sameMapTime } from './playback';
 
 const a = toNodeId('a');
 const b = toNodeId('b');
@@ -112,7 +112,7 @@ function setup() {
   });
   const frame = (to: number, from = -Infinity, particles = true, degree = true) =>
     mapPlaybackFrame(index, { from, to }, { particles, cumulativeDegree: degree }, scale);
-  return { frame, index };
+  return { frame, index, dates, graph, axis };
 }
 
 describe('FR-MP-03・FR-TM-03: 地図の時間アニメーション', () => {
@@ -139,9 +139,44 @@ describe('FR-MP-03・FR-TM-03: 地図の時間アニメーション', () => {
     expect(frame(100).opacity.has('inferred')).toBe(false);
     expect(frame(130).particles.has('inferred')).toBe(false);
     expect(frame(150, 103).opacity.get('aggregate')).toBeCloseTo(1 - 3 / 4.8);
+    expect(frame(150, 113).opacity.get('projected')).toBeCloseTo(1 - 3 / 3.8);
+    expect(frame(150, 114).opacity.get('projected')).toBe(0);
     expect(frame(153, 106).opacity.get('aggregate')).toBe(0);
     expect(frame(200, 155).opacity.get('inferred')).toBe(0);
     expect(frame(200, 155).opacity.has('loop')).toBe(false); // 根拠のない図のエッジ
+  });
+
+  it('期間が空のノードも年代なしとして、ノードと日付のない関係を制約しない', () => {
+    const { dates, graph, axis } = setup();
+    expect(dates.nodes.some(({ id }) => id === c)).toBe(false);
+    const index = indexMapPlayback(
+      graph,
+      new Set([a, b, c]),
+      {
+        ...dates,
+        nodes: [...dates.nodes, { id: c, spans: [] }],
+      },
+      axis,
+    );
+    const frame = mapPlaybackFrame(
+      index,
+      { from: 130, to: 140 },
+      { particles: true, cumulativeDegree: true },
+      (degree) => degree,
+    );
+    expect(index.nodes.has(c)).toBe(false);
+    expect(frame.fadedNodes.has(c)).toBe(false);
+    expect(frame.opacity.has('inferred')).toBe(false);
+  });
+
+  it('時刻・再生方式・窓の幅が同じなら速度を変えてもコマは変わらない', () => {
+    const time = { ...DEFAULT_TIME_SETTINGS, at: 150, speed: 5 } as const;
+    expect(sameMapTime(null, time)).toBe(false);
+    expect(sameMapTime(time, { ...time, speed: 25 })).toBe(true);
+    expect(sameMapTime(time, { ...time, at: 151 })).toBe(false);
+    expect(sameMapTime(time, { ...time, mode: 'window' })).toBe(false);
+    expect(sameMapTime(time, { ...time, windowYears: 50 })).toBe(false);
+    expect(sameMapTime(time, { ...time, at: null })).toBe(false);
   });
 
   it('区切りの途中の最初の日に次数が増え、集約は 1 回、自己ループは 2 回、座標なしは数えない', () => {
