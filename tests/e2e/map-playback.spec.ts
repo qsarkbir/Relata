@@ -79,6 +79,16 @@ function project({
   };
 }
 
+/**
+ * 描き直しが済むのを待つ。【なぜ】時刻の注記は React が先に書き換え、地図の描き直し（deck.gl の次のフレーム）は少し遅れる。
+ * 注記の直後に画素を読むと、古い絵を読んで「変わらない」が成り立ってしまうので、次の rAF を 3 回待つ。
+ */
+async function settleMap(page: Page) {
+  await page.evaluate(async () => {
+    for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
+  });
+}
+
 async function mapMarks(page: Page, bundled = false) {
   const screenshot = await page.locator('.map-engine').screenshot({ scale: 'css' });
   return page.evaluate(
@@ -193,6 +203,7 @@ test('FR-MP-03: 半径が変わるコマでも無関係な点と線の濃さが�
 
   await slider.fill('2');
   await expect(page.getByTestId('map-time-note')).toContainText('1502');
+  await settleMap(page);
   const steady = await mapMarks(page);
   expect(steady.contextLine).toBeCloseTo(after.contextLine, 0);
   expect(steady.contextNode).toBeCloseTo(after.contextNode, 0);

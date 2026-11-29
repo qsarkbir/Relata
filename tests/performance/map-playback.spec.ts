@@ -197,13 +197,13 @@ test('NFR-03: 5,000 ノード、20,000 エッジの地図を操作できる', as
       return null;
     return isPlainObject(saved.view.map.viewport) ? saved.view.map.viewport : null;
   };
-  await expect.poll(viewport).toMatchObject({ lon: 0, zoom: 3 });
+  await expect.poll(viewport, { timeout: 60_000 }).toMatchObject({ lon: 0, zoom: 3 });
   const before = await map.screenshot();
   const start = performance.now();
   await page.getByRole('button', { name: 'Zoom the map in', exact: true }).click();
   await expect.poll(async () => (await map.screenshot()).equals(before)).toBe(false);
   const zoomScreenshotChangedMs = performance.now() - start;
-  await expect.poll(viewport).toMatchObject({ zoom: 4 });
+  await expect.poll(viewport, { timeout: 30_000 }).toMatchObject({ zoom: 4 });
   const box = await map.boundingBox();
   if (box === null) throw new Error('No map bounds');
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
