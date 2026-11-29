@@ -1,5 +1,9 @@
 import { defineConfig } from '@playwright/test';
-import base from './playwright.config';
+
+// 【なぜ】既定の 4173 は他の worktree の build を測ってしまうので、性能測定は 4194 に固定する。
+//   playwright.config.ts は import の時点で RELATA_E2E_PORT を読むため、import より前に既定を入れる。
+process.env.RELATA_E2E_PORT ??= '4194';
+const { default: base } = await import('./playwright.config');
 
 /** 実機依存の性能測定。通常CIと分け、直列・再試行なしで測定値を残す。 */
 export default defineConfig({
