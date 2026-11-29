@@ -241,7 +241,7 @@ function summary(
                   types: filteredTypes.map(({ label }) => label).join(', '),
                 },
               )}
-          {' · '}
+          {t('filter.summary.geoJoin')}
           {d.source.kind === 'geo'
             ? t('filter.summary.geoSourcePoint')
             : tRich(
@@ -255,7 +255,7 @@ function summary(
               )}
           {pass.length > 0 && (
             <>
-              {' · '}
+              {t('filter.summary.geoJoin')}
               {tRich(t, 'filter.summary.geoPass', {}, { types: pass.join(', ') })}
             </>
           )}
@@ -316,14 +316,32 @@ function plainSummary(
         .map((k) => t(`filter.certainty.${k}`))
         .join(', ')}`;
     case 'geo': {
+      // 【なぜ】見える文（summary）と同じ内容にする。読み上げで「どの解除か」を区別できるように、
+      // 絞る対象の型と、通す型も含める（FR-MP-04）。
+      const d = describeGeoFilter(f, dataset);
+      const range = geoBoundsText(t, nf, f.bbox);
+      const filteredTypes = d.coordinateTypes.filter(({ id }) => !d.passTypes.includes(id));
+      const pass = d.passTypes.map(
+        (id) => dataset.nodeTypes.find((nt) => nt.id === id)?.label ?? id,
+      );
       const source =
-        f.source.kind === 'geo'
+        d.source.kind === 'geo'
           ? t('filter.summary.geoSourcePoint')
           : t('filter.summary.geoSourceAttrs', {
-              lat: attrLabel(dataset, 'node', f.source.lat),
-              lon: attrLabel(dataset, 'node', f.source.lon),
+              lat: d.source.latLabel ?? d.source.lat,
+              lon: d.source.lonLabel ?? d.source.lon,
             });
-      return `${targetText(t, f)} ${geoBoundsText(t, nf, f.bbox)} · ${source}`;
+      const parts = [
+        filteredTypes.length === 0
+          ? range
+          : t('filter.summary.geoTypes', {
+              range,
+              types: filteredTypes.map(({ label }) => label).join(', '),
+            }),
+        source,
+        ...(pass.length > 0 ? [t('filter.summary.geoPass', { types: pass.join(', ') })] : []),
+      ];
+      return `${targetText(t, f)} ${parts.join(t('filter.summary.geoJoin'))}`;
     }
     default:
       return assertNever(f, 'FilterDef');
