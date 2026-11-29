@@ -212,14 +212,15 @@ function summary(
         {
           types: pass
             .map((id) => dataset.nodeTypes.find((nt) => nt.id === id)?.label ?? id)
-            .join(', '),
+            .join(t('filter.summary.listSeparator')),
         },
       );
     }
     case 'certainty':
       return (
         <>
-          {t('filter.certainty')}: {f.include.map((k) => t(`filter.certainty.${k}`)).join(', ')}
+          {t('filter.certainty')}:{' '}
+          {f.include.map((k) => t(`filter.certainty.${k}`)).join(t('filter.summary.listSeparator'))}
         </>
       );
     case 'geo': {
@@ -238,7 +239,9 @@ function summary(
                 'filter.summary.geoTypes',
                 { range },
                 {
-                  types: filteredTypes.map(({ label }) => label).join(', '),
+                  types: filteredTypes
+                    .map(({ label }) => label)
+                    .join(t('filter.summary.listSeparator')),
                 },
               )}
           {t('filter.summary.geoJoin')}
@@ -256,7 +259,12 @@ function summary(
           {pass.length > 0 && (
             <>
               {t('filter.summary.geoJoin')}
-              {tRich(t, 'filter.summary.geoPass', {}, { types: pass.join(', ') })}
+              {tRich(
+                t,
+                'filter.summary.geoPass',
+                {},
+                { types: pass.join(t('filter.summary.listSeparator')) },
+              )}
             </>
           )}
         </>
@@ -280,7 +288,7 @@ function plainSummary(
       const def = dataset.schema.find((d) => d.key === f.attr && d.appliesTo === f.target);
       return `${targetText(t, f)} ${attrLabel(dataset, f.target, f.attr)}: ${f.include
         .map((k) => categoryKeyText(t, k, def))
-        .join(', ')}`;
+        .join(t('filter.summary.listSeparator'))}`;
     }
     case 'range':
       return `${targetText(t, f)} ${attrLabel(dataset, f.target, f.attr)}: ${rangeText(t, nf, f.min, f.max)}`;
@@ -298,7 +306,7 @@ function plainSummary(
       // 【なぜ】選んでいる型の名前も入れる。読み上げで、どの「解除」ボタンかを区別できるように。
       const names = f.include
         .map((id) => dataset.nodeTypes.find((nt) => nt.id === id)?.label ?? id)
-        .join(', ');
+        .join(t('filter.summary.listSeparator'));
       return `${targetText(t, f)} ${t('filter.nodeTypes')}: ${names}`;
     }
     case 'nodeSet': {
@@ -308,13 +316,16 @@ function plainSummary(
       const text =
         pass.length === 0
           ? t('filter.summary.nodeSet', { count: f.include.length })
-          : t('filter.summary.nodeSetPass', { count: f.include.length, types: pass.join(', ') });
+          : t('filter.summary.nodeSetPass', {
+              count: f.include.length,
+              types: pass.join(t('filter.summary.listSeparator')),
+            });
       return `${targetText(t, f)} ${text}`;
     }
     case 'certainty':
       return `${targetText(t, f)} ${t('filter.certainty')}: ${f.include
         .map((k) => t(`filter.certainty.${k}`))
-        .join(', ')}`;
+        .join(t('filter.summary.listSeparator'))}`;
     case 'geo': {
       // 【なぜ】見える文（summary）と同じ内容にする。読み上げで「どの解除か」を区別できるように、
       // 絞る対象の型と、通す型も含める（FR-MP-04）。
@@ -336,10 +347,14 @@ function plainSummary(
           ? range
           : t('filter.summary.geoTypes', {
               range,
-              types: filteredTypes.map(({ label }) => label).join(', '),
+              types: filteredTypes
+                .map(({ label }) => label)
+                .join(t('filter.summary.listSeparator')),
             }),
         source,
-        ...(pass.length > 0 ? [t('filter.summary.geoPass', { types: pass.join(', ') })] : []),
+        ...(pass.length > 0
+          ? [t('filter.summary.geoPass', { types: pass.join(t('filter.summary.listSeparator')) })]
+          : []),
       ];
       return `${targetText(t, f)} ${parts.join(t('filter.summary.geoJoin'))}`;
     }

@@ -83,7 +83,7 @@ describe('FR-MP-02: Web メルカトルの地図のシーン', () => {
     expect(from.cy).toBeLessThan(0);
   });
 
-  it('FR-VG-13/14: 投影した束の帯と選択の強調を作り、重ね描きに切り替えられる', () => {
+  it('FR-MP-03・FR-VG-13/14: 投影した束の帯と選択の強調を作り、重ね描きに切り替えられる', () => {
     const network = fixture();
     const edges = [{ id: 'ab', x1: -10, y1: 0, x2: 10, y2: 0, directed: true, weight: 3 }];
     const { paths } = bundleEdges(edges);
@@ -112,6 +112,27 @@ describe('FR-MP-02: Web メルカトルの地図のシーン', () => {
     expect(highlightLayer.props.data).toMatchObject([
       { pick: { id: 'ab' }, color: [0, 114, 178, 230] },
     ]);
+    // FR-MP-03: 濃さ 0（時刻より前）のエッジには、選択中でも強調線と輪郭を出さない。
+    const hidden0 = networkLayers(4)(
+      bands,
+      {
+        opacity: new Map([['ab', 0]]),
+        fadedNodes: new Set(),
+        radii: new Map(),
+        particles: new Map(),
+      },
+      { selected: new Set([a]), selectedEdgeKeys: new Set(['ab']) },
+    );
+    for (const id of ['map-selected-bundle-paths', 'map-selected-outlines']) {
+      const layer = hidden0.find((l) => l instanceof Layer && l.id === id);
+      if (!(layer instanceof Layer)) throw new Error(id);
+      const rows: unknown = layer.props.data;
+      if (!Array.isArray(rows) || rows.length === 0) throw new Error(`${id} の行が無い`);
+      const getColor: unknown = Reflect.get(layer.props, 'getColor');
+      if (typeof getColor !== 'function') throw new Error('getColor');
+      const color: unknown = Reflect.apply(getColor, undefined, [rows[0]]);
+      expect(Array.isArray(color) ? color[3] : -1).toBe(0);
+    }
     const unrelated = updateMapGeometry(bands, bands, new Map([[c, 12]]), bundled);
     expect(unrelated.bundle?.ribbons[0]).toBe(bands.bundle?.ribbons[0]);
     expect(unrelated.bundlePaths?.get('ab')).toBe(bands.bundlePaths?.get('ab'));
