@@ -510,6 +510,16 @@ export function layoutNodeLabels(
  * グラフ、位置、割り当ての結果から、余白と凡例を含むシーンを作る。
  * 位置の無いノードとエッジは `omitted` に報告する。
  *
+ * 手順: 1〜3. ノード・エッジ・ラベルの図形を作る（`buildSceneNetwork`、`layoutNodeLabels`）。
+ * 4. 図形の範囲を求め、余白を足して原点へ移す。5. 凡例を右側に置き、図の幅を広げる。
+ *
+ * 計算量は O(n log n + m)。n はノード数、m はエッジ数。ノードの索引は O(n)、エッジは 1 本ずつ O(m)、
+ * ラベルの重なりの解消（格子による近傍の探索）が O(n log n)、範囲の計算と移動は O(n + m)。
+ *
+ * 【D-31】選択の強調（`includeSelection`）は既定で含めない。書き出す図は画面の状態に左右されない
+ * 全体の図であるべきため。画面（グラフ図）は選択を重ねて見せるが、SVG・PNG・PDF の書き出しは
+ * 選択を外した図を使う。再生中の薄い表示（D-38）は、書き出しのダイアログで含めるかを選ぶ。
+ *
  * @param graph - グラフ
  * @param positions - ノードの位置
  * @param encoding - 割り当ての結果
@@ -535,6 +545,7 @@ export function buildScene(
     measuredWidths.set(t, width);
     return width;
   };
+  // 1〜3. ノード、エッジ（束ねた帯を含む）、ラベルを作る。範囲や余白は、下の 4 で決める。
   const {
     nodes: rawNodes,
     edges: rawEdges,

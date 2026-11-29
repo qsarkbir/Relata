@@ -12,7 +12,19 @@ import type { NodeId } from '../core/model';
 import { toNodeId } from '../core/model';
 import { findMissingElements } from '../core/missing';
 import { matchIncludes, LOOSE_MATCH } from '../core/text';
-import { buildScene, fitZoomFor, markOutOfTime, renderSvg, MAX_ZOOM, MIN_ZOOM } from '../render';
+import {
+  buildScene,
+  fitZoomFor,
+  markOutOfTime,
+  renderSvg,
+  selectedEdgeWidth,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  SELECTION_EDGE_COLOR,
+  SELECTION_IN_COLOR,
+  SELECTION_OUT_COLOR,
+  UNRELATED_EDGE_OPACITY,
+} from '../render';
 import type { SceneBundling } from '../render';
 import { createSvgExport } from '../io/export';
 import { setFigureSource } from './figureExport';
@@ -652,18 +664,18 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
       edges: marked.edges.map((edge) => ({
         ...edge,
         // 選んだエッジは、色に加えて太さでも示す（色だけで伝えない）。
-        ...(selectedEdgeSet.has(edge.id) ? { width: Math.max(edge.width * 2, 3) } : {}),
+        ...(selectedEdgeSet.has(edge.id) ? { width: selectedEdgeWidth(edge.width) } : {}),
         color: selectedEdgeSet.has(edge.id)
-          ? '#7b3294'
+          ? SELECTION_EDGE_COLOR
           : visibleSelected.has(edge.source) && visibleSelected.has(edge.target)
-            ? '#7b3294'
+            ? SELECTION_EDGE_COLOR
             : !edge.directed &&
                 (visibleSelected.has(edge.source) || visibleSelected.has(edge.target))
-              ? '#7b3294'
+              ? SELECTION_EDGE_COLOR
               : visibleSelected.has(edge.target)
-                ? '#d55e00'
+                ? SELECTION_IN_COLOR
                 : visibleSelected.has(edge.source)
-                  ? '#0072b2'
+                  ? SELECTION_OUT_COLOR
                   : edge.color,
         opacity:
           selectedEdgeSet.has(edge.id) ||
@@ -671,7 +683,7 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
           (highlight !== 'in' && visibleSelected.has(edge.source)) ||
           (highlight !== 'out' && visibleSelected.has(edge.target))
             ? edge.opacity
-            : 0.12,
+            : UNRELATED_EDGE_OPACITY,
       })),
     };
     const markup = renderSvg(display, { idPrefix: 'graph-view-' });
