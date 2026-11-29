@@ -661,6 +661,36 @@ export function createMapEngine(
   return { ok: true, engine };
 }
 
+// 【TS】`as const satisfies readonly (keyof MapNetwork)[]` は、配列を読み取り専用のリテラル型にしつつ
+//       （`as const`）、要素がすべて MapNetwork の項目名であることを検査する（`satisfies`。綴りの誤りを止める）。
+/** 変わると図形を作り直す項目。 */
+export const SHAPE_KEYS = [
+  'graph',
+  'positions',
+  'encoding',
+  'direction',
+  'edgeShape',
+  'bundled',
+] as const satisfies readonly (keyof MapNetwork)[];
+/** 変わっても図形を保ち、色・太さ・ラベルだけ更新する項目。 */
+export const LIGHT_KEYS = [
+  'selected',
+  'selectedEdgeKeys',
+  'labels',
+] as const satisfies readonly (keyof MapNetwork)[];
+// 【なぜ】MapNetwork に項目を足したとき、2 つの一覧のどちらかへ分類し忘れると、この型が `never` でなくなり
+//   型検査が止まる（分類漏れで、図形が更新されない／毎回作り直される不具合を防ぐ）。
+type Unclassified = Exclude<
+  keyof MapNetwork,
+  (typeof SHAPE_KEYS)[number] | (typeof LIGHT_KEYS)[number]
+>;
+/** 分類漏れの検査用の型。漏れがあると `ALL_KEYS_CLASSIFIED` の代入が型エラーになる。 */
+export type AssertAllKeysClassified = [Unclassified] extends [never]
+  ? true
+  : { unclassified: Unclassified };
+/** 型検査のためだけの値（実行時の意味はない）。 */
+export const ALL_KEYS_CLASSIFIED: AssertAllKeysClassified = true;
+
 /**
  * 図形を作り直さずに済む 2 つのデータか（選択とラベルの設定だけが違うか）を判定する。
  *
@@ -669,14 +699,7 @@ export function createMapEngine(
  * @returns 形に関わる項目が、参照として同じなら true
  */
 function sameShape(a: MapNetwork, b: MapNetwork): boolean {
-  return (
-    a.graph === b.graph &&
-    a.positions === b.positions &&
-    a.encoding === b.encoding &&
-    a.direction === b.direction &&
-    a.edgeShape === b.edgeShape &&
-    a.bundled === b.bundled
-  );
+  return SHAPE_KEYS.every((key) => a[key] === b[key]);
 }
 
 // 地図の今の表示範囲。

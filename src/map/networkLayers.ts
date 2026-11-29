@@ -78,7 +78,7 @@ class BandBlend extends LayerExtension {
 }
 
 // 【注意】deck.gl の非公開の動きに依存する（deck.gl 9.4.2 の `layer.js` の `updateState` と、`props.js` の
-//   `dataChanged` に依存。版を上げるときは、E2E の画素テスト map-playback と、選択の色の画素テストを確認する）。
+//   `dataChanged` に依存。版を上げるときは、E2E の画素テスト map-playback を確認する）。
 // 【なぜ】deck.gl は `_dataDiff` が行の範囲を返したら、`updateTriggers` を比べない（変わった行だけを
 //   書き換える）。すると、再生で濃さだけが変わったとき、色のバッファが更新されない。そこで、形を更新する
 //   行とは別に、変わった色・太さのアクセサーだけを無効にする。拡張の `updateState` は、属性を GPU へ
@@ -116,7 +116,12 @@ const EDGE_VISIBILITY = new EdgeVisibility();
 const BAND_BLEND = new BandBlend();
 const PATH_PAINT = new PlaybackPaint(['getColor', 'getWidth']);
 const AREA_PAINT = new PlaybackPaint(['getFillColor']);
-const NODE_PAINT = new PlaybackPaint(['getFillColor', 'getLineColor', 'getLineWidth']);
+const NODE_PAINT = new PlaybackPaint([
+  'getFillColor',
+  'getLineColor',
+  'getLineWidth',
+  'getDashArray',
+]);
 
 /** 選択の見た目を決めるための、エッジの両端。 */
 interface EdgeEnds {
@@ -778,6 +783,12 @@ export function networkLayers(
     const getLevel = (id: string): number => opacity?.get(id) ?? 1;
     const look = (row: { pick: MapPick; ends: EdgeEnds }): EdgeLook =>
       edgeLook(row.pick.id, row.ends, selection);
+    const levelColor = (color: Rgba | Rgba[], level: number): Color | Color[] =>
+      level === 1
+        ? color
+        : isGradient(color)
+          ? color.map((c) => withAlpha(c, level))
+          : withAlpha(color, level);
     const getLineColor = (line: Line): Color | Color[] => {
       const level = getLevel(line.pick.id);
       const l = look(line);
@@ -822,7 +833,7 @@ export function networkLayers(
       keepLayer(
         'map-bundle-bands',
         bands,
-        paintKey,
+        [opacity],
         () =>
           new SolidPolygonLayer<Area>({
             ...LAYER_PROPS,
@@ -830,8 +841,9 @@ export function networkLayers(
             data: bands,
             _dataDiff: diffAreas,
             getPolygon: (d) => d.polygon,
-            getFillColor: getAreaColor,
-            updateTriggers: { getFillColor: [...paintKey] },
+            // 【なぜ】グラフ図は帯を薄めない。地図も揃え、再生の濃さだけを掛ける（強調は中心線の別層）。
+            getFillColor: (d) => withAlpha(d.color, getLevel(d.pick.id)),
+            updateTriggers: { getFillColor: [opacity] },
             extensions: [EDGE_VISIBILITY, BAND_BLEND, AREA_PAINT],
             parameters: { blendColorOperation: 'max', blendAlphaOperation: 'max' },
           }),
@@ -900,7 +912,7 @@ export function networkLayers(
       keepLayer(
         'map-selected-outlines',
         outlineData,
-        [],
+        [opacity],
         () =>
           new PathLayer<Line>({
             ...LAYER_PROPS,
@@ -909,7 +921,11 @@ export function networkLayers(
             data: outlineData,
             visible: outlineData.length > 0,
             getPath: (d) => d.path,
-            getColor: (d) => d.color,
+            // 【なぜ】強調線も再生の濃さに従う。時刻の前（濃さ 0）のエッジに強調だけが残らないよう、
+            //   濃さを掛け、透明な断片は EDGE_VISIBILITY が捨てる。
+            getColor: (d) => levelColor(d.color, getLevel(d.pick.id)),
+            updateTriggers: { getColor: [opacity] },
+            extensions: [EDGE_VISIBILITY],
             getWidth: (d) => d.width,
             widthUnits: 'pixels',
             jointRounded: true,
@@ -918,7 +934,7 @@ export function networkLayers(
       keepLayer(
         'map-selected-bundle-paths',
         highlightData,
-        [],
+        [opacity],
         () =>
           new PathLayer<Line>({
             ...LAYER_PROPS,
@@ -927,7 +943,11 @@ export function networkLayers(
             data: highlightData,
             visible: highlightData.length > 0,
             getPath: (d) => d.path,
-            getColor: (d) => d.color,
+            // 【なぜ】強調線も再生の濃さに従う。時刻の前（濃さ 0）のエッジに強調だけが残らないよう、
+            //   濃さを掛け、透明な断片は EDGE_VISIBILITY が捨てる。
+            getColor: (d) => levelColor(d.color, getLevel(d.pick.id)),
+            updateTriggers: { getColor: [opacity] },
+            extensions: [EDGE_VISIBILITY],
             getWidth: (d) => d.width,
             widthUnits: 'pixels',
             jointRounded: true,
@@ -957,14 +977,17 @@ export function networkLayers(
               getFillColor: [frame?.fadedNodes],
               getLineColor: [frame?.fadedNodes, selected],
               getLineWidth: [selected],
+              getDashArray: [selected],
             },
             getLineWidth: (d) =>
               selected.has(d.node.id) ? SELECTED_STROKE_WIDTH : d.node.strokeWidth,
             getDashArray: ({ node }) => {
-              if (!node.dashed || node.strokeWidth <= 0) return SOLID;
+              // 描くときの線幅（選択時は太くなる）で割らないと、選んだ破線ノードの間隔がずれる。
+              const width = selected.has(node.id) ? SELECTED_STROKE_WIDTH : node.strokeWidth;
+              if (!node.dashed || width <= 0) return SOLID;
               const [dash, gap] = nodeDash(node.attrMissing === true);
               // ScatterplotLayer の破線は線幅を単位とするので、SVG の px を線幅で割る。
-              return [dash / node.strokeWidth, gap / node.strokeWidth];
+              return [dash / width, gap / width];
             },
           }),
       ),
