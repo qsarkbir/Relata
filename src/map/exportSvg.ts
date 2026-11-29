@@ -20,13 +20,14 @@
 import { geoPath, geoProjection } from 'd3-geo';
 import type { GeoPermissibleObjects } from 'd3-geo';
 import { mercator } from '../core/layout/geo';
+import { assertNever } from '../core/util/assertNever';
 import type { NodeId } from '../core/model';
 import type { MapViewport } from '../core/project';
 import { renderSvg } from '../render/svg/render';
 import { escapeXml, num } from '../render/svg/escape';
 import { layoutLegend } from '../render/scene/build';
 import type { EdgePoint } from '../render/edges/geometry';
-import { selectedEdgeWidth } from '../render/scene/selectionStyle';
+import { SELECTION_EDGE_COLOR, selectedEdgeWidth } from '../render/scene/selectionStyle';
 import type { LegendSpec } from '../render/scene/build';
 import type {
   PathCommand,
@@ -41,6 +42,7 @@ import { OSM_FIX_THE_MAP_URL, LAND_COLOR, LAND_OUTLINE_COLOR, SEA_COLOR } from '
 import type { BackgroundKind, MapAttribution } from './background';
 import {
   BUNDLE_HIGHLIGHT_WIDTH,
+  OUTLINE_WIDTH,
   PLAIN,
   SELECTED_STROKE_WIDTH,
   edgeLook,
@@ -93,6 +95,14 @@ export interface LandPolygons {
   readonly polygons: readonly LandPolygon[];
 }
 
+// 【TS】`Array.isArray` は値を `any[]` に絞る。`any` が広がらないよう、理由を書いて `unknown[]` に受け直す。
+function listOf(value: unknown): readonly unknown[] | null {
+  // 【なぜ】`as unknown[]` は、要素の型を「何も分からない」に戻すだけの安全な変換（`any` を避ける）。
+  return Array.isArray(value) ? (value as unknown[]) : null;
+}
+
+// 【TS】`value is readonly [number, number]` は「型ガード」。true を返した分岐では、TypeScript が
+//       `value` を 2 つの数の組として扱う。
 function isPoint(value: unknown): value is readonly [number, number] {
   return (
     Array.isArray(value) &&
@@ -105,16 +115,18 @@ function isPoint(value: unknown): value is readonly [number, number] {
 }
 
 function toPolygon(value: unknown): LandPolygon | null {
-  if (!Array.isArray(value)) return null;
+  const rawRings = listOf(value);
+  if (rawRings === null) return null;
   const rings: (readonly [number, number])[][] = [];
   let west = Infinity;
   let south = Infinity;
   let east = -Infinity;
   let north = -Infinity;
-  for (const rawRing of value as unknown[]) {
-    if (!Array.isArray(rawRing)) return null;
+  for (const rawRing of rawRings) {
+    const points = listOf(rawRing);
+    if (points === null) return null;
     const ring: [number, number][] = [];
-    for (const p of rawRing as unknown[]) {
+    for (const p of points) {
       if (!isPoint(p)) return null;
       ring.push([p[0], p[1]]);
       west = Math.min(west, p[0]);
@@ -139,10 +151,10 @@ function toPolygon(value: unknown): LandPolygon | null {
 export function parseLand(json: unknown): LandPolygons | null {
   if (typeof json !== 'object' || json === null) return null;
   // 【TS】`in` で項目の有無を確かめてから読む（型アサーションを使わない）。
-  const features: unknown = 'features' in json ? json.features : undefined;
-  if (!Array.isArray(features)) return null;
+  const features = listOf('features' in json ? json.features : undefined);
+  if (features === null) return null;
   const polygons: LandPolygon[] = [];
-  for (const feature of features as unknown[]) {
+  for (const feature of features) {
     if (typeof feature !== 'object' || feature === null || !('geometry' in feature)) continue;
     const geometry: unknown = feature.geometry;
     if (typeof geometry !== 'object' || geometry === null) continue;
@@ -151,8 +163,8 @@ export function parseLand(json: unknown): LandPolygons | null {
     if (type === 'Polygon') {
       const p = toPolygon(coordinates);
       if (p !== null) polygons.push(p);
-    } else if (type === 'MultiPolygon' && Array.isArray(coordinates)) {
-      for (const member of coordinates as unknown[]) {
+    } else if (type === 'MultiPolygon') {
+      for (const member of listOf(coordinates) ?? []) {
         const p = toPolygon(member);
         if (p !== null) polygons.push(p);
       }
@@ -237,7 +249,7 @@ function rawMercator(lambda: number, phi: number): [number, number] {
   return [lambda, Math.log(Math.tan(Math.PI / 4 + p / 2))];
 }
 
-// /** メルカトルの y（度の単位、南が正の `mercator()` の逆）から緯度（度）へ。 */
+// メルカトルの y（度の単位、南が正の `mercator()` の逆）から緯度（度）へ。
 function latitudeOfMercatorY(y: number): number {
   const rad = (-y * Math.PI) / 180;
   return (Math.asin(Math.tanh(rad)) * 180) / Math.PI;
@@ -292,7 +304,7 @@ function backgroundFragment(
         .scale(world / (2 * Math.PI))
         .center([t.lon, Math.max(-MAX_MERCATOR_LAT, Math.min(MAX_MERCATOR_LAT, t.lat))])
         .translate([width / 2 + k * world, height / 2])
-        .precision(0.5);
+        .precision(0);
       const shape: GeoPermissibleObjects = {
         type: 'MultiPolygon',
         coordinates: chosen.map((p) => p.rings.map((ring) => ring.map((pt) => [pt[0], pt[1]]))),
@@ -327,15 +339,12 @@ function moveCommand(c: PathCommand, f: Mover): PathCommand {
       return { type: 'Q', cx: control.x, cy: control.y, x: p.x, y: p.y };
     }
     default:
-      return assertNeverCommand(c);
+      // 【TS】`assertNever` の引数は `never` 型。命令の種類を足して `case` を書き忘れると、ここで型エラーになる。
+      return assertNever(c, 'PathCommand');
   }
 }
 
-function assertNeverCommand(x: never): never {
-  throw new Error(`未対応の経路の命令です: ${JSON.stringify(x)}`);
-}
-
-// /** 図形の外接矩形が、枠（余白つき）と重なるか。 */
+// 図形の外接矩形が、枠（余白つき）と重なるか。
 function overlapsFrame(
   points: readonly EdgePoint[],
   width: number,
@@ -393,6 +402,8 @@ function buildShapes(
 ): Shapes {
   const nodes: SceneNode[] = [];
   const edges: SceneEdge[] = [];
+  // 【TS】`SceneBundle['ribbons']` は「型の項目の型」（添字アクセス型）、`[number]` はその配列の要素の型。
+  //       帯 1 本分の型に名前を付けずに取り出す。
   const ribbons: SceneBundle['ribbons'][number][] = [];
   const particles: EdgePoint[] = [];
   const level = (id: string): number => frame?.opacity.get(id) ?? 1;
@@ -400,6 +411,7 @@ function buildShapes(
   const nodePosition = new Map(scene.nodes.map((n) => [n.id, n] as const));
 
   // 粒子の経路。通常のエッジは端点・曲線・矢じりの先、束ねたエッジは束の経路から作る（`networkLayers` と同じ）。
+  // 【TS】`ReturnType<typeof f>` は関数 f の戻り値の型。経路の型を `makeRoute` の変更に自動で追随させる。
   const routes = new Map<string, ReturnType<typeof makeRoute>>();
   if (frame !== null && frame.particles.size > 0) {
     const ends = (source: NodeId, target: NodeId, mid: readonly EdgePoint[]) => {
@@ -473,6 +485,14 @@ function buildShapes(
         width:
           recolor && look.widen && e.ribbon === undefined ? selectedEdgeWidth(e.width) : e.width,
       });
+      if (network.selectedEdgeKeys.has(e.id))
+        for (const polygon of [moved.head, moved.ribbon]) {
+          const line =
+            polygon === undefined
+              ? null
+              : outlineEdge(e.id, polygon, e.source, e.target, e.directed, lv);
+          if (line !== null) edges.push(line);
+        }
     }
 
     if (bundle !== undefined)
@@ -481,14 +501,27 @@ function buildShapes(
         if (lv <= 0) continue;
         const polygon = r.polygon.map(move);
         if (!overlapsFrame(polygon, width, height, CULL_MARGIN)) continue;
+        const head = r.head?.map(move);
         ribbons.push({
           ...r,
           polygon,
-          ...(r.head === undefined ? {} : { head: r.head.map(move) }),
-          // 【なぜ】帯の濃さは 1 つの層に掛けるので、途中の濃さ（時刻の前後に消えていく途中）は「薄い層」に
-          // まとめる。画面は連続の濃さで描くので、遷移の途中だけわずかに違う。
-          ...(lv < 1 ? { faded: true } : {}),
+          ...(head === undefined ? {} : { head }),
+          // 【なぜ】帯の濃さは層（`<g opacity>`）ごとに 1 つ。途中の濃さは 0.25 刻みの数段にまとめ、段ごとに層を
+          // 分ける（開始に幅のある年代では途中の濃さが長く続くので、1 つの「薄い層」にはまとめない）。
+          // 画面は連続の濃さで描くので、段の間（最大 0.125）だけ違う。
+          ...(lv < 1 ? { opacityLevel: quantizeLevel(lv) } : {}),
         });
+        const be = network.selectedEdgeKeys.has(r.edgeId)
+          ? scene.bundleLayout?.edges.find((x) => x.id === r.edgeId)
+          : undefined;
+        if (be !== undefined)
+          for (const part of [polygon, head]) {
+            const line =
+              part === undefined
+                ? null
+                : outlineEdge(r.edgeId, part, be.sourceId, be.targetId, be.directed, lv);
+            if (line !== null) edges.push(line);
+          }
       }
 
     // 束ねた帯の上の強調線（選んだノード・エッジの中心線）。帯の色は変えられないので、線を重ねる。
@@ -533,6 +566,41 @@ function buildShapes(
     edges,
     ...(bundle === undefined ? {} : { bundle: { ...bundle, ribbons } }),
     particles,
+  };
+}
+
+// 濃さ（0 より大きく 1 未満）を 0.25 刻みの段にする（最小 0.25）。
+function quantizeLevel(level: number): number {
+  return Math.min(1, Math.max(0.25, Math.round(level * 4) / 4));
+}
+
+// 選んだエッジの図形（矢じり・先細り・帯）の輪郭線。色だけでなく太さと線でも選択を示す（画面と同じ。
+// `networkLayers` の `map-selected-outlines`）。
+function outlineEdge(
+  id: string,
+  polygon: readonly EdgePoint[],
+  source: NodeId,
+  target: NodeId,
+  directed: boolean,
+  opacity: number,
+): SceneEdge | null {
+  const first = polygon[0];
+  if (first === undefined || polygon.length < 3) return null;
+  return {
+    id,
+    source,
+    target,
+    path: [...polygon, first].map((p, i): PathCommand => ({
+      type: i === 0 ? 'M' : 'L',
+      x: p.x,
+      y: p.y,
+    })),
+    width: OUTLINE_WIDTH,
+    color: SELECTION_EDGE_COLOR,
+    opacity,
+    directed,
+    dashed: false,
+    role: 'highlight',
   };
 }
 
@@ -605,6 +673,7 @@ function attributionFragment(
 function emptyScene(
   width: number,
   height: number,
+  // 【TS】`Pick<Scene, …>` で必要な項目だけを取り出し、`Partial` で全部を省略可能にする（空の図に足す部分だけ渡す）。
   parts: Partial<Pick<Scene, 'nodes' | 'edges' | 'bundle' | 'labels' | 'legend'>> = {},
 ): Scene {
   return {
@@ -730,7 +799,8 @@ export function buildMapFigure(input: MapFigureInput, options: MapFigureOptions)
   const open = (id: string): string =>
     `<svg id="${id}" x="0" y="0" width="${num(width)}" height="${num(height)}" viewBox="0 0 ${num(width)} ${num(height)}">`;
   const frameBorder = `<rect id="map-frame" x="0.5" y="0.5" width="${num(width - 1)}" height="${num(height - 1)}" fill="none" stroke="#999999"/>`;
-  const labelsSvg = renderSvg(emptyScene(width, height, { labels }), { idPrefix: 'map-' });
+  // 【なぜ】点と線の層（`map-`）とラベルの層で id が重ならないよう、接頭辞を分ける（1 つの文書に入るため）。
+  const labelsSvg = renderSvg(emptyScene(width, height, { labels }), { idPrefix: 'maplabels-' });
   const shapesSvg = renderSvg(figureScene, { idPrefix: 'map-' });
   const particles = particlesFragment(shapes.particles);
   const background = input.background === 'custom-empty' ? null : (options.land ?? null);

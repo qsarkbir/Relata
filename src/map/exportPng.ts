@@ -51,11 +51,14 @@ export interface MapPngParts {
   readonly scale: number;
   readonly sizeFor: MapPngSizer;
   /**
-   * 背景がタイルのとき、今のタイルを描いた canvas を返す。簡易背景なら null を返す（描き直す）。
-   * 呼ぶたびに最新の画面を描かせてから返すこと（WebGL の canvas は描いた直後でないと読めない）。
+   * 背景がタイルのとき、書き出しの状態を取った直後に写した、今のタイルの canvas。簡易背景なら null（描き直す）。
+   * 【なぜ】WebGL の canvas は描いた直後でないと読めないので、呼ぶ側が描画のイベントの中で 2D に写して渡す。
    */
-  readonly captureTiles: () => Promise<CanvasImageSource | null>;
-  /** 点と線を、枠の大きさ × 倍率の canvas に描いて返す。 */
+  readonly tiles: CanvasImageSource | null;
+  /**
+   * 点と線を、枠の大きさ × 倍率の canvas に描いて返す。
+   * 【なぜ】ラベルと凡例の SVG と同じ 1 つの状態（再生のコマ、表示範囲）から描くこと。やり直しでも同じ状態を使う。
+   */
   readonly drawLayers: (scale: number) => Promise<CanvasImageSource>;
 }
 
@@ -86,7 +89,7 @@ async function svgImage(svg: string): Promise<HTMLImageElement> {
  */
 export async function composeMapPng(parts: MapPngParts): Promise<MapPngResult> {
   const { figure } = parts;
-  const tiles = await parts.captureTiles();
+  const { tiles } = parts;
   // 簡易背景は倍率に合わせて描き直す。SVG は 1 度だけ読み込み、倍率を変えても使い回す。
   const background = tiles === null ? await svgImage(figure.backgroundSvg) : null;
   const overlay = await svgImage(figure.overlaySvg);
@@ -98,7 +101,13 @@ export async function composeMapPng(parts: MapPngParts): Promise<MapPngResult> {
     canvas.width = size.width;
     canvas.height = size.height;
     const ctx = canvas.getContext('2d');
-    if (ctx === null) throw new Error('2D context unavailable');
+    // 【なぜ】2D の文脈が取れないのは、canvas が大きすぎる環境（メモリ不足）で起きる。`toBlob` の失敗と同じく、
+    // 倍率を半分にしてやり直す（`io/export/png.ts` の `canvasToPng` と同じ扱い）。
+    if (ctx === null) {
+      if (attempt >= 2) throw new Error('2D context unavailable');
+      requested = size.scale / 2;
+      continue;
+    }
     // 画像の画素数は切り上げた値なので、図の座標から画素への倍率は縦横で少しずつ違う。
     const sx = size.width / figure.width;
     const sy = size.height / figure.height;
@@ -111,7 +120,18 @@ export async function composeMapPng(parts: MapPngParts): Promise<MapPngResult> {
     ctx.imageSmoothingQuality = 'high';
     if (background !== null) ctx.drawImage(background, 0, 0, size.width, size.height);
     else if (tiles !== null) ctx.drawImage(tiles, 0, 0, frameW, frameH);
-    ctx.drawImage(await parts.drawLayers(size.scale), 0, 0, frameW, frameH);
+    let layers: CanvasImageSource;
+    try {
+      layers = await parts.drawLayers(size.scale);
+    } catch (error) {
+      // deck.gl の描画領域が、要求の大きさまで取れなかった（GPU の上限）。倍率を下げてやり直す。
+      if (error instanceof DeckSizeError && attempt < 2) {
+        requested = size.scale / 2;
+        continue;
+      }
+      throw error;
+    }
+    ctx.drawImage(layers, 0, 0, frameW, frameH);
     ctx.drawImage(overlay, 0, 0, size.width, size.height);
     const blob = await new Promise<Blob | null>((resolve) => {
       canvas.toBlob(resolve, 'image/png');
@@ -130,6 +150,9 @@ export async function composeMapPng(parts: MapPngParts): Promise<MapPngResult> {
   }
 }
 
+/** deck.gl の描画領域が、要求した大きさにならなかったときの失敗。呼ぶ側が倍率を下げてやり直す。 */
+export class DeckSizeError extends Error {}
+
 /** `drawDeckLayers` の入力。 */
 export interface DeckSnapshot {
   /** 描く層（画面と同じ層を、新しく作ったもの）。 */
@@ -144,6 +167,7 @@ export interface DeckSnapshot {
 
 // 層の一覧（入れ子の配列、null、false を含みうる）から、層だけを取り出す。
 function collectLayers(list: unknown, out: Layer[] = []): Layer[] {
+  // 【なぜ】`as unknown[]` は、`Array.isArray` が返す `any[]` を「何も分からない」型に戻すだけの変換（`any` を広げない）。
   if (Array.isArray(list)) for (const item of list as unknown[]) collectLayers(item, out);
   // 【なぜ】deck.gl の `Layer` は props の型を総称で持ち、`instanceof` で絞ると any になる。層の一覧を渡すだけ。
   // eslint-disable-next-line @typescript-eslint/no-unsafe-argument -- deck.gl の Layer は総称の型が any に絞られるため
@@ -180,11 +204,16 @@ export function drawDeckLayers(input: DeckSnapshot): Promise<HTMLCanvasElement> 
       canvas?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
       host.remove();
     };
+    // 【なぜ】後片付けは、描画のコールバック（`onAfterRender`）から抜けた後に回す。コールバックの中で
+    // deck.gl を壊すと、描画の途中の状態を壊すおそれがある。
+    const cleanupLater = (): void => {
+      window.setTimeout(cleanup, 0);
+    };
     const finish = (error: Error | null, canvas?: HTMLCanvasElement): void => {
       if (finished) return;
       finished = true;
       window.clearTimeout(timer);
-      cleanup();
+      cleanupLater();
       if (error !== null || canvas === undefined) reject(error ?? new Error('no canvas'));
       else resolve(canvas);
     };
@@ -211,23 +240,30 @@ export function drawDeckLayers(input: DeckSnapshot): Promise<HTMLCanvasElement> 
         onError: (error) => {
           finish(error);
         },
-        onAfterRender: () => {
+        onAfterRender: ({ gl }) => {
           frames += 1;
           const canvas = host.querySelector('canvas');
-          // 層の読み込みが終わった描画（遅くても 3 フレーム目）を写す。
           if (canvas === null) return;
-          // 【なぜ】最初の描画は、canvas がまだ既定の大きさ（300×150）のことがある。目的の大きさになってから写す
-          // （写した後に引き伸ばすと、点が楕円になり、ぼける）。
+          // 【なぜ】最初の描画は、描画領域がまだ既定の大きさ（300×150）のことがある。目的の大きさになってから
+          // 写す（写した後に引き伸ばすと、点が楕円になり、ぼける）。大きさは WebGL の描画領域
+          // （`drawingBufferWidth`）で見る。GPU の上限で縮められたときは、いつまでもならない。
           const sized =
-            canvas.width >= Math.floor(input.width * input.scale) - 1 &&
-            canvas.height >= Math.floor(input.height * input.scale) - 1;
-          if (!(sized && (layers.every((l) => l.isLoaded) || frames >= 3)) && frames < 60) return;
+            gl.drawingBufferWidth >= Math.floor(input.width * input.scale) - 1 &&
+            gl.drawingBufferHeight >= Math.floor(input.height * input.scale) - 1;
+          if (!sized) {
+            // 60 フレーム待っても要求の大きさにならなければ、縮められたとみなし、倍率を下げてやり直させる。
+            if (frames >= 60)
+              finish(new DeckSizeError('deck.gl drawing buffer is smaller than requested'));
+            return;
+          }
+          // 層の読み込みが終わった描画（遅くても 3 フレーム目）を写す。
+          if (!(layers.every((l) => l.isLoaded) || frames >= 3)) return;
           const copy = document.createElement('canvas');
-          copy.width = canvas.width;
-          copy.height = canvas.height;
+          copy.width = gl.drawingBufferWidth;
+          copy.height = gl.drawingBufferHeight;
           const ctx = copy.getContext('2d');
           if (ctx === null) {
-            finish(new Error('2D context unavailable'));
+            finish(new DeckSizeError('2D context unavailable'));
             return;
           }
           // 【なぜ】deck.gl の WebGL canvas は描いた直後（このコールバックの中）に読む。

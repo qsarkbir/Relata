@@ -3,7 +3,7 @@ import { useStore } from 'zustand';
 // 【TS】`import type` は型だけを取り込み、実行時には消える（JavaScript に何も残らない）。地図の部品の本体
 //       （maplibre-gl と deck.gl を含む大きな塊）は、下の `import('../map')` で地図を初めて開くときに読む。
 //       型だけの import は、この「遅延して読む」性質を損なわない。
-import type { MapEngine, MapNetwork, MapPick, MapPlaybackOptions } from '../map';
+import type { BackgroundKind, MapEngine, MapNetwork, MapPick, MapPlaybackOptions } from '../map';
 import {
   bboxContains,
   geoSourceTypes,
@@ -377,9 +377,18 @@ export function MapView({ active }: Props) {
       return;
     }
     // 凡例と出典表記の指定を、地図の図に載った点と線（`figure`）から作る関数。
+    // SVG の出典表記に足す行。背景の種類は engine の判定（不正な URL も `custom-empty`）を使う。
+    const creditLinesFor = (kind: BackgroundKind): string[] => {
+      const tr = exportInputs.current.t;
+      if (kind === 'custom-empty') return [];
+      return kind === 'simple'
+        ? [tr('export.map.credit.background')]
+        : [tr('export.map.credit.background'), tr('export.map.credit.noTiles')];
+    };
     const legendFor = (
       request: { legend: boolean; credit: boolean; createdAt: string },
       forPng: boolean,
+      background: BackgroundKind,
     ): ((figure: Scene) => ReturnType<typeof buildFigureLegend>) => {
       return (figure) => {
         const x = exportInputs.current;
@@ -424,9 +433,10 @@ export function MapView({ active }: Props) {
                   ...(x.dataset.meta.source === undefined ? {} : { source: x.dataset.meta.source }),
                   date: request.createdAt,
                 },
-                // SVG の背景は Natural Earth。画面がタイルなら、タイルを含めないことも書く。
+                // SVG の背景は Natural Earth。画面がタイルなら、タイルを含めないことも書く。陸地を描かない
+                // （利用者のタイルが使えない）ときは、どちらも書かない。
                 // PNG は画像の中の帰属表示（画面と同じ）が出典なので、足さない。
-                creditLines: forPng ? [] : [x.t('export.map.credit.background')],
+                creditLines: forPng ? [] : creditLinesFor(background),
               }
             : {}),
         });
@@ -439,35 +449,25 @@ export function MapView({ active }: Props) {
     };
     setMapFigureSource({
       title: exportTitle,
-      background:
-        map.background === 'custom' && map.customTiles.url === '' ? 'custom-empty' : map.background,
+      background: engineOrThrow().backgroundKind(),
       svg: async (request) => {
-        const screenTiles = exportInputs.current.map.background !== 'simple';
-        const figure = await engineOrThrow().exportFigure({
+        const engine = engineOrThrow();
+        const kind = engine.backgroundKind();
+        const figure = await engine.exportFigure({
           title: exportTitle,
-          legendFor: (scene) => {
-            const spec = legendFor(request, false)(scene);
-            if (spec === undefined || !request.credit || !screenTiles) return spec;
-            // 画面がタイルのとき、出典表記の最後（「Relata で作成」の前）に、タイルを含めないことを足す。
-            const items = [...spec.items];
-            const at = items.length - 1;
-            items.splice(at, 0, {
-              label: exportInputs.current.t('export.map.credit.noTiles'),
-              fill: '#999999',
-              mark: 'none',
-            });
-            return { ...spec, items };
-          },
+          legendFor: legendFor(request, false, kind),
         });
         return figure.svg;
       },
-      png: (request, scale, sizeFor) =>
-        engineOrThrow().exportPng({
+      png: (request, scale, sizeFor) => {
+        const engine = engineOrThrow();
+        return engine.exportPng({
           title: exportTitle,
-          legendFor: legendFor(request, true),
+          legendFor: legendFor(request, true, engine.backgroundKind()),
           scale,
           sizeFor,
-        }),
+        });
+      },
     });
     return () => {
       setMapFigureSource(null);

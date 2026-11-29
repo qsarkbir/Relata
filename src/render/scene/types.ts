@@ -89,6 +89,11 @@ export interface SceneBundleRibbon {
   readonly head?: readonly EdgePoint[];
   /** 再生の時刻の外（D-38）。薄い層に分けて描く。 */
   readonly faded?: boolean;
+  /**
+   * 層の濃さ（0 より大きく 1 以下）。`faded` より細かく指定したいとき（地図の再生で、現れていく途中の帯）。
+   * 同じ値の帯は 1 つの `<g opacity>` にまとまる。`faded` と両方あれば、こちらを使う。
+   */
+  readonly opacityLevel?: number;
 }
 
 /** 束ねた帯の層。`style` が `overlay` のときは `ribbons` は空で、線は `Scene.edges`（`role: 'overlay'`）にある。 */

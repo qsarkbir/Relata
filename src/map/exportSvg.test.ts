@@ -5,7 +5,9 @@ import { mercator } from '../core/layout/geo';
 import { toNodeId, toNodeTypeId } from '../core/model';
 import type { Scene } from '../render/scene/types';
 import { attributionFor } from './background';
-import { SELECTED_STROKE_WIDTH } from './networkLayers';
+import { buildBundleGraph, bundleEdges } from '../render/bundling';
+import { SELECTION_EDGE_COLOR, selectedEdgeWidth } from '../render/scene/selectionStyle';
+import { OUTLINE_WIDTH, SELECTED_STROKE_WIDTH } from './networkLayers';
 import {
   NATURAL_EARTH_NAME,
   attributionTexts,
@@ -172,7 +174,7 @@ describe('FR-OUT-06: 地図の SVG の中身', () => {
     );
   });
 
-  it('FR-OUT-06・FR-MP-05: 地図に載らないノードの 1 行と、出典の Natural Earth を入れる', () => {
+  it('FR-OUT-06: 凡例の指定にある文字だけの行（座標のないノードの行、出典の行）を、凡例の欄に入れる', () => {
     const figure = buildMapFigure(input(), {
       title: 'Map',
       land,
@@ -307,7 +309,7 @@ describe('FR-OUT-06: ワールドコピー（低いズームで世界が繰り�
     expect(count(figure.svg, /id="land-/g)).toBe(1);
   });
 
-  it('FR-OUT-06: 日付変更線の近く（経度 179°）を中心にしても、東西のコピーのノードが両側に出る', () => {
+  it('FR-OUT-06: 日付変更線（180°）を中心にすると、東西の両側のノードがコピーとして両側に出る', () => {
     const network = {
       ...fixture(),
       positions: new Map([
@@ -318,15 +320,18 @@ describe('FR-OUT-06: ワールドコピー（低いズームで世界が繰り�
     const figure = buildMapFigure(
       input({
         network,
-        viewport: { lon: 179, lat: 0, zoom: 4 },
+        viewport: { lon: 180, lat: 0, zoom: 4 },
         size: { width: 600, height: 300 },
       }),
       { title: 'Map', land },
     );
     const ax = Number(/<circle cx="([\d.]+)"[^>]*data-id="a"/.exec(figure.svg)?.[1]);
     const bx = Number(/<circle cx="([\d.]+)"[^>]*data-id="b"/.exec(figure.svg)?.[1]);
-    // b（-179°）は a（179°）の 2° 東にある。ズーム 4 は 8192 / 360 ≈ 22.8 px/度なので、約 45 px 右。
-    expect(bx - ax).toBeCloseTo((2 * 8192) / 360, 0);
+    // 枠の中心（300 px）は 180°。a（179°）は 1° 西で左、b（-179°）は 1° 東で右に出る（22.8 px/度）。
+    expect(ax).toBeCloseTo(300 - 8192 / 360, 0);
+    expect(bx).toBeCloseTo(300 + 8192 / 360, 0);
+    // 枠に入るのは 2 つだけ（反対側のコピーは枠の外）。
+    expect(figure.drawn.nodes).toBe(2);
   });
 });
 
@@ -336,5 +341,127 @@ describe('FR-OUT-06: 陸地データの読み込み', () => {
     expect(parseLand({ features: 3 })).toBeNull();
     expect(parseLand({ type: 'FeatureCollection', features: [{ geometry: null }] })).toBeNull();
     expect(land?.polygons).toHaveLength(1);
+  });
+});
+
+describe('FR-OUT-06: 書き出しの図の一貫性と強調', () => {
+  const ids = (svg: string): string[] =>
+    Array.from(svg.matchAll(/ id="([^"]+)"/g), (m) => m[1] ?? '');
+
+  it('FR-OUT-06: SVG・PNG 用の層・背景の層のどれも、id が重複しない', () => {
+    const network = { ...fixture(), selectedEdgeKeys: new Set(['ab']) };
+    const figure = buildMapFigure(input({ network }), {
+      title: 'Map',
+      land,
+      legendFor: () => ({ title: 'Legend', items: [{ label: 'Place', fill: '#4477aa' }] }),
+    });
+    for (const svg of [figure.svg, figure.overlaySvg, figure.backgroundSvg]) {
+      const all = ids(svg);
+      expect(all.length).toBeGreaterThan(3);
+      expect(new Set(all).size).toBe(all.length);
+    }
+  });
+
+  it('FR-OUT-06: 陸地の頂点とノードは、同じ緯度経度なら同じ図の座標に来る', () => {
+    // 陸地の 1 つの頂点を、ノード a（経度 40、緯度 33）と同じ点に置く。
+    const pin = parseLand({
+      features: [
+        {
+          geometry: {
+            type: 'Polygon',
+            coordinates: [
+              [
+                [40, 33],
+                [41, 33],
+                [41, 34],
+                [40, 33],
+              ],
+            ],
+          },
+        },
+      ],
+    });
+    const figure = buildMapFigure(input({ viewport: { lon: 43, lat: 33, zoom: 5 } }), {
+      title: 'Map',
+      land: pin,
+    });
+    const node = /<circle cx="([\d.]+)" cy="([\d.]+)"[^>]*data-id="a"/.exec(figure.svg);
+    const vertex = /id="land-0" d="M([\d.]+),([\d.]+)/.exec(figure.svg);
+    expect(Number(vertex?.[1])).toBeCloseTo(Number(node?.[1]), 0);
+    expect(Number(vertex?.[2])).toBeCloseTo(Number(node?.[2]), 0);
+  });
+
+  it('FR-OUT-06: 選んだエッジは色と太さが変わり、矢じりに輪郭線が付く（画面と同じ）', () => {
+    const plain = buildMapFigure(input(), { title: 'Map', land });
+    const network = { ...fixture(), selectedEdgeKeys: new Set(['ab']) };
+    const figure = buildMapFigure(input({ network }), { title: 'Map', land });
+    const shaft =
+      /<path id="map-edge-0" data-id="ab" d="[^"]*" fill="none" stroke="([^"]+)" stroke-width="([^"]+)"/.exec(
+        figure.svg,
+      );
+    expect(shaft?.[1]).toBe(SELECTION_EDGE_COLOR);
+    const before =
+      /<path id="map-edge-0" data-id="ab" d="[^"]*" fill="none" stroke="([^"]+)" stroke-width="([^"]+)"/.exec(
+        plain.svg,
+      );
+    expect(Number(shaft?.[2])).toBeCloseTo(selectedEdgeWidth(Number(before?.[2])), 2);
+    expect(shaft?.[1]).not.toBe(before?.[1]);
+    // 矢じりの輪郭（太さ OUTLINE_WIDTH、選択の色、閉じた経路）。
+    const outline = new RegExp(
+      `data-id="ab"[^>]*data-bundle-role="highlight"[^>]*d="M[^"]* L[^"]*"[^>]*stroke="${SELECTION_EDGE_COLOR}" stroke-width="${String(OUTLINE_WIDTH)}"`,
+    );
+    expect(figure.svg).toMatch(outline);
+    expect(plain.svg).not.toContain('data-bundle-role="highlight"');
+  });
+
+  describe('束ねた帯', () => {
+    // 束ねる計算の入力は、ノードと同じ座標（メルカトルの度）で作る。
+    const pa = fixture().positions.get(a) ?? { x: 0, y: 0 };
+    const pb = fixture().positions.get(b) ?? { x: 0, y: 0 };
+    const edges = [{ id: 'ab', x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, directed: true, weight: 3 }];
+    const { paths } = bundleEdges(edges);
+    const bundled = { paths, graph: buildBundleGraph(paths, edges), scale: 'sqrt' as const };
+    const bandsNetwork = (selected: boolean): MapNetwork => ({
+      ...fixture(),
+      bundled,
+      selectedEdgeKeys: new Set(selected ? ['ab'] : []),
+      selected: new Set(selected ? [a] : []),
+    });
+    const frameWith = (level: number) => ({
+      opacity: new Map([['ab', level]]),
+      fadedNodes: new Set<never>(),
+      radii: new Map(),
+      particles: new Map(),
+    });
+
+    it('FR-OUT-06: 選んだ帯には、中心線の強調と輪郭線を重ねる', () => {
+      const figure = buildMapFigure(input({ network: bandsNetwork(true) }), {
+        title: 'Map',
+        land,
+      });
+      expect(figure.svg).toContain('<g id="map-bundles"');
+      expect(figure.svg).toMatch(/data-bundle-role="highlight"[^>]*stroke="#[0-9a-f]{6}"/);
+      expect(figure.svg).toContain(`stroke-width="${String(OUTLINE_WIDTH)}"`);
+      const plain = buildMapFigure(input({ network: bandsNetwork(false) }), { title: 'Map', land });
+      expect(plain.svg).not.toContain('data-bundle-role="highlight"');
+    });
+
+    it('FR-OUT-06: 現れていく途中の帯は、濃さを 0.25 刻みの段に分けた層になる（消えた帯は描かない）', () => {
+      const group = (level: number): string =>
+        buildMapFigure(input({ network: bandsNetwork(false), frame: frameWith(level) }), {
+          title: 'Map',
+          land,
+        }).svg;
+      // 0.6 は 0.5 の段（帯の層の不透明度 × 0.5）。段の層は `data-out-of-time` を持つ。
+      const half = group(0.6);
+      expect(half).toMatch(/<g id="map-bundles-level-50" fill="#[0-9a-f]{6}" opacity="[\d.]+">/);
+      expect(half).not.toContain('<g id="map-bundles" ');
+      // 0.3 → 0.25 の段、0.1 → 最小の段（0.25）。同じ段の帯は 1 つの層にまとまる。
+      expect(group(0.3)).toContain('id="map-bundles-level-25"');
+      expect(group(0.1)).toContain('id="map-bundles-level-25"');
+      expect(group(1)).toContain('<g id="map-bundles" ');
+      // 濃さ 0 の帯は描かない。
+      expect(group(0)).not.toContain('map-bundle-0');
+    });
   });
 });

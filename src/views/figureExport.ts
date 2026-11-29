@@ -97,6 +97,7 @@ export interface MapFigureSource {
    * @param request - 凡例と出典表記の指定
    * @param scale - 倍率（1、2、4）
    * @param sizeFor - 画素数と上限を決める関数（`io/export` の `pngSize`）
+   * @returns PNG と画素数、合成の記録（倍率を下げたかを含む）
    */
   readonly png: (
     request: MapFigureRequest,

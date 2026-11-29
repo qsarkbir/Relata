@@ -194,13 +194,26 @@ function edgeSvg(e: SceneEdge, index: number, prefix: string): string {
 // 束の太さが濃さで歪む。再生の時刻の外のリボンは、別の `<g>`（`bundles-faded`）にまとめて薄くする。
 function bundleSvg(b: SceneBundle, prefix: string): string[] {
   const color = safeColor(b.color, '#999999');
-  const layer = (id: string, opacity: number, faded: boolean): string[] => {
+  // 【なぜ】リボンを濃さの段ごとにまとめる。段は `opacityLevel`（地図の再生の途中の濃さ）、なければ
+  // `faded` なら薄い段（FADED_OPACITY）、それ以外は 1。通常の図（段は 1 と薄い段だけ）の出力は変わらない。
+  const levelOf = (r: SceneBundle['ribbons'][number]): number =>
+    r.opacityLevel ?? (r.faded === true ? FADED_OPACITY : 1);
+  const levels = [...new Set(b.ribbons.map(levelOf))].sort((x, y) => x - y);
+  const layer = (level: number): string[] => {
+    // 段の id: 1 は `bundles`、薄い段（faded）は `bundles-faded`、それ以外は `bundles-level-<百分率>`。
+    const id =
+      level === 1
+        ? 'bundles'
+        : level === FADED_OPACITY
+          ? 'bundles-faded'
+          : `bundles-level-${String(Math.round(level * 100))}`;
     const items: string[] = [];
     for (const [i, r] of b.ribbons.entries()) {
-      if ((r.faded === true) !== faded) continue;
+      if (levelOf(r) !== level) continue;
       const key = prefix + 'bundle-' + String(i);
       const pts = (ps: readonly { readonly x: number; readonly y: number }[]) =>
         ps.map((q) => num(q.x) + ',' + num(q.y)).join(' ');
+      const out = level !== 1 ? ' data-out-of-time="true"' : '';
       items.push(
         '<polygon id="' +
           key +
@@ -209,7 +222,7 @@ function bundleSvg(b: SceneBundle, prefix: string): string[] {
           '" points="' +
           pts(r.polygon) +
           '"' +
-          (faded ? ' data-out-of-time="true"' : '') +
+          out +
           '/>',
       );
       if (r.head !== undefined)
@@ -226,15 +239,12 @@ function bundleSvg(b: SceneBundle, prefix: string): string[] {
     return items.length === 0
       ? []
       : [
-          `<g id="${prefix}${id}" fill="${color}" opacity="${num(Math.min(1, Math.max(0, opacity)))}">`,
+          `<g id="${prefix}${id}" fill="${color}" opacity="${num(Math.min(1, Math.max(0, b.opacity * level)))}">`,
           ...items,
           '</g>',
         ];
   };
-  return [
-    ...layer('bundles-faded', b.opacity * FADED_OPACITY, true),
-    ...layer('bundles', b.opacity, false),
-  ];
+  return levels.flatMap(layer);
 }
 // 凡例の見本の SVG。ノードの図形、線、矢じり付きの線のいずれか（文字だけの行は何も出さない）。
 //

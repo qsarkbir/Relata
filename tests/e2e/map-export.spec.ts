@@ -7,6 +7,7 @@
 /// <reference lib="dom" />
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from './fixtures';
+import { gregorianToJdn } from '../../src/core/time';
 import { openExportDialog, openProject, startApp } from './support';
 
 test.use({ locale: 'ja-JP' });
@@ -252,5 +253,106 @@ test.describe('FR-OUT-06: 地図の書き出し', () => {
     expect(svg).toMatch(/地図に載らないノード 1 件（[^）]*1）、片端が座標なしのエッジ 1 件/u);
     expect(svg).toContain('地図の背景: Natural Earth');
     expect(svg).toContain('画面のタイルは含まれません');
+  });
+});
+
+/** 再生の時刻で、ノード `late` が 1503 年から現れる地図（時刻 1501 では `late` は薄い）。 */
+function timedProject() {
+  const date = (year: number) => ({
+    earliest: gregorianToJdn(year, 1, 1),
+    latest: gregorianToJdn(year, 1, 1),
+    label: String(year),
+    certainty: 'certain',
+    calendar: 'gregorian',
+  });
+  const nodes = [
+    { id: 'early', label: 'Early', lon: 30, lat: 30, time: { kind: 'span', start: date(1501) } },
+    { id: 'late', label: 'Late', lon: 36, lat: 30, time: { kind: 'span', start: date(1503) } },
+  ].map(({ id, label, lon, lat, time }) => ({
+    id,
+    label,
+    type: 'place',
+    attrs: {},
+    geo: { kind: 'point', lat, lon },
+    time,
+  }));
+  return {
+    name: 'map-export-time.relata.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        app: 'Relata',
+        formatVersion: 3,
+        savedAt: '2026-11-29T00:00:00.000Z',
+        dataset: {
+          graphMode: 'directed',
+          nodeTypes: [{ id: 'place', label: 'Place' }],
+          nodes,
+          edges: [
+            {
+              id: 'e1',
+              source: 'early',
+              target: 'late',
+              weight: 1,
+              directed: true,
+              attrs: {},
+              time: { kind: 'span', start: date(1501), end: date(1504) },
+            },
+          ],
+          schema: [],
+          meta: { title: 'Map export time' },
+        },
+        view: {
+          timeline: { target: 'edge', width: 1 },
+          workspace: { mainView: 'map', tab: 'timeline', open: true, height: 250 },
+          map: { background: 'simple', viewport: { lon: 33, lat: 30, zoom: 5 }, labels: 'all' },
+        },
+      }),
+    ),
+  };
+}
+
+test.describe('FR-OUT-06: 再生中の地図の書き出し', () => {
+  test.use({ locale: 'en-US', viewport: { width: 1280, height: 900 } });
+
+  test('FR-OUT-06・FR-MP-03: 再生中の SVG は、点とラベルが同じコマ（時刻の外は両方とも薄い）で、時刻を進めると両方とも戻る', async ({
+    page,
+  }) => {
+    await startApp(page);
+    await openProject(page, timedProject());
+    await expect(page.locator('.map-engine canvas')).toHaveCount(2);
+    const slider = page.getByRole('slider', { name: 'Time', exact: true });
+    const note = page.getByTestId('map-time-note');
+    const exportSvg = async (): Promise<string> => {
+      const dialog = page.getByRole('dialog', { name: 'Export', exact: true });
+      if (!(await dialog.isVisible()))
+        await page.getByRole('button', { name: 'Export', exact: true }).click();
+      const downloading = page.waitForEvent('download');
+      await dialog.getByRole('button', { name: 'Map SVG', exact: true }).click();
+      const path = await (await downloading).path();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      return readFileSync(path, 'utf8');
+    };
+    await slider.fill('0');
+    await expect(note).toContainText('1501');
+    await expect(page.locator('.relata-map-labels text')).toHaveCount(2);
+    await expect
+      .poll(() =>
+        page
+          .locator('.relata-map-labels text[data-out-of-time], .relata-map-labels text[opacity]')
+          .count(),
+      )
+      .toBe(1);
+    const early = await exportSvg();
+    // 時刻の外の `late` は、点もラベルも薄い（同じ写しから作るので、どちらかだけが薄くはならない）。
+    expect(early).toMatch(/<circle [^>]*data-id="late"[^>]*data-out-of-time="true"/u);
+    expect(early).toMatch(/<text[^>]*data-out-of-time="true"[^>]*>Late<\/text>/u);
+    expect(early).not.toMatch(/<circle [^>]*data-id="early"[^>]*data-out-of-time/u);
+    await slider.fill('2');
+    await expect(note).toContainText('1503');
+    await expect.poll(() => page.locator('.relata-map-labels text[opacity]').count()).toBe(0);
+    const later = await exportSvg();
+    expect(later).not.toContain('data-out-of-time="true"');
   });
 });
