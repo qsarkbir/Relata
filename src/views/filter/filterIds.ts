@@ -65,3 +65,6 @@ export function timeFilterId(target: Target): FilterId {
 
 /** 範囲選択から作るノード集合のフィルタの ID（1 つだけ。もう一度押すと置き換わる。D-41）。 */
 export const NODE_SET_FILTER_ID: FilterId = toFilterId(JSON.stringify(['nodeSet']));
+
+/** 地図の範囲選択が使うフィルタの ID。次の矩形で同じ条件を置き換える。 */
+export const GEO_AREA_FILTER_ID: FilterId = toFilterId(JSON.stringify(['geo']));

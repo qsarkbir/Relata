@@ -5,10 +5,43 @@ import {
   clampViewport,
   fitViewport,
   sameViewport,
+  selectionBounds,
   viewportToCamera,
   wrapLongitude,
   WORLD_BBOX,
 } from './viewport';
+
+describe('FR-MP-04: 画面から戻した矩形の地理範囲', () => {
+  it('FR-MP-04: ドラッグの方向にかかわらず日付変更線をまたいだ短い方の範囲を保つ', () => {
+    const a = { lat: 20, lon: 170 };
+    const b = { lat: 10, lon: 190 };
+    const expected = { west: 170, east: -170, south: 10, north: 20 };
+    expect(selectionBounds(a, b)).toEqual(expected);
+    expect(selectionBounds(b, a)).toEqual(expected);
+    expect(selectionBounds({ ...a, lon: -190 }, { ...b, lon: -170 })).toEqual(expected);
+    expect(selectionBounds({ ...a, lon: -170 }, { ...b, lon: 170 })).toEqual({
+      ...expected,
+      west: -170,
+      east: 170,
+    });
+  });
+
+  it('FR-MP-04: 360° 以上なら全経度、180° ちょうどの端ならまたがない範囲', () => {
+    expect(selectionBounds({ lat: -89, lon: -190 }, { lat: 89, lon: 190 })).toEqual(WORLD_BBOX);
+    expect(selectionBounds({ lat: -1, lon: 170 }, { lat: 1, lon: 180 })).toEqual({
+      west: 170,
+      east: 180,
+      south: -1,
+      north: 1,
+    });
+    expect(selectionBounds({ lat: -1, lon: 180 }, { lat: 1, lon: 190 })).toEqual({
+      west: -180,
+      east: -170,
+      south: -1,
+      north: 1,
+    });
+  });
+});
 
 describe('FR-MP-01: 表示範囲の変換', () => {
   it('FR-MP-01: 表示範囲とカメラは往復で元に戻る', () => {

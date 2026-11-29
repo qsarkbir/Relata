@@ -9,6 +9,7 @@ import { getNumberFormat } from '../intl';
 import { tRich } from '../richText';
 import { categoryKeyText } from './labels';
 import { timeBoundText } from './timeText';
+import { geoBoundsText } from './geoText';
 import type { Translate } from './labels';
 
 /** 適用中のフィルタの一覧の要素の ID。「適用中の条件」の行から、ここへフォーカスを移す。 */
@@ -31,7 +32,7 @@ interface AppliedListProps {
  * 適用中のフィルタの一覧（FR-FL-08）と、`checkFilterState` の問題の表示。
  *
  * 一覧は `FilterState.filters` をそのまま並べる。各行から個別に、上のボタンから一括で解除できる。
- * 範囲と時間の行には、欠損のために除いた件数を常に添える（FR-FL-06）。
+ * 数値・時間・地理の範囲の行には、欠損のために除いた件数を常に添える（FR-FL-06、FR-MP-04）。
  * 問題（存在しない属性や値）は、該当するフィルタの行に添える。
  *
  * @param props - データセット、フィルタ、問題、欠損で除いた件数
@@ -221,36 +222,49 @@ function summary(
           {t('filter.certainty')}: {f.include.map((k) => t(`filter.certainty.${k}`)).join(', ')}
         </>
       );
-    case 'geo':
-      // T3-01b の仮の表示。T3-06 で ui が出どころ・欠損の扱いを含めて作り込む。
-      return geoText(t, nf, dataset, f);
+    case 'geo': {
+      const d = describeGeoFilter(f, dataset);
+      const range = geoBoundsText(t, nf, f.bbox);
+      const filteredTypes = d.coordinateTypes.filter(({ id }) => !d.passTypes.includes(id));
+      const pass = d.passTypes.map(
+        (id) => dataset.nodeTypes.find((nt) => nt.id === id)?.label ?? id,
+      );
+      return (
+        <>
+          {filteredTypes.length === 0
+            ? range
+            : tRich(
+                t,
+                'filter.summary.geoTypes',
+                { range },
+                {
+                  types: filteredTypes.map(({ label }) => label).join(', '),
+                },
+              )}
+          {' · '}
+          {d.source.kind === 'geo'
+            ? t('filter.summary.geoSourcePoint')
+            : tRich(
+                t,
+                'filter.summary.geoSourceAttrs',
+                {},
+                {
+                  lat: d.source.latLabel ?? d.source.lat,
+                  lon: d.source.lonLabel ?? d.source.lon,
+                },
+              )}
+          {pass.length > 0 && (
+            <>
+              {' · '}
+              {tRich(t, 'filter.summary.geoPass', {}, { types: pass.join(', ') })}
+            </>
+          )}
+        </>
+      );
+    }
     default:
       return assertNever(f, 'FilterDef');
   }
-}
-
-// `geo` フィルタの範囲の説明（例: 「緯度 30〜36°、経度 −10〜0°」。180° をまたぐときは、そう添える）。
-function geoText(
-  t: Translate,
-  nf: NumberFormatter,
-  dataset: Dataset,
-  f: Extract<FilterDef, { kind: 'geo' }>,
-): string {
-  const d = describeGeoFilter(f, dataset);
-  const range = t('filter.summary.geo', {
-    south: nf.format(d.lat.south),
-    north: nf.format(d.lat.north),
-    west: nf.format(d.lon.west),
-    east: nf.format(d.lon.east),
-    across: d.crossesAntimeridian ? t('filter.summary.geoAcross') : '',
-  });
-  // 仮の文言（T3-06 で作り込む）。どの型を「座標を持つ型」と判定したかを出す。
-  return d.coordinateTypes.length === 0
-    ? range
-    : t('filter.summary.geoTypes', {
-        types: d.coordinateTypes.map((x) => x.label).join(', '),
-        range,
-      });
 }
 
 // ボタンの aria-label 用の、文字だけの説明。
@@ -301,8 +315,16 @@ function plainSummary(
       return `${targetText(t, f)} ${t('filter.certainty')}: ${f.include
         .map((k) => t(`filter.certainty.${k}`))
         .join(', ')}`;
-    case 'geo':
-      return `${targetText(t, f)} ${geoText(t, nf, dataset, f)}`;
+    case 'geo': {
+      const source =
+        f.source.kind === 'geo'
+          ? t('filter.summary.geoSourcePoint')
+          : t('filter.summary.geoSourceAttrs', {
+              lat: attrLabel(dataset, 'node', f.source.lat),
+              lon: attrLabel(dataset, 'node', f.source.lon),
+            });
+      return `${targetText(t, f)} ${geoBoundsText(t, nf, f.bbox)} · ${source}`;
+    }
     default:
       return assertNever(f, 'FilterDef');
   }

@@ -9,6 +9,7 @@
 //       （実行時には消える）。値の `MAX_GEO_LAT` と、同じ import の 1 行にまとめて書ける。
 import { MAX_GEO_LAT, MAX_GEO_LON, type GeoBBox } from '../core/geo';
 import { mercator } from '../core/layout/geo';
+import type { LatLon } from '../core/layout/geo';
 import type { MapViewport } from '../core/project/mapView';
 import { MAP_MAX_ZOOM, MAP_MIN_ZOOM, type ZoomRange } from './background';
 
@@ -41,6 +42,31 @@ export function wrapLongitude(lon: number): number {
 }
 
 /**
+ * 折り返し前の矩形の隅を、地理フィルタで扱える範囲に直す（FR-MP-04）。
+ *
+ * @param a - 地図上の矩形の一方の隅
+ * @param b - 反対側の隅
+ * @returns 180° をまたぐときは west > east となる範囲
+ */
+export function selectionBounds(a: LatLon, b: LatLon): GeoBBox {
+  const west = Math.min(a.lon, b.lon);
+  const east = Math.max(a.lon, b.lon);
+  const allLongitudes = east - west >= 360;
+  const wrappedEast = wrapLongitude(east);
+  return {
+    west: allLongitudes ? -MAX_GEO_LON : wrapLongitude(west),
+    // 【なぜ】東端がちょうど日付変更線なら +180° を使う。端が 180° の区間をまたぐ区間にしない。
+    east: allLongitudes || wrappedEast === -MAX_GEO_LON ? MAX_GEO_LON : wrappedEast,
+    south: clampLatitude(Math.min(a.lat, b.lat)),
+    north: clampLatitude(Math.max(a.lat, b.lat)),
+  };
+}
+
+function clampLatitude(lat: number): number {
+  return Math.min(MAX_GEO_LAT, Math.max(-MAX_GEO_LAT, lat));
+}
+
+/**
  * 表示範囲を、使える範囲に収める。経度は折り返し、緯度は Web メルカトルの限界、ズームは範囲に丸める。
  *
  * @param v - 表示範囲
@@ -54,7 +80,7 @@ export function clampViewport(
   const fin = (n: number): number => (Number.isFinite(n) ? n : 0);
   return {
     lon: wrapLongitude(fin(v.lon)),
-    lat: Math.min(MAX_GEO_LAT, Math.max(-MAX_GEO_LAT, fin(v.lat))),
+    lat: clampLatitude(fin(v.lat)),
     zoom: Math.min(range.max, Math.max(range.min, fin(v.zoom))),
   };
 }
@@ -100,7 +126,7 @@ export function sameViewport(a: MapViewport, b: MapViewport, epsilon = 1e-7): bo
 //       Snyder, J. P. (1987) "Map Projections: A Working Manual", USGS Professional Paper 1395, §7（式 7-7）。
 //       `mercator` の中心を原点とする度の座標を、世界の幅 1・北端 0 に直す。計算量 O(1)。
 function mercatorY(lat: number): number {
-  const clamped = Math.min(MAX_GEO_LAT, Math.max(-MAX_GEO_LAT, lat));
+  const clamped = clampLatitude(lat);
   return 0.5 + mercator({ lat: clamped, lon: 0 }).y / 360;
 }
 
