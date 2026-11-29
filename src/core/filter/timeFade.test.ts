@@ -40,7 +40,9 @@ describe('FR-TM-02: 日付の幅（再生）', () => {
   it('FR-TM-02: 終わりが欠損の期間は終わりを +∞ とみなす（時間フィルタと同じ）', () => {
     const c = ds.nodes[2];
     if (c === undefined) throw new Error('fixture');
-    expect(itemTimeSpans(c, { kind: 'span' })).toEqual([{ start: g(1650), end: Infinity }]);
+    expect(itemTimeSpans(c, { kind: 'span' })).toEqual([
+      { start: g(1650), end: Infinity, startLatest: gEnd(1650) },
+    ]);
   });
   it('FR-TM-02: 不整合な期間、年代なし、欠損は日付の幅を持たない', () => {
     for (const i of [3, 4, 5]) {

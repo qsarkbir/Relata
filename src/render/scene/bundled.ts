@@ -130,12 +130,17 @@ export interface BundleLayoutOptions {
   readonly zoom: number;
   readonly directedStyle: DirectedEdgeStyle;
   readonly edges: readonly BundleDrawEdge[];
+  /** 地図の粒子のために、車線のずらしと端点の切断を加えた中心線も返すか。 */
   readonly capturePaths?: boolean;
   /** 地図だけが、同じズーム・描き方での再生中に共有する。 */
   readonly pathCache?: WeakMap<BundledPath, CachedBundlePath>;
 }
 
-interface CachedBundlePath {
+/**
+ * 束ねた 1 経路の描き方の結果。地図が、再生で変わらなかった経路を使い回すために `pathCache` に入れる。
+ * 描き方・エッジの入力・各区間の太さとずらしが同じなら、中心線・帯・線をそのまま返せる。
+ */
+export interface CachedBundlePath {
   readonly paint: string;
   readonly info: BundleDrawEdge;
   readonly ownWidth: number;
@@ -296,6 +301,9 @@ function lerpVtx(a: Vtx, b: Vtx, t: number): Vtx {
 /**
  * 折れ線の両端を、ノードの外接円の縁で切る。円の外に出る点が見つからない（全部ノードの中）ときは null。
  *
+ * 計算量は O(n)（n は点の数）。円の縁との交点は、線分 P(t) = a + t(b - a) と円 |P - c|² = r² を連立した
+ * 2 次方程式 A t² + B t + C = 0 の解（`exitFraction`）。2 次方程式の解の公式は標準の初等幾何で、特別な出典はない。
+ *
  * 【なぜ】切るのは px の円なので、ズームのたびに行う（座標は倍率で変わり、円の大きさは変わらない）。
  *
  * @param vs - 点（始点がノード s の中心、終点がノード t の中心の近く）
@@ -384,7 +392,8 @@ function lengthOf(vs: readonly Vtx[]): number {
   return n;
 }
 
-// 半幅つきの折れ線から、リボンの多角形（左側の列 + 右側の列の逆順）を作る。
+// 半幅つきの折れ線から、リボンの多角形（左側の列 + 右側の列の逆順）を作る。O(n)。
+// 【TS】`vs.entries()` は [添字, 要素] の組を順に返す。`for (const [i, p] of …)` と分割代入で受ける。
 function ribbonOf(vs: readonly Vtx[]): EdgePoint[] {
   const left: EdgePoint[] = [];
   const right: EdgePoint[] = [];
@@ -411,6 +420,15 @@ function arrowSizes(width: number, totalLength: number): { len: number; half: nu
 
 /**
  * 束ねた折れ線を、帯と線にする。
+ *
+ * 手順: (1) 束ごとの太さ W を px に直す。(2) 経路を ID 順に 1 本ずつ、区間ごとの幅と往復のずらしを
+ * 求め、5 区間の移動平均でなめらかにする。(3) ずらした中心線を、両端のノードの縁で切る。
+ * (4) 帯（半幅つきの折れ線 → リボンの多角形）、矢じり、強調線、欠損の破線を作る。
+ * (5) 地図では、描き方と各区間の太さが前と同じ経路の結果を `pathCache` から使い回す。
+ *
+ * 計算量は O(P + C)。P は全経路の点の数の合計（各点に O(1)）、C は往復の判定に使う逆向きの束の数。
+ * 経路の整列が O(K log K)（K は経路数）。帯の太さの写像は Worker で束ねた結果（`graph`）を読むだけで、
+ * ここでは束ねる算法を実行しない（束ねる算法は `render/bundling` の Worker 側。D-30）。
  *
  * @param input - 束ねた結果と描く設定
  * @param options - ズーム、向きの表し方、エッジごとの情報
@@ -451,6 +469,8 @@ export function layoutBundled(input: SceneBundling, options: BundleLayoutOptions
     }
     return v;
   };
+  // 【TS】`new Map(配列.map((e) => [e.id, e]))` の `[e.id, e]` は、文脈から「キーと値の組（タプル）」と
+  //       推論される。`Map<string, BundleDrawEdge>` が得られ、`as` は要らない。
   const infoById = new Map(options.edges.map((e) => [e.id, e]));
   const ribbons: SceneBundleRibbon[] = [];
   const lines: SceneEdge[] = [];

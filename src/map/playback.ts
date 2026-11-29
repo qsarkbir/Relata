@@ -7,22 +7,36 @@ import { toNodeId, type CalendarId, type NodeId } from '../core/model';
 import type { MapPlaybackSettings } from '../core/project';
 import type { TimeAxis, TimeSettings, TimeWindow } from '../core/time';
 
+// 【TS】`Pick<ReadonlySet<NodeId>, 'has'>` は「`has` だけを持つ Set」の型。この索引は「座標があるか」を
+//       `has` で尋ねるだけなので、Set でも Map のキー検査でも渡せるように、要求を最小にしている。
 type LocatedNodes = Pick<ReadonlySet<NodeId>, 'has'>;
 
-/** 画面から受け取る再生の元データと表示設定。時計は持たない。 */
+/**
+ * 画面から受け取る再生の元データと表示設定。時計は持たない（再生のループは ui に 1 つだけ。D-17）。
+ */
 export interface MapPlaybackOptions {
+  /** ノードとエッジの日付の幅の索引（グラフ図と共通。開始の幅 `startLatest` を含む）。 */
   readonly dates: TimeIndex;
+  /** 年表の区切り。累積次数を区切りごとにまとめるのに使う。年表が無ければ null。 */
   readonly axis: TimeAxis | null;
+  /** 年表の区切りを数える暦。移動窓を通日に直すときに使う。 */
   readonly calendar: CalendarId;
+  /** 粒子と累積次数を使うか。 */
   readonly settings: MapPlaybackSettings;
+  /** ノードの大きさの割り当て。累積次数を半径にする目盛りに使う。 */
   readonly nodeSize: NodeSizeEncoding;
 }
 
+/** 年表の 1 区切りの中で、あるノードに初めて現れる関係の日。累積次数を引くための索引。 */
 interface DegreeBin {
+  /** 区切りの開始日（通日）。年表が無い・区切りの外なら -∞。 */
   readonly start: number;
+  /** この区切りより前に現れた関係の数。 */
   readonly prior: number;
+  /** この区切りで現れる関係の日（昇順）。 */
   readonly arrivals: number[];
 }
+/** 地図に載りうるエッジ 1 本の日付の幅。 */
 interface TimedMapEdge {
   readonly id: string;
   readonly spans: readonly TimeSpan[];
@@ -43,15 +57,34 @@ export interface MapTimeIndex {
 export interface MapPlaybackFrame {
   /** 省略したエッジの濃さは 1。 */
   readonly opacity: ReadonlyMap<string, number>;
+  /** 移動窓の外で薄く描くノード。 */
   readonly fadedNodes: ReadonlySet<NodeId>;
-  /** 省略時は通常の見た目の大きさ。 */
+  /** 累積次数から決めた当日の半径（px）。省略時は通常の見た目の大きさ。 */
   readonly radii: ReadonlyMap<NodeId, number>;
+  /**
+   * 粒子を描く有向エッジと、その経路上の進み具合（0〜1）。キーはグラフのエッジのキー。
+   * 終わりのある期間の途中にあるエッジだけが入る（開始前・終了後・終わりが欠損のものは入らない）。
+   */
   readonly particles: ReadonlyMap<string, number>;
 }
 
 /** 選択の詳細が読む、その時点の地図の濃さ。 */
+// 【TS】`Pick<型, 'a' | 'b'>` は、型から指定した項目だけを取り出した型。コマ全体ではなく、
+//       濃さに関わる 2 項目だけを購読側に見せる。
 export type MapPlaybackVisibility = Pick<MapPlaybackFrame, 'opacity' | 'fadedNodes'>;
 
+/**
+ * 昇順の配列で、値が `at` 以下の要素の個数（= `at` より大きい最初の要素の位置）を二分探索で求める。
+ *
+ * 計算量は O(log n)。累積次数の「その日までに現れた関係の数」を、毎コマ数え直さずに引くために使う。
+ *
+ * @param items - `value` で昇順に並んだ配列
+ * @param at - 比べる値
+ * @param value - 要素から比べる値を取り出す関数
+ * @returns `value(item) <= at` を満たす要素の個数
+ */
+// 【TS】`<T>` はジェネリクス。区切りの配列（`DegreeBin`）にも日の配列（`number`）にも同じ関数を使えるよう、
+//       要素の型 T を呼び出しごとに決める。`value` で比べる値の取り出し方を渡す。
 function upperBound<T>(items: readonly T[], at: number, value: (item: T) => number): number {
   let lo = 0;
   let hi = items.length;
@@ -64,6 +97,7 @@ function upperBound<T>(items: readonly T[], at: number, value: (item: T) => numb
   return lo;
 }
 
+// 期間の中で最も早い開始日。累積次数の「関係が現れる日」に使う。
 const earliest = (spans: readonly TimeSpan[]): number =>
   spans.reduce((lo, span) => Math.min(lo, span.start), Infinity);
 
@@ -72,6 +106,8 @@ const earliest = (spans: readonly TimeSpan[]): number =>
  *
  * 同じ区切りの中でも実際の初日で増えるよう、区切りの開始前の件数と、そこで初めて現れる関係の日を持つ。
  * 領域は O(V + E + S)。空の区切りは作らず、期限のない関係は -∞ に置く。
+ * 計算量は O(E log E)（各ノードの関係の現れる日の整列が支配的。区切りの探索は二分探索で O(log B)）。
+ * V はノード数、E はエッジ数、S は日付の幅の数、B は年表の区切りの数。
  *
  * @param graph - 絞り込み・集約・射影後のグラフ
  * @param located - 座標のあるノード
@@ -90,6 +126,7 @@ export function indexMapPlayback(
     const node = toNodeId(id);
     if (spans.length > 0 && located.has(node)) nodes.set(node, spans);
   }
+  // 【なぜ】日付なしの関係は、図に描く両端のうち遅く現れる側から数える（端点が現れる前に線だけ出さない）。
   const spansByEdge = new Map(time.edges.map(({ id, spans }) => [id, spans]));
   const arrivals = new Map<NodeId, number[]>();
   const edges: TimedMapEdge[] = [];
@@ -160,11 +197,28 @@ export function sameMapTime(previous: TimeSettings | null, next: TimeSettings): 
 const EXIT_FRACTION = 0.1;
 const MAX_EXIT_DAYS = 30;
 
+/**
+ * 日付の幅 1 つの、移動窓に対する濃さ（0〜1）。
+ *
+ * 【歴史的事情】史料の年代は「1500 年ごろ」「15 世紀」のように 1 点に定まらないことが多い。始まりが曖昧な
+ * 関係を、始まりの幅の最も早い日に唐突に最大の濃さで出すと「その日に始まった」と読まれてしまう。そこで、
+ * **開始の幅（開始の earliest〜latest）の間だけ** 0 から 1 へ徐々に濃くして、不確かさを見た目で示す（R-34）。
+ * 開始が 1 日に定まる（確かな）関係は、開始日に濃さ 1。終わりの日付は、濃さの上昇には使わない。
+ * 40 年続いた確かな関係を 40 年かけて濃くすると、ほとんど見えなくなってしまうため。終わりは、
+ * 移動窓から出たあとの薄まり（`exitDays`）にだけ使う。
+ *
+ * @param span - 日付の幅（`startLatest` が開始の幅の終わり）
+ * @param window - 見せる日の範囲
+ * @param exitDays - 窓から出たあとに 0 まで薄める日数
+ * @returns 濃さ
+ */
 function spanOpacity(span: TimeSpan, window: TimeWindow, exitDays: number): number {
   if (window.to < span.start) return 0;
   if (window.from > span.end) return Math.max(0, 1 - (window.from - span.end) / exitDays);
-  if (span.start === span.end || !Number.isFinite(span.end)) return 1;
-  return Math.min(1, (window.to - span.start + 1) / (span.end - span.start + 1));
+  // 開始の幅の終わり。省略（確かな開始）なら幅 0。終わりを越えない（不整合な入力でも 1 を超えない）。
+  const rampEnd = Math.min(span.startLatest ?? span.start, span.end);
+  if (rampEnd <= span.start) return 1;
+  return Math.min(1, (window.to - span.start + 1) / (rampEnd - span.start + 1));
 }
 
 /**
@@ -183,6 +237,10 @@ export function degreeRadius(
 
 /**
  * 共有の時刻を地図の当日の表示に変える。元のエッジが複数あれば最も濃い 1 件の表示を使う。
+ *
+ * 計算量は O(V + S + V log E)。V は地図のノード数、S は日付の幅の数（エッジ側を含む）。
+ * ノードの退出判定とエッジの濃さは幅を 1 回ずつ走査し、累積次数は各ノードで区切りと日を二分探索する。
+ * 毎コマ、絞り込み後の索引から計算し直す（前のコマとの差分では更新しない）。
  *
  * @param index - 地図の時刻の索引
  * @param window - 時刻と、移動窓の始まり
@@ -214,7 +272,9 @@ export function mapPlaybackFrame(
       if (edge.endpoints?.some((id) => fadedNodes.has(id)) === true) opacity.set(edge.id, 0);
       continue;
     }
+    // 同じ図のエッジに複数の根拠があるときは、最も濃いものを採る（どれか 1 つが見えていれば見せる）。
     let level = 0;
+    // 粒子は、いま進行中の期間のうち最も新しく始まった（同時なら早く終わる）ものを 1 つ選ぶ。
     let activeTrip: TimeSpan | undefined;
     for (const span of edge.spans) {
       level = Math.max(level, spanOpacity(span, window, exitDays));
@@ -239,6 +299,7 @@ export function mapPlaybackFrame(
           : (window.to - activeTrip.start) / (activeTrip.end - activeTrip.start),
       );
   }
+  // 累積次数: 各ノードで、当日を含む区切りを二分探索し、その区切りの中で当日までに現れた関係を数える。
   if (settings.cumulativeDegree)
     for (const [id, groups] of index.degrees) {
       const bin = groups[upperBound(groups, window.to, (item) => item.start) - 1];
@@ -254,7 +315,9 @@ export function mapPlaybackFrame(
   };
 }
 
-// 変わらない属性には同じ参照を返し、WebGL のバッファを更新しない。
+// 【なぜ】変わらない属性には同じ参照を返し、WebGL のバッファを更新しない（毎コマ新しい Map を作っても、
+//   中身が同じなら deck.gl に「変化なし」と伝わる）。
+// 【TS】`<K>` はジェネリクス。キーの型（NodeId か string）を保ったまま、1 つの関数で両方に使う。
 function reuseMap<K>(previous: ReadonlyMap<K, number> | undefined, next: ReadonlyMap<K, number>) {
   if (previous?.size !== next.size) return next;
   for (const [id, value] of next) if (previous.get(id) !== value) return next;
