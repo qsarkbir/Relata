@@ -4,10 +4,12 @@ import { ModalDialog } from '../ModalDialog';
 import { useT, useUi } from '../hooks';
 import { getNumberFormat } from '../intl';
 import { useNetwork } from '../useNetwork';
-import { useFigureSource } from '../figureExport';
+import { useFigureSource, useMapFigureSource } from '../figureExport';
 import { CsvExportControls } from '../metrics/CsvExportControls';
 import { useCurrentMetrics } from '../metrics/useCurrentMetrics';
 import {
+  exportMapPng,
+  exportMapSvg,
   exportNetworkFile,
   exportPdfFigure,
   exportPngFigure,
@@ -66,6 +68,7 @@ function ExportBody() {
   const locale = useUi((s) => s.locale);
   const nf = getNumberFormat(locale);
   const source = useFigureSource();
+  const mapSource = useMapFigureSource();
   const network = useNetwork();
   const { dataset, filter, result, graphOptions } = useCurrentMetrics();
   const [legend, setLegend] = useState(true);
@@ -81,6 +84,8 @@ function ExportBody() {
   const [active, setActive] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // 地図の PNG で倍率を下げたときの知らせ。地図の欄に出す（図の欄の知らせとは別）。
+  const [mapNote, setMapNote] = useState<string | null>(null);
   if (dataset === null) return null;
   const busy = active !== null;
 
@@ -107,6 +112,7 @@ function ExportBody() {
   const run = async (
     kind: string,
     action: () => FigureOutcome | Promise<FigureOutcome>,
+    noteTarget: 'figure' | 'map' = 'figure',
   ): Promise<void> => {
     // 【なぜ】実行中の押下は無視する。ボタンを disabled にすると、押した瞬間にフォーカスが失われるため、
     // aria-disabled で知らせ、ここで弾く。
@@ -114,10 +120,11 @@ function ExportBody() {
     setActive(kind);
     setFailed(false);
     setNote(null);
+    setMapNote(null);
     try {
       const outcome = await action();
       if (outcome.clamped !== undefined)
-        setNote(
+        (noteTarget === 'map' ? setMapNote : setNote)(
           t('export.png.clamped', {
             scale: nf.format(Number(outcome.clamped.scale.toFixed(2))),
             size: `${nf.format(outcome.clamped.width)}×${nf.format(outcome.clamped.height)} px`,
@@ -225,6 +232,60 @@ function ExportBody() {
               ? t('export.pdf.making')
               : (note ?? '')}
         </div>
+      </fieldset>
+      <fieldset className="export-section" data-testid="export-map">
+        <legend>{t('export.map')}</legend>
+        <p className="hint">{t('export.map.hint')}</p>
+        <div className="metrics-actions">
+          {(
+            [
+              ['mapsvg', 'export.map.svg'],
+              ['mappng', 'export.map.png'],
+            ] as const
+          ).map(([kind, key]) => (
+            <button
+              key={kind}
+              type="button"
+              disabled={mapSource === null}
+              aria-disabled={active === kind}
+              onClick={() => {
+                if (mapSource === null) return;
+                const c = choices();
+                void run(
+                  kind,
+                  () =>
+                    kind === 'mapsvg'
+                      ? exportMapSvg(mapSource, c, date)
+                      : exportMapPng(mapSource, c, date),
+                  'map',
+                );
+              }}
+            >
+              {t(key)}
+            </button>
+          ))}
+        </div>
+        <div role="status" className="hint">
+          {mapNote ?? ''}
+        </div>
+        {mapSource === null ? (
+          <p className="hint">{t('export.map.none')}</p>
+        ) : (
+          <>
+            {/* 利用者のタイルが使えない（海だけ）ときは、陸地もタイルも出さないので、背景の案内は出さない。 */}
+            {mapSource.background !== 'custom-empty' && (
+              <>
+                <p className="hint">{t('export.map.svg.note')}</p>
+                <p className="hint">
+                  {mapSource.background === 'osm' || mapSource.background === 'custom'
+                    ? t('export.map.png.tiles')
+                    : t('export.map.png.simple')}
+                  {mapSource.background === 'custom' && ` ${t('export.map.png.custom')}`}
+                </p>
+              </>
+            )}
+          </>
+        )}
       </fieldset>
       <fieldset className="export-section">
         <legend>{t('export.network')}</legend>

@@ -64,6 +64,16 @@ export interface FigureLegendInput {
   readonly legend: boolean;
   /** 出典表記を入れるなら、その内容。 */
   readonly credit?: CreditInfo;
+  /**
+   * 地図の書き出しの「地図に載らないノード」の 1 行（FR-MP-05、D-60）。あれば、凡例の下（凡例が無いときは
+   * 出典表記の上）に文字だけの行として入れる。【なぜ】座標のないノードを、書き出した図でも黙って落とさない。
+   */
+  readonly unplacedNote?: string;
+  /**
+   * 出典表記に足す行（地図の背景の出典。`credit` があるときだけ入る）。例: 「地図: Natural Earth」。
+   * 【なぜ】SVG の背景は同梱の Natural Earth で、画面のタイル（OSM など）とは別の出典になるため。
+   */
+  readonly creditLines?: readonly string[];
 }
 
 /** 出典表記の 1 行の長さの上限（文字数）。長い出典で凡例の枠が図より大きくならないようにする。 */
@@ -320,6 +330,9 @@ export function buildFigureLegend(input: FigureLegendInput): LegendSpec | undefi
     }
   }
 
+  // --- 地図に載らないノード（D-60）。凡例の下、出典表記の上 ---
+  if (input.unplacedNote !== undefined) text(input.unplacedNote);
+
   // --- 出典表記 ---
   const credit = input.credit;
   if (credit !== undefined) {
@@ -334,6 +347,7 @@ export function buildFigureLegend(input: FigureLegendInput): LegendSpec | undefi
     )
       text(t('legend.credit.source', { source: credit.source }));
     text(t('legend.credit.date', { date: credit.date }));
+    for (const line of input.creditLines ?? []) text(line);
     text(t('legend.credit.tool'));
   }
   if (items.length === 0) return undefined;

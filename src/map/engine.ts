@@ -31,6 +31,7 @@ import {
   buildStyle,
   resolveBackground,
   MAP_ZOOM_RANGE,
+  type BackgroundKind,
   type BackgroundSetting,
   type BackgroundTexts,
   type MapAttribution,
@@ -54,6 +55,16 @@ import {
 } from './scene';
 import { networkLayers, type MapPick } from './networkLayers';
 import { createLabelOverlay } from './labelOverlay';
+import {
+  buildMapFigure,
+  attributionTexts,
+  type MapFigureInput,
+  parseLand,
+  type LandPolygons,
+  type MapFigure,
+  type MapFigureOptions,
+} from './exportSvg';
+import { composeMapPng, drawDeckLayers, type MapPngResult, type MapPngSizer } from './exportPng';
 import { timeWindowOf, type TimeSettings } from '../core/time';
 import {
   indexMapPlayback,
@@ -191,6 +202,34 @@ export interface MapEngine {
   setTime(time: TimeSettings): void;
   /** 今描いている濃さを渡し、以後の変化を通知する。戻り値は購読を解く。 */
   onPlaybackVisibility(listener: (visibility: MapPlaybackVisibility | null) => void): () => void;
+  /**
+   * 画面と同じ表示範囲の、書き出し用の図（SVG と、PNG の部品）を作る（FR-OUT-06、D-60）。
+   * 簡易背景の陸地は、このサイトの `public/geo/` から読む（外部には通信しない）。
+   *
+   * 【TS】`Omit<T, 'land'>` は T から項目 `land` を除いた型。陸地は engine が読むので、呼ぶ側は渡さない。
+   *
+   * @param options - 図の題と、凡例の作り方
+   * @returns 図
+   * @throws 地図にデータがまだ無い、枠の大きさが 0、陸地を読めないとき
+   */
+  exportFigure(options: Omit<MapFigureOptions, 'land'>): Promise<MapFigure>;
+  /**
+   * 画面と同じ地図を PNG にする。背景がタイルのときは、タイルを新しく取りに行かず、今のタイルを拡大して使う。
+   *
+   * 【TS】`A & B` は「交差型」。図の指定（`Omit<…>`）に、PNG だけの項目（倍率と画素数の関数）を足した型。
+   *
+   * @param options - 図の題、凡例の作り方、倍率、画素数を決める関数
+   * @returns PNG と、合成の記録
+   * @throws 地図にデータがまだ無い、枠の大きさが 0、描けないとき
+   */
+  exportPng(
+    options: Omit<MapFigureOptions, 'land'> & { scale: number; sizeFor: MapPngSizer },
+  ): Promise<MapPngResult>;
+  /**
+   * 今の背景の種類（`resolveBackground` の結果）。利用者のタイルが使えない（空・不正な URL）ときは `custom-empty`。
+   * 【なぜ】views が設定から自分で判定し直すと、不正な URL の扱いが食い違うため、engine の判定をそのまま使う。
+   */
+  backgroundKind(): BackgroundKind;
   /** 表示中のタイルなどを読み終えたか（テストの待ち合わせ用）。 */
   isLoaded(): boolean;
   /** 地図を壊して、DOM と WebGL の資源を解放する。何度呼んでもよい。 */
@@ -547,6 +586,73 @@ export function createMapEngine(
 
   let destroyed = false;
 
+  // 書き出し用の陸地（簡易背景）。1 度だけ読み、同じサイトの `public/geo/` から取る。
+  let landPromise: Promise<LandPolygons | null> | null = null;
+  const loadLand = (): Promise<LandPolygons | null> => {
+    landPromise ??= fetch(landUrl)
+      .then((response) => {
+        if (!response.ok) throw new Error(`land: ${String(response.status)}`);
+        return response.json() as Promise<unknown>;
+      })
+      .then(parseLand);
+    // 失敗は次の書き出しで読み直せるよう、記憶を捨てて伝える。
+    landPromise.catch(() => {
+      landPromise = null;
+    });
+    return landPromise;
+  };
+  // 書き出しの元になる画面の状態を、1 度だけ読む（同期。途中で await しない）。
+  // 【なぜ】再生中は、待っている間にコマが進む。ラベルと凡例の SVG と、deck.gl の点と線は、同じ 1 つの
+  // 写しから作る（別のコマが 1 枚に重ならないように）。PNG のやり直しも、この写しを使い続ける。
+  const takeSnapshot = (): MapFigureInput => {
+    const size = sizeOf(container);
+    if (network === null || scene === null || size.width === 0 || size.height === 0)
+      throw new Error('map is not ready');
+    return {
+      scene,
+      network,
+      viewport: readViewport(map),
+      size,
+      frame,
+      textWidth: labelOverlay.textWidth,
+      background: resolveBackground(setting).kind,
+      screenAttribution: attribution,
+    };
+  };
+  // 陸地を読み終えてから写しを取る（陸地を待つ間に画面が動くので、写しは待った後に取る）。
+  const landThenSnapshot = async (): Promise<{
+    snapshot: MapFigureInput;
+    land: LandPolygons | null;
+  }> => {
+    const land = await loadLand();
+    return { snapshot: takeSnapshot(), land };
+  };
+  // MapLibre の今の canvas を、次の描画のイベントの中で 2D の canvas に写す。
+  // 【なぜ】`preserveDrawingBuffer` が false なので、描画の直後でないと読めない。10 秒で諦める。
+  const captureTiles = (): Promise<CanvasImageSource> =>
+    new Promise<CanvasImageSource>((resolve, reject) => {
+      const timer = window.setTimeout(() => {
+        map.off('render', onRender);
+        reject(new Error('tile capture timeout'));
+      }, 10_000);
+      const onRender = (): void => {
+        window.clearTimeout(timer);
+        const source = map.getCanvas();
+        const copy = document.createElement('canvas');
+        copy.width = source.width;
+        copy.height = source.height;
+        const ctx = copy.getContext('2d');
+        if (ctx === null) {
+          reject(new Error('2D context unavailable'));
+          return;
+        }
+        ctx.drawImage(source, 0, 0);
+        resolve(copy);
+      };
+      map.once('render', onRender);
+      map.triggerRepaint();
+    });
+
   const engine: MapEngine = {
     setBackground(next, nextTexts) {
       setting = next;
@@ -635,6 +741,36 @@ export function createMapEngine(
       };
     },
     isLoaded: () => map.loaded(),
+    backgroundKind: () => resolveBackground(setting).kind,
+    async exportFigure(exportOptions) {
+      const { snapshot, land } = await landThenSnapshot();
+      return buildMapFigure(snapshot, { ...exportOptions, land });
+    },
+    async exportPng({ scale, sizeFor, ...figureOptions }) {
+      const loaded = await landThenSnapshot();
+      const tiled = loaded.snapshot.background === 'osm' || loaded.snapshot.background === 'custom';
+      // 【なぜ】タイルは今の canvas をそのまま拡大する（新しく取らない。D-51 補足の (4)）。
+      const tiles = tiled ? await captureTiles() : null;
+      // タイルを写す間にも画面は動くので、写しはタイルの後に取り直す（陸地は読み済み）。
+      const snapshot = takeSnapshot();
+      const figure = buildMapFigure(snapshot, { ...figureOptions, land: loaded.land });
+      const { scene: pngScene, network: pngNetwork, frame: pngFrame, viewport, size } = snapshot;
+      return composeMapPng({
+        figure,
+        scale,
+        sizeFor,
+        hasAttribution: attributionTexts(snapshot.screenAttribution).length > 0,
+        tiles,
+        drawLayers: (layerScale) =>
+          drawDeckLayers({
+            // 画面の層とは別の層を作る（deck.gl の層は 1 つの deck.gl にしか属せない）。やり直しでも同じ写しを使う。
+            layers: networkLayers(pngScene.zoom)(pngScene, pngFrame, pngNetwork),
+            viewport,
+            ...size,
+            scale: layerScale,
+          }),
+      });
+    },
     destroy() {
       if (destroyed) return;
       destroyed = true;

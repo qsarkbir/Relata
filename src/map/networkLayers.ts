@@ -46,11 +46,11 @@ const NO_SELECTION: MapSelection = { selected: new Set(), selectedEdgeKeys: new 
 type Rgba = [number, number, number, number];
 /** 選んだノードの縁取り。`render/scene/build.ts` のグラフ図と同じ（黒、太さ 3）。 */
 const SELECTED_STROKE: Rgba = [0, 0, 0, 255];
-const SELECTED_STROKE_WIDTH = 3;
+export const SELECTED_STROKE_WIDTH = 3;
 /** 束ねた帯の上に引く、選んだエッジの強調線の太さ（px）。`bundled.ts` の強調線と同じ。 */
-const BUNDLE_HIGHLIGHT_WIDTH = 1.5;
+export const BUNDLE_HIGHLIGHT_WIDTH = 1.5;
 /** 選んだエッジの図形の輪郭線（矢じり・先細り・帯）の太さ（px）。太さでも選択を示す。 */
-const OUTLINE_WIDTH = 2;
+export const OUTLINE_WIDTH = 2;
 
 // 透明な関係の断片は、通常の描画とピッキングの両方で捨てる。deck のピッキング色への置き換えより先に実行する。
 // 【TS】`class A extends LayerExtension` は deck.gl の拡張の書き方。`getShaders()` が返す `inject` で、
@@ -124,7 +124,7 @@ const NODE_PAINT = new PlaybackPaint([
 ]);
 
 /** 選択の見た目を決めるための、エッジの両端。 */
-interface EdgeEnds {
+export interface EdgeEnds {
   readonly source: NodeId | undefined;
   readonly target: NodeId | undefined;
   readonly directed: boolean;
@@ -136,12 +136,12 @@ interface EdgeEnds {
  * グラフ図（`GraphView`）と同じ規則: 選んだエッジと両端が選択にあるエッジと無向の関係は紫、
  * 出る関係は青、入る関係は朱。関係のないエッジは薄くする。選んだエッジは太さも変える（色だけで伝えない）。
  */
-interface EdgeLook {
+export interface EdgeLook {
   readonly color: string | undefined;
   readonly opacity: number | undefined;
   readonly widen: boolean;
 }
-const PLAIN: EdgeLook = { color: undefined, opacity: undefined, widen: false };
+export const PLAIN: EdgeLook = { color: undefined, opacity: undefined, widen: false };
 const DIMMED: EdgeLook = { color: undefined, opacity: UNRELATED_EDGE_OPACITY, widen: false };
 const SELECTED_EDGE: EdgeLook = { color: SELECTION_EDGE_COLOR, opacity: undefined, widen: true };
 const RELATED_BOTH: EdgeLook = { color: SELECTION_EDGE_COLOR, opacity: undefined, widen: false };
@@ -156,7 +156,7 @@ const RELATED_IN: EdgeLook = { color: SELECTION_IN_COLOR, opacity: undefined, wi
  * @param selection - 選んでいるノードとエッジ
  * @returns 選択がなければ `PLAIN`
  */
-function edgeLook(id: string, ends: EdgeEnds, selection: MapSelection): EdgeLook {
+export function edgeLook(id: string, ends: EdgeEnds, selection: MapSelection): EdgeLook {
   const { selected, selectedEdgeKeys } = selection;
   if (selected.size === 0 && selectedEdgeKeys.size === 0) return PLAIN;
   if (selectedEdgeKeys.has(id)) return SELECTED_EDGE;
@@ -245,7 +245,8 @@ function paintOf(row: Paintable, look: EdgeLook): Rgba | Rgba[] {
     : row.factors.map((factor) => rgba(hex, opacity * factor));
 }
 
-interface Route {
+/** 粒子の位置を引くための、経路の折れ線と累積の長さ。 */
+export interface Route {
   readonly points: readonly [number, number][];
   readonly distances: readonly number[];
   readonly total: number;
@@ -263,7 +264,7 @@ interface Particle {
  * @param points - 折れ線の頂点（deck.gl の座標）
  * @returns 頂点・累積の長さ・全長
  */
-function makeRoute(points: readonly [number, number][]): Route {
+export function makeRoute(points: readonly [number, number][]): Route {
   let total = 0;
   const distances = points.map((p, i) => {
     const prev = points[i - 1];
@@ -283,7 +284,7 @@ function makeRoute(points: readonly [number, number][]): Route {
  * @param progress - 進み具合
  * @returns 経路上の位置。経路が空なら undefined
  */
-function particleAt(route: Route, progress: number): [number, number] | undefined {
+export function particleAt(route: Route, progress: number): [number, number] | undefined {
   const distance = route.total * Math.max(0, Math.min(1, progress));
   const end = route.distances.findIndex((d) => d >= distance);
   if (end < 0) return route.points.at(-1);
@@ -397,7 +398,7 @@ function retainRows<T>(previous: readonly T[], next: readonly T[]): readonly T[]
  * @param edge - シーンのエッジ
  * @returns シーンの座標の折れ線
  */
-function samplePath(edge: SceneEdge): EdgePoint[] {
+export function samplePath(edge: SceneEdge): EdgePoint[] {
   const points: EdgePoint[] = [];
   for (const p of edge.path) {
     const previous = points.at(-1);
