@@ -9,6 +9,9 @@
 import { useSyncExternalStore } from 'react';
 import type { SvgExport } from '../io/export';
 import type { MeasureText } from '../render';
+// 【なぜ】地図の部品（maplibre-gl と deck.gl を含む大きな塊）は、型だけを import する（実行時には消える）。
+// 地図は初めて開いたときだけ動的 import で読み込む（D-50）。
+import type { BackgroundKind, MapPngResult, MapPngSizer } from '../map';
 
 /** 図を作るときの要求。 */
 export interface FigureRequest {
@@ -67,5 +70,71 @@ export function useFigureSource(): FigureSource | null {
       };
     },
     () => current,
+  );
+}
+
+/** 地図の図を作るときの要求。凡例と出典表記の指定はグラフ図と同じ（D-60）。 */
+export interface MapFigureRequest {
+  /** 凡例を入れるか。 */
+  readonly legend: boolean;
+  /** 出典表記を入れるか。 */
+  readonly credit: boolean;
+  /** 作成日（`YYYY-MM-DD`）。 */
+  readonly createdAt: string;
+}
+
+/** 今の地図の作り手（FR-OUT-06、D-60）。地図の部品（MapView）が登録し、「書き出し」のダイアログが呼ぶ。 */
+export interface MapFigureSource {
+  /** データの題名（ファイル名に使う）。 */
+  readonly title: string;
+  /** 画面の背景の種類。ダイアログの注意書き（タイルの扱い）を決める。 */
+  readonly background: BackgroundKind;
+  /** 画面と同じ表示範囲の SVG（XML 宣言なし）を作る。背景は簡易背景だけで、タイルは含めない。 */
+  readonly svg: (request: MapFigureRequest) => Promise<string>;
+  /**
+   * 画面と同じ表示範囲の PNG を作る。タイルは新しく取らず、今のタイルを拡大する。
+   *
+   * @param request - 凡例と出典表記の指定
+   * @param scale - 倍率（1、2、4）
+   * @param sizeFor - 画素数と上限を決める関数（`io/export` の `pngSize`）
+   */
+  readonly png: (
+    request: MapFigureRequest,
+    scale: number,
+    sizeFor: MapPngSizer,
+  ) => Promise<MapPngResult>;
+}
+
+let currentMap: MapFigureSource | null = null;
+const mapListeners = new Set<() => void>();
+
+/**
+ * 地図の図の作り手を登録する。地図が見えなくなったら null を渡す。
+ *
+ * 【なぜ】グラフ図の作り手（`setFigureSource`）とは別に持つ。グラフと地図は両方とも描いたまま
+ * 隠すので（`MainViews`）、1 つの枠に入れると互いを上書きする。
+ *
+ * @param source - 今の地図の作り手、または null
+ */
+export function setMapFigureSource(source: MapFigureSource | null): void {
+  if (currentMap === source) return;
+  currentMap = source;
+  for (const listener of mapListeners) listener();
+}
+
+/**
+ * 登録されている地図の図の作り手を、変化に追従して読む。
+ *
+ * @returns 今の地図の作り手。地図が見えていない・書き出せないときは null
+ */
+export function useMapFigureSource(): MapFigureSource | null {
+  return useSyncExternalStore(
+    (listener) => {
+      mapListeners.add(listener);
+      return () => {
+        mapListeners.delete(listener);
+      };
+    },
+    () => currentMap,
   );
 }

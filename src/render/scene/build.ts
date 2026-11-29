@@ -719,7 +719,20 @@ function pickLabelNodes(
 // 凡例の配置。1 列に並べる。右から左の文字は、凡例の右端にそろえる。
 // 線の見本（line、arrow）の半長は LINE_HALF。ノードの半径とは別に、見本の列の幅を決める。
 const LINE_HALF = 14;
-function layoutLegend(
+/**
+ * 凡例の指定を、指定した位置に置いた凡例（枠・見本・文字の座標）にする。
+ *
+ * 地図の書き出しは、地図の枠の外（右側）に凡例の欄を置くので、`buildScene` の外から配置だけを呼ぶ。
+ * 計算量は O(項目数)。
+ *
+ * @param spec - 凡例の指定
+ * @param x - 凡例の枠の左端
+ * @param y - 凡例の枠の上端
+ * @param fontSize - 文字の大きさ（px）
+ * @param textWidth - 文字列の幅（px）を測る関数
+ * @returns 配置した凡例
+ */
+export function layoutLegend(
   spec: LegendSpec,
   x: number,
   y: number,

@@ -54,6 +54,15 @@ import {
 } from './scene';
 import { networkLayers, type MapPick } from './networkLayers';
 import { createLabelOverlay } from './labelOverlay';
+import {
+  buildMapFigure,
+  attributionTexts,
+  parseLand,
+  type LandPolygons,
+  type MapFigure,
+  type MapFigureOptions,
+} from './exportSvg';
+import { composeMapPng, drawDeckLayers, type MapPngResult, type MapPngSizer } from './exportPng';
 import { timeWindowOf, type TimeSettings } from '../core/time';
 import {
   indexMapPlayback,
@@ -191,6 +200,25 @@ export interface MapEngine {
   setTime(time: TimeSettings): void;
   /** 今描いている濃さを渡し、以後の変化を通知する。戻り値は購読を解く。 */
   onPlaybackVisibility(listener: (visibility: MapPlaybackVisibility | null) => void): () => void;
+  /**
+   * 画面と同じ表示範囲の、書き出し用の図（SVG と、PNG の部品）を作る（FR-OUT-06、D-60）。
+   * 簡易背景の陸地は、このサイトの `public/geo/` から読む（外部には通信しない）。
+   *
+   * @param options - 図の題と、凡例の作り方
+   * @returns 図
+   * @throws 地図にデータがまだ無い、枠の大きさが 0、陸地を読めないとき
+   */
+  exportFigure(options: Omit<MapFigureOptions, 'land'>): Promise<MapFigure>;
+  /**
+   * 画面と同じ地図を PNG にする。背景がタイルのときは、タイルを新しく取りに行かず、今のタイルを拡大して使う。
+   *
+   * @param options - 図の題、凡例の作り方、倍率、画素数を決める関数
+   * @returns PNG と、合成の記録
+   * @throws 地図にデータがまだ無い、枠の大きさが 0、描けないとき
+   */
+  exportPng(
+    options: Omit<MapFigureOptions, 'land'> & { scale: number; sizeFor: MapPngSizer },
+  ): Promise<MapPngResult>;
   /** 表示中のタイルなどを読み終えたか（テストの待ち合わせ用）。 */
   isLoaded(): boolean;
   /** 地図を壊して、DOM と WebGL の資源を解放する。何度呼んでもよい。 */
@@ -547,6 +575,43 @@ export function createMapEngine(
 
   let destroyed = false;
 
+  // 書き出し用の陸地（簡易背景）。1 度だけ読み、同じサイトの `public/geo/` から取る。
+  let landPromise: Promise<LandPolygons | null> | null = null;
+  const loadLand = (): Promise<LandPolygons | null> => {
+    landPromise ??= fetch(landUrl)
+      .then((response) => {
+        if (!response.ok) throw new Error(`land: ${String(response.status)}`);
+        return response.json() as Promise<unknown>;
+      })
+      .then(parseLand);
+    // 失敗は次の書き出しで読み直せるよう、記憶を捨てて伝える。
+    landPromise.catch(() => {
+      landPromise = null;
+    });
+    return landPromise;
+  };
+  const figureFor = async (figureOptions: Omit<MapFigureOptions, 'land'>): Promise<MapFigure> => {
+    const kind = resolveBackground(setting).kind;
+    const land = kind === 'custom-empty' ? null : await loadLand();
+    // 【なぜ】陸地を待つ間に画面が動くので、図の元になる状態は、待った後にまとめて読む。
+    const size = sizeOf(container);
+    if (network === null || scene === null || size.width === 0 || size.height === 0)
+      throw new Error('map is not ready');
+    return buildMapFigure(
+      {
+        scene,
+        network,
+        viewport: readViewport(map),
+        size,
+        frame,
+        textWidth: labelOverlay.textWidth,
+        background: kind,
+        screenAttribution: attribution,
+      },
+      { ...figureOptions, land },
+    );
+  };
+
   const engine: MapEngine = {
     setBackground(next, nextTexts) {
       setting = next;
@@ -635,6 +700,46 @@ export function createMapEngine(
       };
     },
     isLoaded: () => map.loaded(),
+    exportFigure: (exportOptions) => figureFor(exportOptions),
+    async exportPng({ scale, sizeFor, ...figureOptions }) {
+      const figure = await figureFor(figureOptions);
+      const kind = resolveBackground(setting).kind;
+      const tiled = kind === 'osm' || kind === 'custom';
+      return composeMapPng({
+        figure,
+        scale,
+        sizeFor,
+        hasAttribution: attributionTexts(attribution).length > 0,
+        // 【なぜ】タイルは今の canvas をそのまま拡大する（新しく取らない。D-51 補足の (4)）。MapLibre の canvas は
+        // 描いた直後でないと読めないので、同期で描き直してすぐ渡す。
+        captureTiles: () => {
+          if (!tiled) return Promise.resolve(null);
+          // MapLibre の canvas は描画の直後でないと読めない（`preserveDrawingBuffer` が false）。次の描画の
+          // イベントの中で 2D の canvas に写して渡す。
+          return new Promise<CanvasImageSource | null>((resolve) => {
+            map.once('render', () => {
+              const source = map.getCanvas();
+              const copy = document.createElement('canvas');
+              copy.width = source.width;
+              copy.height = source.height;
+              copy.getContext('2d')?.drawImage(source, 0, 0);
+              resolve(copy);
+            });
+            map.triggerRepaint();
+          });
+        },
+        drawLayers: (layerScale) => {
+          if (network === null || scene === null) return Promise.reject(new Error('no network'));
+          return drawDeckLayers({
+            // 画面の層とは別の層を作る（deck.gl の層は 1 つの deck.gl にしか属せない）。
+            layers: networkLayers(scene.zoom)(scene, frame, network),
+            viewport: readViewport(map),
+            ...sizeOf(container),
+            scale: layerScale,
+          });
+        },
+      });
+    },
     destroy() {
       if (destroyed) return;
       destroyed = true;

@@ -41,7 +41,11 @@ import { MapSettings } from './MapSettings';
 import { MapSelectionCard } from './MapSelectionCard';
 import { MapUnplaced } from './MapUnplaced';
 import { BundlingStatus } from './BundlingControls';
-import { graphEncoding } from './graphEncoding';
+import { graphEncodingWithLegends } from './graphEncoding';
+import { setMapFigureSource } from './figureExport';
+import { buildFigureLegend } from './figureLegend';
+import type { Scene } from '../render';
+import { UNPLACED_REASONS } from '../state';
 import { useBundling } from './useBundling';
 import { useNetwork } from './useNetwork';
 import { Chip } from './ui/Chip';
@@ -168,10 +172,14 @@ export function MapView({ active }: Props) {
     controller: mapBundlingController,
     taskKey: 'map.bundleTask',
   });
-  const encoding = useMemo(
-    () => (dataset === null || graph === null ? null : graphEncoding(dataset, graph, map.encoding)),
+  const encodingWithLegends = useMemo(
+    () =>
+      dataset === null || graph === null
+        ? null
+        : graphEncodingWithLegends(dataset, graph, map.encoding),
     [dataset, graph, map.encoding],
   );
+  const encoding = encodingWithLegends?.encoding ?? null;
   const selectedEdgeList = useMemo(
     () => (graph === null ? [] : selectedGraphEdges(graph, selectedEdges)),
     [graph, selectedEdges],
@@ -344,6 +352,127 @@ export function MapView({ active }: Props) {
   useEffect(() => {
     if (active && engineReady) engineRef.current?.resize();
   }, [active, engineReady]);
+
+  // ---- 「書き出し」のダイアログから、今の地図を SVG・PNG にできるよう、作り手を登録する（FR-OUT-06、D-60）。
+  // 【なぜ】書き出しの関数は、描くたびに作り直さず、最新の値を参照（`exportInputs`）から読む。登録の入れ替えは、
+  //   地図が書き出せる状態かどうか（見えている・作れた・載るノードがある）が変わったときだけにする。
+  const exportInputs = useRef({
+    dataset,
+    graph,
+    placement,
+    encodingWithLegends,
+    bundled,
+    map,
+    t,
+    nf,
+  });
+  useEffect(() => {
+    exportInputs.current = { dataset, graph, placement, encodingWithLegends, bundled, map, t, nf };
+  });
+  const canExport = active && engineReady && placement !== null && placement.placed.length > 0;
+  const exportTitle = dataset?.meta.title ?? '';
+  useEffect(() => {
+    if (!canExport) {
+      setMapFigureSource(null);
+      return;
+    }
+    // 凡例と出典表記の指定を、地図の図に載った点と線（`figure`）から作る関数。
+    const legendFor = (
+      request: { legend: boolean; credit: boolean; createdAt: string },
+      forPng: boolean,
+    ): ((figure: Scene) => ReturnType<typeof buildFigureLegend>) => {
+      return (figure) => {
+        const x = exportInputs.current;
+        if (x.dataset === null || x.graph === null || x.encodingWithLegends === null)
+          return undefined;
+        const placement = x.placement;
+        const unplaced = placement?.unplaced.length ?? 0;
+        // 座標のないノードの 1 行。理由ごとの件数（0 件の理由は省く）と、片端が座標なしのエッジの件数。
+        const reasons = UNPLACED_REASONS.filter((r) => (placement?.counts[r] ?? 0) > 0).map((r) =>
+          x.t(`export.map.reason.${r}`, { n: x.nf.format(placement?.counts[r] ?? 0) }),
+        );
+        const unplacedNote =
+          unplaced > 0
+            ? x.t('export.map.unplaced', {
+                count: x.nf.format(unplaced),
+                reasons: reasons.join(x.t('export.map.reasonSeparator')),
+                edges: x.nf.format(placement?.edgesWithoutCoordinates ?? 0),
+              })
+            : undefined;
+        const bundle = x.bundled;
+        return buildFigureLegend({
+          t: x.t,
+          formatNumber: (n) => x.nf.format(n),
+          dataset: x.dataset,
+          graph: x.graph,
+          settings: x.map.encoding,
+          encoding: x.encodingWithLegends.encoding,
+          legends: x.encodingWithLegends.legends,
+          // 【なぜ】帯の図は、濃淡を選んでいても先細りで描く（renderer の規則。グラフ図と同じ）。
+          directedStyle:
+            bundle !== undefined && bundle.style !== 'overlay' && x.map.direction === 'gradient'
+              ? 'taper'
+              : x.map.direction,
+          scene: figure,
+          ...(bundle === undefined ? {} : { bundleGraph: bundle.graph }),
+          legend: request.legend,
+          ...(unplacedNote === undefined ? {} : { unplacedNote }),
+          ...(request.credit
+            ? {
+                credit: {
+                  title: x.dataset.meta.title,
+                  ...(x.dataset.meta.source === undefined ? {} : { source: x.dataset.meta.source }),
+                  date: request.createdAt,
+                },
+                // SVG の背景は Natural Earth。画面がタイルなら、タイルを含めないことも書く。
+                // PNG は画像の中の帰属表示（画面と同じ）が出典なので、足さない。
+                creditLines: forPng ? [] : [x.t('export.map.credit.background')],
+              }
+            : {}),
+        });
+      };
+    };
+    const engineOrThrow = (): MapEngine => {
+      const engine = engineRef.current;
+      if (engine === null) throw new Error('map engine is not ready');
+      return engine;
+    };
+    setMapFigureSource({
+      title: exportTitle,
+      background:
+        map.background === 'custom' && map.customTiles.url === '' ? 'custom-empty' : map.background,
+      svg: async (request) => {
+        const screenTiles = exportInputs.current.map.background !== 'simple';
+        const figure = await engineOrThrow().exportFigure({
+          title: exportTitle,
+          legendFor: (scene) => {
+            const spec = legendFor(request, false)(scene);
+            if (spec === undefined || !request.credit || !screenTiles) return spec;
+            // 画面がタイルのとき、出典表記の最後（「Relata で作成」の前）に、タイルを含めないことを足す。
+            const items = [...spec.items];
+            const at = items.length - 1;
+            items.splice(at, 0, {
+              label: exportInputs.current.t('export.map.credit.noTiles'),
+              fill: '#999999',
+              mark: 'none',
+            });
+            return { ...spec, items };
+          },
+        });
+        return figure.svg;
+      },
+      png: (request, scale, sizeFor) =>
+        engineOrThrow().exportPng({
+          title: exportTitle,
+          legendFor: legendFor(request, true),
+          scale,
+          sizeFor,
+        }),
+    });
+    return () => {
+      setMapFigureSource(null);
+    };
+  }, [canExport, exportTitle, map.background, map.customTiles.url]);
 
   const clearSelection = useCallback(() => {
     // ノードを含まない矩形だけを選んでいる場合も、範囲を解除する。

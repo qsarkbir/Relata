@@ -451,6 +451,29 @@ export const ja = {
     'PDF では、日本語とアラビア文字のフォント（Noto、約 {size}）を、このサイトから初回だけ読み込みます。文字は輪郭の図形として描くので、PDF の中の文字検索や選択はできません。',
   'export.pdf.loading': 'フォントを読み込み中… {percent}%',
   'export.pdf.making': 'PDF を作成中…',
+  'export.map': '地図（SVG・PNG）',
+  'export.map.hint':
+    '画面に見えている地図と同じ範囲・ズームで、点・線・ラベル・再生中のコマをそのまま書き出します。上の凡例と出典表記の指定も使います。地図に載らないノードがあれば、凡例の下に件数を 1 行入れます。',
+  'export.map.svg': '地図の SVG',
+  'export.map.png': '地図の PNG',
+  'export.map.svg.note':
+    'SVG の背景は簡易背景（Natural Earth の陸地）です。画面がタイルの背景でも、タイルは含まれません。',
+  'export.map.png.simple': 'PNG は、背景も選んだ倍率で描き直します。',
+  'export.map.png.tiles':
+    'PNG は、今画面にあるタイルを拡大して使い、タイルを新しく取りに行きません（細かいタイルを取り直すと、タイルのサーバーに余計な負荷をかけるため）。点・線・文字は倍率に合わせて描き直すので、2 倍・4 倍ではタイルの部分が粗く見えます。',
+  'export.map.png.custom':
+    'あなたが指定したタイルです。画像を公開するときは、そのタイルの提供元の利用条件に従ってください。',
+  'export.map.none':
+    '地図を書き出すには、地図のタブを開き、座標のあるノードを 1 つ以上表示してください。',
+  'export.map.unplaced':
+    '地図に載らないノード {count} 件（{reasons}）、片端が座標なしのエッジ {edges} 件',
+  'export.map.reason.no-column': '座標の列が無い {n}',
+  'export.map.reason.missing': '欠損 {n}',
+  'export.map.reason.invalid': '不正な値 {n}',
+  'export.map.reason.out-of-range': '範囲外 {n}',
+  'export.map.reasonSeparator': '、',
+  'export.map.credit.background': '地図の背景: Natural Earth',
+  'export.map.credit.noTiles': '画面のタイルは含まれません',
   'export.network': 'グラフのデータ（GraphML・GEXF）',
   'export.network.hint':
     '今の絞り込みで表示しているグラフ（まとめたエッジ、射影を含む）を、Gephi などの他のツールで開ける形式で書き出します。欠損の値は書かず、日付は ISO 8601（グレゴリオ暦）にします。',
