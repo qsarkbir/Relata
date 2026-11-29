@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyFilters, facetCounts, toFilterId, DEFAULT_FILTER_STATE } from '../core/filter';
 import type { FilterDef, FilterState } from '../core/filter';
+import { geoDataset, placeT } from '../core/geo/fixtures/geoDataset';
 import { buildGraph, toSnapshot } from '../core/graph';
 import { computeMetrics } from '../core/metrics';
 import type { MetricsResult } from '../core/metrics';
@@ -372,5 +373,37 @@ describe('filter-audit: 操作をまたぐ統合回帰', () => {
     expect(findFilters(selectFilterState(store.getState()).filters, 'category')).toEqual([
       category,
     ]);
+  });
+
+  it('FR-MP-04 / audit #11: 地理範囲を置き換え、他の条件・履歴・保存を通して ID と欠損数を保つ', () => {
+    const ds = geoDataset();
+    const typeFilter: FilterDef = { id: toFilterId('type'), kind: 'nodeType', include: [placeT] };
+    const geo: Extract<FilterDef, { kind: 'geo' }> = {
+      id: toFilterId('area'),
+      kind: 'geo',
+      source: { kind: 'geo' },
+      bbox: { west: 170, east: -170, south: -20, north: -10 },
+      missing: 'exclude',
+    };
+    const store = createFilterStore(state([typeFilter]));
+    const current = () => selectFilterState(store.getState());
+    const shown = () => buildGraph(ds, applyFilters(ds, current())).nodes().sort();
+    store.getState().add(geo);
+    expect(shown()).toEqual(['fiji', 'samoa']);
+    expect(applyFilters(ds, current()).missingExcluded.get(geo.id)).toBe(3);
+    store.getState().add({ ...geo, bbox: { west: -10, east: 0, south: 30, north: 36 } });
+    expect(current().filters).toHaveLength(2);
+    expect(shown()).toEqual(['fez']);
+    store.getState().undo();
+    expect(shown()).toEqual(['fiji', 'samoa']);
+    store.getState().redo();
+    expect(shown()).toEqual(['fez']);
+    const json = serializeProject(
+      { dataset: ds, importSettings: DEFAULT_IMPORT_SETTINGS, view: { filter: current() } },
+      '2026-11-29T00:00:00+09:00',
+    );
+    const restored = parseProject(json);
+    if (!restored.ok) throw new Error(restored.reason);
+    expect(restored.value.view.filter).toEqual(current());
   });
 });

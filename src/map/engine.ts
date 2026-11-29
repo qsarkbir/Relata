@@ -41,6 +41,7 @@ import {
   clampViewport,
   fitViewport,
   sameViewport,
+  selectionBounds,
   viewportToCamera,
   WORLD_BBOX,
 } from './viewport';
@@ -115,6 +116,8 @@ export interface MapEngineOptions {
   readonly initialBounds?: GeoBBox;
   /** 実行中の問題の通知（タイルや簡易背景のデータの取得の失敗）。 */
   readonly onError?: (error: MapEngineError) => void;
+  /** Shift ＋ ドラッグで選んだ地理範囲の通知。 */
+  readonly onSelectArea?: (bbox: GeoBBox) => void;
   /** 簡易背景のデータの URL を差し替える（既定は `public/geo/land-50m.geojson`）。 */
   readonly landUrl?: string;
 }
@@ -307,9 +310,23 @@ export function createMapEngine(
       dragRotate: false,
       pitchWithRotate: false,
       touchPitch: false,
-      // 【なぜ】世界を横に並べない。ノードは経度 -180〜180 の 1 枚にだけ描くので、
-      //   複製した世界にはノードが出ず、混乱するため。
-      renderWorldCopies: false,
+      // 180° の両側を一度に囲むために世界を横につなぐ。deck.gl もこの設定を読んで図を繰り返す。
+      renderWorldCopies: true,
+      boxZoom: {
+        // 【なぜ】MapLibre の矩形表示・中断・クリック抑止を使う。完了時の既定の拡大だけを選択に差し替える。
+        boxZoomEnd: (current, start, end) => {
+          const { width, height } = sizeOf(container);
+          // 地図の外で放しても、囲んだ範囲を表示枠の内側に限る。
+          const x = (n: number): number => Math.min(width, Math.max(0, n));
+          const y = (n: number): number => Math.min(height, Math.max(0, n));
+          if (Math.abs(x(start.x) - x(end.x)) <= 3 || Math.abs(y(start.y) - y(end.y)) <= 3) return;
+          const a = current.unproject([x(start.x), y(start.y)]);
+          const b = current.unproject([x(end.x), y(end.y)]);
+          options.onSelectArea?.(
+            selectionBounds({ lat: a.lat, lon: a.lng }, { lat: b.lat, lon: b.lng }),
+          );
+        },
+      },
       // 【なぜ】大きさの追随は、下の ResizeObserver が通知を出さずに行う。MapLibre 自身の追随
       //   （window と枠の監視）は、利用者の操作と見分けのつかない move を出すので切る。
       trackResize: false,
@@ -341,6 +358,11 @@ export function createMapEngine(
     },
   });
   map.addControl(overlay);
+  const clearSelection = (e: KeyboardEvent): void => {
+    // 矩形を描いている間の Escape は MapLibre が操作の中断に使う。
+    if (e.key === 'Escape' && !map.boxZoom.isActive()) onPick?.(null);
+  };
+  map.getCanvas().addEventListener('keydown', clearSelection);
   const labelOverlay = createLabelOverlay(container);
   let network: MapNetwork | null = null;
   let baseScene: MapScene | null = null;
@@ -603,6 +625,7 @@ export function createMapEngine(
       visibilityListeners.clear();
       if (labelFrame !== null) cancelAnimationFrame(labelFrame);
       labelOverlay.destroy();
+      map.getCanvas().removeEventListener('keydown', clearSelection);
       // 【なぜ】canvas は壊す前に取っておく。壊した後は取れず、WebGL の文脈（ブラウザが同時に持てる数に
       //   上限がある）を、ガベージコレクションまで手放せないため。地図を開閉し直すたびに文脈が溜まると、
       //   古い文脈から失われていく。

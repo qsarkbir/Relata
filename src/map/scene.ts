@@ -13,7 +13,7 @@ import {
 } from '../render/scene/build';
 import { layoutBundled, type SceneBundling } from '../render/scene/bundled';
 import type { SceneLabel, SceneNode } from '../render/scene/types';
-import { WORLD_SIZE_AT_ZOOM_0 } from './viewport';
+import { WORLD_SIZE_AT_ZOOM_0, wrapLongitude } from './viewport';
 import type { MapPlaybackFrame } from './playback';
 
 /** 地図のデータと表示設定。座標は `mercator` の単位（経度 1 度 = 1）で、北が上。 */
@@ -180,13 +180,14 @@ export function mapLabels(
   if (network.labels === 'none' || size.width === 0 || size.height === 0) return [];
   const center = mercator(viewport);
   const centerScale = pixelsPerDegree(viewport.zoom);
+  const sceneScale = pixelsPerDegree(scene.zoom);
   const scale = 2 ** (viewport.zoom - scene.zoom);
-  const dx = size.width / 2 - center.x * centerScale;
   const dy = size.height / 2 - center.y * centerScale;
   const visible: SceneNode[] = [];
   for (const n of scene.nodes) {
     if (network.labels === 'selected' && !network.selected.has(n.id)) continue;
-    const x = n.x * scale + dx;
+    // 背景とノードは 180° でつながる。ラベルは同じ名前が重複しないよう、最も近いコピーに付ける。
+    const x = size.width / 2 + wrapLongitude(n.x / sceneScale - viewport.lon) * centerScale;
     const y = n.y * scale + dy;
     // 枠の外のノードのラベルは、画面内のラベルの配置を妨げないよう先に外す。
     const r = n.r;

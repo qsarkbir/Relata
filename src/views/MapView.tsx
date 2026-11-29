@@ -4,11 +4,17 @@ import { useStore } from 'zustand';
 //       （maplibre-gl と deck.gl を含む大きな塊）は、下の `import('../map')` で地図を初めて開くときに読む。
 //       型だけの import は、この「遅延して読む」性質を損なわない。
 import type { MapEngine, MapNetwork, MapPick, MapPlaybackOptions } from '../map';
-import { sameGeoSource } from '../core/geo';
+import {
+  bboxContains,
+  geoSourceTypes,
+  sameGeoSource,
+  type GeoBBox,
+  type GeoSource,
+} from '../core/geo';
 import { resolveGeoSource } from '../core/project';
 import { mercator } from '../core/layout/geo';
 import { binCalendarOf } from '../core/time';
-import type { NodeId } from '../core/model';
+import type { Dataset, EdgeId, NodeId } from '../core/model';
 import {
   graphViewStore,
   getTimeAxis,
@@ -57,6 +63,15 @@ interface Props {
   readonly active: boolean;
 }
 
+// 矩形は選択の一部として一時的に保持する。別のデータ・出どころ・共有選択には持ち越さない。
+interface AreaSelection {
+  readonly bbox: GeoBBox;
+  readonly dataset: Dataset;
+  readonly source: GeoSource;
+  readonly nodes: ReadonlySet<NodeId>;
+  readonly edges: ReadonlySet<EdgeId>;
+}
+
 // この小さな注記だけが表示上の時刻を購読し、地図の画面全体を毎コマ描き直さない。
 function MapTimeNote() {
   const t = useT();
@@ -69,7 +84,7 @@ function MapTimeNote() {
 }
 
 /**
- * 地図の画面（薄い部品。FR-MP-01、FR-MP-05、FR-MP-06。D-48）。
+ * 地図の画面（薄い部品。FR-MP-01、FR-MP-04、FR-MP-05、FR-MP-06。D-48）。
  *
  * 地図そのもの（MapLibre と deck.gl）は `src/map/` にあり、**この部品が最初に描かれたときに**動的 import で
  * 読み込む（それまで、地図の部品もタイルも簡易背景のデータも取りに行かない。NFR-02、D-50）。
@@ -107,6 +122,7 @@ export function MapView({ active }: Props) {
   const [engineReady, setEngineReady] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [cardOpen, setCardOpen] = useState(true);
+  const [areaSelection, setAreaSelection] = useState<AreaSelection | null>(null);
   const drawer = useRef<HTMLElement>(null);
   const drawerToggle = useRef<HTMLButtonElement>(null);
 
@@ -121,6 +137,19 @@ export function MapView({ active }: Props) {
     () => (dataset === null || graph === null ? null : placeNodes(dataset, graph, source)),
     [dataset, graph, source],
   );
+  // フィルタで今の地図から点が消えても、別の範囲を選び直せる。座標を持つ型は元のデータで決める。
+  const canSelectArea = useMemo(
+    () => dataset !== null && geoSourceTypes(dataset, source).size > 0,
+    [dataset, source],
+  );
+  const area =
+    areaSelection?.dataset === dataset &&
+    areaSelection.source === source &&
+    areaSelection.nodes === selected &&
+    areaSelection.edges === selectedEdges
+      ? areaSelection.bbox
+      : null;
+  if (areaSelection !== null && area === null) setAreaSelection(null);
   // 【なぜ】束ねる Worker には、画面のズームや中心から独立したメルカトルの座標を渡す（D-55）。
   const positions = useMemo(
     () => new Map(placement?.placed.map((node) => [node.id, mercator(node)])),
@@ -210,9 +239,9 @@ export function MapView({ active }: Props) {
   //   世界全体で作ってから合わせると、見ないズームのタイルを先に取りに行く（OSM の利用規約は無駄な取得を嫌う。D-51 補足）。
   //   どのデータ・出どころに合わせたかは `fitted` に覚える（下の「合わせる」効果が二重に動かさないため）。
   const fitted = useRef<{ dataset: unknown; source: unknown } | null>(null);
-  const latest = useRef({ map, t, bbox, dataset, source });
+  const latest = useRef({ map, t, bbox, dataset, source, placement, active, canSelectArea });
   useEffect(() => {
-    latest.current = { map, t, bbox, dataset, source };
+    latest.current = { map, t, bbox, dataset, source, placement, active, canSelectArea };
   });
 
   // ---- 地図の部品を読み込み、作る。外れるときに壊す（StrictMode の二重実行でも 1 つだけ残る）。
@@ -236,6 +265,30 @@ export function MapView({ active }: Props) {
           viewport: current.viewport,
           ...(current.viewport === null && dataBox !== null ? { initialBounds: dataBox } : {}),
           texts: { reportMapErrorLabel: tr('map.reportError') },
+          onSelectArea: (selectedBox) => {
+            const current = latest.current;
+            if (
+              !current.active ||
+              !current.canSelectArea ||
+              current.dataset === null ||
+              current.placement === null
+            )
+              return;
+            const hits = current.placement.placed
+              .filter(({ lat, lon }) => bboxContains(selectedBox, lat, lon))
+              .map(({ id }) => id);
+            // グラフと同じく今の選択に加える。地理フィルタの条件は最後の矩形で決める。
+            selectionStore.getState().add({ nodes: hits });
+            const { nodes, edges } = selectionStore.getState();
+            setAreaSelection({
+              bbox: selectedBox,
+              dataset: current.dataset,
+              source: current.source,
+              nodes,
+              edges,
+            });
+            setCardOpen(true);
+          },
         });
         if (!result.ok) {
           setStatus(result.reason);
@@ -287,18 +340,26 @@ export function MapView({ active }: Props) {
     if (active && engineReady) engineRef.current?.resize();
   }, [active, engineReady]);
 
+  const clearSelection = useCallback(() => {
+    // ノードを含まない矩形だけを選んでいる場合も、範囲を解除する。
+    setAreaSelection(null);
+    selectionStore.getState().clear();
+  }, [setAreaSelection]);
+
   const pickOnMap = useCallback(
     (item: MapPick | null) => {
-      const selection = selectionStore.getState();
-      if (item === null) selection.clear();
-      else {
-        if (item.kind === 'node') selection.select({ nodes: [item.id] });
-        else if (graph?.hasEdge(item.id) === true)
-          selection.select({ edges: graph.getEdgeAttribute(item.id, 'edgeIds') });
-        setCardOpen(true);
+      if (item === null) {
+        clearSelection();
+        return;
       }
+      setAreaSelection(null);
+      const selection = selectionStore.getState();
+      if (item.kind === 'node') selection.select({ nodes: [item.id] });
+      else if (graph?.hasEdge(item.id) === true)
+        selection.select({ edges: graph.getEdgeAttribute(item.id, 'edgeIds') });
+      setCardOpen(true);
     },
-    [graph, setCardOpen],
+    [clearSelection, graph, setAreaSelection, setCardOpen],
   );
 
   useEffect(() => {
@@ -365,14 +426,16 @@ export function MapView({ active }: Props) {
 
   if (dataset === null || graph === null || placement === null) return null;
 
-  const hasSelection = selected.size > 0 || selectedEdges.size > 0;
+  const hasSelection = area !== null || selected.size > 0 || selectedEdges.size > 0;
   const firstSelected = selected.values().next().value;
   const labelOf = (id: NodeId): string => dataset.nodes.find((n) => n.id === id)?.label ?? id;
   const selectionTitle =
     selected.size === 1 && firstSelected !== undefined
       ? labelOf(firstSelected)
       : selected.size === 0
-        ? t('evidence.edgeCount', { count: nf.format(selectedEdges.size) })
+        ? area === null
+          ? t('evidence.edgeCount', { count: nf.format(selectedEdges.size) })
+          : t('map.selection.area')
         : t('graph.selection.count', { count: nf.format(selected.size) });
   const removed = map.customTiles.removedParams ?? [];
   const keyNotice = map.background === 'custom' && removed.length > 0;
@@ -402,9 +465,7 @@ export function MapView({ active }: Props) {
             }
             onRemove={{
               label: t('graph.selection.clear'),
-              run: () => {
-                selectionStore.getState().clear();
-              },
+              run: clearSelection,
             }}
           >
             {selected.size === 1 && firstSelected !== undefined ? (
@@ -479,7 +540,11 @@ export function MapView({ active }: Props) {
           <div className="graph-stage">
             <div className="graph-canvas map-canvas" data-main-frame="map" ref={frame}>
               {/* 地図の部品が中身を管理する要素。React はここに子を描かない。 */}
-              <div className="map-engine" ref={engineHost} />
+              <div
+                className="map-engine"
+                ref={engineHost}
+                title={canSelectArea ? t('map.selection.areaHint') : undefined}
+              />
               {status === 'loading' && (
                 <div className="map-overlay map-overlay-center">
                   <StatusMessage state={{ kind: 'loading', message: t('map.loading') }} />
@@ -522,6 +587,8 @@ export function MapView({ active }: Props) {
                 selectedEdges={selectedEdges}
                 edgeKeys={selectedEdgeList}
                 placed={positions}
+                area={area}
+                source={source}
                 subscribePlaybackVisibility={subscribePlaybackVisibility}
                 {...(network?.projection.kind === 'applied'
                   ? { viaType: network.projection.options.via }
@@ -532,7 +599,7 @@ export function MapView({ active }: Props) {
                   setCardOpen((v) => !v);
                 }}
                 onEscape={() => {
-                  selectionStore.getState().clear();
+                  clearSelection();
                   engineHost.current
                     ?.querySelector<HTMLCanvasElement>('canvas.maplibregl-canvas')
                     ?.focus();

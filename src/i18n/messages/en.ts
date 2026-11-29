@@ -372,6 +372,9 @@ export const en = {
   'filter.issue.attr-not-number':
     'This attribute cannot be read as a coordinate (it is a date or a boolean).',
   'filter.summary.geoTypes': '{types} filtered by area ({range})',
+  'filter.summary.geoSourcePoint': 'Node coordinates',
+  'filter.summary.geoSourceAttrs': 'Coordinate fields: {lat}, {lon}',
+  'filter.summary.geoPass': 'Intermediary types kept: {types}',
   'filter.issue.geo-no-coordinates':
     'No node has coordinates in the data, so nothing is filtered. Check the coordinate source.',
   'filter.certainty': 'Certainty',
@@ -1038,6 +1041,10 @@ export const en = {
   'map.geo.pending': 'It takes effect once both latitude and longitude are chosen.',
   'map.unplaced.summary': 'Nodes not on the map: {count}',
   'map.unplaced.region': 'Nodes that are not on the map',
+  'map.selection.area': 'Selected area',
+  'map.selection.areaHint': 'Hold Shift and drag on the map to select an area.',
+  'map.selection.areaFilter': 'Filter this area',
+  'map.selection.areaApplied': 'Area filter applied',
   'map.selection.nodeFiltered': 'The selected node is excluded by the current filters.',
   'map.selection.nodeCoordinates': 'The selected node has no usable coordinates.',
   'map.selection.edgeFiltered': 'The selected edge is excluded by the current filters.',
