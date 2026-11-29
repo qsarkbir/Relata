@@ -78,6 +78,8 @@ interface ProjectOptions {
   /** 座標の入れ方。geo: GraphNode.geo、attrs: Lat と Lon の属性、none: 座標なし。 */
   coords: 'geo' | 'attrs' | 'none';
   view?: Record<string, unknown>;
+  /** 座標を入れるノードの ID を絞る。未指定なら p2〜p4 すべて。 */
+  only?: string[];
 }
 
 /**
@@ -98,7 +100,7 @@ function projectWithCoords(opts: ProjectOptions) {
   };
   for (const n of file.dataset.nodes) {
     const id = String(n.id);
-    const p = points[id];
+    const p = opts.only === undefined || opts.only.includes(id) ? points[id] : undefined;
     if (opts.coords === 'geo') {
       if (p !== undefined) n.geo = { kind: 'point', lat: p[0], lon: p[1] };
       else if (id === 'p5') n.geo = { kind: 'missing', reason: 'unrecorded' };
@@ -479,10 +481,14 @@ test.describe('FR-MP-01: 簡易背景の陸地の塗り', () => {
     await mockTiles(context);
     const center = { lon: 18, lat: 44, zoom: 3 };
     await startApp(page);
+    // 【なぜ】座標を p4（カイロ）だけに絞り、エッジを地図に描かせない（両端に座標が要る）。T3-04 で
+    //   p2 から p3 への線がイオニア海の検査点を通るようになったため。このテストは背景の陸地だけを見る。
+    //   座標が 1 つも無いと「座標を持つノードがありません」の案内が検査点（ドイツ）を覆うので、1 点は残す。
     await openProject(
       page,
       projectWithCoords({
         coords: 'geo',
+        only: ['p4'],
         view: {
           workspace: { mainView: 'map', tab: 'table', open: false, height: 300 },
           map: {

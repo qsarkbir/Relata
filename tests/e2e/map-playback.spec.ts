@@ -17,6 +17,14 @@ function project({
     certainty: 'certain',
     calendar: 'gregorian',
   });
+  // 【なぜ】地図のエッジは「開始の日付の幅」（年代の不確かさ）の間に徐々に現れる（設計書 §9.2、D-56）。
+  //   徐々に濃くなる様子を画素で確かめるため、開始を幅のある年代（from〜to のどこか）にする。
+  const fuzzy = (from: ReturnType<typeof date>, to: ReturnType<typeof date>) => ({
+    ...from,
+    latest: to.latest,
+    label: `${from.label}–${to.label}`,
+    certainty: 'probable',
+  });
   const nodes = [
     { id: 'source', lon: -4, lat: 0 },
     { id: 'target', lon: 4, lat: 0 },
@@ -38,7 +46,7 @@ function project({
       source: 'source',
       target: 'target',
       directed: true,
-      time: { kind: 'span', start: date(1501), end: date(1504) },
+      time: { kind: 'span', start: fuzzy(date(1501), date(1504)), end: date(1504) },
     },
     {
       id: 'context',
@@ -47,7 +55,7 @@ function project({
       directed: false,
       time: {
         kind: 'span',
-        start: date(1500),
+        start: fuzzy(date(1500), simultaneousPaint ? date(1501, 12, 31) : date(1505)),
         end: simultaneousPaint ? date(1501, 12, 31) : date(1505),
       },
     },
@@ -77,6 +85,16 @@ function project({
       }),
     ),
   };
+}
+
+/**
+ * 描き直しが済むのを待つ。【なぜ】時刻の注記は React が先に書き換え、地図の描き直し（deck.gl の次のフレーム）は少し遅れる。
+ * 注記の直後に画素を読むと、古い絵を読んで「変わらない」が成り立ってしまうので、次の rAF を 3 回待つ。
+ */
+async function settleMap(page: Page) {
+  await page.evaluate(async () => {
+    for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
+  });
 }
 
 async function mapMarks(page: Page, bundled = false) {
@@ -193,6 +211,7 @@ test('FR-MP-03: 半径が変わるコマでも無関係な点と線の濃さが�
 
   await slider.fill('2');
   await expect(page.getByTestId('map-time-note')).toContainText('1502');
+  await settleMap(page);
   const steady = await mapMarks(page);
   expect(steady.contextLine).toBeCloseTo(after.contextLine, 0);
   expect(steady.contextNode).toBeCloseTo(after.contextNode, 0);

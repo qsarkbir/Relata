@@ -83,7 +83,7 @@ describe('FR-MP-02: Web メルカトルの地図のシーン', () => {
     expect(from.cy).toBeLessThan(0);
   });
 
-  it('FR-VG-13/14: 投影した束の帯と選択の強調を作り、重ね描きに切り替えられる', () => {
+  it('FR-MP-03・FR-VG-13/14: 投影した束の帯と選択の強調を作り、重ね描きに切り替えられる', () => {
     const network = fixture();
     const edges = [{ id: 'ab', x1: -10, y1: 0, x2: 10, y2: 0, directed: true, weight: 3 }];
     const { paths } = bundleEdges(edges);
@@ -97,12 +97,47 @@ describe('FR-MP-02: Web メルカトルの地図のシーン', () => {
     const bands = buildMapScene(input, 4);
     expect(bands.bundle?.ribbons.map((ribbon) => ribbon.edgeId)).toEqual(['ab']);
     expect(bands.bundle?.widthScale).toMatchObject({ maxWeight: 3, kind: 'sqrt' });
-    expect(bands.edges.map((edge) => edge.role)).toContain('highlight');
+    // 選択は図形に含めない（選択のたびに作り直さない）。強調は networkLayers が重ねる。
+    expect(bands.edges.map((edge) => edge.role)).not.toContain('highlight');
     expect(bands.bundlePaths?.get('ab')?.length).toBeGreaterThan(2);
+    // 束ねた帯の上の強調線は、選択に応じて networkLayers が重ねる（帯の色は変えない）。
+    const highlighted = networkLayers(4)(bands, null, {
+      selected: new Set([a]),
+      selectedEdgeKeys: new Set(),
+    });
+    const highlightLayer = highlighted.find(
+      (layer) => layer instanceof Layer && layer.id === 'map-selected-bundle-paths',
+    );
+    if (!(highlightLayer instanceof Layer)) throw new Error('強調線の層が無い');
+    expect(highlightLayer.props.data).toMatchObject([
+      { pick: { id: 'ab' }, color: [0, 114, 178, 230] },
+    ]);
+    // FR-MP-03: 濃さ 0（時刻より前）のエッジには、選択中でも強調線と輪郭を出さない。
+    const hidden0 = networkLayers(4)(
+      bands,
+      {
+        opacity: new Map([['ab', 0]]),
+        fadedNodes: new Set(),
+        radii: new Map(),
+        particles: new Map(),
+      },
+      { selected: new Set([a]), selectedEdgeKeys: new Set(['ab']) },
+    );
+    for (const id of ['map-selected-bundle-paths', 'map-selected-outlines']) {
+      const layer = hidden0.find((l) => l instanceof Layer && l.id === id);
+      if (!(layer instanceof Layer)) throw new Error(id);
+      const rows: unknown = layer.props.data;
+      if (!Array.isArray(rows) || rows.length === 0) throw new Error(`${id} の行が無い`);
+      const getColor: unknown = Reflect.get(layer.props, 'getColor');
+      if (typeof getColor !== 'function') throw new Error('getColor');
+      const color: unknown = Reflect.apply(getColor, undefined, [rows[0]]);
+      expect(Array.isArray(color) ? color[3] : -1).toBe(0);
+    }
     const unrelated = updateMapGeometry(bands, bands, new Map([[c, 12]]), bundled);
     expect(unrelated.bundle?.ribbons[0]).toBe(bands.bundle?.ribbons[0]);
     expect(unrelated.bundlePaths?.get('ab')).toBe(bands.bundlePaths?.get('ab'));
-    expect(unrelated.edges[0]).toBe(bands.edges[0]);
+    // 束ねたエッジは通常の線として描かない（c につながる別のエッジだけが、半径の変化で作り直される）。
+    expect(unrelated.edges.some((edge) => edge.id === 'ab')).toBe(false);
     const variedShape = {
       ...bands,
       nodes: bands.nodes.map((node) =>
@@ -211,7 +246,7 @@ describe('FR-MP-02: Web メルカトルの地図のシーン', () => {
     expect(one.edges.filter((edge) => edge.id === 'ab')).toMatchObject([
       { path: [{ type: 'M' }, { type: 'L' }] },
     ]);
-    const layers = networkLayers(one.zoom, network)(one, {
+    const layers = networkLayers(one.zoom)(one, {
       opacity: new Map([['ba', 0]]),
       fadedNodes: new Set(),
       radii,
@@ -231,7 +266,8 @@ describe('FR-MP-02: Web メルカトルの地図のシーン', () => {
     const f = fixture();
     const network = { ...f, labels: 'selected' as const, selected: new Set([a]) };
     const scene = buildMapScene(network, 4);
-    expect(scene.nodes.find((n) => n.id === a)?.selected).toBe(true);
+    // 選択の縁取りはシーンに入れない（選択のたびに作り直さないため。描くときに重ねる）。
+    expect(scene.nodes.find((n) => n.id === a)?.selected).toBe(false);
     const viewport = { zoom: 4, lat: 0, lon: -10 };
     const size = { width: 500, height: 300 };
     const measure = () => 90;
@@ -243,5 +279,24 @@ describe('FR-MP-02: Web メルカトルの地図のシーン', () => {
     expect(
       mapLabels(scene, { ...network, labels: 'all' }, { ...viewport, zoom: 0 }, size, () => 300),
     ).toHaveLength(1);
+  });
+
+  it('FR-MP-04: 中心が 179°、ノードが -179° のとき、ラベルは最も近いコピー（画面の右寄り）に置かれる', () => {
+    const f = fixture();
+    const network = {
+      ...f,
+      positions: new Map([
+        [a, mercator({ lat: 0, lon: -179 })],
+        [b, mercator({ lat: 0, lon: 170 })],
+      ]),
+    };
+    const scene = buildMapScene(network, 3);
+    const size = { width: 800, height: 400 };
+    const labels = mapLabels(scene, network, { zoom: 3, lat: 0, lon: 179 }, size, () => 40);
+    const label = labels.find((l) => l.nodeId === a);
+    if (label === undefined) throw new Error('日付変更線の反対側のノードのラベルが無い');
+    // 358° 先（枠の遥か左）ではなく、2° 先（枠の中心のすぐ右）。
+    expect(label.x).toBeGreaterThan(size.width / 2);
+    expect(label.x).toBeLessThan(size.width / 2 + 100);
   });
 });

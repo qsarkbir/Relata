@@ -22,6 +22,11 @@ export interface UseBundlingInput {
   readonly settings: BundlingViewSettings;
   readonly controller: BundlingController;
   readonly taskKey: 'graph.bundleTask' | 'map.bundleTask';
+  /**
+   * true の間は入力の変化を controller に伝えない（隠れたビューで計算しないため）。
+   * 前の結果と、計算中の処理はそのまま残る。false に戻ったとき、そのときの入力を 1 回伝える。
+   */
+  readonly paused?: boolean;
 }
 
 /**
@@ -31,11 +36,12 @@ export interface UseBundlingInput {
  * @returns 計算の状態（段階、進行、結果、失敗の理由）
  */
 export function useBundling(input: UseBundlingInput): BundlingView {
-  const { graph, positions, layoutBusy, settings, controller, taskKey } = input;
+  const { graph, positions, layoutBusy, settings, controller, taskKey, paused = false } = input;
   // 【TS】`useSyncExternalStore(購読, 現在の値)` は、React の外にある状態（controller）を安全に読むフック。
   //   `getSnapshot` は変化がなければ同じ参照を返す約束で、controller は状態を新しい値に置き換えるときだけ参照を変える。
   const view = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   useEffect(() => {
+    if (paused) return;
     // 【なぜ】入力の素はグラフと座標だけ。ズーム・パン・再生・描き方・強さは含めない（計算し直さない操作）。
     controller.sync({
       enabled: settings.enabled && graph !== null,
@@ -56,6 +62,7 @@ export function useBundling(input: UseBundlingInput): BundlingView {
     settings.iterations,
     settings.epsilonRatio,
     controller,
+    paused,
   ]);
   // 画面が外れるときは計算を止める。タブの切り替えでは画面は外れない。
   useEffect(

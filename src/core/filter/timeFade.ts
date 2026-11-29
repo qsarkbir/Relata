@@ -26,6 +26,12 @@ import type { TimeSource } from './types';
 export interface TimeSpan {
   readonly start: number;
   readonly end: number;
+  /**
+   * 開始の日付に幅がある（「1500 年ごろ」のように、開始が 1 点に定まらない）ときの、開始の最も遅い日（JDN）。
+   * `start`（開始の最も早い日）から `startLatest` までが、開始の不確かさの幅。
+   * 開始が 1 日に定まるときは省略する（地図の再生が、幅のある開始だけを徐々に濃くするために使う。FR-MP-03）。
+   */
+  readonly startLatest?: number;
 }
 
 /**
@@ -44,15 +50,29 @@ export function itemTimeSpans(item: GraphNode | GraphEdge, source: TimeSource): 
     if (t.end === undefined) end = t.start.latest;
     else if (isMissing(t.end)) end = Number.POSITIVE_INFINITY;
     else end = t.end.latest;
-    if (Number.isSafeInteger(t.start.earliest) && end >= t.start.earliest)
-      out.push({ start: t.start.earliest, end });
+    if (Number.isSafeInteger(t.start.earliest) && end >= t.start.earliest) {
+      // 【なぜ】開始の幅は、開始の FuzzyDate の earliest〜latest。終わりの幅は含めない
+      //   （長く確かに続いた期間と、始まりが曖昧な期間を、再生で見分けるため）。
+      const startLatest = t.start.latest;
+      out.push({
+        start: t.start.earliest,
+        end,
+        ...(Number.isSafeInteger(startLatest) && startLatest > t.start.earliest
+          ? { startLatest }
+          : {}),
+      });
+    }
     return out;
   }
   const a = getAttr(item.attrs, source.attr);
   if (a?.kind !== 'date') return out;
   for (const d of dateValues(a)) {
-    if (Number.isSafeInteger(d.earliest) && Number.isSafeInteger(d.latest))
-      out.push({ start: Math.min(d.earliest, d.latest), end: Math.max(d.earliest, d.latest) });
+    if (Number.isSafeInteger(d.earliest) && Number.isSafeInteger(d.latest)) {
+      const start = Math.min(d.earliest, d.latest);
+      const end = Math.max(d.earliest, d.latest);
+      // 属性の日付は、その日付の幅そのものが「1 点に定まらない」範囲。
+      out.push({ start, end, ...(end > start ? { startLatest: end } : {}) });
+    }
   }
   return out;
 }

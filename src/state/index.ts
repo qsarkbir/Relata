@@ -91,7 +91,7 @@ export type { TimelineViewState } from './timelineStore';
 export { createDisplayStore, displayStore } from './displayStore';
 export type { DisplayState } from './displayStore';
 export { getMissingRows } from './missingView';
-export { createTimeFadeStore, timeFadeStore } from './timeFadeStore';
+export { NO_FADE, createTimeFadeStore, timeFadeStore } from './timeFadeStore';
 export type { GraphFade, TimeFadeSources } from './timeFadeStore';
 export {
   getPlaybackAxis,

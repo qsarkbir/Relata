@@ -115,12 +115,62 @@ function setup() {
   return { frame, index, dates, graph, axis };
 }
 
+/**
+ * 2 点だけの小さなグラフに、指定した期間のエッジを 1 本ずつ張って、再生のコマを作る。
+ *
+ * @param specs - エッジの ID と期間
+ * @returns コマを作る関数
+ */
+function miniSetup(
+  specs: readonly {
+    id: string;
+    start: FuzzyDate;
+    end: FuzzyDate | { kind: 'missing'; reason: 'unrecorded' };
+  }[],
+) {
+  const dataset: Dataset = {
+    graphMode: 'directed',
+    nodes: [
+      { id: a, type, label: 'A', attrs: {} },
+      { id: b, type, label: 'B', attrs: {} },
+    ],
+    edges: specs.map(({ id, start, end }) => ({
+      id: toEdgeId(id),
+      source: a,
+      target: b,
+      directed: true,
+      attrs: {},
+      weight: 1,
+      time: { kind: 'span' as const, start, end },
+    })),
+    nodeTypes: [{ id: type, label: 'Person' }],
+    schema: [],
+    meta: { title: 'Mini' },
+  };
+  const graph: RelataGraph = new Graph({ type: 'mixed', multi: true });
+  for (const node of dataset.nodes) graph.addNode(node.id, { label: node.label, type });
+  for (const { id } of specs)
+    graph.addDirectedEdgeWithKey(id, a, b, {
+      edgeIds: [toEdgeId(id)],
+      directed: true,
+      weight: 1,
+      missingWeightCount: 0,
+      count: 1,
+    });
+  const dates = buildTimeIndex(dataset, { kind: 'span' }, { kind: 'span' });
+  const index = indexMapPlayback(graph, new Set([a, b]), dates, null);
+  const frame = (to: number, from = -Infinity) =>
+    mapPlaybackFrame(index, { from, to }, { particles: false, cumulativeDegree: false }, () => 0);
+  return { frame };
+}
+
 describe('FR-MP-03・FR-TM-03: 地図の時間アニメーション', () => {
-  it('幅のある日付は初日から末日まで現れ、自分の日付があれば端点の日付より優先する', () => {
+  it('開始が確かな期間は、開始日に濃さ 1 で現れ、自分の日付があれば端点の日付より優先する', () => {
     const { frame } = setup();
     expect(frame(79).opacity.get('aggregate')).toBe(0);
-    expect(frame(80).opacity.get('aggregate')).toBeCloseTo(1 / 21);
-    expect(frame(90).opacity.get('aggregate')).toBeCloseTo(11 / 21);
+    // 開始の日付（80）が 1 点に定まるので、開始日に即 1（省略）。終わり（100）まで徐々には上がらない。
+    expect(frame(80).opacity.has('aggregate')).toBe(false);
+    expect(frame(90).opacity.has('aggregate')).toBe(false);
     expect(frame(90).particles.get('aggregate')).toBe(0.5);
     expect(frame(90).fadedNodes.has(b)).toBe(true);
     expect(frame(100).opacity.has('aggregate')).toBe(false);
@@ -128,9 +178,42 @@ describe('FR-MP-03・FR-TM-03: 地図の時間アニメーション', () => {
     expect(frame(110).particles.get('exact')).toBe(1);
     expect(frame(111).particles.has('exact')).toBe(false);
     expect(frame(90).particles.has('projected')).toBe(false);
-    expect(frame(90).opacity.get('projected')).toBeCloseTo(11 / 21);
+    expect(frame(90).opacity.has('projected')).toBe(false);
     expect(frame(185).particles.has('aggregate')).toBe(false);
     expect(frame(200, 185).opacity.has('aggregate')).toBe(false); // 終わりが欠けている
+  });
+
+  it('FR-MP-03: 40 年の確かな期間は、開始日に濃さ 1（終わりまで徐々に濃くならない）', () => {
+    const { frame } = miniSetup([{ id: 'long', start: date(1000), end: date(1000 + 40 * 365) }]);
+    expect(frame(999).opacity.get('long')).toBe(0);
+    expect(frame(1000).opacity.has('long')).toBe(false);
+    expect(frame(1000 + 10 * 365).opacity.has('long')).toBe(false);
+  });
+
+  it('FR-MP-03: 開始が 10 年幅で終わりが欠損の期間は、開始の幅の間で徐々に濃くなる', () => {
+    const width = 10 * 365;
+    const { frame } = miniSetup([
+      {
+        id: 'fuzzy',
+        start: date(2000, 2000 + width),
+        end: { kind: 'missing', reason: 'unrecorded' },
+      },
+    ]);
+    expect(frame(1999).opacity.get('fuzzy')).toBe(0);
+    expect(frame(2000).opacity.get('fuzzy')).toBeCloseTo(1 / (width + 1));
+    expect(frame(2000 + width / 2 - 1).opacity.get('fuzzy')).toBeCloseTo(0.5);
+    // 幅の終わりで 1。終わりが欠損でも、それ以後は 1 のまま（+∞ まで続く）。
+    expect(frame(2000 + width).opacity.has('fuzzy')).toBe(false);
+    expect(frame(2000 + 100 * width).opacity.has('fuzzy')).toBe(false);
+  });
+
+  it('FR-MP-03: 開始が幅を持ち、終わりも確かな期間は、開始の幅だけで濃くなり、終わりの後で薄まる', () => {
+    const { frame } = miniSetup([{ id: 'both', start: date(500, 599), end: date(900) }]);
+    expect(frame(549).opacity.get('both')).toBeCloseTo(0.5);
+    expect(frame(599).opacity.has('both')).toBe(false);
+    expect(frame(800).opacity.has('both')).toBe(false);
+    // 終わり（900）を過ぎて窓から出ると、窓幅の 10% で 0 へ向かう。
+    expect(frame(1000, 905).opacity.get('both')).toBeCloseTo(1 - 5 / 9.6);
   });
 
   it('移動窓から出ると薄くなり、年代が不整合・欠損の関係は端点の時刻に従う', () => {

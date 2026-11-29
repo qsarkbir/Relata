@@ -353,6 +353,10 @@ export function createMapEngine(
     // 平面の図形は、深さではなく層の順で重ねる。点は線の上に表示され、選択でも先に当たる。
     parameters: { depthWriteEnabled: false, depthCompare: 'always' },
     pickingRadius: 3,
+    // 【TS】deck.gl の `PickingInfo<T>` の `T` は、当たった行（`info.object`）の型。地図の層はどれも
+    //       `pick` を持つ行（`Line`、`Area`、`Dot`）を渡しているので、`{ pick: MapPick }` に狭めて読む。
+    //       層ごとの行の型が違うので、共通の部分だけを宣言した（`as` で行の型を偽らない）。背景（何も
+    //       当たらない）のときは `object` が無いので、null を返して選択の解除に使う。
     onClick: (info: PickingInfo<{ readonly pick: MapPick }>) => {
       onPick?.(info.object?.pick ?? null);
     },
@@ -398,6 +402,12 @@ export function createMapEngine(
     if (network === null || playback === null) return;
     timeIndex = indexMapPlayback(network.graph, network.positions, playback.dates, playback.axis);
     radius = degreeRadius(timeIndex, playback.nodeSize);
+  };
+  // 層を作り直して deck.gl に渡す。選択だけが変わったときは、図形（scene）を作らずにここだけを呼ぶ。
+  const paint = (): void => {
+    if (network === null || scene === null) return;
+    draw ??= networkLayers(scene.zoom);
+    overlay.setProps({ layers: draw(scene, frame, network) });
   };
   const refresh = (): void => {
     if (network === null || baseScene === null || scene === null) return;
@@ -445,8 +455,7 @@ export function createMapEngine(
           : { ...bundle, weights: bandWeights },
       );
     }
-    draw ??= networkLayers(scene.zoom, network);
-    overlay.setProps({ layers: draw(scene, frame) });
+    paint();
     if (frame?.opacity !== previous?.opacity || frame?.fadedNodes !== previous?.fadedNodes)
       for (const listener of visibilityListeners) listener(frame);
     if (network.labels === 'all' || (network.labels === 'selected' && network.selected.size > 0)) {
@@ -588,9 +597,18 @@ export function createMapEngine(
     setNetwork(next, listener) {
       onPick = listener;
       if (network === next) return;
-      if (network?.graph !== next.graph) labelOverlay.resetMeasurements();
-      const inputChanged = network?.graph !== next.graph || network.positions !== next.positions;
+      const previous = network;
+      if (previous?.graph !== next.graph) labelOverlay.resetMeasurements();
+      const inputChanged = previous?.graph !== next.graph || previous.positions !== next.positions;
       network = next;
+      // 【なぜ】選択とラベルの設定だけが変わったとき（クリック、ラベルの切り替え）は、図形を作り直さない。
+      //   5,000 ノード・20,000 エッジでは、図形の作り直しに 0.7〜1.7 秒かかる（NFR-03）。色と太さは
+      //   層のアクセサーが選択を読んで決めるので、層を作り直して渡せば足りる。
+      if (previous !== null && baseScene !== null && sameShape(previous, next)) {
+        paint();
+        scheduleLabels();
+        return;
+      }
       if (inputChanged) indexTime();
       rebuildScene();
       scheduleLabels();
@@ -641,6 +659,47 @@ export function createMapEngine(
     },
   };
   return { ok: true, engine };
+}
+
+// 【TS】`as const satisfies readonly (keyof MapNetwork)[]` は、配列を読み取り専用のリテラル型にしつつ
+//       （`as const`）、要素がすべて MapNetwork の項目名であることを検査する（`satisfies`。綴りの誤りを止める）。
+/** 変わると図形を作り直す項目。 */
+export const SHAPE_KEYS = [
+  'graph',
+  'positions',
+  'encoding',
+  'direction',
+  'edgeShape',
+  'bundled',
+] as const satisfies readonly (keyof MapNetwork)[];
+/** 変わっても図形を保ち、色・太さ・ラベルだけ更新する項目。 */
+export const LIGHT_KEYS = [
+  'selected',
+  'selectedEdgeKeys',
+  'labels',
+] as const satisfies readonly (keyof MapNetwork)[];
+// 【なぜ】MapNetwork に項目を足したとき、2 つの一覧のどちらかへ分類し忘れると、この型が `never` でなくなり
+//   型検査が止まる（分類漏れで、図形が更新されない／毎回作り直される不具合を防ぐ）。
+type Unclassified = Exclude<
+  keyof MapNetwork,
+  (typeof SHAPE_KEYS)[number] | (typeof LIGHT_KEYS)[number]
+>;
+/** 分類漏れの検査用の型。漏れがあると `ALL_KEYS_CLASSIFIED` の代入が型エラーになる。 */
+export type AssertAllKeysClassified = [Unclassified] extends [never]
+  ? true
+  : { unclassified: Unclassified };
+/** 型検査のためだけの値（実行時の意味はない）。 */
+export const ALL_KEYS_CLASSIFIED: AssertAllKeysClassified = true;
+
+/**
+ * 図形を作り直さずに済む 2 つのデータか（選択とラベルの設定だけが違うか）を判定する。
+ *
+ * @param a - 前のデータ
+ * @param b - 新しいデータ
+ * @returns 形に関わる項目が、参照として同じなら true
+ */
+function sameShape(a: MapNetwork, b: MapNetwork): boolean {
+  return SHAPE_KEYS.every((key) => a[key] === b[key]);
 }
 
 // 地図の今の表示範囲。

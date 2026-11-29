@@ -160,6 +160,11 @@ export function MapView({ active }: Props) {
     positions,
     layoutBusy: false,
     settings: map.bundling,
+    // 【なぜ】地図のタブが隠れている間は、controller に新しい入力を伝えない（束ねる計算をしない）。
+    //   無効（enabled: false）として渡すと controller が前の結果を捨て、タブを開き直すたびに同じ入力で
+    //   計算し直してしまう。伝えるのを止めるだけなら、開き直したときに入力が変わっていなければ前の結果を
+    //   そのまま使い、変わっていれば最新のグラフ・座標で 1 回だけ計算する（隠れている間に何度変わっても 1 回）。
+    paused: !active,
     controller: mapBundlingController,
     taskKey: 'map.bundleTask',
   });
