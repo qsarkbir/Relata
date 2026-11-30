@@ -3,7 +3,15 @@ import { useStore } from 'zustand';
 // 【TS】`import type` は型だけを取り込み、実行時には消える（JavaScript に何も残らない）。地図の部品の本体
 //       （maplibre-gl と deck.gl を含む大きな塊）は、下の `import('../map')` で地図を初めて開くときに読む。
 //       型だけの import は、この「遅延して読む」性質を損なわない。
-import type { BackgroundKind, MapEngine, MapNetwork, MapPick, MapPlaybackOptions } from '../map';
+import type {
+  BackgroundKind,
+  MapEngine,
+  MapLegendScreen,
+  MapNetwork,
+  MapPick,
+  MapPlaybackOptions,
+} from '../map';
+import { assertNever } from '../core/util/assertNever';
 import {
   bboxContains,
   geoSourceTypes,
@@ -385,10 +393,30 @@ export function MapView({ active }: Props) {
         ? [tr('export.map.credit.background')]
         : [tr('export.map.credit.background'), tr('export.map.credit.noTiles')];
     };
+    // 凡例だけを書き出すときの、地図の背景の出典の行。画面の背景に合わせる（FR-OUT-09）。
+    // 【なぜ】凡例だけの書き出しは、PNG（画面と同じ背景）と組み合わせて使うことが多い。タイルなら、
+    // その著作権の表記（© OpenStreetMap contributors など）を凡例の出典にも残す。
+    const screenCreditLines = (screen: MapLegendScreen): string[] => {
+      const tr = exportInputs.current.t;
+      switch (screen.background) {
+        case 'custom-empty':
+          return [];
+        case 'simple':
+          return [tr('export.map.credit.background')];
+        case 'osm':
+        case 'custom':
+          return screen.attribution.length === 0
+            ? []
+            : [tr('export.map.credit.tiles', { text: screen.attribution.join(' ') })];
+        default:
+          return assertNever(screen.background, 'BackgroundKind');
+      }
+    };
+    // `creditLines` は出典表記に足す地図の背景の行（SVG は Natural Earth、PNG は画像の中の帰属表示が
+    // 出典なので空、凡例だけは画面の背景）。
     const legendFor = (
       request: { legend: boolean; credit: boolean; createdAt: string },
-      forPng: boolean,
-      background: BackgroundKind,
+      creditLines: readonly string[],
     ): ((figure: Scene) => ReturnType<typeof buildFigureLegend>) => {
       return (figure) => {
         const x = exportInputs.current;
@@ -433,10 +461,7 @@ export function MapView({ active }: Props) {
                   ...(x.dataset.meta.source === undefined ? {} : { source: x.dataset.meta.source }),
                   date: request.createdAt,
                 },
-                // SVG の背景は Natural Earth。画面がタイルなら、タイルを含めないことも書く。陸地を描かない
-                // （利用者のタイルが使えない）ときは、どちらも書かない。
-                // PNG は画像の中の帰属表示（画面と同じ）が出典なので、足さない。
-                creditLines: forPng ? [] : creditLinesFor(background),
+                creditLines,
               }
             : {}),
         });
@@ -455,7 +480,9 @@ export function MapView({ active }: Props) {
         const kind = engine.backgroundKind();
         const figure = await engine.exportFigure({
           title: exportTitle,
-          legendFor: legendFor(request, false, kind),
+          // SVG の背景は Natural Earth。画面がタイルなら、タイルを含めないことも書く。陸地を描かない
+          // （利用者のタイルが使えない）ときは、どちらも書かない。
+          legendFor: legendFor(request, creditLinesFor(kind)),
         });
         return figure.svg;
       },
@@ -463,10 +490,24 @@ export function MapView({ active }: Props) {
         const engine = engineOrThrow();
         return engine.exportPng({
           title: exportTitle,
-          legendFor: legendFor(request, true, engine.backgroundKind()),
+          // PNG は画像の中の帰属表示（画面と同じ）が出典なので、足さない。
+          legendFor: legendFor(request, []),
           scale,
           sizeFor,
         });
+      },
+      legend: (request) => {
+        if (!request.legend && !request.credit) return undefined;
+        const result = engineOrThrow().exportLegend((figure, screen) =>
+          legendFor(request, screenCreditLines(screen))(figure),
+        );
+        if (result === undefined) return undefined;
+        // 【なぜ】地図の凡例の欄と同じ測り方（12px の sans-serif で測る関数）を、フォントの引数を無視して使う。
+        return {
+          spec: result.spec,
+          measureText: (text) => result.textWidth(text),
+          fontFamily: 'sans-serif',
+        };
       },
     });
     return () => {

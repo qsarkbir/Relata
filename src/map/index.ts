@@ -13,6 +13,7 @@ export type {
   MapEngineError,
   MapEngineOptions,
   MapEngineResult,
+  MapLegendScreen,
   MapUnavailableReason,
   ViewportListener,
   ViewportPhase,

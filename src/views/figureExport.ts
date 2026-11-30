@@ -8,7 +8,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import type { SvgExport } from '../io/export';
-import type { MeasureText } from '../render';
+import type { LegendSpec, MeasureText } from '../render';
 // 【なぜ】地図の部品（maplibre-gl と deck.gl を含む大きな塊）は、型だけを import する（実行時には消える）。
 // 地図は初めて開いたときだけ動的 import で読み込む（D-50）。
 import type { BackgroundKind, MapPngResult, MapPngSizer } from '../map';
@@ -33,12 +33,31 @@ export interface FigureRequest {
   readonly measureText?: MeasureText;
 }
 
+/**
+ * 凡例だけの書き出しの材料（FR-OUT-09）。図の凡例と同じ指定と、同じ文字の測り方。
+ *
+ * 【なぜ】凡例の枠の幅は文字の幅で決まる。図を作ったときと同じ測り方を渡し、図の凡例とそろえる。
+ */
+export interface LegendExport {
+  /** 凡例の指定（見出し・項目・出典表記の行）。 */
+  readonly spec: LegendSpec;
+  /** 文字の幅を測る関数。 */
+  readonly measureText: MeasureText;
+  /** 文字のフォント（CSS の `font-family`）。 */
+  readonly fontFamily: string;
+}
+
 /** 今の図の作り手。 */
 export interface FigureSource {
   /** データの題名（ファイル名と PDF の題名に使う）。 */
   readonly title: string;
   /** 図を作る。 */
   readonly build: (request: FigureRequest) => SvgExport;
+  /**
+   * 図の凡例と出典表記だけを作る（FR-OUT-09）。中身は `build` が図に入れる凡例と同じ。
+   * 凡例も出典表記も選ばれていない（または出すものが無い）ときは undefined。
+   */
+  readonly legend: (request: FigureRequest) => LegendExport | undefined;
 }
 
 // 【TS】`Set<() => void>` は、引数も戻り値も無い関数の集合。変化を知らせる購読者を持つ。
@@ -104,6 +123,12 @@ export interface MapFigureSource {
     scale: number,
     sizeFor: MapPngSizer,
   ) => Promise<MapPngResult>;
+  /**
+   * 地図の凡例と出典表記だけを作る（FR-OUT-09）。凡例の中身は地図の図と同じ。出典表記の地図の背景の行は、
+   * 画面の背景に合わせる（簡易背景なら Natural Earth、タイルなら画面の帰属表示）。
+   * 凡例も出典表記も選ばれていない（または出すものが無い）ときは undefined。
+   */
+  readonly legend: (request: MapFigureRequest) => LegendExport | undefined;
 }
 
 let currentMap: MapFigureSource | null = null;

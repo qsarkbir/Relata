@@ -25,9 +25,10 @@ import {
   SELECTION_OUT_COLOR,
   UNRELATED_EDGE_OPACITY,
 } from '../render';
-import type { SceneBundling } from '../render';
+import type { Scene, SceneBundling } from '../render';
 import { createSvgExport } from '../io/export';
 import { setFigureSource } from './figureExport';
+import type { FigureRequest } from './figureExport';
 import { buildFigureLegend } from './figureLegend';
 import { Icon, IconButton } from './ui/icons';
 import { InfoTip } from './ui/InfoTip';
@@ -523,61 +524,80 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
       setFigureSource(null);
       return;
     }
+    // 図の作り方の選択。書き出しの要求（時間の薄い表示、文字の測り方）から作る。
+    const optionsFor = (request: FigureRequest) => {
+      const exportFade = timeFadeStore.getState();
+      return {
+        labels: view.labels,
+        largeLabelCount: view.largeLabelCount,
+        // 【なぜ】選択ラベルの候補は渡し、選択の輪郭だけを書き出しから除く。
+        selected: visibleSelected,
+        includeSelection: false,
+        directedStyle: view.direction,
+        measureText: request.measureText ?? measureText,
+        ...(missingMarks.nodes === undefined ? {} : { missingNodes: missingMarks.nodes }),
+        ...(missingMarks.edges === undefined ? {} : { missingEdges: missingMarks.edges }),
+        // 【なぜ】束ねた図は、SVG・PNG・PDF にも同じ帯で書き出す（画面と書き出しを食い違わせない）。
+        ...(bundled === undefined ? {} : { bundled }),
+        // 【なぜ】画面で薄く表示している要素を、書き出しでも薄くする（画面と図を食い違わせない）。
+        // 利用者が「書き出し」のダイアログで外したときと、何も薄くしていないときは付けない。
+        ...(request.timeFade && (exportFade.nodes.size > 0 || exportFade.edges.size > 0)
+          ? { timeFade: exportFade }
+          : {}),
+        title: dataset.meta.title,
+      };
+    };
+    // 凡例の指定。図に現れた破線の種類などを調べるため、凡例なしのシーン（`plain`）を見てから作る。
+    const legendSpecFor = (request: FigureRequest, plain: Scene) =>
+      buildFigureLegend({
+        t,
+        formatNumber: (n) => nf.format(n),
+        dataset,
+        graph,
+        settings: view.encoding,
+        encoding,
+        legends: encodingWithLegends.legends,
+        // 【なぜ】帯の図は、濃淡を選んでいても先細りで描く（renderer の規則）。凡例を図と合わせる。
+        directedStyle:
+          bundled?.style !== 'overlay' && bundled !== undefined && view.direction === 'gradient'
+            ? 'taper'
+            : view.direction,
+        scene: plain,
+        ...(bundled === undefined ? {} : { bundleGraph: bundled.graph }),
+        legend: request.legend,
+        ...(request.credit
+          ? {
+              credit: {
+                title: dataset.meta.title,
+                ...(dataset.meta.source === undefined ? {} : { source: dataset.meta.source }),
+                date: request.createdAt,
+              },
+            }
+          : {}),
+      });
     setFigureSource({
       title: dataset.meta.title,
       build: (request) => {
-        const exportFade = timeFadeStore.getState();
-        const options = {
-          labels: view.labels,
-          largeLabelCount: view.largeLabelCount,
-          // 【なぜ】選択ラベルの候補は渡し、選択の輪郭だけを書き出しから除く。
-          selected: visibleSelected,
-          includeSelection: false,
-          directedStyle: view.direction,
-          measureText: request.measureText ?? measureText,
-          ...(missingMarks.nodes === undefined ? {} : { missingNodes: missingMarks.nodes }),
-          ...(missingMarks.edges === undefined ? {} : { missingEdges: missingMarks.edges }),
-          // 【なぜ】束ねた図は、SVG・PNG・PDF にも同じ帯で書き出す（画面と書き出しを食い違わせない）。
-          ...(bundled === undefined ? {} : { bundled }),
-          // 【なぜ】画面で薄く表示している要素を、書き出しでも薄くする（画面と図を食い違わせない）。
-          // 利用者が「書き出し」のダイアログで外したときと、何も薄くしていないときは付けない。
-          ...(request.timeFade && (exportFade.nodes.size > 0 || exportFade.edges.size > 0)
-            ? { timeFade: exportFade }
-            : {}),
-          title: dataset.meta.title,
-        };
+        const options = optionsFor(request);
         const plain = createSvgExport(graph, positions, encoding, options);
         if (!request.legend && !request.credit) return plain;
-        // 凡例は、図に現れた破線の種類などを調べるため、凡例なしのシーンを見てから作る。
-        const legend = buildFigureLegend({
-          t,
-          formatNumber: (n) => nf.format(n),
-          dataset,
-          graph,
-          settings: view.encoding,
-          encoding,
-          legends: encodingWithLegends.legends,
-          // 【なぜ】帯の図は、濃淡を選んでいても先細りで描く（renderer の規則）。凡例を図と合わせる。
-          directedStyle:
-            bundled?.style !== 'overlay' && bundled !== undefined && view.direction === 'gradient'
-              ? 'taper'
-              : view.direction,
-          scene: plain.scene,
-          ...(bundled === undefined ? {} : { bundleGraph: bundled.graph }),
-          legend: request.legend,
-          ...(request.credit
-            ? {
-                credit: {
-                  title: dataset.meta.title,
-                  ...(dataset.meta.source === undefined ? {} : { source: dataset.meta.source }),
-                  date: request.createdAt,
-                },
-              }
-            : {}),
-        });
+        const legend = legendSpecFor(request, plain.scene);
         return legend === undefined
           ? plain
           : createSvgExport(graph, positions, encoding, { ...options, legend });
+      },
+      legend: (request) => {
+        if (!request.legend && !request.credit) return undefined;
+        // 【なぜ】図の凡例と同じ中身にするため、図と同じ選択で凡例なしのシーンを作り、そこから凡例を決める。
+        const plain = createSvgExport(graph, positions, encoding, optionsFor(request));
+        const spec = legendSpecFor(request, plain.scene);
+        return spec === undefined
+          ? undefined
+          : {
+              spec,
+              measureText: request.measureText ?? measureText,
+              fontFamily: plain.scene.fontFamily,
+            };
       },
     });
     return () => {

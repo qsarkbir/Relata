@@ -8,15 +8,19 @@ import { useFigureSource, useMapFigureSource } from '../figureExport';
 import { CsvExportControls } from '../metrics/CsvExportControls';
 import { useCurrentMetrics } from '../metrics/useCurrentMetrics';
 import {
+  copyLegendText,
+  exportLegendSvg,
   exportMapPng,
   exportMapSvg,
   exportNetworkFile,
   exportPdfFigure,
   exportPngFigure,
   exportSvgFigure,
+  graphLegendTarget,
   localDateString,
+  mapLegendTarget,
 } from './exportActions';
-import type { FigureChoices, FigureOutcome } from './exportActions';
+import type { FigureChoices, FigureOutcome, LegendTarget } from './exportActions';
 import { useTimeFade } from '../timeFade';
 
 /**
@@ -123,8 +127,15 @@ function ExportBody() {
     setMapNote(null);
     try {
       const outcome = await action();
+      const setTargetNote = noteTarget === 'map' ? setMapNote : setNote;
+      if (outcome.legendText !== undefined)
+        setTargetNote(
+          t(
+            outcome.legendText === 'clipboard' ? 'export.legend.copied' : 'export.legend.savedText',
+          ),
+        );
       if (outcome.clamped !== undefined)
-        (noteTarget === 'map' ? setMapNote : setNote)(
+        setTargetNote(
           t('export.png.clamped', {
             scale: nf.format(Number(outcome.clamped.scale.toFixed(2))),
             size: `${nf.format(outcome.clamped.width)}×${nf.format(outcome.clamped.height)} px`,
@@ -138,6 +149,43 @@ function ExportBody() {
     }
   };
   const date = localDateString();
+  // 凡例だけの書き出し（FR-OUT-09）。凡例も出典表記も選ばれていなければ出すものが無いので、押せなくする。
+  const legendChosen = legend || credit;
+  const legendButtons = (
+    prefix: '' | 'map',
+    target: (() => LegendTarget) | null,
+    noteTarget: 'figure' | 'map',
+  ) => (
+    <div className="metrics-actions">
+      {(
+        [
+          ['svg', prefix === 'map' ? 'export.map.legend.svg' : 'export.legend.svg'],
+          ['text', prefix === 'map' ? 'export.map.legend.text' : 'export.legend.text'],
+        ] as const
+      ).map(([kind, key]) => {
+        const id = `${prefix}legend${kind}`;
+        return (
+          <button
+            key={id}
+            type="button"
+            disabled={target === null || !legendChosen}
+            aria-disabled={active === id}
+            onClick={() => {
+              if (target === null) return;
+              const tg = target();
+              void run(
+                id,
+                () => (kind === 'svg' ? exportLegendSvg(tg, date) : copyLegendText(tg, date)),
+                noteTarget,
+              );
+            }}
+          >
+            {t(key)}
+          </button>
+        );
+      })}
+    </div>
+  );
   const pdfSize = `${nf.format(Math.round(PDF_FONT_BYTES_ESTIMATE / 1_000_000))} MB`;
   return (
     <div aria-busy={busy}>
@@ -225,6 +273,13 @@ function ExportBody() {
         </div>
         {source === null && <p className="hint">{t('export.figure.none')}</p>}
         <p className="hint">{t('export.pdf.hint', { size: pdfSize })}</p>
+        <p className="hint">{t('export.legend.hint')}</p>
+        {legendButtons(
+          '',
+          source === null ? null : () => graphLegendTarget(source, choices(), date),
+          'figure',
+        )}
+        {!legendChosen && <p className="hint">{t('export.legend.none')}</p>}
         <div role="status" className="hint">
           {phase.kind === 'loadingFonts'
             ? t('export.pdf.loading', { percent: phase.percent })
@@ -265,6 +320,11 @@ function ExportBody() {
             </button>
           ))}
         </div>
+        {legendButtons(
+          'map',
+          mapSource === null ? null : () => mapLegendTarget(mapSource, choices(), date),
+          'map',
+        )}
         <div role="status" className="hint">
           {mapNote ?? ''}
         </div>

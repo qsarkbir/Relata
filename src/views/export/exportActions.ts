@@ -18,10 +18,11 @@ import {
 } from '../../io/export';
 import { pngSize } from '../../io/export';
 import type { PngSize } from '../../io/export';
-import { renderSvg } from '../../render';
+import { legendToText, renderLegendSvg, renderSvg } from '../../render';
 import type {
   FigureRequest,
   FigureSource,
+  LegendExport,
   MapFigureRequest,
   MapFigureSource,
 } from '../figureExport';
@@ -79,6 +80,11 @@ export interface FigureChoices {
 export interface FigureOutcome {
   /** PNG で、上限のために倍率を下げたとき、その大きさ。 */
   readonly clamped?: PngSize;
+  /**
+   * 凡例のテキストをどこへ出したか（FR-OUT-09）。`clipboard` はクリップボード、`file` は
+   * クリップボードに書き込めなかったので保存したテキストファイル。
+   */
+  readonly legendText?: 'clipboard' | 'file';
 }
 
 /**
@@ -193,6 +199,137 @@ export async function exportMapPng(
   const result = await source.png(mapRequest(choices, date), choices.pngScale, pngSize);
   downloadBlob(result.blob, withExtension(`${exportBaseName(source.title, date)}-map`, 'png'));
   return result.size.clamped ? { clamped: result.size } : {};
+}
+
+/** 凡例だけの書き出しの対象。グラフ図と地図で、ファイル名の付け方だけが違う。 */
+export interface LegendTarget {
+  /** データの題名（ファイル名と SVG の題に使う）。 */
+  readonly title: string;
+  /** ファイル名の末尾（グラフ図は `legend`、地図は `map-legend`）。 */
+  readonly suffix: string;
+  /** 凡例の材料を作る。出すものが無ければ undefined。 */
+  readonly legend: () => LegendExport | undefined;
+}
+
+/**
+ * グラフ図の凡例だけの書き出しの対象を作る。
+ *
+ * @param source - 図の作り手
+ * @param choices - 選択（凡例と出典表記を入れるか）
+ * @param date - 作成日
+ * @returns 書き出しの対象
+ */
+export function graphLegendTarget(
+  source: FigureSource,
+  choices: FigureChoices,
+  date: string,
+): LegendTarget {
+  return {
+    title: source.title,
+    suffix: 'legend',
+    legend: () => source.legend(request(choices, date)),
+  };
+}
+
+/**
+ * 地図の凡例だけの書き出しの対象を作る。
+ *
+ * @param source - 地図の作り手
+ * @param choices - 選択（凡例と出典表記を入れるか）
+ * @param date - 作成日
+ * @returns 書き出しの対象
+ */
+export function mapLegendTarget(
+  source: MapFigureSource,
+  choices: FigureChoices,
+  date: string,
+): LegendTarget {
+  return {
+    title: source.title,
+    suffix: 'map-legend',
+    legend: () => source.legend(mapRequest(choices, date)),
+  };
+}
+
+function legendOrThrow(target: LegendTarget): LegendExport {
+  const legend = target.legend();
+  // 【なぜ】ボタンは「凡例も出典表記も選ばれていない」ときは押せない。それでも出すものが無ければ、失敗として知らせる。
+  if (legend === undefined) throw new Error('no legend to export');
+  return legend;
+}
+
+/**
+ * 凡例と出典表記だけを SVG で書き出す（FR-OUT-09）。文字は `<text>` のまま入る。
+ *
+ * @param target - 書き出しの対象
+ * @param date - 作成日
+ * @returns 画面に知らせる内容
+ * @throws 出すものが無いとき
+ */
+export function exportLegendSvg(target: LegendTarget, date: string): FigureOutcome {
+  const legend = legendOrThrow(target);
+  const { svg } = renderLegendSvg(legend.spec, {
+    measureText: legend.measureText,
+    fontFamily: legend.fontFamily,
+    title: target.title,
+  });
+  const blob = new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n', svg], {
+    type: 'image/svg+xml;charset=utf-8',
+  });
+  downloadBlob(
+    blob,
+    withExtension(`${exportBaseName(target.title, date)}-${target.suffix}`, 'svg'),
+  );
+  return {};
+}
+
+/** クリップボードへ文字を書く関数（`navigator.clipboard.writeText` と同じ形。テストで差し替える）。 */
+export type WriteClipboard = (text: string) => Promise<void>;
+
+// ブラウザのクリップボード。使えない環境（http の別のホストなど）では null。
+function browserClipboard(): WriteClipboard | null {
+  // 【なぜ】`navigator.clipboard` は安全な文脈（https、localhost）でしか無い。型の上では常にあるので、実行時に確かめる。
+  // 【TS】`Partial<Navigator>` は、Navigator の項目をすべて省略可能にした型。代入するだけで（`as` なしで）
+  //       `clipboard` が `Clipboard | undefined` になり、無い場合の分岐を型が求める。
+  const nav: Partial<Navigator> = globalThis.navigator;
+  const clipboard = nav.clipboard;
+  return clipboard === undefined ? null : (text) => clipboard.writeText(text);
+}
+
+/**
+ * 凡例と出典表記だけをテキストにして、クリップボードへ書く（FR-OUT-09）。
+ * 書き込めなければ、テキストファイル（UTF-8）として保存する。
+ *
+ * 【なぜ】クリップボードは、権限や文脈（https でないなど）で拒まれることがある。そのときも利用者が
+ * 文字を手に入れられるよう、保存に切り替える（何も起きない、を避ける）。
+ *
+ * @param target - 書き出しの対象
+ * @param date - 作成日
+ * @param write - クリップボードへ書く関数。省略はブラウザのクリップボード
+ * @returns どこへ出したか
+ * @throws 出すものが無いとき
+ */
+export async function copyLegendText(
+  target: LegendTarget,
+  date: string,
+  write: WriteClipboard | null = browserClipboard(),
+): Promise<FigureOutcome> {
+  const text = legendToText(legendOrThrow(target).spec);
+  if (write !== null) {
+    try {
+      await write(text);
+      return { legendText: 'clipboard' };
+    } catch {
+      // 下で保存に切り替える。
+    }
+  }
+  // 【なぜ】Windows のメモ帳などで文字化けしないよう、BOM を付けた UTF-8 にする。
+  const blob = new Blob(['\uFEFF', text], { type: 'text/plain;charset=utf-8' });
+  downloadBlob(
+    blob,
+    withExtension(`${exportBaseName(target.title, date)}-${target.suffix}`, 'txt'),
+  );
+  return { legendText: 'file' };
 }
 
 /**
