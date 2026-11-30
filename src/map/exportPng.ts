@@ -14,6 +14,7 @@
 import { Deck, Layer, MapView } from '@deck.gl/core';
 import type { LayersList } from '@deck.gl/core';
 import type { MapViewport } from '../core/project/mapView';
+import { withRootSize } from './exportSvg';
 import type { MapFigure } from './exportSvg';
 
 /** PNG の大きさの計算結果（`io/export` の `PngSize` と同じ形。map は io を import しないので、views が関数で渡す）。 */
@@ -90,13 +91,17 @@ async function svgImage(svg: string): Promise<HTMLImageElement> {
 export async function composeMapPng(parts: MapPngParts): Promise<MapPngResult> {
   const { figure } = parts;
   const { tiles } = parts;
-  // 簡易背景は倍率に合わせて描き直す。SVG は 1 度だけ読み込み、倍率を変えても使い回す。
-  const background = tiles === null ? await svgImage(figure.backgroundSvg) : null;
-  const overlay = await svgImage(figure.overlaySvg);
   let requested = parts.scale;
   for (let attempt = 0; ; attempt++) {
     const size = parts.sizeFor(figure.width, figure.height, requested);
     const clamped = size.clamped || requested < parts.scale;
+    // 【なぜ】SVG は、この試行の画素数を root の width と height に入れてから画像にする（viewBox は元のまま）。
+    // 1 倍の大きさで読み込んだ画像を拡大して描くと、ブラウザによっては 1 倍でラスタ化され、2・4 倍でぼける。
+    const background =
+      tiles === null
+        ? await svgImage(withRootSize(figure.backgroundSvg, size.width, size.height))
+        : null;
+    const overlay = await svgImage(withRootSize(figure.overlaySvg, size.width, size.height));
     const canvas = document.createElement('canvas');
     canvas.width = size.width;
     canvas.height = size.height;
@@ -188,6 +193,13 @@ function collectLayers(list: unknown, out: Layer[] = []): Layer[] {
  * @throws 描けなかったとき、または 10 秒以内に描き終えなかったとき
  */
 export function drawDeckLayers(input: DeckSnapshot): Promise<HTMLCanvasElement> {
+  const wantW = Math.floor(input.width * input.scale);
+  const wantH = Math.floor(input.height * input.scale);
+  // 【なぜ】GPU の上限を先に調べる。上限を超える大きさは、描いても縮められるだけなので、すぐ失敗にして
+  // 倍率を下げさせる（`controller: false` の静的な描画は、初回の後にアイドルになり、待っても来ない）。
+  const limit = gpuLimit();
+  if (limit !== null && Math.max(wantW, wantH) > limit)
+    return Promise.reject(new DeckSizeError('requested size exceeds the GPU limit'));
   const host = document.createElement('div');
   host.setAttribute('aria-hidden', 'true');
   // 画面の外に置く。`display: none` だと大きさが 0 になり、WebGL が描けない。
@@ -213,6 +225,7 @@ export function drawDeckLayers(input: DeckSnapshot): Promise<HTMLCanvasElement> 
       if (finished) return;
       finished = true;
       window.clearTimeout(timer);
+      window.clearInterval(ticker);
       cleanupLater();
       if (error !== null || canvas === undefined) reject(error ?? new Error('no canvas'));
       else resolve(canvas);
@@ -220,7 +233,16 @@ export function drawDeckLayers(input: DeckSnapshot): Promise<HTMLCanvasElement> 
     const timer = window.setTimeout(() => {
       finish(new Error('deck.gl render timeout'));
     }, 10_000);
-    let frames = 0;
+    // 【なぜ】静的な描画（`controller: false`）は、初回の後にアイドルになり、`onAfterRender` が続けて来ない。
+    // 大きさの確定と層の読み込みを待つ間、短い間隔で再描画を明示的に求める。
+    const ticker = window.setInterval(() => {
+      deck?.redraw('export');
+    }, 50);
+    // 要求の大きさになった後の描画の回数（層の読み込みを待つ長さは、大きさが決まってから数える）。
+    let sizedFrames = 0;
+    // 大きさが要求に届かない描画が、同じ大きさのまま続いた回数。
+    let stuck = 0;
+    let lastSize = '';
     try {
       deck = new Deck({
         parent: host,
@@ -241,26 +263,27 @@ export function drawDeckLayers(input: DeckSnapshot): Promise<HTMLCanvasElement> 
           finish(error);
         },
         onAfterRender: ({ gl }) => {
-          frames += 1;
           const canvas = host.querySelector('canvas');
           if (canvas === null) return;
+          const w = gl.drawingBufferWidth;
+          const h = gl.drawingBufferHeight;
           // 【なぜ】最初の描画は、描画領域がまだ既定の大きさ（300×150）のことがある。目的の大きさになってから
-          // 写す（写した後に引き伸ばすと、点が楕円になり、ぼける）。大きさは WebGL の描画領域
-          // （`drawingBufferWidth`）で見る。GPU の上限で縮められたときは、いつまでもならない。
-          const sized =
-            gl.drawingBufferWidth >= Math.floor(input.width * input.scale) - 1 &&
-            gl.drawingBufferHeight >= Math.floor(input.height * input.scale) - 1;
-          if (!sized) {
-            // 60 フレーム待っても要求の大きさにならなければ、縮められたとみなし、倍率を下げてやり直させる。
-            if (frames >= 60)
+          // 写す（写した後に引き伸ばすと、点が楕円になり、ぼける）。
+          if (w < wantW - 1 || h < wantH - 1) {
+            // 同じ大きさのまま数回描いても届かないなら、GPU に縮められたとみなし、倍率を下げてやり直させる。
+            const now = `${String(w)}x${String(h)}`;
+            stuck = now === lastSize ? stuck + 1 : 0;
+            lastSize = now;
+            if (stuck >= 5)
               finish(new DeckSizeError('deck.gl drawing buffer is smaller than requested'));
             return;
           }
-          // 層の読み込みが終わった描画（遅くても 3 フレーム目）を写す。
-          if (!(layers.every((l) => l.isLoaded) || frames >= 3)) return;
+          sizedFrames += 1;
+          // 層の読み込みが終わった描画（大きさが決まってから遅くても 3 回目）を写す。
+          if (!(layers.every((l) => l.isLoaded) || sizedFrames >= 3)) return;
           const copy = document.createElement('canvas');
-          copy.width = gl.drawingBufferWidth;
-          copy.height = gl.drawingBufferHeight;
+          copy.width = w;
+          copy.height = h;
           const ctx = copy.getContext('2d');
           if (ctx === null) {
             finish(new DeckSizeError('2D context unavailable'));
@@ -275,4 +298,25 @@ export function drawDeckLayers(input: DeckSnapshot): Promise<HTMLCanvasElement> 
       finish(error instanceof Error ? error : new Error('deck.gl failed'));
     }
   });
+}
+
+// 使い捨ての WebGL2 から、描画領域の 1 辺の上限（レンダーバッファ、ビューポート、テクスチャの最小値）を調べる。
+// 調べられなければ null。
+function gpuLimit(): number | null {
+  const canvas = document.createElement('canvas');
+  const gl = canvas.getContext('webgl2');
+  if (gl === null) return null;
+  try {
+    const render: unknown = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
+    const texture: unknown = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    const viewport: unknown = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+    const values: number[] = [];
+    if (typeof render === 'number') values.push(render);
+    if (typeof texture === 'number') values.push(texture);
+    if (viewport instanceof Int32Array) values.push(...viewport);
+    return values.length === 0 ? null : Math.min(...values);
+  } finally {
+    // 使い捨ての文脈は、すぐ手放す（文脈の数にはブラウザの上限がある）。
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
 }

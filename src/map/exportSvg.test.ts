@@ -13,6 +13,7 @@ import {
   attributionTexts,
   buildMapFigure,
   parseLand,
+  withRootSize,
   type MapFigureInput,
 } from './exportSvg';
 import { buildMapScene, type MapNetwork } from './scene';
@@ -463,5 +464,43 @@ describe('FR-OUT-06: 書き出しの図の一貫性と強調', () => {
       // 濃さ 0 の帯は描かない。
       expect(group(0)).not.toContain('map-bundle-0');
     });
+  });
+});
+
+describe('FR-OUT-06: PNG 用の SVG の大きさ', () => {
+  it('FR-OUT-06: root の width と height だけを書き換え、viewBox と入れ子の svg は変えない', () => {
+    const figure = buildMapFigure(input(), { title: 'Map', land });
+    const big = withRootSize(figure.overlaySvg, 3200, 2000);
+    const root = big.slice(0, big.indexOf('>'));
+    expect(root).toContain('width="3200"');
+    expect(root).toContain('height="2000"');
+    expect(root).toContain(`viewBox="0 0 ${String(figure.width)} ${String(figure.height)}"`);
+    // 入れ子の svg（地図の枠）は元の大きさのまま。
+    expect(big).toContain(`<svg id="map-content" x="0" y="0" width="${String(figure.frameWidth)}"`);
+    expect(big.slice(big.indexOf('>'))).toBe(
+      figure.overlaySvg.slice(figure.overlaySvg.indexOf('>')),
+    );
+  });
+
+  it('FR-OUT-06: 濃さ 0.9 の帯は 1 の段（bundles）に入り、段の id は一意（0.25 刻みの段と混ざらない）', () => {
+    const pa = fixture().positions.get(a) ?? { x: 0, y: 0 };
+    const pb = fixture().positions.get(b) ?? { x: 0, y: 0 };
+    const edges = [{ id: 'ab', x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, directed: true, weight: 3 }];
+    const { paths } = bundleEdges(edges);
+    const network: MapNetwork = {
+      ...fixture(),
+      bundled: { paths, graph: buildBundleGraph(paths, edges), scale: 'sqrt' },
+    };
+    const frame = {
+      opacity: new Map([['ab', 0.9]]),
+      fadedNodes: new Set<never>(),
+      radii: new Map(),
+      particles: new Map(),
+    };
+    const svg = buildMapFigure(input({ network, frame }), { title: 'Map', land }).svg;
+    expect(svg).toContain('<g id="map-bundles" ');
+    expect(svg).not.toContain('map-bundles-level');
+    const ids = Array.from(svg.matchAll(/ id="([^"]+)"/g), (m) => m[1]);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });

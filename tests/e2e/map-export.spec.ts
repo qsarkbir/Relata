@@ -224,6 +224,26 @@ test.describe('FR-OUT-06: 地図の書き出し', () => {
     expect(await pixelStats(page, file.data, corner, 'dark')).toBeGreaterThan(40);
   });
 
+  test('FR-OUT-06・NFR-02: タイル背景の PNG の書き出しでは、陸地のデータ（land-50m.geojson）を要求しない', async ({
+    page,
+  }) => {
+    const lands: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/geo/land-50m')) lands.push(request.url());
+    });
+    await startApp(page);
+    await openProject(page, project({ background: 'osm' }));
+    await waitForMap(page);
+    await page.waitForTimeout(500);
+    expect(lands).toEqual([]);
+    const file = await saveMap(page, 'PNG');
+    expect(pngSize(file.data).width).toBeGreaterThan(100);
+    expect(lands).toEqual([]);
+    // SVG は簡易背景を描くので、陸地を読む（同じサイトの `public/geo/` だけ）。
+    await saveMap(page, 'SVG');
+    expect(lands.length).toBeGreaterThan(0);
+  });
+
   test('FR-OUT-06: 簡易背景の PNG にも、帰属表示（Natural Earth）が入る', async ({ page }) => {
     await startApp(page);
     await openProject(page, project({ background: 'simple' }));

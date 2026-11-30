@@ -605,6 +605,7 @@ export function createMapEngine(
   // 【なぜ】再生中は、待っている間にコマが進む。ラベルと凡例の SVG と、deck.gl の点と線は、同じ 1 つの
   // 写しから作る（別のコマが 1 枚に重ならないように）。PNG のやり直しも、この写しを使い続ける。
   const takeSnapshot = (): MapFigureInput => {
+    if (destroyed) throw new Error('map is destroyed');
     const size = sizeOf(container);
     if (network === null || scene === null || size.width === 0 || size.height === 0)
       throw new Error('map is not ready');
@@ -624,32 +625,52 @@ export function createMapEngine(
     snapshot: MapFigureInput;
     land: LandPolygons | null;
   }> => {
+    if (destroyed) throw new Error('map is destroyed');
     const land = await loadLand();
     return { snapshot: takeSnapshot(), land };
   };
-  // MapLibre の今の canvas を、次の描画のイベントの中で 2D の canvas に写す。
-  // 【なぜ】`preserveDrawingBuffer` が false なので、描画の直後でないと読めない。10 秒で諦める。
-  const captureTiles = (): Promise<CanvasImageSource> =>
-    new Promise<CanvasImageSource>((resolve, reject) => {
-      const timer = window.setTimeout(() => {
+  const isTiled = (kind: BackgroundKind): boolean => kind === 'osm' || kind === 'custom';
+  // 待っている間に `destroy()` されたら、待ちを失敗にして終わらせる。
+  const pendingCaptures = new Set<(error: Error) => void>();
+  // MapLibre の今の canvas を、次の描画のイベントの中で 2D の canvas に写し、同じ瞬間の写しと対で返す。
+  // 【なぜ】`preserveDrawingBuffer` が false なので、描画の直後でないと読めない。写しも同じイベントの中で
+  // 取らないと、待つ間のパン・ズーム・背景の切り替えで、タイルの画像と点・線・帰属表示がずれる。10 秒で諦める。
+  const captureTiles = (): Promise<{ tiles: CanvasImageSource; snapshot: MapFigureInput }> =>
+    new Promise((resolve, reject) => {
+      if (destroyed) {
+        reject(new Error('map is destroyed'));
+        return;
+      }
+      const settle = (): void => {
+        window.clearTimeout(timer);
         map.off('render', onRender);
-        reject(new Error('tile capture timeout'));
+        pendingCaptures.delete(fail);
+      };
+      const fail = (error: Error): void => {
+        settle();
+        reject(error);
+      };
+      const timer = window.setTimeout(() => {
+        fail(new Error('tile capture timeout'));
       }, 10_000);
       const onRender = (): void => {
-        window.clearTimeout(timer);
-        const source = map.getCanvas();
-        const copy = document.createElement('canvas');
-        copy.width = source.width;
-        copy.height = source.height;
-        const ctx = copy.getContext('2d');
-        if (ctx === null) {
-          reject(new Error('2D context unavailable'));
-          return;
+        try {
+          const source = map.getCanvas();
+          const copy = document.createElement('canvas');
+          copy.width = source.width;
+          copy.height = source.height;
+          const ctx = copy.getContext('2d');
+          if (ctx === null) throw new Error('2D context unavailable');
+          ctx.drawImage(source, 0, 0);
+          const snapshot = takeSnapshot();
+          settle();
+          resolve({ tiles: copy, snapshot });
+        } catch (error) {
+          fail(error instanceof Error ? error : new Error('tile capture failed'));
         }
-        ctx.drawImage(source, 0, 0);
-        resolve(copy);
       };
-      map.once('render', onRender);
+      pendingCaptures.add(fail);
+      map.on('render', onRender);
       map.triggerRepaint();
     });
 
@@ -743,17 +764,38 @@ export function createMapEngine(
     isLoaded: () => map.loaded(),
     backgroundKind: () => resolveBackground(setting).kind,
     async exportFigure(exportOptions) {
+      if (destroyed) throw new Error('map is destroyed');
       const { snapshot, land } = await landThenSnapshot();
       return buildMapFigure(snapshot, { ...exportOptions, land });
     },
     async exportPng({ scale, sizeFor, ...figureOptions }) {
-      const loaded = await landThenSnapshot();
-      const tiled = loaded.snapshot.background === 'osm' || loaded.snapshot.background === 'custom';
-      // 【なぜ】タイルは今の canvas をそのまま拡大する（新しく取らない。D-51 補足の (4)）。
-      const tiles = tiled ? await captureTiles() : null;
-      // タイルを写す間にも画面は動くので、写しはタイルの後に取り直す（陸地は読み済み）。
-      const snapshot = takeSnapshot();
-      const figure = buildMapFigure(snapshot, { ...figureOptions, land: loaded.land });
+      if (destroyed) throw new Error('map is destroyed');
+      // 背景がタイルなら、陸地は読まず、今のタイルを写す（D-51 補足の (4)。新しく取らない）。写しはタイルを
+      // 写した瞬間のものを使う。待つ間に背景が替わったら、新しい背景でやり直す（最大 3 回）。
+      let tiles: CanvasImageSource | null = null;
+      let snapshot: MapFigureInput | null = null;
+      let land: LandPolygons | null = null;
+      for (let attempt = 0; snapshot === null; attempt++) {
+        if (attempt >= 3) throw new Error('background kept changing');
+        if (isTiled(resolveBackground(setting).kind)) {
+          const captured = await captureTiles();
+          if (isTiled(captured.snapshot.background)) {
+            tiles = captured.tiles;
+            snapshot = captured.snapshot;
+          }
+        } else {
+          const loaded =
+            resolveBackground(setting).kind === 'custom-empty'
+              ? { snapshot: takeSnapshot(), land: null }
+              : await landThenSnapshot();
+          // 陸地を待つ間にタイルの背景へ替わったら、写しを捨ててやり直す。
+          if (!isTiled(loaded.snapshot.background)) {
+            snapshot = loaded.snapshot;
+            land = loaded.land;
+          }
+        }
+      }
+      const figure = buildMapFigure(snapshot, { ...figureOptions, land });
       const { scene: pngScene, network: pngNetwork, frame: pngFrame, viewport, size } = snapshot;
       return composeMapPng({
         figure,
@@ -774,6 +816,7 @@ export function createMapEngine(
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      for (const fail of [...pendingCaptures]) fail(new Error('map is destroyed'));
       observer.disconnect();
       listeners.clear();
       visibilityListeners.clear();

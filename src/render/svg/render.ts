@@ -197,7 +197,8 @@ function bundleSvg(b: SceneBundle, prefix: string): string[] {
   // 【なぜ】リボンを濃さの段ごとにまとめる。段は `opacityLevel`（地図の再生の途中の濃さ）、なければ
   // `faded` なら薄い段（FADED_OPACITY）、それ以外は 1。通常の図（段は 1 と薄い段だけ）の出力は変わらない。
   const levelOf = (r: SceneBundle['ribbons'][number]): number =>
-    r.opacityLevel ?? (r.faded === true ? FADED_OPACITY : 1);
+    // 千分の一に丸め、ほぼ同じ濃さが別の段（同じ id の層）に分かれないようにする。
+    Math.round((r.opacityLevel ?? (r.faded === true ? FADED_OPACITY : 1)) * 1000) / 1000;
   const levels = [...new Set(b.ribbons.map(levelOf))].sort((x, y) => x - y);
   const layer = (level: number): string[] => {
     // 段の id: 1 は `bundles`、薄い段（faded）は `bundles-faded`、それ以外は `bundles-level-<百分率>`。

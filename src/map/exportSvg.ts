@@ -408,6 +408,8 @@ function buildShapes(
   const particles: EdgePoint[] = [];
   const level = (id: string): number => frame?.opacity.get(id) ?? 1;
   const bundle = scene.bundle;
+  // 帯ごとに線形に探さないよう、束の端点を ID で引ける表にしておく。
+  const layoutEdges = new Map((scene.bundleLayout?.edges ?? []).map((x) => [x.id, x] as const));
   const nodePosition = new Map(scene.nodes.map((n) => [n.id, n] as const));
 
   // 粒子の経路。通常のエッジは端点・曲線・矢じりの先、束ねたエッジは束の経路から作る（`networkLayers` と同じ）。
@@ -511,9 +513,7 @@ function buildShapes(
           // 画面は連続の濃さで描くので、段の間（最大 0.125）だけ違う。
           ...(lv < 1 ? { opacityLevel: quantizeLevel(lv) } : {}),
         });
-        const be = network.selectedEdgeKeys.has(r.edgeId)
-          ? scene.bundleLayout?.edges.find((x) => x.id === r.edgeId)
-          : undefined;
+        const be = network.selectedEdgeKeys.has(r.edgeId) ? layoutEdges.get(r.edgeId) : undefined;
         if (be !== undefined)
           for (const part of [polygon, head]) {
             const line =
@@ -858,4 +858,26 @@ export function buildMapFigure(input: MapFigureInput, options: MapFigureOptions)
     copies: copies.length,
     drawn: { nodes: shapes.nodes.length, edges: shapes.edges.length },
   };
+}
+
+/**
+ * SVG の root の `width` と `height` だけを書き換える（`viewBox` は元のまま）。
+ *
+ * 【なぜ】PNG は倍率ごとの画素数を root の大きさに入れてから画像にする。1 倍の大きさのまま画像にして
+ * 拡大すると、ブラウザによっては 1 倍でラスタ化され、2・4 倍でぼける。最初の開始タグだけを書き換え、
+ * 入れ子の `<svg>` や図形の属性には触れない。
+ *
+ * @param svg - `buildMapFigure` が作った SVG
+ * @param width - 新しい幅（px）
+ * @param height - 新しい高さ（px）
+ * @returns 書き換えた SVG
+ */
+export function withRootSize(svg: string, width: number, height: number): string {
+  const end = svg.indexOf('>');
+  if (end < 0) return svg;
+  const tag = svg
+    .slice(0, end)
+    .replace(/ width="[^"]*"/, ` width="${num(width)}"`)
+    .replace(/ height="[^"]*"/, ` height="${num(height)}"`);
+  return tag + svg.slice(end);
 }
