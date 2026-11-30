@@ -78,13 +78,13 @@ test.describe('日本語の画面', () => {
     await expect(workspace(page)).toContainText('データがありません');
   });
 
-  test('FR-UI-02: 下の段は既定で閉じ、タブは「年表」「表」「欠損」で、開閉してもフィルタ・選択・viewport・並べ替えが変わらない', async ({
+  test('FR-UI-02: 下の段は既定で閉じ、タブは「年表」「表」「欠損」「時点ごとの指標」で、開閉してもフィルタ・選択・viewport・並べ替えが変わらない', async ({
     page,
   }) => {
     await openProject(page, 'maghrib.relata.json');
-    // 既定は閉じている。タブは「年表」「表」「欠損」（空のタブを置かない）。
+    // 既定は閉じている。タブは「年表」「表」「欠損」「時点ごとの指標」（空のタブを置かない）。
     // 中央の「グラフ｜地図」のタブ（D-48）は、下の段のタブではないので数えない。
-    await expect(page.getByRole('tab').filter({ hasNotText: /^(グラフ|地図)$/ })).toHaveCount(3);
+    await expect(page.getByRole('tab').filter({ hasNotText: /^(グラフ|地図)$/ })).toHaveCount(4);
     await expect(page.getByRole('tab', { name: '表', exact: true })).toBeVisible();
     await expect(table(page)).toBeHidden();
     // 状態を作る: フィルタ、選択、ズーム。
