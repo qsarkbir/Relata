@@ -107,6 +107,13 @@ test.describe('FR-MT-07: 時点ごとの指標', () => {
     // d は 1525 年に現れるので、1500 年代には値が無い（0 ではない）。
     await selectNode(page, 'd');
     await expect(table.getByRole('row', { name: /人物 d/u })).toContainText('その時点にいない');
+    // キーボードでも「次の時点」で時点を移せる（年表のタブに戻らずに読める）。
+    await p.getByRole('button', { name: '次の時点' }).focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await expect(table.getByRole('caption')).toContainText('1520');
+    await expect(table.getByRole('row', { name: /人物 d/u })).toContainText('1');
+    await expect(p.getByRole('status')).toHaveText('3 時点の計算が終わりました。');
   });
 
   test('FR-MT-07: CSV は横長（行がノード、列が時点）で、いないノードは空欄', async ({ page }) => {

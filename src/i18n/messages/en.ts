@@ -780,6 +780,14 @@ export const en = {
   'timeMetrics.noAxis':
     'There are no dates in the timeline, so time points cannot be made. Choose a date source in the timeline.',
   'timeMetrics.progress': 'Computing: {done} / {total} time points',
+  'timeMetrics.started': 'Started computing {total} time points.',
+  'timeMetrics.runningStale': 'Computing with the previous conditions. Cancel and recompute.',
+  'timeMetrics.done': 'Finished computing {total} time points.',
+  'timeMetrics.note.binEnd': 'Each value is computed on the graph at the last day of its bin.',
+  'timeMetrics.seek': 'Move between time points',
+  'timeMetrics.prev': 'Previous time point',
+  'timeMetrics.next': 'Next time point',
+  'timeMetrics.csv.failed': ' (not computed)',
   'timeMetrics.failed': 'Could not compute. Please try again.',
   'timeMetrics.stale':
     'The conditions (data, filters, timeline, playback mode, metric) have changed. Please recompute.',

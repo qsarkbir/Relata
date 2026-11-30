@@ -1,12 +1,16 @@
+import { memo } from 'react';
+import { assertNever } from '../../core/util/assertNever';
 import type { SeriesPoint } from './series';
 
 /** 折れ線にするノードの上限。色と点の形で見分けられる数に限る。 */
 export const MAX_SERIES = 5;
 
 // 【なぜ】Okabe-Ito（Okabe & Ito 2008）の色から、白地で見やすい 5 色。色だけに頼らず、点の形も変える。
+// 【TS】`as const` で、配列を書き換えられない「文字列リテラルの組」にする。
 const COLORS = ['#0072b2', '#d55e00', '#009e73', '#cc79a7', '#e69f00'] as const;
-type Marker = 'circle' | 'square' | 'triangle' | 'diamond' | 'cross';
-const MARKERS: readonly Marker[] = ['circle', 'square', 'triangle', 'diamond', 'cross'];
+// 【なぜ】形はすべて塗りのある形にする。塗りの無い形（×印など）は、不安定な時点の「白抜き」と区別できないため。
+type Marker = 'circle' | 'square' | 'triangle' | 'diamond' | 'triangleDown';
+const MARKERS: readonly Marker[] = ['circle', 'square', 'triangle', 'diamond', 'triangleDown'];
 
 /** 折れ線 1 本（ノード 1 つ）。 */
 export interface ChartSeries {
@@ -39,6 +43,7 @@ function f(n: number): string {
   return String(Math.round(n * 100) / 100);
 }
 // 頂点の並びを閉じた多角形の `d` にする。
+// 【TS】`readonly [number, number]` は「数 2 つの組（タプル）」。座標の x と y を順に持つ。
 function polygon(pts: readonly (readonly [number, number])[]): string {
   return pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${f(x)} ${f(y)}`).join(' ') + ' Z';
 }
@@ -67,8 +72,14 @@ function markerPath(marker: Marker, x: number, y: number, r: number): string {
         [x, y + r * 1.3],
         [x - r * 1.3, y],
       ]);
-    case 'cross':
-      return `M${f(x - r)} ${f(y - r)} L${f(x + r)} ${f(y + r)} M${f(x - r)} ${f(y + r)} L${f(x + r)} ${f(y - r)}`;
+    case 'triangleDown':
+      return polygon([
+        [x, y + r * 1.2],
+        [x + r * 1.1, y - r * 0.8],
+        [x - r * 1.1, y - r * 0.8],
+      ]);
+    default:
+      return assertNever(marker, 'Marker');
   }
 }
 
@@ -85,7 +96,7 @@ function markerPath(marker: Marker, x: number, y: number, r: number): string {
  * @param props - 値、折れ線、時点の文字、今の時点、整形、題、時点を押したときの処理
  * @returns 折れ線の図
  */
-export function TimeMetricChart(props: TimeMetricChartProps) {
+function TimeMetricChartImpl(props: TimeMetricChartProps) {
   const { points, series, binLabels, current, format } = props;
   const n = points.length;
   const values = points.flatMap((p) => series.flatMap((s) => p.values.get(s.id) ?? []));
@@ -177,7 +188,7 @@ export function TimeMetricChart(props: TimeMetricChartProps) {
               {points.map((p, i) => {
                 const v = p.values.get(s.id);
                 if (v === undefined) return null;
-                const hollow = p.unstable || marker === 'cross';
+                const hollow = p.unstable;
                 return (
                   <path
                     key={i}
@@ -203,7 +214,7 @@ export function TimeMetricChart(props: TimeMetricChartProps) {
                 <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
                   <path
                     d={markerPath(marker, 7, 7, 4)}
-                    fill={marker === 'cross' ? '#ffffff' : color}
+                    fill={color}
                     stroke={color}
                     strokeWidth={1.5}
                   />
@@ -217,3 +228,10 @@ export function TimeMetricChart(props: TimeMetricChartProps) {
     </figure>
   );
 }
+
+/**
+ * 時点ごとの値の折れ線（`TimeMetricChartImpl` を memo で包んだもの）。
+ *
+ * 【なぜ】引数が同じなら描き直さない（親が時点の番号以外で再描画しても、SVG を作り直さない）。
+ */
+export const TimeMetricChart = memo(TimeMetricChartImpl);

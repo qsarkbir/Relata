@@ -9,10 +9,13 @@
  */
 import type { RelataGraph } from '../core/graph';
 import type { TimeIndex } from '../core/filter';
-import { buildTimeSlices } from '../core/metrics';
+import { prepareTimeSlices } from '../core/metrics';
 import type { MetricsResult, NodeMetricId } from '../core/metrics';
 import type { DayRange, TimeAxis, TimeSettings } from '../core/time';
+import type { StoreApi } from 'zustand/vanilla';
 import { createMetricsClient, type MetricsClient } from '../workers/metrics.client';
+import { dataStore } from './dataStore';
+import type { DataState } from './dataStore';
 
 /**
  * 計算の入力。どれかの参照が替わったら、前の結果は今の画面に合わない（古い）。
@@ -27,6 +30,7 @@ export interface TimeMetricsInput {
   /** 再生の軸（時点の区切り）。 */
   readonly axis: TimeAxis;
   /** 再生の方式と窓の幅。 */
+  // 【TS】`Pick<T, K>` は T から K の項目だけを取り出した型。時刻（at）は使わない（各時点の末日を使う）。
   readonly settings: Pick<TimeSettings, 'mode' | 'windowYears'>;
   /** 計算する指標。 */
   readonly metric: NodeMetricId;
@@ -71,7 +75,9 @@ export type TimeMetricsView =
 
 /** 時点ごとの指標の計算を管理する口。 */
 export interface TimeMetricsController {
+  /** 今の状態を返す（`useSyncExternalStore` の読み取り口）。 */
   readonly getSnapshot: () => TimeMetricsView;
+  /** 状態の変化を購読する。戻り値は購読を解く関数。 */
   readonly subscribe: (listener: () => void) => () => void;
   /**
    * 計算を始める。計算中なら、前の計算を止めてから始める。
@@ -135,22 +141,29 @@ export function createTimeMetricsController(client: MetricsClient): TimeMetricsC
     async run(input) {
       if (view.phase === 'running') stop();
       const mine = ++revision;
-      const { slices, undatedEdges } = buildTimeSlices({
-        graph: input.graph,
-        index: input.index,
-        bins: input.axis.bins,
-        settings: input.settings,
-        calendar: input.axis.calendar,
-      });
-      publish({ phase: 'running', input, done: 0, total: slices.length });
+      const total = input.axis.bins.length;
+      // 【なぜ】部分グラフを作る前に「0 / N」を知らせる（押した直後に進み具合が出るように）。
+      publish({ phase: 'running', input, done: 0, total });
       const points: TimeMetricPoint[] = [];
       try {
-        for (const slice of slices) {
-          // 1 時点ずつ渡す。進み具合を知らせ、途中で止められるようにする。
-          const result = await client.run({
-            snapshot: slice.snapshot,
-            request: { nodeMetrics: [input.metric], globalMetrics: [] },
-          });
+        const prepared = prepareTimeSlices({
+          graph: input.graph,
+          index: input.index,
+          bins: input.axis.bins,
+          settings: input.settings,
+          calendar: input.axis.calendar,
+        });
+        for (let i = 0; i < prepared.count; i++) {
+          // 1 時点ずつ作って渡し、捨てる（全時点の写しを同時に持たない）。
+          const slice = prepared.slice(i);
+          // 【なぜ】誰もいない時点は Worker に送らない（送っても空の結果になるだけ）。
+          const result: MetricsResult =
+            slice.nodeCount === 0
+              ? { kind: input.graph.type, nodeIds: [], node: {}, global: {}, notes: [] }
+              : await client.run({
+                  snapshot: slice.snapshot,
+                  request: { nodeMetrics: [input.metric], globalMetrics: [] },
+                });
           if (mine !== revision) return;
           points.push({
             bin: slice.bin,
@@ -159,9 +172,9 @@ export function createTimeMetricsController(client: MetricsClient): TimeMetricsC
             unstable: slice.unstable,
             result,
           });
-          publish({ phase: 'running', input, done: points.length, total: slices.length });
+          publish({ phase: 'running', input, done: points.length, total });
         }
-        publish({ phase: 'ready', input, result: { points, undatedEdges } });
+        publish({ phase: 'ready', input, result: { points, undatedEdges: prepared.undatedEdges } });
       } catch (error) {
         // 止めたとき（AbortError）は、止めた側が状態を決めている。
         if (mine !== revision) return;
@@ -183,6 +196,26 @@ export function createTimeMetricsController(client: MetricsClient): TimeMetricsC
   };
 }
 
+/**
+ * データを置き換えたら、時点ごとの指標の結果を捨て、計算中なら止める。
+ *
+ * 【なぜ】古いデータの結果（全時点の値）をメモリに残さず、古いデータで Worker を動かし続けない。
+ * 画面に「条件が変わりました」と出すのも、別のデータでは不自然なため。
+ *
+ * @param controller - 計算を管理するもの
+ * @param data - dataStore
+ * @returns 購読を解く関数
+ */
+export function bindTimeMetricsToData(
+  controller: TimeMetricsController,
+  data: StoreApi<DataState>,
+): () => void {
+  return data.subscribe((s, prev) => {
+    if (s.dataset !== prev.dataset) controller.reset();
+  });
+}
+
 /** アプリ全体の、時点ごとの指標の計算。表の指標とは別の Worker を使う。 */
 export const timeMetricsController: TimeMetricsController =
   createTimeMetricsController(createMetricsClient());
+bindTimeMetricsToData(timeMetricsController, dataStore);

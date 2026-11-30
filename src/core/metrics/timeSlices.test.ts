@@ -163,6 +163,55 @@ describe('FR-MT-07: 時点ごとの部分グラフ', () => {
     ).toEqual([0, 0, 0]);
   });
 
+  it('FR-MT-07: 有向グラフの種類は部分グラフでも保たれる', () => {
+    const g: RelataGraph = new Graph({ type: 'directed', multi: false, allowSelfLoops: true });
+    for (const n of ['a', 'b']) g.addNode(n, { label: n, type });
+    g.addEdgeWithKey('ab', 'a', 'b', {
+      weight: 1,
+      count: 1,
+      edgeIds: [toEdgeId('ab')],
+      directed: true,
+      missingWeightCount: 0,
+    });
+    const { slices } = buildTimeSlices({
+      graph: g,
+      index: indexOf({}, []),
+      bins,
+      settings: cumulative,
+      calendar: 'gregorian',
+    });
+    expect(slices[0]?.snapshot.options.type).toBe('directed');
+    expect(
+      computeMetrics(slices[0]?.snapshot ?? g.export(), { nodeMetrics: ['degree'] }).kind,
+    ).toBe('directed');
+  });
+
+  it('FR-MT-07: 射影のエッジ（日付のある元のエッジと無い元のエッジが混ざる）は、日付のある元のエッジで決める', () => {
+    // 射影の図のエッジ a–c は、仲介 m を通る元のエッジ am（日付あり、25）と mc（日付なし）を根拠に持つ。
+    const g: RelataGraph = new Graph({ type: 'undirected', multi: false, allowSelfLoops: true });
+    for (const n of ['a', 'c']) g.addNode(n, { label: n, type });
+    g.addEdgeWithKey('ac', 'a', 'c', {
+      weight: 1,
+      count: 1,
+      edgeIds: [toEdgeId('am'), toEdgeId('mc')],
+      directed: false,
+      missingWeightCount: 0,
+    });
+    const index = indexOf({}, [
+      ['am', 'a', 'm', [{ start: 25, end: 25 }]],
+      ['mc', 'm', 'c', []],
+    ]);
+    const { slices, undatedEdges } = buildTimeSlices({
+      graph: g,
+      index,
+      bins,
+      settings: cumulative,
+      calendar: 'gregorian',
+    });
+    expect(undatedEdges).toBe(0);
+    expect(slices.map((s) => s.edgeCount)).toEqual([0, 0, 1]);
+  });
+
   it('FR-MT-07: ノードが少ない・エッジが少ない時点は不安定の印が付く（D-57 補足 (4)）', () => {
     const many = Array.from({ length: UNSTABLE_MIN_NODES }, (_, i) => `n${String(i)}`);
     const ring: [string, string, string][] = many.map((n, i) => [

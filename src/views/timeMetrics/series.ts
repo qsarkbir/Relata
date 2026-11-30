@@ -51,10 +51,12 @@ export interface SeriesPoint {
   readonly nodeCount: number;
   readonly edgeCount: number;
   readonly unstable: boolean;
+  // 【TS】文字列リテラルの共用体に `| null` を足した型。失敗の理由のコードか、「失敗していない」の null。
   /** その時点で計算できなかった理由。計算できたら null。 */
   readonly failure: MetricFailureCode | 'notComputed' | null;
   /**
    * ノードの ID から値。その時点にいないノードは入らない（欠損。0 にしない。D-57 補足 (3)）。
+   * 【TS】`ReadonlyMap` は、読むだけの Map（`set` や `delete` が型の上で無い）。
    * 有限でない値も入れない。
    */
   readonly values: ReadonlyMap<string, number>;
@@ -97,12 +99,15 @@ export interface TimeMetricsCsvInput {
   readonly binLabels: readonly string[];
   /** 不安定な時点の列名に付ける注記（例: 「（値が不安定）」）。 */
   readonly unstableNote: string;
+  /** 計算できなかった時点の列名に付ける注記（空欄が「いない」と区別できるように）。 */
+  readonly failedNote: string;
 }
 
 /**
  * 時点ごとの値を、横長の CSV（行がノード、列が時点）にする（D-57 補足）。
  *
- * その時点にいないノード・計算できなかった時点は空欄。不安定な時点は、列名に注記を付ける。
+ * その時点にいないノード・計算できなかった時点は空欄。不安定な時点と計算できなかった時点は、列名に注記を
+ * 付ける（空欄の意味を見分けられるように）。
  * 文字列は式の保護を通す（表計算ソフトで式として動かないように。`encodeCsv`）。
  *
  * @param input - 値、ノード、列名、注記
@@ -113,7 +118,10 @@ export function timeMetricsCsv(input: TimeMetricsCsvInput): string {
     'id',
     'label',
     ...input.series.map(
-      (p, i) => (input.binLabels[i] ?? '') + (p.unstable ? input.unstableNote : ''),
+      (p, i) =>
+        (input.binLabels[i] ?? '') +
+        (p.unstable ? input.unstableNote : '') +
+        (p.failure !== null ? input.failedNote : ''),
     ),
   ];
   const rows: CsvCell[][] = [header];

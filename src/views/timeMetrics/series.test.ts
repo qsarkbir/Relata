@@ -72,6 +72,7 @@ describe('FR-MT-07: 時点ごとの指標の値', () => {
       ],
       binLabels: ['1500年〜1509年', '1510年〜1519年'],
       unstableNote: '（値が不安定）',
+      failedNote: '（計算できず）',
     });
     expect(csv.startsWith('﻿')).toBe(true);
     expect(csv.slice(1).split('\r\n')).toEqual([

@@ -758,6 +758,14 @@ export const ja = {
   'timeMetrics.noAxis':
     '年表に日付が無いため、時点を作れません。年表で日付の出どころを選んでください。',
   'timeMetrics.progress': '計算中: {done} / {total} 時点',
+  'timeMetrics.started': '{total} 時点の計算を始めました。',
+  'timeMetrics.runningStale': '前の条件で計算しています。中止して、計算し直してください。',
+  'timeMetrics.done': '{total} 時点の計算が終わりました。',
+  'timeMetrics.note.binEnd': '各時点の値は、その区切りの末日のグラフで計算しています。',
+  'timeMetrics.seek': '時点の移動',
+  'timeMetrics.prev': '前の時点',
+  'timeMetrics.next': '次の時点',
+  'timeMetrics.csv.failed': '（計算できず）',
   'timeMetrics.failed': '計算できませんでした。もう一度お試しください。',
   'timeMetrics.stale':
     '条件（データ、絞り込み、年表、再生の方式、指標）が変わりました。計算し直してください。',
