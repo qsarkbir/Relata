@@ -16,3 +16,10 @@ export type {
 } from './types';
 export { GLOBAL_METRIC_IDS, NODE_METRIC_IDS } from './types';
 export { computeMetrics } from './compute';
+export type { PreparedTimeSlices, TimeSlice, TimeSlices, TimeSlicesInput } from './timeSlices';
+export {
+  buildTimeSlices,
+  prepareTimeSlices,
+  UNSTABLE_MIN_EDGES,
+  UNSTABLE_MIN_NODES,
+} from './timeSlices';

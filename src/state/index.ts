@@ -29,6 +29,19 @@ export {
 } from './graphViewStore';
 export type { GraphViewState } from './graphViewStore';
 export { createMetricsController, metricsController } from './metricsController';
+export {
+  bindTimeMetricsToData,
+  createTimeMetricsController,
+  sameTimeMetricsInput,
+  timeMetricsController,
+} from './timeMetricsController';
+export type {
+  TimeMetricPoint,
+  TimeMetricsController,
+  TimeMetricsInput,
+  TimeMetricsResult,
+  TimeMetricsView,
+} from './timeMetricsController';
 export type {
   MetricsController,
   MetricsInput,

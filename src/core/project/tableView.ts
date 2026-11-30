@@ -41,9 +41,12 @@ export interface TableViewSettings {
 }
 
 // 【TS】`as const` は配列を読み取り専用の「リテラルの組」にする。`(typeof X)[number]` はその要素の型
-//       （ここでは `'timeline' | 'table' | 'missing'`）。タブを足すと、型も自動で広がる。
-/** 開けるタブの一覧（年表、表、欠損）。タブは機能ができた順に足す（空のタブを置かない）。 */
-export const WORKSPACE_TABS = ['timeline', 'table', 'missing'] as const;
+//       （ここでは `'timeline' | 'table' | 'missing' | 'timeMetrics'`）。タブを足すと、型も自動で広がる。
+/**
+ * 開けるタブの一覧（年表、表、欠損、時点ごとの指標）。タブは機能ができた順に足す（空のタブを置かない）。
+ * 値を足しても、古い版のアプリは知らないタブを既定に戻して開けるので、ファイルの版は上げない（D-24）。
+ */
+export const WORKSPACE_TABS = ['timeline', 'table', 'missing', 'timeMetrics'] as const;
 
 /** 中央の主な領域のビュー。グラフか地図（D-48、D-59）。 */
 export type MainView = 'graph' | 'map';
@@ -68,6 +71,12 @@ export interface WorkspaceSettings {
   readonly open: boolean;
   /** 段の中身の高さ（CSS ピクセル）。 */
   readonly height: number;
+  /**
+   * 時点ごとの指標で選んだ指標の列（FR-MT-07。例: `betweenness.value`）。無ければ画面の既定。
+   * 【なぜ】下の段のタブの中の選択なので、workspace に置く（D-57 補足）。列の ID が今のグラフで使えるかは
+   * 画面が確かめる（有向・無向で列が違うため）。
+   */
+  readonly timeMetric?: string;
 }
 
 const EMPTY_TARGET: TableTargetSettings = { sort: null, columns: null };
@@ -157,6 +166,7 @@ export function parseWorkspace(x: unknown): ParseResult<WorkspaceSettings> {
   const tab = WORKSPACE_TABS.find((t) => t === get('tab')) ?? DEFAULT_WORKSPACE.tab;
   const open = get('open');
   const height = get('height');
+  const timeMetric = get('timeMetric');
   return {
     ok: true,
     value: {
@@ -167,6 +177,19 @@ export function parseWorkspace(x: unknown): ParseResult<WorkspaceSettings> {
         typeof height === 'number' && Number.isFinite(height)
           ? clampWorkspaceHeight(height)
           : DEFAULT_WORKSPACE.height,
+      ...(isTimeMetricColumn(timeMetric) ? { timeMetric } : {}),
     },
   };
+}
+
+/**
+ * 時点ごとの指標の列の ID の形（`指標.列`、英字だけ）かを調べる。
+ *
+ * 【なぜ】ファイルから読む値なので、形の崩れたもの・長すぎるものは捨てる（既定に戻す）。
+ *
+ * @param x - 任意の値
+ * @returns 形が正しければ true
+ */
+export function isTimeMetricColumn(x: unknown): x is string {
+  return typeof x === 'string' && x.length <= 64 && /^[A-Za-z]+\.[A-Za-z]+$/u.test(x);
 }
