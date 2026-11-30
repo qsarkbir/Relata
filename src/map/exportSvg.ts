@@ -747,6 +747,39 @@ export interface MapFigure {
   readonly drawn: { readonly nodes: number; readonly edges: number };
 }
 
+// 図に載る点と線を、画面と同じ表示範囲で作る（書き出しの図と、凡例だけの書き出しで共通）。
+function figureShapes(input: MapFigureInput): {
+  t: ReturnType<typeof frameTransform>;
+  copies: ReturnType<typeof visibleCopies>;
+  shapes: ReturnType<typeof buildShapes>;
+  figureScene: Scene;
+} {
+  const { width, height } = input.size;
+  const t = frameTransform(input.scene, input.viewport, width, height);
+  const copies = visibleCopies(t, width);
+  const shapes = buildShapes(input.scene, input.network, input.frame, t, width, height, copies);
+  const figureScene = emptyScene(width, height, {
+    nodes: shapes.nodes,
+    edges: shapes.edges,
+    ...(shapes.bundle === undefined ? {} : { bundle: shapes.bundle }),
+  });
+  return { t, copies, shapes, figureScene };
+}
+
+/**
+ * 書き出す地図の図に載る点と線だけのシーンを作る（凡例だけの書き出し用。FR-OUT-09）。
+ *
+ * 【なぜ】凡例の内容（欠損の破線の種類など）は、図に実際に載ったものから決める（D-42）。凡例だけを
+ * 書き出すときも、図を書き出すときと同じ点と線から決め、図の凡例と食い違わないようにする。
+ * 背景・ラベル・帰属表示は作らない（陸地も読まない）。
+ *
+ * @param input - 画面の今の状態
+ * @returns 図に載る点・線・帯のシーン（大きさは地図の枠）
+ */
+export function mapFigureScene(input: MapFigureInput): Scene {
+  return figureShapes(input).figureScene;
+}
+
 /**
  * 画面と同じ表示範囲の、書き出し用の図を作る。
  *
@@ -759,14 +792,7 @@ export interface MapFigure {
  */
 export function buildMapFigure(input: MapFigureInput, options: MapFigureOptions): MapFigure {
   const { width, height } = input.size;
-  const t = frameTransform(input.scene, input.viewport, width, height);
-  const copies = visibleCopies(t, width);
-  const shapes = buildShapes(input.scene, input.network, input.frame, t, width, height, copies);
-  const figureScene = emptyScene(width, height, {
-    nodes: shapes.nodes,
-    edges: shapes.edges,
-    ...(shapes.bundle === undefined ? {} : { bundle: shapes.bundle }),
-  });
+  const { t, copies, shapes, figureScene } = figureShapes(input);
 
   // ラベルは中心に最も近いコピーにだけ付ける（`mapLabels` が経度を折り返して置く。D-58）。
   const labels = mapLabels(

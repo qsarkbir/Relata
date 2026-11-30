@@ -474,12 +474,26 @@ export const ja = {
   'export.map.reasonSeparator': '、',
   'export.map.credit.background': '地図の背景: Natural Earth',
   'export.map.credit.noTiles': '画面のタイルは含まれません',
+  'export.map.credit.tiles': '地図の背景: {text}',
   'export.network': 'グラフのデータ（GraphML・GEXF）',
   'export.network.hint':
     '今の絞り込みで表示しているグラフ（まとめたエッジ、射影を含む）を、Gephi などの他のツールで開ける形式で書き出します。欠損の値は書かず、日付は ISO 8601（グレゴリオ暦）にします。',
   'export.graphml': 'GraphML',
   'export.gexf': 'GEXF',
   'export.failed': '書き出せませんでした。もう一度お試しください。',
+  'export.legend.hint':
+    '凡例と出典表記だけを、文字を編集できる形で書き出します（スライドで文字の配置を整えるとき）。上の「凡例を入れる」「出典表記を入れる」の選択に従います。',
+  'export.legend.svg': '凡例の SVG',
+  'export.legend.text': '凡例をテキストでコピー',
+  'export.map.legend.svg': '地図の凡例の SVG',
+  'export.map.legend.text': '地図の凡例をテキストでコピー',
+  'export.legend.none': '凡例も出典表記も選ばれていません。',
+  'export.legend.empty': '書き出す凡例の項目がありません。',
+  'export.map.legend.hint':
+    '地図の凡例と出典表記だけを、文字を編集できる形で書き出します（スライドで文字の配置を整えるとき）。出典の地図の背景の行は、画面の背景に合わせます。',
+  'export.legend.copied': '凡例をテキストでコピーしました。',
+  'export.legend.savedText':
+    'クリップボードに書き込めなかったので、テキストファイルとして保存しました。',
   'export.table': '表と指標（CSV）',
   'legend.title': '凡例',
   'legend.nodeType': 'ノードの型',

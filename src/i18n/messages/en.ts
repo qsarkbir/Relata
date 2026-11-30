@@ -486,12 +486,26 @@ export const en = {
   'export.map.reasonSeparator': ', ',
   'export.map.credit.background': 'Map background: Natural Earth',
   'export.map.credit.noTiles': 'The map tiles shown on screen are not included',
+  'export.map.credit.tiles': 'Map background: {text}',
   'export.network': 'Graph data (GraphML, GEXF)',
   'export.network.hint':
     'Exports the graph shown under the current filters (including merged edges and projections) in formats that Gephi and other tools can open. Missing values are left out, and dates are written as ISO 8601 (Gregorian).',
   'export.graphml': 'GraphML',
   'export.gexf': 'GEXF',
   'export.failed': 'Could not export. Please try again.',
+  'export.legend.hint':
+    'Exports only the legend and credit, with editable text (for arranging the text yourself on slides). Follows the "Include a legend" and "Include a credit line" choices above.',
+  'export.legend.svg': 'Legend SVG',
+  'export.legend.text': 'Copy legend as text',
+  'export.map.legend.svg': 'Map legend SVG',
+  'export.map.legend.text': 'Copy map legend as text',
+  'export.legend.none': 'Neither the legend nor the credit line is selected.',
+  'export.legend.empty': 'There are no legend entries to export.',
+  'export.map.legend.hint':
+    'Exports only the map legend and credit, with editable text (for arranging the text yourself on slides). The map background line of the credit follows the background on screen.',
+  'export.legend.copied': 'Copied the legend as text.',
+  'export.legend.savedText':
+    'Could not write to the clipboard, so the legend was saved as a text file.',
   'export.table': 'Tables and metrics (CSV)',
   'legend.title': 'Legend',
   'legend.nodeType': 'Node type',

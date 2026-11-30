@@ -26,6 +26,8 @@ import type { PickingInfo } from '@deck.gl/core';
 import type { GeoBBox } from '../core/geo';
 import type { MapViewport } from '../core/project/mapView';
 import { weightsFor } from '../render/bundling/bundleGraph';
+import type { LegendSpec } from '../render/scene/build';
+import type { Scene } from '../render/scene/types';
 import {
   attributionFor,
   buildStyle,
@@ -57,6 +59,7 @@ import { networkLayers, type MapPick } from './networkLayers';
 import { createLabelOverlay } from './labelOverlay';
 import {
   buildMapFigure,
+  mapFigureScene,
   attributionTexts,
   type MapFigureInput,
   parseLand,
@@ -139,6 +142,14 @@ export interface FitBoundsOptions {
   readonly padding?: number;
   /** ズームの上限（既定 12。点が 1 つのときに寄りすぎないため）。 */
   readonly maxZoom?: number;
+}
+
+/** 凡例だけの書き出しで渡す、画面の背景の情報（出典表記の行を決める）。 */
+export interface MapLegendScreen {
+  /** 画面の背景の種類。 */
+  readonly background: BackgroundKind;
+  /** 画面の右下の帰属表示の文字（`© OpenStreetMap contributors` など。リンクの案内は除く）。 */
+  readonly attribution: readonly string[];
 }
 
 /** 地図の部品の操作。 */
@@ -225,6 +236,18 @@ export interface MapEngine {
   exportPng(
     options: Omit<MapFigureOptions, 'land'> & { scale: number; sizeFor: MapPngSizer },
   ): Promise<MapPngResult>;
+  /**
+   * 凡例と出典表記だけを書き出すための材料を作る（FR-OUT-09）。陸地もタイルも読まない（同期）。
+   *
+   * 図の書き出しと同じ写しから、図に載る点と線のシーンを作り、`legendFor` に渡す。
+   *
+   * @param legendFor - 凡例の指定を作る関数。図に載る点と線のシーンと、画面の背景（種類と帰属表示の文字）を受け取る
+   * @returns 凡例の指定と、凡例の文字の幅を測る関数（地図の凡例の欄と同じ）。出すものが無ければ undefined
+   * @throws 地図にデータがまだ無い、枠の大きさが 0 のとき
+   */
+  exportLegend(
+    legendFor: (figure: Scene, screen: MapLegendScreen) => LegendSpec | undefined,
+  ): { spec: LegendSpec; textWidth: (text: string) => number } | undefined;
   /**
    * 今の背景の種類（`resolveBackground` の結果）。利用者のタイルが使えない（空・不正な URL）ときは `custom-empty`。
    * 【なぜ】views が設定から自分で判定し直すと、不正な URL の扱いが食い違うため、engine の判定をそのまま使う。
@@ -763,6 +786,18 @@ export function createMapEngine(
     },
     isLoaded: () => map.loaded(),
     backgroundKind: () => resolveBackground(setting).kind,
+    exportLegend(legendFor) {
+      // 【なぜ】`takeSnapshot` も確かめるが、ほかの書き出し（exportFigure など）とそろえて入口で弾く。
+      if (destroyed) throw new Error('map is destroyed');
+      const snapshot = takeSnapshot();
+      const spec = legendFor(mapFigureScene(snapshot), {
+        background: snapshot.background,
+        attribution: attributionTexts(snapshot.screenAttribution),
+      });
+      return spec === undefined || spec.items.length === 0
+        ? undefined
+        : { spec, textWidth: snapshot.textWidth };
+    },
     async exportFigure(exportOptions) {
       if (destroyed) throw new Error('map is destroyed');
       const { snapshot, land } = await landThenSnapshot();
