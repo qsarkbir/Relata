@@ -7,6 +7,7 @@ import { useT, useWorkspaceView } from './hooks';
 import { MissingView } from './MissingView';
 import { TableView } from './TableView';
 import { TimelineView } from './timeline/TimelineView';
+import { TimeMetricsView } from './timeMetrics/TimeMetricsView';
 import { Icon } from './ui/icons';
 import { Tabs } from './ui/Tabs';
 import { tabElementId, tabPanelElementId } from './ui/tabIds';
@@ -131,6 +132,7 @@ export function BottomPanel() {
     { id: 'timeline' as const, label: t('workspace.tab.timeline') },
     { id: 'table' as const, label: t('workspace.tab.table') },
     { id: 'missing' as const, label: t('workspace.tab.missing') },
+    { id: 'timeMetrics' as const, label: t('workspace.tab.timeMetrics') },
   ];
   const toggleLabel = t(open ? 'workspace.close' : 'workspace.open');
   /**
@@ -276,6 +278,16 @@ export function BottomPanel() {
         hidden={!open || tab !== 'missing'}
       >
         <MissingView />
+      </div>
+      <div
+        id={tabPanelElementId(PREFIX, 'timeMetrics')}
+        role="tabpanel"
+        aria-labelledby={tabElementId(PREFIX, 'timeMetrics')}
+        className="bottom-body bottom-body-time-metrics"
+        style={{ blockSize: bodySize }}
+        hidden={!open || tab !== 'timeMetrics'}
+      >
+        <TimeMetricsView active={open && tab === 'timeMetrics'} />
       </div>
     </section>
   );

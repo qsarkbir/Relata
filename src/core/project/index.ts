@@ -11,6 +11,7 @@ export {
   clampWorkspaceHeight,
   parseTableView,
   parseWorkspace,
+  isTimeMetricColumn,
 } from './tableView';
 export type {
   SortDirection,

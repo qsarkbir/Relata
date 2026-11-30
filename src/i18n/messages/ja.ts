@@ -747,6 +747,37 @@ export const ja = {
   'workspace.tabs': '下の段のタブ',
   'workspace.tab.table': '表',
   'workspace.tab.missing': '欠損',
+  'workspace.tab.timeMetrics': '時点ごとの指標',
+  'timeMetrics.hint':
+    '年表の区切りごとに、その時点の部分グラフ（再生の設定に従う）で指標を計算します。グラフでノードを選ぶと、値の変化を折れ線で示します。',
+  'timeMetrics.metric': '指標',
+  'timeMetrics.compute': '計算',
+  'timeMetrics.recompute': '計算し直す',
+  'timeMetrics.cancel': '中止',
+  'timeMetrics.csv': 'CSV（ノード × 時点）',
+  'timeMetrics.noAxis':
+    '年表に日付が無いため、時点を作れません。年表で日付の出どころを選んでください。',
+  'timeMetrics.progress': '計算中: {done} / {total} 時点',
+  'timeMetrics.failed': '計算できませんでした。もう一度お試しください。',
+  'timeMetrics.stale':
+    '条件（データ、絞り込み、年表、再生の方式、指標）が変わりました。計算し直してください。',
+  'timeMetrics.note.cumulative': '各時点までに現れたノードとエッジで計算しています（累積）。',
+  'timeMetrics.note.window':
+    '各時点の直前 {years} 年の窓にあるノードとエッジで計算しています（移動窓）。',
+  'timeMetrics.note.undated': '日付のないエッジ {n} 本は、両端のノードがいる時点に数えています。',
+  'timeMetrics.note.unstable':
+    '白抜きの点は、ノードが 10 未満かエッジが 5 未満の時点です。値が不安定なので注意してください。正規化した値（媒介中心性など）は時点ごとのノード数で割っているため、時点の間の比較にも注意が要ります。',
+  'timeMetrics.note.absent': 'その時点にいないノードは値なし（線が途切れます）。0 ではありません。',
+  'timeMetrics.selectNodes': 'グラフでノードを選ぶと、値の変化を折れ線で示します（最大 5 つ）。',
+  'timeMetrics.tooMany': '選んだ {n} 個のうち、先頭の {max} 個を示しています。',
+  'timeMetrics.chart': '{metric}の時点ごとの変化',
+  'timeMetrics.table.at': '{range} の値',
+  'timeMetrics.table.noTime': '再生の時刻を決めると、その時点の値を示します。',
+  'timeMetrics.table.node': 'ノード',
+  'timeMetrics.table.value': '値',
+  'timeMetrics.absent': 'その時点にいない',
+  'timeMetrics.unstableMark': '（不安定）',
+  'timeMetrics.csv.unstable': '（値が不安定）',
   'missing.view': '属性ごとの欠損率',
   'missing.note':
     '絞り込み後の集合で数え直し、全体の値と並べています。割合は、その属性が当てはまる要素に対する割合です。キーを持たない要素は欠損に数えません。',

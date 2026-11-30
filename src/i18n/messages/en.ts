@@ -769,6 +769,40 @@ export const en = {
   'workspace.tabs': 'Bottom panel tabs',
   'workspace.tab.table': 'Table',
   'workspace.tab.missing': 'Missing',
+  'workspace.tab.timeMetrics': 'Metrics over time',
+  'timeMetrics.hint':
+    'Computes the metric on the subgraph at each timeline bin (following the playback settings). Select nodes in the graph to see how their values change.',
+  'timeMetrics.metric': 'Metric',
+  'timeMetrics.compute': 'Compute',
+  'timeMetrics.recompute': 'Recompute',
+  'timeMetrics.cancel': 'Cancel',
+  'timeMetrics.csv': 'CSV (nodes × time points)',
+  'timeMetrics.noAxis':
+    'There are no dates in the timeline, so time points cannot be made. Choose a date source in the timeline.',
+  'timeMetrics.progress': 'Computing: {done} / {total} time points',
+  'timeMetrics.failed': 'Could not compute. Please try again.',
+  'timeMetrics.stale':
+    'The conditions (data, filters, timeline, playback mode, metric) have changed. Please recompute.',
+  'timeMetrics.note.cumulative':
+    'Computed on the nodes and edges that had appeared by each time point (cumulative).',
+  'timeMetrics.note.window':
+    'Computed on the nodes and edges within the {years}-year window ending at each time point (moving window).',
+  'timeMetrics.note.undated':
+    '{n} undated edges are counted at the time points where both end nodes are present.',
+  'timeMetrics.note.unstable':
+    'Hollow points mark time points with fewer than 10 nodes or fewer than 5 edges; their values are unstable. Normalised values (such as betweenness) are divided by the number of nodes at each time point, so take care when comparing time points.',
+  'timeMetrics.note.absent':
+    'Nodes not present at a time point have no value (the line breaks). This is not 0.',
+  'timeMetrics.selectNodes': 'Select nodes in the graph to show how their values change (up to 5).',
+  'timeMetrics.tooMany': 'Showing the first {max} of the {n} selected nodes.',
+  'timeMetrics.chart': 'Change of {metric} over time',
+  'timeMetrics.table.at': 'Values at {range}',
+  'timeMetrics.table.noTime': 'Set the playback time to see the values at that time point.',
+  'timeMetrics.table.node': 'Node',
+  'timeMetrics.table.value': 'Value',
+  'timeMetrics.absent': 'Not present',
+  'timeMetrics.unstableMark': '(unstable)',
+  'timeMetrics.csv.unstable': ' (unstable)',
   'missing.view': 'Missing values by attribute',
   'missing.note':
     'Counted again on the filtered set and shown next to the whole data. A rate is out of the items the attribute applies to. Items without the key are not counted as missing.',

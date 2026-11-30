@@ -224,3 +224,14 @@ describe('view.geoSource と geoAttrs の読み替え（D-46、R-25）', () => {
     expect(g.ok && g.value.geoAttrs).toEqual({ lat: 'a' });
   });
 });
+
+describe('view.workspace.timeMetric（D-57 補足、FR-MT-07）', () => {
+  it('FR-MT-07: 時点ごとの指標の列とタブを読み、形の崩れた列は捨てる（版を上げない）', () => {
+    const r = parseWorkspace({ tab: 'timeMetrics', timeMetric: 'betweenness.value' });
+    expect(r.ok && r.value).toMatchObject({ tab: 'timeMetrics', timeMetric: 'betweenness.value' });
+    for (const x of ['betweenness', 'a.b.c', '<x>.value', 5, null, 'x'.repeat(70) + '.value']) {
+      const bad = parseWorkspace({ timeMetric: x });
+      expect(bad.ok && 'timeMetric' in bad.value).toBe(false);
+    }
+  });
+});

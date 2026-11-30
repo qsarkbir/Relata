@@ -1,0 +1,66 @@
+/* 時点ごとの指標（FR-MT-07）。下の段の中でスクロールする。 */
+.time-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  overflow: auto;
+  block-size: 100%;
+  box-sizing: border-box;
+}
+.time-metrics-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.time-metrics-notes {
+  margin: 0;
+  padding-inline-start: 1.2em;
+}
+.time-metrics-chart {
+  margin: 0;
+  max-inline-size: 720px;
+}
+.time-metrics-chart svg {
+  inline-size: 100%;
+  block-size: auto;
+}
+.time-metrics-axis line {
+  stroke: #888888;
+}
+.time-metrics-axis text {
+  fill: #444444;
+}
+.time-metrics-band {
+  fill: transparent;
+  cursor: pointer;
+}
+.time-metrics-band:hover {
+  fill: rgba(0, 0, 0, 0.05);
+}
+.time-metrics-cursor {
+  stroke: #222222;
+  stroke-dasharray: 4 3;
+}
+.time-metrics-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.time-metrics-table {
+  border-collapse: collapse;
+  max-inline-size: 480px;
+}
+.time-metrics-table caption {
+  text-align: start;
+}
+.time-metrics-table th,
+.time-metrics-table td {
+  border-block-end: 1px solid #dddddd;
+  padding: 2px 8px;
+  text-align: start;
+}
