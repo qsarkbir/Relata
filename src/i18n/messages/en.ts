@@ -798,7 +798,7 @@ export const en = {
   'timeMetrics.note.undated':
     '{n} undated edges are counted at the time points where both end nodes are present.',
   'timeMetrics.note.unstable':
-    'Hollow points mark time points with fewer than 10 nodes or fewer than 5 edges; their values are unstable. Normalised values (such as betweenness) are divided by the number of nodes at each time point, so take care when comparing time points.',
+    'Time points with a grey background (hollow points) have fewer than 10 nodes or fewer than 5 edges; their values are unstable. Normalised values (such as betweenness) are divided by the number of nodes at each time point, so take care when comparing time points.',
   'timeMetrics.note.absent':
     'Nodes not present at a time point have no value (the line breaks). This is not 0.',
   'timeMetrics.selectNodes': 'Select nodes in the graph to show how their values change (up to 5).',

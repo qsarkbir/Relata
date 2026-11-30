@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { NODE_METRIC_IDS } from '../../core/metrics';
 import type { GraphKind, NodeMetricId } from '../../core/metrics';
 import type { RelataGraph } from '../../core/graph';
@@ -154,11 +154,19 @@ export function TimeMetricsView(props: TimeMetricsViewProps) {
         : chosen.slice(0, MAX_SERIES).map((id) => ({ id, label: labelOf(graph, id) })),
     [graph, chosen],
   );
-  const axisFormat = useMemo(
-    () =>
-      (v: number): string =>
-        nf.format(Number(v.toPrecision(3))),
-    [nf],
+  // 縦軸の目盛りは有効数字 3 桁。【なぜ】小数の桁数で丸める書式（既定は小数 3 桁まで）だと、正規化した
+  // 媒介中心性など 0.0005 未満の値が 0 と出て、上端と下端が同じ「0」になるため。
+  const axisFormat = useMemo(() => {
+    const f = new Intl.NumberFormat(locale, { maximumSignificantDigits: 3 });
+    return (v: number): string => f.format(v);
+  }, [locale]);
+  // 時点へ再生の時刻を移す。【なぜ】参照を保ち、折れ線の図（memo）を無駄に描き直さない。
+  const seekTo = useCallback(
+    (index: number): void => {
+      const bin = axis?.bins[index];
+      if (bin !== undefined) timeStore.getState().seek(bin.latest);
+    },
+    [axis],
   );
 
   if (dataset === null || !active) return null;
@@ -167,10 +175,6 @@ export function TimeMetricsView(props: TimeMetricsViewProps) {
   const chartTitle = t('timeMetrics.chart', {
     metric: t(options.find((o) => o.id === column)?.name ?? 'metrics.betweenness'),
   });
-  const seekTo = (index: number): void => {
-    const bin = axis?.bins[index];
-    if (bin !== undefined) timeStore.getState().seek(bin.latest);
-  };
   const start = (): void => {
     if (input !== null) void timeMetricsController.run(input);
   };

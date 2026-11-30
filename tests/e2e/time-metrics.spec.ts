@@ -86,7 +86,7 @@ test.describe('FR-MT-07: 時点ごとの指標', () => {
     await p.getByRole('button', { name: '計算', exact: true }).click();
     await expect(p.getByRole('button', { name: '計算し直す' })).toBeVisible();
     // 小さなグラフなので、不安定の注意が出る。
-    await expect(p.getByText(/白抜きの点は/u)).toBeVisible();
+    await expect(p.getByText(/背景が灰色の時点/u)).toBeVisible();
     await expect(
       p.getByText('グラフでノードを選ぶと、値の変化を折れ線で示します（最大 5 つ）。'),
     ).toBeVisible();
@@ -97,9 +97,12 @@ test.describe('FR-MT-07: 時点ごとの指標', () => {
     await expect(p.locator('.time-metrics-legend')).toContainText('人物 b');
 
     // 最初（1500 年代）の時点を押して再生の時刻を移すと、表にその時点の値が出る。
-    const bands = p.locator('.time-metrics-band');
-    await expect(bands).toHaveCount(3);
-    await bands.nth(0).click();
+    // 図の左端（最初の時点）を押すと、その時点へ移る。押す場所は図全体で 1 つ。
+    const hit = p.locator('.time-metrics-hit');
+    await expect(hit).toHaveCount(1);
+    const box = await hit.boundingBox();
+    if (box === null) throw new Error('図がありません');
+    await hit.click({ position: { x: 2, y: box.height / 2 } });
     const table = p.getByRole('table');
     await expect(table.getByRole('caption')).toContainText('1500');
     // 1500 年代の b の次数は 1（a とだけ）。

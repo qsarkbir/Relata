@@ -92,6 +92,16 @@ export interface TimeMetricsController {
   reset(): void;
 }
 
+/** この数の時点ごとに、イベントループへ制御を返す。 */
+const YIELD_EVERY = 20;
+
+// 次のタスクまで待つ（画面の描画と操作の処理を先に済ませる）。
+function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
+
 /**
  * 今の入力と、結果を作った入力が同じかを調べる。
  *
@@ -154,6 +164,12 @@ export function createTimeMetricsController(client: MetricsClient): TimeMetricsC
           calendar: input.axis.calendar,
         });
         for (let i = 0; i < prepared.count; i++) {
+          // 【なぜ】誰もいない時点は Worker を待たずに進むので、続くと待ちを挟まない。一定の数ごとに
+          // イベントループへ制御を返し、画面と「中止」の操作が止まらないようにする。
+          if (i > 0 && i % YIELD_EVERY === 0) {
+            await yieldToEventLoop();
+            if (mine !== revision) return;
+          }
           // 1 時点ずつ作って渡し、捨てる（全時点の写しを同時に持たない）。
           const slice = prepared.slice(i);
           // 【なぜ】誰もいない時点は Worker に送らない（送っても空の結果になるだけ）。

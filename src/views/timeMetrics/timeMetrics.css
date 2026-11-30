@@ -22,7 +22,7 @@
   margin: 0;
   max-inline-size: 720px;
 }
-.time-metrics-chart svg {
+.time-metrics-chart > svg {
   inline-size: 100%;
   block-size: auto;
 }
@@ -32,12 +32,13 @@
 .time-metrics-axis text {
   fill: #444444;
 }
-.time-metrics-band {
+.time-metrics-hit {
   fill: transparent;
   cursor: pointer;
 }
-.time-metrics-band:hover {
-  fill: rgba(0, 0, 0, 0.05);
+/* 値が不安定な時点の背景。色だけに頼らず、点の白抜きと注記でも示す。 */
+.time-metrics-unstable {
+  fill: #ececec;
 }
 .time-metrics-cursor {
   stroke: #222222;
