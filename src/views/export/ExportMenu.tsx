@@ -19,8 +19,10 @@ import {
   graphLegendTarget,
   localDateString,
   mapLegendTarget,
+  NothingToExportError,
 } from './exportActions';
 import type { FigureChoices, FigureOutcome, LegendTarget } from './exportActions';
+import type { MessageKey } from '../../i18n';
 import { useTimeFade } from '../timeFade';
 
 /**
@@ -86,7 +88,8 @@ function ExportBody() {
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   // 実行中の書き出し（押したボタンの種類）。押したボタンだけを aria-disabled にして、フォーカスを保つ。
   const [active, setActive] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  // 失敗の知らせの文言のキー。null なら失敗していない。
+  const [failed, setFailed] = useState<MessageKey | null>(null);
   const [note, setNote] = useState<string | null>(null);
   // 地図の PNG で倍率を下げたときの知らせ。地図の欄に出す（図の欄の知らせとは別）。
   const [mapNote, setMapNote] = useState<string | null>(null);
@@ -122,7 +125,7 @@ function ExportBody() {
     // aria-disabled で知らせ、ここで弾く。
     if (busy) return;
     setActive(kind);
-    setFailed(false);
+    setFailed(null);
     setNote(null);
     setMapNote(null);
     try {
@@ -141,8 +144,9 @@ function ExportBody() {
             size: `${nf.format(outcome.clamped.width)}×${nf.format(outcome.clamped.height)} px`,
           }),
         );
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      // 【なぜ】出すものが無い失敗は、やり直しても変わらないので、理由を知らせる（汎用の文言にしない）。
+      setFailed(error instanceof NothingToExportError ? 'export.legend.none' : 'export.failed');
     } finally {
       setPhase({ kind: 'idle' });
       setActive(null);
@@ -151,40 +155,54 @@ function ExportBody() {
   const date = localDateString();
   // 凡例だけの書き出し（FR-OUT-09）。凡例も出典表記も選ばれていなければ出すものが無いので、押せなくする。
   const legendChosen = legend || credit;
+  // 【なぜ】押せない理由の案内を、各欄のボタンの近くに出し、`aria-describedby` でボタンと結ぶ
+  // （読み上げでボタンに来たときに理由が分かるように）。
   const legendButtons = (
     prefix: '' | 'map',
     target: (() => LegendTarget) | null,
     noteTarget: 'figure' | 'map',
   ) => (
-    <div className="metrics-actions">
-      {(
-        [
-          ['svg', prefix === 'map' ? 'export.map.legend.svg' : 'export.legend.svg'],
-          ['text', prefix === 'map' ? 'export.map.legend.text' : 'export.legend.text'],
-        ] as const
-      ).map(([kind, key]) => {
-        const id = `${prefix}legend${kind}`;
-        return (
-          <button
-            key={id}
-            type="button"
-            disabled={target === null || !legendChosen}
-            aria-disabled={active === id}
-            onClick={() => {
-              if (target === null) return;
-              const tg = target();
-              void run(
-                id,
-                () => (kind === 'svg' ? exportLegendSvg(tg, date) : copyLegendText(tg, date)),
-                noteTarget,
-              );
-            }}
-          >
-            {t(key)}
-          </button>
-        );
-      })}
-    </div>
+    <>
+      <div className="metrics-actions">
+        {(
+          [
+            ['svg', prefix === 'map' ? 'export.map.legend.svg' : 'export.legend.svg'],
+            ['text', prefix === 'map' ? 'export.map.legend.text' : 'export.legend.text'],
+          ] as const
+        ).map(([kind, key]) => {
+          const id = `${prefix}legend${kind}`;
+          return (
+            <button
+              key={id}
+              type="button"
+              disabled={target === null || !legendChosen}
+              aria-disabled={active === id}
+              aria-describedby={
+                legendChosen
+                  ? undefined
+                  : `export-${prefix === 'map' ? 'map' : 'figure'}-legend-none`
+              }
+              onClick={() => {
+                if (target === null) return;
+                const tg = target();
+                void run(
+                  id,
+                  () => (kind === 'svg' ? exportLegendSvg(tg, date) : copyLegendText(tg, date)),
+                  noteTarget,
+                );
+              }}
+            >
+              {t(key)}
+            </button>
+          );
+        })}
+      </div>
+      {!legendChosen && (
+        <p id={`export-${prefix === 'map' ? 'map' : 'figure'}-legend-none`} className="hint">
+          {t('export.legend.none')}
+        </p>
+      )}
+    </>
   );
   const pdfSize = `${nf.format(Math.round(PDF_FONT_BYTES_ESTIMATE / 1_000_000))} MB`;
   return (
@@ -279,7 +297,6 @@ function ExportBody() {
           source === null ? null : () => graphLegendTarget(source, choices(), date),
           'figure',
         )}
-        {!legendChosen && <p className="hint">{t('export.legend.none')}</p>}
         <div role="status" className="hint">
           {phase.kind === 'loadingFonts'
             ? t('export.pdf.loading', { percent: phase.percent })
@@ -383,7 +400,7 @@ function ExportBody() {
         graphOptions={graphOptions}
       />
       {result === null && <p className="hint">{t('csv.metricsPending')}</p>}
-      <div role="alert">{failed ? t('export.failed') : ''}</div>
+      <div role="alert">{failed === null ? '' : t(failed)}</div>
     </div>
   );
 }

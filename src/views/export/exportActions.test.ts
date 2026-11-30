@@ -13,7 +13,7 @@ vi.mock('../../io/export', async (importOriginal) => {
   };
 });
 
-const { copyLegendText, exportLegendSvg } = await import('./exportActions');
+const { copyLegendText, exportLegendSvg, NothingToExportError } = await import('./exportActions');
 
 const target: LegendTarget = {
   title: 'Maghrib',
@@ -43,7 +43,7 @@ describe('FR-OUT-09: 凡例だけの書き出し', () => {
       return Promise.resolve();
     });
     expect(outcome).toEqual({ legendText: 'clipboard' });
-    expect(written).toEqual(['凡例\n\nノードの型\n  ابن عسكر\n']);
+    expect(written).toEqual(['凡例\n\nノードの型\n  \u2067ابن عسكر\u2069\n']);
     expect(downloads).toHaveLength(0);
   });
 
@@ -72,10 +72,12 @@ describe('FR-OUT-09: 凡例だけの書き出し', () => {
     expect(text).toContain('<title>Maghrib</title>');
   });
 
-  it('FR-OUT-09: 出すものが無ければ失敗にする（何も保存しない）', async () => {
+  it('FR-OUT-09: 出すものが無ければ、ほかの失敗と見分けられる誤りにする（何も保存しない）', async () => {
     const empty: LegendTarget = { ...target, legend: () => undefined };
-    expect(() => exportLegendSvg(empty, '2026-11-30')).toThrow();
-    await expect(copyLegendText(empty, '2026-11-30', null)).rejects.toThrow();
+    expect(() => exportLegendSvg(empty, '2026-11-30')).toThrow(NothingToExportError);
+    await expect(copyLegendText(empty, '2026-11-30', null)).rejects.toBeInstanceOf(
+      NothingToExportError,
+    );
     expect(downloads).toHaveLength(0);
   });
 });

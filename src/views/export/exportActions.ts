@@ -251,10 +251,23 @@ export function mapLegendTarget(
   };
 }
 
+/**
+ * 凡例だけの書き出しで、出すもの（凡例の項目も出典表記も）が無いことを表す誤り。
+ *
+ * 【なぜ】やり直しても結果が変わらないので、画面は「もう一度お試しください」ではなく、
+ * 「凡例も出典表記も選ばれていません」と知らせる。そのために、ほかの失敗と型で見分ける。
+ */
+export class NothingToExportError extends Error {
+  constructor() {
+    super('no legend to export');
+    this.name = 'NothingToExportError';
+  }
+}
+
 function legendOrThrow(target: LegendTarget): LegendExport {
   const legend = target.legend();
   // 【なぜ】ボタンは「凡例も出典表記も選ばれていない」ときは押せない。それでも出すものが無ければ、失敗として知らせる。
-  if (legend === undefined) throw new Error('no legend to export');
+  if (legend === undefined) throw new NothingToExportError();
   return legend;
 }
 
@@ -291,7 +304,9 @@ function browserClipboard(): WriteClipboard | null {
   // 【なぜ】`navigator.clipboard` は安全な文脈（https、localhost）でしか無い。型の上では常にあるので、実行時に確かめる。
   // 【TS】`Partial<Navigator>` は、Navigator の項目をすべて省略可能にした型。代入するだけで（`as` なしで）
   //       `clipboard` が `Clipboard | undefined` になり、無い場合の分岐を型が求める。
-  const nav: Partial<Navigator> = globalThis.navigator;
+  // `navigator` そのものが無い環境（Node など）もあるので、先に確かめる。
+  if (typeof navigator === 'undefined') return null;
+  const nav: Partial<Navigator> = navigator;
   const clipboard = nav.clipboard;
   return clipboard === undefined ? null : (text) => clipboard.writeText(text);
 }

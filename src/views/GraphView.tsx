@@ -589,7 +589,9 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
       legend: (request) => {
         if (!request.legend && !request.credit) return undefined;
         // 【なぜ】図の凡例と同じ中身にするため、図と同じ選択で凡例なしのシーンを作り、そこから凡例を決める。
-        const plain = createSvgExport(graph, positions, encoding, optionsFor(request));
+        // SVG の文字列とファイルは要らないので、シーンだけを作る（クリップボードへ書く前の処理を短くする）。
+        // 時刻の外の薄い印（`markOutOfTime`）は凡例の中身に影響しないので付けない。
+        const plain = { scene: buildScene(graph, positions, encoding, optionsFor(request)) };
         const spec = legendSpecFor(request, plain.scene);
         return spec === undefined
           ? undefined

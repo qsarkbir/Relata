@@ -117,9 +117,12 @@ test.describe('FR-OUT-09: 凡例と出典表記だけの書き出し', () => {
     const dialog = await openExportDialog(page);
     await dialog.getByLabel('凡例を入れる', { exact: false }).uncheck();
     await dialog.getByLabel('出典表記を入れる', { exact: false }).uncheck();
-    for (const name of ['凡例の SVG', '凡例をテキストでコピー'])
-      await expect(dialog.getByRole('button', { name, exact: true })).toBeDisabled();
-    await expect(dialog.getByText('凡例も出典表記も選ばれていません。')).toBeVisible();
+    // 押せない理由は、ボタンの説明（aria-describedby）として読み上げられる。
+    for (const name of ['凡例の SVG', '凡例をテキストでコピー']) {
+      const button = dialog.getByRole('button', { name, exact: true });
+      await expect(button).toBeDisabled();
+      await expect(button).toHaveAccessibleDescription('凡例も出典表記も選ばれていません。');
+    }
     // 出典表記だけでも書き出せる（凡例の題は付かない）。
     await dialog.getByLabel('出典表記を入れる', { exact: false }).check();
     const credit = await save(
@@ -139,10 +142,14 @@ test.describe('FR-OUT-09: 凡例と出典表記だけの書き出し', () => {
     await expect(page.locator('.map-engine canvas')).toHaveCount(2);
     const dialog = await openExportDialog(page);
     const map = dialog.getByTestId('export-map');
+    const figure = await save(page, map.getByRole('button', { name: '地図の SVG', exact: true }));
     const legend = await save(page, map.getByRole('button', { name: '地図の凡例の SVG' }));
     expect(legend.name).toMatch(/-map-legend\.svg$/u);
     expect(await parsesAsXml(page, legend.text)).toBe(true);
     const texts = legendTexts(legend.text);
+    // 簡易背景では、図の凡例の欄（出典の行も含めて）と同じ文字が同じ順に入る。
+    expect(texts.length).toBeGreaterThan(3);
+    expect(texts).toEqual(legendTexts(figure.text));
     expect(texts).toContain('地図の背景: Natural Earth');
     // 凡例だけの書き出しは、画面の背景に合わせる。簡易背景ではタイルの注意書きは要らない。
     expect(texts).not.toContain('画面のタイルは含まれません');
@@ -172,7 +179,8 @@ test.describe('FR-OUT-09: 凡例と出典表記だけの書き出し', () => {
     await expect(dialog.getByText('凡例をテキストでコピーしました。')).toBeVisible();
     const text = await page.evaluate(() => navigator.clipboard.readText());
     expect(text).toContain('地図の背景: © OpenStreetMap contributors');
-    expect(text).toContain(`  ${arabic}\n`);
+    // 右書きの型名は向きの分離（U+2067 … U+2069）で囲む。
+    expect(text).toContain(`  \u2067${arabic}\u2069\n`);
     expect(tiles.length).toBe(before);
   });
 });

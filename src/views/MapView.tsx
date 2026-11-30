@@ -407,7 +407,8 @@ export function MapView({ active }: Props) {
         case 'custom':
           return screen.attribution.length === 0
             ? []
-            : [tr('export.map.credit.tiles', { text: screen.attribution.join(' ') })];
+            : // 区切りは図の中の帰属表示（`attributionFragment`）と同じ ` | `。
+              [tr('export.map.credit.tiles', { text: screen.attribution.join(' | ') })];
         default:
           return assertNever(screen.background, 'BackgroundKind');
       }
