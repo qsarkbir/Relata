@@ -488,6 +488,9 @@ export const ja = {
   'export.map.legend.svg': '地図の凡例の SVG',
   'export.map.legend.text': '地図の凡例をテキストでコピー',
   'export.legend.none': '凡例も出典表記も選ばれていません。',
+  'export.legend.empty': '書き出す凡例の項目がありません。',
+  'export.map.legend.hint':
+    '地図の凡例と出典表記だけを、文字を編集できる形で書き出します（スライドで文字の配置を整えるとき）。出典の地図の背景の行は、画面の背景に合わせます。',
   'export.legend.copied': '凡例をテキストでコピーしました。',
   'export.legend.savedText':
     'クリップボードに書き込めなかったので、テキストファイルとして保存しました。',

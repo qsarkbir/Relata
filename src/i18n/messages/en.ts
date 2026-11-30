@@ -500,6 +500,9 @@ export const en = {
   'export.map.legend.svg': 'Map legend SVG',
   'export.map.legend.text': 'Copy map legend as text',
   'export.legend.none': 'Neither the legend nor the credit line is selected.',
+  'export.legend.empty': 'There are no legend entries to export.',
+  'export.map.legend.hint':
+    'Exports only the map legend and credit, with editable text (for arranging the text yourself on slides). The map background line of the credit follows the background on screen.',
   'export.legend.copied': 'Copied the legend as text.',
   'export.legend.savedText':
     'Could not write to the clipboard, so the legend was saved as a text file.',

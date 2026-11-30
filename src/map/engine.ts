@@ -787,6 +787,8 @@ export function createMapEngine(
     isLoaded: () => map.loaded(),
     backgroundKind: () => resolveBackground(setting).kind,
     exportLegend(legendFor) {
+      // 【なぜ】`takeSnapshot` も確かめるが、ほかの書き出し（exportFigure など）とそろえて入口で弾く。
+      if (destroyed) throw new Error('map is destroyed');
       const snapshot = takeSnapshot();
       const spec = legendFor(mapFigureScene(snapshot), {
         background: snapshot.background,

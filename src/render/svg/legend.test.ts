@@ -103,6 +103,17 @@ describe('FR-OUT-09: 凡例のテキスト', () => {
     );
   });
 
+  it('FR-OUT-09: 題も項目も無ければ空文字列。項目の中の改行は空白にして 1 行に保つ', () => {
+    expect(legendToText({ items: [] })).toBe('');
+    const multi: LegendSpec = {
+      items: [
+        { label: 'データ: A\r\nB', fill: '#999999', mark: 'none' },
+        { label: 'كتاب\nالمصدر', fill: '#0072b2' },
+      ],
+    };
+    expect(legendToText(multi)).toBe('データ: A B\n  \u2067كتاب المصدر\u2069\n');
+  });
+
   it('FR-OUT-09: 出典表記だけ（題なし）のときは、先頭に空行を入れない', () => {
     const credit: LegendSpec = {
       items: [

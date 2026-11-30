@@ -109,8 +109,13 @@ const HAS_SWATCH: Record<LegendMark, boolean> = {
 // 【なぜ】PowerPoint や Word は、貼り付けた段落の向きを段落の設定（既定は左から右）で決める。数字や括弧で
 // 始まるアラビア文字のラベルは、そのままだと並びが崩れることがある。分離で囲むと、段落の向きに関わらず
 // 中は右から左に並ぶ（Unicode Bidirectional Algorithm, UAX #9, 2013 以降の isolate）。
+//
+// 改行（CR、LF、U+2028、U+2029 など）は空白にして 1 行にする。【なぜ】データの題名や出典に改行が
+// 入っていると、行が分かれて字下げの規則が崩れ、向きの分離も段落の境で閉じられて 2 行目に効かない。
+// SVG の `<text>` でも改行は空白として表示されるので、図の凡例と見え方がそろう。
 function isolate(label: string): string {
-  return detectDirection(label) === 'rtl' ? `\u2067${label}\u2069` : label;
+  const line = label.replace(/\r\n|[\r\n\v\f\u0085\u2028\u2029]/gu, ' ');
+  return detectDirection(line) === 'rtl' ? `\u2067${line}\u2069` : line;
 }
 
 /**
@@ -127,7 +132,7 @@ function isolate(label: string): string {
  * 区別できないため、付けると読み手が取り違える。色が要るときは凡例の SVG を使う。
  *
  * @param spec - 凡例の指定
- * @returns 改行（`\n`）で区切ったテキスト。末尾に改行を付ける
+ * @returns 改行（`\n`）で区切ったテキスト。末尾に改行を付ける。題も項目も無ければ空文字列
  * @example
  * legendToText({ title: '凡例', items: [{ label: '型', fill: '#999', mark: 'none', bold: true }, { label: '人物', fill: '#0072b2' }] });
  * // => '凡例\n\n型\n  人物\n'
@@ -152,5 +157,6 @@ export function legendToText(spec: LegendSpec): string {
       afterSwatch = true;
     }
   }
-  return lines.join('\n') + '\n';
+  // 出すものが無ければ空文字列（改行だけを返さない）。
+  return lines.length === 0 ? '' : lines.join('\n') + '\n';
 }

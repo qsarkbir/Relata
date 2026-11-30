@@ -591,14 +591,15 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
         // 【なぜ】図の凡例と同じ中身にするため、図と同じ選択で凡例なしのシーンを作り、そこから凡例を決める。
         // SVG の文字列とファイルは要らないので、シーンだけを作る（クリップボードへ書く前の処理を短くする）。
         // 時刻の外の薄い印（`markOutOfTime`）は凡例の中身に影響しないので付けない。
-        const plain = { scene: buildScene(graph, positions, encoding, optionsFor(request)) };
-        const spec = legendSpecFor(request, plain.scene);
-        return spec === undefined
+        const scene = buildScene(graph, positions, encoding, optionsFor(request));
+        const spec = legendSpecFor(request, scene);
+        // 地図（`exportLegend`）と同じく、項目が 0 件のときも「出すものが無い」とする。
+        return spec === undefined || spec.items.length === 0
           ? undefined
           : {
               spec,
               measureText: request.measureText ?? measureText,
-              fontFamily: plain.scene.fontFamily,
+              fontFamily: scene.fontFamily,
             };
       },
     });

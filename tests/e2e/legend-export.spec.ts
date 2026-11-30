@@ -21,6 +21,8 @@ async function save(page: Page, button: Locator): Promise<{ name: string; text: 
 /** SVG の `<g id="…legend">` の中の文字を、順に取り出す。 */
 function legendTexts(svg: string): string[] {
   const start = svg.search(/<g id="[^"]*legend"/u);
+  // 凡例の <g> が無ければ、空の一覧で黙って通さず、原因の分かる失敗にする。
+  if (start === -1) throw new Error('凡例の <g id="…legend"> がありません');
   const end = svg.indexOf('</g>', start);
   return [...svg.slice(start, end).matchAll(/<text[^>]*>([^<]*)<\/text>/gu)].map((m) => m[1] ?? '');
 }
@@ -169,7 +171,17 @@ test.describe('FR-OUT-09: 凡例と出典表記だけの書き出し', () => {
     await startApp(page);
     await openProject(page, mapProject('osm'));
     await expect(page.locator('.map-engine canvas')).toHaveCount(2);
-    await expect.poll(() => tiles.length).toBeGreaterThan(0);
+    // 初めの描画のタイルの要求が出そろうまで待ってから数える（遅れて届く要求を、書き出しのせいと誤らない）。
+    let last = -1;
+    await expect
+      .poll(async () => {
+        const now = tiles.length;
+        const stable = now > 0 && now === last;
+        last = now;
+        await page.waitForTimeout(250);
+        return stable;
+      })
+      .toBe(true);
     const dialog = await openExportDialog(page);
     const before = tiles.length;
     await dialog

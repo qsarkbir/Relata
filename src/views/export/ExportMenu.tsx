@@ -146,7 +146,8 @@ function ExportBody() {
         );
     } catch (error) {
       // 【なぜ】出すものが無い失敗は、やり直しても変わらないので、理由を知らせる（汎用の文言にしない）。
-      setFailed(error instanceof NothingToExportError ? 'export.legend.none' : 'export.failed');
+      // ボタンは選択が両方とも外れていると押せないので、ここに来るのは「選んだが、出す項目が無い」とき。
+      setFailed(error instanceof NothingToExportError ? 'export.legend.empty' : 'export.failed');
     } finally {
       setPhase({ kind: 'idle' });
       setActive(null);
@@ -337,6 +338,7 @@ function ExportBody() {
             </button>
           ))}
         </div>
+        <p className="hint">{t('export.map.legend.hint')}</p>
         {legendButtons(
           'map',
           mapSource === null ? null : () => mapLegendTarget(mapSource, choices(), date),
