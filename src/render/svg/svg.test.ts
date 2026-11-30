@@ -271,3 +271,52 @@ describe('FR-OUT-01: フォントの一覧', () => {
     },
   );
 });
+
+describe('FR-VG-14・FR-OUT-06: 束ねた帯の濃さの段', () => {
+  const poly = [
+    { x: 0, y: 0 },
+    { x: 10, y: 0 },
+    { x: 10, y: 5 },
+  ];
+  const base = {
+    ...buildScene(oneGraph([['a', 'A']]), new Map([[id('a'), { x: 0, y: 0 }]])),
+  };
+  const sceneWith = (ribbons: { faded?: boolean; opacityLevel?: number }[]) => ({
+    ...base,
+    bundle: {
+      style: 'bands' as const,
+      color: '#999999',
+      opacity: 0.8,
+      widthScale: { kind: 'sqrt' as const, maxWeight: 1, maxWidth: 4, minWidth: 1 },
+      ribbons: ribbons.map((r, i) => ({ edgeId: `e${String(i)}`, polygon: poly, ...r })),
+    },
+  });
+  const groupIds = (svg: string): string[] =>
+    Array.from(svg.matchAll(/<g id="([^"]*bundles[^"]*)"/g), (m) => m[1] ?? '');
+
+  it('段ごとに 1 つの <g> にまとまり、id は一意で、1 の段は bundles になる', () => {
+    const svg = renderSvg(
+      sceneWith([
+        {},
+        { faded: true },
+        { opacityLevel: 0.5 },
+        { opacityLevel: 0.5 },
+        { opacityLevel: 0.25 },
+        { opacityLevel: 1 },
+      ]),
+    );
+    const ids = groupIds(svg);
+    expect(ids).toEqual(['bundles-faded', 'bundles-level-25', 'bundles-level-50', 'bundles']);
+    expect(new Set(ids).size).toBe(ids.length);
+    // 層の不透明度 = 帯の不透明度 × 段。
+    expect(svg).toContain('<g id="bundles-level-50" fill="#999999" opacity="0.4">');
+    // 1 の段（opacityLevel: 1 を含む）に data-out-of-time は付かない。
+    const normal = svg.slice(svg.indexOf('<g id="bundles"'));
+    expect(normal).not.toContain('data-out-of-time');
+  });
+
+  it('opacityLevel の無い図（グラフ図）は、従来どおり bundles-faded と bundles だけ', () => {
+    const svg = renderSvg(sceneWith([{}, { faded: true }]));
+    expect(groupIds(svg)).toEqual(['bundles-faded', 'bundles']);
+  });
+});

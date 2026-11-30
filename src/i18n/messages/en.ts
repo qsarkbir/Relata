@@ -463,6 +463,29 @@ export const en = {
     'For PDF, the fonts for Japanese and Arabic (Noto, about {size}) are loaded from this site the first time only. Text is drawn as outlines, so text inside the PDF cannot be searched or selected.',
   'export.pdf.loading': 'Loading fonts... {percent}%',
   'export.pdf.making': 'Creating the PDF...',
+  'export.map': 'Map (SVG, PNG)',
+  'export.map.hint':
+    'Exports the map as shown on screen: the same area and zoom, with the points, lines, labels and the playback frame. The legend and credit settings above apply. When some nodes are not on the map, a line under the legend counts them.',
+  'export.map.svg': 'Map SVG',
+  'export.map.png': 'Map PNG',
+  'export.map.svg.note':
+    'The SVG uses the plain land map (Natural Earth) as the background. Map tiles are not included, even when the screen shows tiles.',
+  'export.map.png.simple': 'The PNG redraws the background at the chosen scale.',
+  'export.map.png.tiles':
+    'The PNG enlarges the tiles now on screen and does not request new tiles (the tile server would otherwise be asked for finer tiles). Points, lines and text are redrawn at the chosen scale, so the tiles look coarser at 2x and 4x.',
+  'export.map.png.custom':
+    'These are your own tiles. When you publish the image, follow the terms of use of the tile provider.',
+  'export.map.none':
+    'To export the map, open the Map tab and show at least one node that has coordinates.',
+  'export.map.unplaced':
+    'Nodes not on the map: {count} ({reasons}); edges with an end that has no coordinates: {edges}',
+  'export.map.reason.no-column': 'no coordinate column {n}',
+  'export.map.reason.missing': 'missing {n}',
+  'export.map.reason.invalid': 'invalid value {n}',
+  'export.map.reason.out-of-range': 'out of range {n}',
+  'export.map.reasonSeparator': ', ',
+  'export.map.credit.background': 'Map background: Natural Earth',
+  'export.map.credit.noTiles': 'The map tiles shown on screen are not included',
   'export.network': 'Graph data (GraphML, GEXF)',
   'export.network.hint':
     'Exports the graph shown under the current filters (including merged edges and projections) in formats that Gephi and other tools can open. Missing values are left out, and dates are written as ISO 8601 (Gregorian).',

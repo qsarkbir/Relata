@@ -42,3 +42,6 @@ export type { FitOptions } from './viewport';
 export type { MapNetwork, MapScene } from './scene';
 export type { MapPick } from './networkLayers';
 export type { MapPlaybackOptions, MapPlaybackVisibility } from './playback';
+export { NATURAL_EARTH_NAME, attributionTexts, buildMapFigure, parseLand } from './exportSvg';
+export type { LandPolygons, MapFigure, MapFigureInput, MapFigureOptions } from './exportSvg';
+export type { MapPngResult, MapPngSize, MapPngSizer } from './exportPng';

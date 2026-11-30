@@ -16,9 +16,15 @@ import {
   visualFromScene,
   withExtension,
 } from '../../io/export';
+import { pngSize } from '../../io/export';
 import type { PngSize } from '../../io/export';
 import { renderSvg } from '../../render';
-import type { FigureRequest, FigureSource } from '../figureExport';
+import type {
+  FigureRequest,
+  FigureSource,
+  MapFigureRequest,
+  MapFigureSource,
+} from '../figureExport';
 
 /**
  * 今日の日付（利用者の地域の暦）を `YYYY-MM-DD` にする。
@@ -144,6 +150,49 @@ export async function exportPdfFigure(
   const blob = await createPdf(figure.scene, shaper, { title: source.title });
   downloadBlob(blob, withExtension(exportBaseName(source.title, date), 'pdf'));
   return {};
+}
+
+function mapRequest(choices: FigureChoices, date: string): MapFigureRequest {
+  return { legend: choices.legend, credit: choices.credit, createdAt: date };
+}
+
+/**
+ * 地図を SVG で書き出す（FR-OUT-06）。画面と同じ表示範囲で、背景は簡易背景（タイルは含めない）。
+ *
+ * @param source - 地図の作り手
+ * @param choices - 選択
+ * @param date - 作成日
+ * @returns 画面に知らせる内容
+ */
+export async function exportMapSvg(
+  source: MapFigureSource,
+  choices: FigureChoices,
+  date: string,
+): Promise<FigureOutcome> {
+  const svg = await source.svg(mapRequest(choices, date));
+  const blob = new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n', svg], {
+    type: 'image/svg+xml;charset=utf-8',
+  });
+  downloadBlob(blob, withExtension(`${exportBaseName(source.title, date)}-map`, 'svg'));
+  return {};
+}
+
+/**
+ * 地図を PNG で書き出す（FR-OUT-06）。タイルの背景は新しく取らず、今のタイルを拡大して使う。
+ *
+ * @param source - 地図の作り手
+ * @param choices - 選択（倍率を含む）
+ * @param date - 作成日
+ * @returns 倍率を下げたときの知らせ
+ */
+export async function exportMapPng(
+  source: MapFigureSource,
+  choices: FigureChoices,
+  date: string,
+): Promise<FigureOutcome> {
+  const result = await source.png(mapRequest(choices, date), choices.pngScale, pngSize);
+  downloadBlob(result.blob, withExtension(`${exportBaseName(source.title, date)}-map`, 'png'));
+  return result.size.clamped ? { clamped: result.size } : {};
 }
 
 /**

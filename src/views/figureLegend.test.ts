@@ -243,3 +243,36 @@ describe('FR-VG-14: 書き出す凡例の束の太さの見本', () => {
     ).not.toContain('legend.bundleWidth');
   });
 });
+
+describe('FR-MP-05・FR-OUT-06: 地図の書き出しの凡例（座標のないノードの行、出典の行）', () => {
+  const credit = { title: 'T', date: '2026-11-29' };
+  it('FR-MP-05: 地図に載らないノードの行は、凡例の下、出典表記の上に 1 行で入る', () => {
+    const spec = buildFigureLegend(
+      input({ unplacedNote: 'NOTE', credit, creditLines: ['MAPCREDIT'] }),
+    );
+    const l = labels(spec) ?? [];
+    const note = l.indexOf('NOTE');
+    // 凡例の項目（見出し 'legend.nodeType' など）より後、出典の見出しより前。
+    expect(note).toBeGreaterThan(l.indexOf('legend.nodeType'));
+    expect(note).toBeLessThan(l.indexOf('legend.credit'));
+    // 出典表記の中では、日付の後・「Relata で作成」の前に背景の出典の行が入る。
+    const date = l.findIndex((x) => x.startsWith('legend.credit.date'));
+    expect(l[date + 1]).toBe('MAPCREDIT');
+    expect(l[date + 2]).toBe('legend.credit.tool');
+  });
+  it('FR-MP-05: 凡例が無いときは、座標のないノードの行が出典表記の上に来る', () => {
+    const spec = buildFigureLegend(
+      input({ legend: false, unplacedNote: 'NOTE', credit, creditLines: ['MAPCREDIT'] }),
+    );
+    const l = labels(spec) ?? [];
+    expect(l[0]).toBe('NOTE');
+    expect(l.indexOf('legend.credit')).toBe(1);
+    expect(spec?.title).toBeUndefined();
+  });
+  it('FR-OUT-06: 出典表記を選ばなければ、背景の出典の行は入らない。座標のないノードの行だけは残る', () => {
+    const spec = buildFigureLegend(
+      input({ legend: false, unplacedNote: 'NOTE', creditLines: ['MAPCREDIT'] }),
+    );
+    expect(labels(spec)).toEqual(['NOTE']);
+  });
+});
