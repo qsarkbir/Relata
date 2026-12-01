@@ -1,6 +1,6 @@
 {
   "app": "Relata",
-  "formatVersion": 2,
+  "formatVersion": 3,
   "savedAt": "2026-11-21T00:00:00.000Z",
   "dataset": {
     "graphMode": "directed",
@@ -5799,18 +5799,8 @@
       { "id": "4", "label": "Type 4" }
     ],
     "schema": [
-      {
-        "key": "Year",
-        "label": "Year (AH)",
-        "appliesTo": "node",
-        "valueType": "date"
-      },
-      {
-        "key": "Place",
-        "label": "Place",
-        "appliesTo": "node",
-        "valueType": "category"
-      }
+      { "key": "Year", "label": "Year (AH)", "appliesTo": "node", "valueType": "date" },
+      { "key": "Place", "label": "Place", "appliesTo": "node", "valueType": "category" }
     ],
     "meta": {
       "title": "Scholars and Sufis of the Maghrib in the Fifteenth and Sixteenth Centuries",
@@ -5822,7 +5812,5 @@
     "encoding": "utf-8",
     "columnCalendars": [{ "column": "Year", "calendar": "hijri" }]
   },
-  "view": {
-    "filter": { "filters": [], "edgeRule": "both-ends", "showIsolated": false }
-  }
+  "view": { "filter": { "filters": [], "edgeRule": "both-ends", "showIsolated": false } }
 }

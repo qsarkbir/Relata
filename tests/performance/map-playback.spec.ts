@@ -122,7 +122,10 @@ test('NFR-05: 2,000 ノードの実際の地図 WebGL 描画を再生中に測�
     });
   await expect.poll(drawCount).toBeGreaterThan(0);
   const cancelMetrics = page.getByRole('button', { name: /Cancel.*metrics/u });
-  if (await cancelMetrics.isVisible()) await cancelMetrics.click();
+  // 【なぜ】見えた直後に指標の計算が終わると、ボタンが消えて click が時間切れまで待ってしまう（T3-08 で発生）。
+  //   止める操作は測定の前の片付けなので、間に合わなければ（計算が終わっていれば）それでよい。
+  if (await cancelMetrics.isVisible())
+    await cancelMetrics.click({ timeout: 5_000 }).catch(() => undefined);
   const renderer = await canvas.evaluate((el) => {
     if (!(el instanceof HTMLCanvasElement)) return null;
     const gl = el.getContext('webgl2');
