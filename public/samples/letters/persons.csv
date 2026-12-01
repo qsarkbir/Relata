@@ -1,0 +1,39 @@
+id,name,transliteration,city,lat,lon,occupation
+p01,محمد بن علي الزرهوني,Muḥammad b. ʿAlī al-Zarhūnī,Fez,34.0331,-5.0003,merchant
+p02,عبد الرحمن بن موسى الصنهاجي,ʿAbd al-Raḥmān b. Mūsā al-Ṣanhājī,Fez,34.0331,-5.0003,scholar
+p03,أحمد بن قاسم الفخار,Aḥmad b. Qāsim al-Fakhkhār,Fez,34.0331,-5.0003,merchant
+p04,يوسف بن إبراهيم الرقاق,Yūsuf b. Ibrāhīm al-Raqqāq,Tlemcen,34.8828,-1.3167,merchant
+p05,يحيى بن عيسى المديوني,Yaḥyā b. ʿĪsā al-Madyūnī,Tlemcen,34.8828,-1.3167,scholar
+p06,عمر بن سليمان الجربي,ʿUmar b. Sulaymān al-Jarbī,Tunis,36.8065,10.1815,merchant
+p07,إبراهيم بن عبد الله القيرواني,Ibrāhīm b. ʿAbd Allāh al-Qayrawānī,Tunis,36.8065,10.1815,qadi
+p08,خليل بن حسن الطرابلسي,Khalīl b. Ḥasan al-Ṭarābulusī,Tripoli,32.8872,13.1913,merchant
+p09,علي بن يوسف الإسكندري,ʿAlī b. Yūsuf al-Iskandarī,Alexandria,31.2001,29.9187,merchant
+p10,طوغان الجمالي,Ṭūghān al-Jamālī,Alexandria,31.2001,29.9187,official
+p11,شمس الدين محمد بن أبي بكر الدمياطي,Shams al-Dīn Muḥammad b. Abī Bakr al-Dimyāṭī,Cairo,30.0444,31.2357,merchant
+p12,زين الدين عبد القادر بن أحمد المنوفي,Zayn al-Dīn ʿAbd al-Qādir b. Aḥmad al-Manūfī,Cairo,30.0444,31.2357,scholar
+p13,أزدمر الأشرفي,Azdamur al-Ashrafī,Cairo,30.0444,31.2357,official
+p14,ناصر الدين بن عمر الكارمي,Nāṣir al-Dīn b. ʿUmar al-Kārimī,Cairo,30.0444,31.2357,merchant
+p15,بدر الدين حسن بن محمد الحنفي,Badr al-Dīn Ḥasan b. Muḥammad al-Ḥanafī,Cairo,30.0444,31.2357,qadi
+p16,تقي الدين عمر بن سالم البيري,Taqī al-Dīn ʿUmar b. Sālim al-Bīrī,Jerusalem,31.7683,35.2137,scholar
+p17,عيسى بن موسى البعلي,ʿĪsā b. Mūsā al-Baʿlī,Damascus,33.5138,36.2765,merchant
+p18,علاء الدين علي بن خليل الدمشقي,ʿAlāʾ al-Dīn ʿAlī b. Khalīl al-Dimashqī,Damascus,33.5138,36.2765,scholar
+p19,سودون العلائي,Sūdūn al-ʿAlāʾī,Damascus,33.5138,36.2765,official
+p20,عبد الكريم بن داود الحلبي,ʿAbd al-Karīm b. Dāwūd al-Ḥalabī,Aleppo,36.2021,37.1343,merchant
+p21,إلياس بن يوحنا,Ilyās b. Yūḥannā,Aleppo,36.2021,37.1343,merchant
+p22,محمود بگ,Maḥmūd Beg,Istanbul,41.0082,28.9784,official
+p23,حسین چلبی,Ḥüseyin Çelebi,Istanbul,41.0082,28.9784,official
+p24,مصطفى بن حمزه,Muṣṭafā b. Ḥamza,Istanbul,41.0082,28.9784,scholar
+p25,خواجه درویش,Khwāja Darvīsh,Istanbul,41.0082,28.9784,merchant
+p26,حاجی احمد بورسوی,Ḥācī Aḥmed Bursevī,Bursa,40.1885,29.061,merchant
+p27,خواجه علی تبریزی,Khwāja ʿAlī Tabrīzī,Tabriz,38.08,46.2919,merchant
+p28,مولانا حسن گیلانی,Mawlānā Ḥasan Gīlānī,Tabriz,38.08,46.2919,scholar
+p29,عبد الله بن جعفر البغدادي,ʿAbd Allāh b. Jaʿfar al-Baghdādī,Baghdad,33.3152,44.3661,merchant
+p30,نور الدين علي الكرخي,Nūr al-Dīn ʿAlī al-Karkhī,Baghdad,33.3152,44.3661,scholar
+p31,جمال الدين محمد بن عبد الله المكي,Jamāl al-Dīn Muḥammad b. ʿAbd Allāh al-Makkī,Mecca,21.3891,39.8579,scholar
+p32,مرجان الطواشي,Marjān al-Ṭawāshī,Mecca,21.3891,39.8579,official
+p33,سالم بن مبارك الحضرمي,Sālim b. Mubārak al-Ḥaḍramī,Jidda,21.4858,39.1925,merchant
+p34,عمر بن أحمد العدني,ʿUmar b. Aḥmad al-ʿAdanī,Aden,12.7855,45.0187,merchant
+p35,عبد الله بن سعيد باجابر,ʿAbd Allāh b. Saʿīd Bā Jābir,Aden,12.7855,45.0187,merchant
+p36,خواجه محمود هرمزی,Khwāja Maḥmūd Hurmuzī,Hormuz,27.07,56.46,merchant
+p37,إبراهيم بن محمد الكاليكوتي,Ibrāhīm b. Muḥammad al-Kālīkūtī,Calicut,11.2588,75.7804,merchant
+p38,أبو الفضل الغريب,Abū al-Faḍl al-Gharīb,,,,scholar

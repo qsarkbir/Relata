@@ -16,7 +16,9 @@ function pageHeight(page: Page): Promise<number> {
 /** サンプルを読み込む（統括役の指示の「サンプルを読み込んだ状態」）。 */
 async function loadSample(page: Page): Promise<void> {
   await startApp(page);
-  await page.getByRole('button', { name: 'サンプルを読み込む' }).click();
+  await page
+    .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を読み込む' })
+    .click();
   await expect(page.getByRole('region', { name: '適用中の条件' })).toContainText('/ 219');
 }
 

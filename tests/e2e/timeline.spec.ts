@@ -42,7 +42,9 @@ async function shownNodes(page: Page): Promise<number> {
 async function loadSample(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 900 });
   await startApp(page);
-  await page.getByRole('button', { name: 'サンプルを読み込む' }).click();
+  await page
+    .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を読み込む' })
+    .click();
   await expect(conditions(page)).toContainText('/ 219');
   // 孤立ノードも数える（時間で絞った後の件数を、ノードの数として読むため）。
   await page.getByRole('checkbox', { name: '孤立ノードを表示する' }).check();
@@ -345,7 +347,9 @@ test.describe('年代なしの件数と保存', () => {
   test('FR-PJ-01: 区切りの幅と出どころは保存・自動保存・復元で往復する', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await startApp(page);
-    await page.getByRole('button', { name: 'サンプルを読み込む' }).click();
+    await page
+      .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を読み込む' })
+      .click();
     await expect(conditions(page)).toContainText('/ 219');
     await openTimeline(page);
     await bottom(page).getByLabel('区切り').selectOption('25');

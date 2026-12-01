@@ -136,15 +136,18 @@ describe('NFR-09: 転写記号・トルコ語・日本語・アラビア文字�
     for (const text of transliteration) expect(notdef(text), text).toBe(0);
   });
   it('サンプルの全ラベル・属性・出典と、日本語・アラビア文字・約物の混在は、豆腐にならない', () => {
-    const sample: unknown = JSON.parse(
-      readFileSync(
-        fileURLToPath(new URL('../../public/samples/maghrib.relata.json', import.meta.url)),
-        'utf8',
+    // 【なぜ】書簡網の見本には、ペルシア語・オスマン語の字（گ、چ、ی）と転写記号もある。
+    const samples = ['maghrib.relata.json', 'letters.relata.json'].map((name): unknown =>
+      JSON.parse(
+        readFileSync(
+          fileURLToPath(new URL(`../../public/samples/${name}`, import.meta.url)),
+          'utf8',
+        ),
       ),
     );
-    const strings = [...collectStrings(sample)].filter(
-      (t) => t.length < 200 && !/^[\d.:TZ+-]+$/.test(t),
-    );
+    const strings = samples
+      .flatMap((sample) => [...collectStrings(sample)])
+      .filter((t) => t.length < 200 && !/^[\d.:TZ+-]+$/.test(t));
     expect(strings.length).toBeGreaterThan(30);
     for (const text of strings)
       expect(notdef(text, /[\u0600-\u06ff]/.test(text) ? 'rtl' : 'ltr'), text).toBe(0);
