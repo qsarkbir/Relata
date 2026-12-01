@@ -170,8 +170,12 @@ export function attrBox(page: Page, label: string): Locator {
 /** 属性の部品を開く（既に開いていれば何もしない）。 */
 export async function openAttr(page: Page, label: string): Promise<Locator> {
   const box = attrBox(page, label);
-  if ((await box.getAttribute('open')) === null) await box.locator('summary').click();
-  await expect(box).toHaveAttribute('open', '');
+  // 【なぜ】読み込み直しの直後は、パネルが作り直されて、開いた部品が閉じた新しい部品に置き換わることがある
+  //   （公開サイトに対して並列で実行したときに起きた。T3-08）。開いた状態が続くまで、開く操作をやり直す。
+  await expect(async () => {
+    if ((await box.getAttribute('open')) === null) await box.locator('summary').click();
+    await expect(box).toHaveAttribute('open', '', { timeout: 1_000 });
+  }).toPass();
   return box;
 }
 

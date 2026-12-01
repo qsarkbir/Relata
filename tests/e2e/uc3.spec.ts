@@ -13,7 +13,14 @@
  */
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from './fixtures';
-import { appliedRegion, counts, openProject, saveProjectFile, startApp } from './support';
+import {
+  appliedRegion,
+  counts,
+  exportButton,
+  openProject,
+  saveProjectFile,
+  startApp,
+} from './support';
 import { importPair } from './uc-support';
 
 test.use({ locale: 'ja-JP', viewport: { width: 1280, height: 900 } });
@@ -171,6 +178,10 @@ test('UC-3 / FR-MP-01〜05 / FR-VG-13 / FR-OUT-06 / FR-PJ-01: 書簡の表を読
     },
   });
   await page.reload();
+  // 【なぜ】再読み込みの後、自動保存の復元が終わるのを待ってから開く。待たないと、開く操作の確認
+  //   （「今のデータを置き換えますか」）の要否を復元の前に判断し、復元の後に出た確認に答えないまま進む
+  //   （公開サイトに対して実行したとき、通信が遅く復元が遅れて起きた。T3-08）。
+  await expect(exportButton(page)).toBeEnabled();
   await openProject(page, {
     name: download.suggestedFilename(),
     mimeType: 'application/json',

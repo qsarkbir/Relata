@@ -50,14 +50,29 @@ export function solidTilePng(r: number, g: number, b: number): Buffer {
   ]);
 }
 
+/**
+ * テストしているサイトのホスト名（手元では localhost、公開後の確認では GitHub Pages のホスト）。
+ *
+ * 【なぜ】外部への通信の検査は「このサイト以外」を数える。ホストを決め打ちすると、公開サイトに対して
+ * 実行したとき（T3-08）に、サイト自身への要求まで外部と数えてしまう。
+ *
+ * @returns 設定の baseURL のホスト名
+ */
+export function siteHost(): string {
+  return new URL(test.info().project.use.baseURL ?? 'http://localhost/').hostname;
+}
+
 // 【TS】`base.extend` は fixture を足した新しい `test` を返す。`{ auto: true }` は、テストが名前を
 //   使わなくても毎回自動で実行される。`use` を呼ぶ前が準備、後が後始末。
 export const test = base.extend<{ guardNetwork: true }>({
   guardNetwork: [
-    async ({ context }, use) => {
+    async ({ context, baseURL }, use) => {
+      // 【なぜ】テストしているサイトのホストだけは通す。手元では localhost、公開後の確認（T3-08）では
+      //   GitHub Pages のホスト。それ以外の外部への通信は、すべて失敗させる。
+      const own = new URL(baseURL ?? 'http://localhost/').hostname;
       // 先に登録したものは後から登録したものに負けるので、広い「外部は失敗」を先に、狭い OSM を後に置く。
       await context.route(
-        (url) => url.hostname !== 'localhost' && url.protocol.startsWith('http'),
+        (url) => url.hostname !== own && url.protocol.startsWith('http'),
         (route) => route.abort(),
       );
       const osm = solidTilePng(200, 120, 80);

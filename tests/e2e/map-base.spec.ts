@@ -6,7 +6,7 @@
  * 入口は本物の画面（「グラフ｜地図」の地図のタブ。`MapView.tsx`）。
  */
 /// <reference lib="dom" />
-import { expect, test, type BrowserContext, type Page, type Request } from './fixtures';
+import { expect, siteHost, test, type BrowserContext, type Page, type Request } from './fixtures';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -134,7 +134,7 @@ interface Recorder {
 function record(page: Page): Recorder {
   const requests: Request[] = [];
   page.on('request', (r) => requests.push(r));
-  const isHosted = (r: Request): boolean => new URL(r.url()).hostname === 'localhost';
+  const isHosted = (r: Request): boolean => new URL(r.url()).hostname === siteHost();
   return {
     requests,
     external: () =>
@@ -158,7 +158,7 @@ async function mockTiles(context: BrowserContext): Promise<void> {
   // 差し替えていない外部のホストへの要求は、通信せずに失敗させる（NFR-02 の違反として検出する）。
   await context.route(
     (url) =>
-      url.hostname !== 'localhost' &&
+      url.hostname !== siteHost() &&
       !['tile.openstreetmap.org', 'tiles.example.test'].includes(url.hostname),
     (route) => route.abort(),
   );
@@ -301,7 +301,8 @@ test.describe('FR-MP-01・FR-MP-06・NFR-02: OSM の背景', () => {
     for (const r of osm) {
       expect(r.url()).toMatch(/^https:\/\/tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png$/u);
       const h = await r.allHeaders();
-      expect(h.referer).toMatch(/^http:\/\/localhost:\d+\//u);
+      // 参照元はこのサイト（手元では localhost、公開後の確認では GitHub Pages）。
+      expect(new URL(h.referer ?? '').hostname).toBe(siteHost());
       expect(h['cache-control']).toBeUndefined();
       expect(h.pragma).toBeUndefined();
     }
