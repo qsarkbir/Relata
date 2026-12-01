@@ -1,0 +1,321 @@
+id,sender,recipient,date,subject,language
+L001,p08,p09,16 Ramaḍān 885,commerce,Arabic
+L002,p11,p33,29 Jumādā al-Thāniya 885,commerce,Arabic
+L003,p29,p27,885,family,Arabic
+L004,p26,p25,3 Muḥarram 885,family,Ottoman Turkish
+L005,p07,p05,885,family,Arabic
+L006,p01,p11,c. 885,commerce,Arabic
+L007,p05,p02,c. 885,family,Arabic
+L008,p17,p11,886-887,commerce,Arabic
+L009,p10,p13,Ṣafar 886,family,Arabic
+L010,p17,p21,886-887,commerce,Arabic
+L011,p01,p04,,commerce,Arabic
+L012,p20,p27,4 Jumādā al-Thāniya 886,commerce,Arabic
+L013,p13,p32,19 Rabīʿ al-Awwal 887,family,Arabic
+L014,p27,p26,887,commerce,Persian
+L015,p02,p12,□,politics,Arabic
+L016,p05,p02,887-888,politics,Arabic
+L017,p13,p10,887,scholarship,Arabic
+L018,p31,p02,Shawwāl 887,scholarship,Arabic
+L019,p35,p36,10 Ramaḍān 887,commerce,Arabic
+L020,p04,p08,10 Shaʿbān 887,commerce,Arabic
+L021,p11,p14,887,commerce,Arabic
+L022,p05,p07,19 Ṣafar 888,scholarship,Arabic
+L023,p20,p27,19 Rabīʿ al-Thānī 888,family,Arabic
+L024,p11,p09,c. 888,commerce,Arabic
+L025,p02,p05,Ramaḍān 888,scholarship,Arabic
+L026,p34,p35,23 Dhū al-Ḥijja 888,commerce,Arabic
+L027,p36,p35,17 Ṣafar 888,commerce,Persian
+L028,p33,p11,Shaʿbān 888,commerce,Arabic
+L029,p06,p09,27 Rajab 889,commerce,Arabic
+L030,p11,p14,1 Ramaḍān 889,family,Arabic
+L031,p17,p11,28 Ṣafar 889,family,Arabic
+L032,p27,p36,29 Dhū al-Ḥijja 889,family,Persian
+L033,p06,p03,25 Dhū al-Ḥijja 889,family,Arabic
+L034,p09,p06,16 Rabīʿ al-Awwal 889,family,Arabic
+L035,p06,p08,Rabīʿ al-Awwal 889,commerce,Arabic
+L036,p08,p04,c. 889,family,Arabic
+L037,p13,p19,11 Ramaḍān 889,scholarship,Arabic
+L038,p16,p18,c. 889,scholarship,Arabic
+L039,p09,p06,17 Dhū al-Qaʿda 889,family,Arabic
+L040,p26,p27,24 Dhū al-Qaʿda 889,commerce,Ottoman Turkish
+L041,p34,p33,Shaʿbān 890,commerce,Arabic
+L042,p26,p20,3 Ṣafar 890,commerce,Ottoman Turkish
+L043,p11,p17,c. 891,commerce,Arabic
+L044,p13,p19,891-892,politics,Arabic
+L045,p12,p38,891-893,scholarship,Arabic
+L046,p08,p04,16 Ramaḍān 891,commerce,Arabic
+L047,p07,p05,17 Ramaḍān 891,scholarship,Arabic
+L048,p22,p23,18 Shaʿbān 891,politics,Ottoman Turkish
+L049,p23,p22,4 Rabīʿ al-Awwal 892,politics,Ottoman Turkish
+L050,p06,p03,Rabīʿ al-Thānī 892,commerce,Arabic
+L051,p38,p31,19 Dhū al-Ḥijja 892,scholarship,Arabic
+L052,p23,p22,892,family,Ottoman Turkish
+L053,p15,p07,,politics,Arabic
+L054,p30,p28,c. 893,scholarship,Arabic
+L055,p11,p14,8 Jumādā al-Ūlā 893,commerce,Arabic
+L056,p05,p02,893,politics,Arabic
+L057,p17,p20,5 Ṣafar 893,commerce,Arabic
+L058,p09,p11,22 Dhū al-Ḥijja 893,commerce,Arabic
+L059,p13,p19,5 Jumādā al-Thāniya 893,family,Arabic
+L060,p14,p33,894,commerce,Arabic
+L061,p08,p06,Ramaḍān 894,commerce,Arabic
+L062,p11,p09,28 Rabīʿ al-Thānī 894,commerce,Arabic
+L063,p34,p33,21 Ṣafar 894,commerce,Arabic
+L064,p37,p34,894,family,Arabic
+L065,p36,p29,Ramaḍān 894,commerce,Persian
+L066,p11,p09,Dhū al-Qaʿda 894,family,Arabic
+L067,p33,p11,10 Ṣafar 894,commerce,Arabic
+L068,p35,p34,19 Rajab 894,commerce,Arabic
+L069,p31,p02,Dhū al-Ḥijja 895,scholarship,Arabic
+L070,p02,p31,c. 895,scholarship,Arabic
+L071,p09,p06,895-896,commerce,Arabic
+L072,p16,p12,Rabīʿ al-Awwal 895,scholarship,Arabic
+L073,p29,p36,c. 895,family,Arabic
+L074,p01,p11,26 Jumādā al-Ūlā 895,commerce,Arabic
+L075,p08,p06,21 Ramaḍān 895,commerce,Arabic
+L076,p34,p35,23 Rabīʿ al-Thānī 895,family,Arabic
+L077,p02,p12,Dhū al-Qaʿda 895,scholarship,Arabic
+L078,p08,p06,20 Ramaḍān 895,family,Arabic
+L079,p32,p13,895,politics,Arabic
+L080,p33,p14,12 Jumādā al-Ūlā 895,commerce,Arabic
+L081,p05,p02,Ṣafar 896,scholarship,Arabic
+L082,p25,p26,3 Rabīʿ al-Awwal 896,commerce,Ottoman Turkish
+L083,p33,p34,Shawwāl 896,commerce,Arabic
+L084,p33,p14,Rabīʿ al-Awwal 896,commerce,Arabic
+L085,p08,p11,12 Jumādā al-Ūlā 896,commerce,Arabic
+L086,p37,p34,c. 896,commerce,Persian
+L087,p34,p33,897,commerce,Arabic
+L088,p04,p01,13 Jumādā al-Thāniya 897,family,Arabic
+L089,p09,p08,□,commerce,Arabic
+L090,p13,p19,Rajab 897,family,Arabic
+L091,p20,p17,2 Ṣafar 897,family,Arabic
+L092,p11,p14,Shaʿbān 898,commerce,Arabic
+L093,p11,p14,898,family,Arabic
+L094,p06,p03,898,commerce,Arabic
+L095,p01,p04,12 Dhū al-Ḥijja 898,commerce,Arabic
+L096,p35,p36,25 Rajab 898,commerce,Arabic
+L097,p02,p12,23 Muḥarram 899,scholarship,Arabic
+L098,p25,p26,Shawwāl 899,commerce,Ottoman Turkish
+L099,p33,p14,c. 899,commerce,Arabic
+L100,p34,p37,Rabīʿ al-Thānī 899,commerce,Arabic
+L101,p37,p34,c. 899,commerce,Persian
+L102,p36,p35,22 Dhū al-Ḥijja 899,family,Persian
+L103,p11,p09,c. 899,commerce,Arabic
+L104,p05,p07,2 Rajab 899,scholarship,Arabic
+L105,p08,p11,899,family,Arabic
+L106,p06,p03,20 Jumādā al-Thāniya 899,family,Arabic
+L107,p14,p03,Rajab 900,commerce,Arabic
+L108,p36,p35,4 Muḥarram 900,family,Persian
+L109,p38,p12,Shaʿbān 900,scholarship,Arabic
+L110,p16,p12,900,family,Arabic
+L111,p36,p27,Ramaḍān 900,commerce,Persian
+L112,p01,p04,Dhū al-Ḥijja 900,commerce,Arabic
+L113,p34,p35,Rajab 900,commerce,Arabic
+L114,p22,p23,18 Ṣafar 900,politics,Ottoman Turkish
+L115,p27,p36,c. 901,commerce,Persian
+L116,p20,p26,Rajab 901,commerce,Arabic
+L117,p06,p03,Jumādā al-Ūlā 901,commerce,Arabic
+L118,p05,p02,3 Ṣafar 901,family,Arabic
+L119,p30,p28,26 Shawwāl 902,scholarship,Arabic
+L120,p14,p03,3 Jumādā al-Thāniya 902,commerce,Arabic
+L121,p18,p12,27 Jumādā al-Thāniya 902,family,Arabic
+L122,p02,p05,Shaʿbān 902,scholarship,Arabic
+L123,p36,p27,3 Dhū al-Qaʿda 902,commerce,Persian
+L124,p18,p12,21 Dhū al-Ḥijja 902,scholarship,Arabic
+L125,p26,p20,902,commerce,Ottoman Turkish
+L126,p08,p06,Shaʿbān 902,commerce,Arabic
+L127,p13,p32,c. 903,family,Arabic
+L128,p06,p08,903,commerce,Arabic
+L129,p31,p12,Muḥarram 903,politics,Arabic
+L130,p02,p05,Rabīʿ al-Thānī 903,scholarship,Arabic
+L131,p33,p11,Shawwāl 904,commerce,Arabic
+L132,p11,p33,904-906,family,Arabic
+L133,p27,p36,Rajab 904,commerce,Persian
+L134,p37,p34,23 Rabīʿ al-Awwal 904,family,Persian
+L135,p34,p37,904,family,Arabic
+L136,p18,p12,11 Dhū al-Qaʿda 904,scholarship,Arabic
+L137,p12,p18,Ramaḍān 904,family,Arabic
+L138,p33,p34,904,commerce,Arabic
+L139,p11,p09,24 Shawwāl 905,commerce,Arabic
+L140,p14,p33,5 Ṣafar 905,family,Arabic
+L141,p27,p20,10 Rabīʿ al-Thānī 906,commerce,Persian
+L142,p22,p23,23 Rajab 906,scholarship,Ottoman Turkish
+L143,p12,p18,Jumādā al-Thāniya 906,scholarship,Arabic
+L144,p01,p11,Jumādā al-Thāniya 906,commerce,Arabic
+L145,p05,p07,17 Dhū al-Ḥijja 906,scholarship,Arabic
+L146,p16,p18,Jumādā al-Thāniya 906,scholarship,Arabic
+L147,p30,p28,906,scholarship,Arabic
+L148,p11,p33,2 Jumādā al-Ūlā 906,commerce,Arabic
+L149,p25,p26,26 Jumādā al-Ūlā 906,commerce,Ottoman Turkish
+L150,p37,p34,19 Rabīʿ al-Thānī 907,commerce,Arabic
+L151,p20,p27,c. 907,commerce,Arabic
+L152,p12,p31,907,scholarship,Arabic
+L153,p11,p33,c. 907,commerce,Arabic
+L154,p04,p08,907,commerce,Arabic
+L155,p01,p11,1 Ṣafar 907,commerce,Arabic
+L156,p01,p11,908,family,Arabic
+L157,p12,p16,Rabīʿ al-Awwal 908,scholarship,Arabic
+L158,p13,p19,Shawwāl 908,politics,Arabic
+L159,p03,p06,,commerce,Arabic
+L160,p04,p01,c. 908,commerce,Arabic
+L161,p21,p17,909,commerce,Arabic
+L162,p33,p11,29 Jumādā al-Thāniya 909,commerce,Arabic
+L163,p22,p23,8 Rabīʿ al-Thānī 909,politics,Ottoman Turkish
+L164,p11,p01,Rabīʿ al-Thānī 910,commerce,Arabic
+L165,p08,p04,25 Rajab 910,commerce,Arabic
+L166,p18,p12,Ṣafar 910,family,Arabic
+L167,p11,p33,Dhū al-Ḥijja 910,commerce,Arabic
+L168,p15,p07,11 Dhū al-Qaʿda 911,scholarship,Arabic
+L169,p12,p16,911,scholarship,Arabic
+L170,p06,p09,4 Rabīʿ al-Awwal 911,commerce,Arabic
+L171,p08,p04,911,commerce,Arabic
+L172,p13,p19,16 Ṣafar 911,politics,Arabic
+L173,p34,p33,4 Jumādā al-Thāniya 911,commerce,Arabic
+L174,p31,p38,7 Shaʿbān 911,scholarship,Arabic
+L175,p12,p16,28 Ṣafar 911,scholarship,Arabic
+L176,p33,p34,□,commerce,Arabic
+L177,p11,p01,4 Dhū al-Ḥijja 911,commerce,Arabic
+L178,p16,p18,Dhū al-Ḥijja 912,scholarship,Arabic
+L179,p34,p33,Ṣafar 912,commerce,Arabic
+L180,p10,p13,15 Rajab 912,politics,Arabic
+L181,p36,p35,20 Jumādā al-Thāniya 912,commerce,Persian
+L182,p12,p31,20 Dhū al-Ḥijja 912,scholarship,Arabic
+L183,p02,p05,912,family,Arabic
+L184,p28,p30,912,scholarship,Persian
+L185,p10,p13,Shaʿbān 912,politics,Arabic
+L186,p04,p01,Rabīʿ al-Thānī 912,commerce,Arabic
+L187,p08,p04,16 Ṣafar 913,commerce,Arabic
+L188,p27,p26,10 Jumādā al-Ūlā 913,commerce,Persian
+L189,p38,p31,Muḥarram 913,politics,Arabic
+L190,p19,p13,17 Rabīʿ al-Awwal 913,politics,Arabic
+L191,p38,p31,24 Muḥarram 914,family,Arabic
+L192,p16,p12,Shawwāl 914,scholarship,Arabic
+L193,p26,p20,Muḥarram 914,commerce,Ottoman Turkish
+L194,p27,p20,12 Jumādā al-Ūlā 914,commerce,Persian
+L195,p14,p33,c. 914,commerce,Arabic
+L196,p11,p09,c. 914,commerce,Arabic
+L197,p13,p10,Ramaḍān 914,politics,Arabic
+L198,p31,p12,Ramaḍān 915,scholarship,Arabic
+L199,p31,p02,13 Rabīʿ al-Thānī 915,family,Arabic
+L200,p20,p26,15 Rajab 915,family,Arabic
+L201,p11,p08,915,family,Arabic
+L202,p17,p11,□,commerce,Arabic
+L203,p11,p14,915,commerce,Arabic
+L204,p20,p27,28 Shawwāl 916,family,Arabic
+L205,p33,p34,11 Jumādā al-Ūlā 916,commerce,Arabic
+L206,p06,p03,9 Jumādā al-Thāniya 916,commerce,Arabic
+L207,p06,p03,22 Rajab 916,commerce,Arabic
+L208,p27,p26,916,commerce,Persian
+L209,p12,p18,29 Muḥarram 917,scholarship,Arabic
+L210,p26,p20,c. 917,commerce,Ottoman Turkish
+L211,p03,p06,1 Rabīʿ al-Awwal 917,commerce,Arabic
+L212,p11,p01,23 Ṣafar 917,commerce,Arabic
+L213,p27,p26,Dhū al-Ḥijja 918,family,Persian
+L214,p01,p11,21 Muḥarram 918,commerce,Arabic
+L215,p15,p07,□,politics,Arabic
+L216,p34,p33,18 Rabīʿ al-Awwal 918,commerce,Arabic
+L217,p14,p11,8 Rabīʿ al-Awwal 919,commerce,Arabic
+L218,p06,p09,Dhū al-Ḥijja 919,commerce,Arabic
+L219,p12,p31,13 Dhū al-Qaʿda 919,family,Arabic
+L220,p01,p04,4 Jumādā al-Thāniya 919,commerce,Arabic
+L221,p06,p09,Rabīʿ al-Awwal 919,commerce,Arabic
+L222,p18,p16,1 Jumādā al-Thāniya 919,scholarship,Arabic
+L223,p17,p11,Muḥarram 920,commerce,Arabic
+L224,p27,p20,Rajab 920,commerce,Persian
+L225,p11,p33,c. 920,commerce,Arabic
+L226,p34,p33,15 Dhū al-Ḥijja 920,family,Arabic
+L227,p13,p10,Ramaḍān 921,politics,Arabic
+L228,p17,p21,20 Ramaḍān 921,family,Arabic
+L229,p01,p11,921,commerce,Arabic
+L230,p17,p11,18 Shaʿbān 921,commerce,Arabic
+L231,p18,p16,Jumādā al-Ūlā 922,scholarship,Arabic
+L232,p33,p14,17 Shaʿbān 922,commerce,Arabic
+L233,p34,p33,922,commerce,Arabic
+L234,p09,p08,c. 922,family,Arabic
+L235,p12,p18,2 Jumādā al-Thāniya 922,family,Arabic
+L236,p17,p20,7 Shaʿbān 922,family,Arabic
+L237,p02,p31,Jumādā al-Ūlā 922,scholarship,Arabic
+L238,p13,p10,□,family,Arabic
+L239,p20,p27,23 Rabīʿ al-Awwal 923,commerce,Arabic
+L240,p33,p14,13 Ṣafar 923,commerce,Arabic
+L241,p22,p32,923,politics,Ottoman Turkish
+L242,p23,p22,10 Rabīʿ al-Awwal 923,politics,Ottoman Turkish
+L243,p29,p36,19 Jumādā al-Thāniya 924,commerce,Arabic
+L244,p16,p12,20 Shaʿbān 924,scholarship,Arabic
+L245,p06,p09,21 Dhū al-Ḥijja 924,commerce,Arabic
+L246,p30,p28,Shaʿbān 924,scholarship,Arabic
+L247,p09,p08,924,family,Arabic
+L248,p15,p07,29 Jumādā al-Thāniya 925,scholarship,Arabic
+L249,p11,p33,925,family,Arabic
+L250,p28,p30,1 Rabīʿ al-Awwal 925,scholarship,Persian
+L251,p02,p31,925,family,Arabic
+L252,p27,p20,1 Rabīʿ al-Thānī 925,commerce,Persian
+L253,p12,p18,12 Muḥarram 925,scholarship,Arabic
+L254,p36,p29,9 Shaʿbān 925,commerce,Persian
+L255,p36,p29,8 Dhū al-Ḥijja 925,family,Persian
+L256,p09,p08,c. 926,commerce,Arabic
+L257,p17,p25,Rajab 926,commerce,Arabic
+L258,p01,p11,Jumādā al-Ūlā 926,commerce,Arabic
+L259,p27,p20,Rabīʿ al-Awwal 927,family,Persian
+L260,p33,p11,24 Ramaḍān 927,commerce,Arabic
+L261,p06,p03,c. 927,commerce,Arabic
+L262,p12,p18,Rabīʿ al-Thānī 928,family,Arabic
+L263,p31,p02,2 Ramaḍān 928,scholarship,Arabic
+L264,p11,p01,c. 928,commerce,Arabic
+L265,p36,p27,928-930,commerce,Persian
+L266,p09,p08,24 Ramaḍān 928,commerce,Arabic
+L267,p16,p12,929,scholarship,Arabic
+L268,p29,p27,929,commerce,Arabic
+L269,p01,p04,23 Dhū al-Qaʿda 929,commerce,Arabic
+L270,p02,p12,15 Dhū al-Qaʿda 929,family,Arabic
+L271,p08,p06,929,commerce,Arabic
+L272,p12,p31,c. 929,politics,Arabic
+L273,p34,p35,Dhū al-Ḥijja 930,family,Arabic
+L274,p22,p10,8 Ṣafar 930,politics,Ottoman Turkish
+L275,p08,p04,20 Rabīʿ al-Thānī 930,commerce,Arabic
+L276,p11,p25,930,commerce,Arabic
+L277,p22,p23,c. 930,family,Ottoman Turkish
+L278,p20,p27,c. 930,commerce,Arabic
+L279,p17,p20,12 Jumādā al-Thāniya 930,commerce,Arabic
+L280,p11,p01,25 Shawwāl 930,family,Arabic
+L281,p34,p37,28 Rabīʿ al-Awwal 931,commerce,Arabic
+L282,p14,p33,Dhū al-Ḥijja 931,commerce,Arabic
+L283,p03,p14,Shawwāl 931,family,Arabic
+L284,p33,p11,27 Ramaḍān 931,commerce,Arabic
+L285,p33,p11,23 Jumādā al-Ūlā 932,commerce,Arabic
+L286,p18,p24,9 Rabīʿ al-Awwal 932,scholarship,Arabic
+L287,p11,p25,22 Dhū al-Ḥijja 932,commerce,Arabic
+L288,p03,p14,4 Rabīʿ al-Awwal 932,commerce,Arabic
+L289,p15,p23,c. 932,politics,Arabic
+L290,p08,p11,Dhū al-Ḥijja 932,commerce,Arabic
+L291,p22,p32,933,politics,Ottoman Turkish
+L292,p11,p01,933,commerce,Arabic
+L293,p06,p08,933,family,Arabic
+L294,p38,p12,Shawwāl 933,scholarship,Arabic
+L295,p17,p20,c. 933,family,Arabic
+L296,p20,p26,c. 933,family,Arabic
+L297,p08,p06,Dhū al-Qaʿda 933,commerce,Arabic
+L298,p25,p11,933,family,Ottoman Turkish
+L299,p11,p01,Shaʿbān 933,family,Arabic
+L300,p33,p34,□,commerce,Arabic
+L301,p25,p17,934,family,Ottoman Turkish
+L302,p25,p11,934-936,commerce,Ottoman Turkish
+L303,p20,p26,934-936,commerce,Arabic
+L304,p20,p27,934,commerce,Arabic
+L305,p34,p33,934-935,family,Arabic
+L306,p34,p33,19 Shawwāl 934,commerce,Arabic
+L307,p06,p09,Jumādā al-Thāniya 934,commerce,Arabic
+L308,p11,p09,934,commerce,Arabic
+L309,p15,p07,934,family,Arabic
+L310,p02,p05,15 Rabīʿ al-Awwal 934,politics,Arabic
+L311,p38,p12,6 Ṣafar 935,family,Arabic
+L312,p14,p33,15 Dhū al-Qaʿda 935,commerce,Arabic
+L313,p09,p08,27 Dhū al-Ḥijja 935,commerce,Arabic
+L314,p12,p18,Ramaḍān 935,scholarship,Arabic
+L315,p11,p25,8 Dhū al-Ḥijja 936,commerce,Arabic
+L316,p11,p14,22 Shaʿbān 936,family,Arabic
+L317,p36,p27,Shawwāl 936,commerce,Persian
+L318,p30,p28,c. 936,scholarship,Arabic
+L319,p31,p38,936,scholarship,Arabic
+L320,p07,p15,9 Muḥarram 936,scholarship,Arabic

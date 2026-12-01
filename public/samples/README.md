@@ -14,3 +14,19 @@ This dataset records the social network of scholars and Sufis in the Maghrib dur
 - savedAtの固定値は再生成の再現性のためで、史料や元データの作成日時ではありません。
 
 元のPalladioプロジェクトを直接ブラウザへ読み込む機能はフェーズ4のFR-IN-11で、今回の見本変換はその一般化された実装ではありません。
+
+---
+
+# Fictional correspondence network (tutorial)
+
+Title: A Fictional Correspondence Network: Merchants and Scholars from the Maghrib to the Indian Ocean, c. 885–936 AH (1480–1530 CE)
+
+**This dataset is fictional.** The people and letters are invented for the tutorial ([docs/tutorial-letters.md](../../docs/tutorial-letters.md), UC-3). Only the cities, their approximate coordinates and the historical background are real. Do not cite it as evidence.
+
+チュートリアル用の**架空の**書簡網です（2026-12-01 に利用者が作成を依頼）。`src/io/samples/letters.ts` の人物の一覧と、種を固定した乱数から `npm run sample:generate` で作り直せます（同じ結果になります）。
+
+- `letters/persons.csv`: 人物 38 人（18 都市）。列は id、name（アラビア文字）、transliteration、city、lat、lon、occupation。p38 は居住地の記録が無く、地図に載りません。
+- `letters/letters.csv`: 書簡 320 通（差出人 → 受取人）。列は id、sender、recipient、date（ヒジュラ暦の原文）、subject、language。日付は日まで・月まで・年だけ・「c.」・年の範囲・欠落（`□`）・空欄を混ぜています。
+- `letters.relata.json`: 上の 2 表を読み込みのウィザードと同じ変換で読んだプロジェクト（`□` は「失われた」、日付の列はヒジュラ暦）。空の画面のカードから 1 クリックで開けます。
+- 時代の背景（923/1517 年のオスマン朝のエジプト征服、ポルトガルのインド洋進出、920/1514 年のチャルディランの戦い）に合わせて、書簡を交わす組の期間を区切っています。人物の名前は、実在の著名人と重ならないよう選んだ創作です。
+- 同じ都市の人物は同じ座標を持つので、地図では重なります（都市ごとにまとめる表示は要件候補 FR-EX-09）。

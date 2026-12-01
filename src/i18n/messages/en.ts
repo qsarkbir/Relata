@@ -161,10 +161,17 @@ export const en = {
   'app.tagline': 'A network visualization tool for historical research',
   'app.empty.title': 'No data has been loaded yet',
   'sample.title': 'Sample dataset',
-  'sample.open': 'Load sample dataset',
+  'sample.open': 'Load sample: {name}',
+  'sample.maghrib.name': 'Scholars and Sufis of the Maghrib',
+  'sample.letters.name': 'Fictional correspondence network (tutorial)',
+  'sample.letters.description.ja':
+    'チュートリアル用の架空のデータです。人物と書簡は創作で、都市とその座標、時代の背景（923/1517年のオスマン朝のエジプト征服、ポルトガルのインド洋進出、920/1514年のチャルディランの戦い）だけが実在のものです。18都市の38人と、日付のある書簡320通を収め、日付は史料のとおりヒジュラ暦で書いています（「頃」、年の範囲、欠落を含みます）。地図、時間の再生、関係の束ね方の練習に使えます。',
+  'sample.letters.tables': 'Tables (CSV) for practising the import wizard:',
+  'sample.letters.persons': 'People',
+  'sample.letters.letters': 'Letters',
   'sample.task': 'Loading sample dataset',
   'sample.error': 'Could not load the sample. Please try again.',
-  'sample.description.ja':
+  'sample.maghrib.description.ja':
     '15〜16世紀のマグリブの学者とスーフィーの社会的ネットワークを記録したデータです。イブン・アスカル・シャフシャーワーニー（986/1578年没）の『Dawḥat al-nāshir li-maḥāsin man kāna bi-l-Maghrib min mashāyikh al-qarn al-ʿāshir』に基づき、当初はPalladioで地図上にネットワークを可視化するために作成されました。',
   'app.empty.body':
     'Once you load tabular data (CSV, Excel, etc.), graphs and metrics will appear here. Start with Import tables above, or try the sample below.',

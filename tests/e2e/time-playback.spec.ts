@@ -50,7 +50,9 @@ function fadedEdges(page: Page): Locator {
 async function loadSample(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 900 });
   await startApp(page);
-  await page.getByRole('button', { name: 'サンプルを読み込む' }).click();
+  await page
+    .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を読み込む' })
+    .click();
   await expect(conditions(page)).toContainText('/ 219');
   await page.getByRole('tab', { name: '年表' }).click();
   await expect(controls(page)).toBeVisible();

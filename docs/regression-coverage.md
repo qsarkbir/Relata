@@ -15,7 +15,7 @@
 | #8 指標が向きを無視 | 集約した有向グラフを snapshot 経由で指標へ渡し、a の入0/出1、c の入1/出0、相互性0を確認 | 統合回帰「FR-DM-03 / FR-MT-01 / audit #8」、`src/core/metrics/compute.test.ts` と NetworkX 正解値 | MVP 確認済み |
 | #9 端点のカンマ区切りによる衝突 | `a,b`→`c` と `a`→`b,c` を別々の辺とし、金額1と2を保持 | 統合回帰「FR-DM-01 / FR-DM-08 / audit #7, #9」、`src/core/graph/build.test.ts` | MVP 確認済み |
 | #10 欠損の文字列化・黙った除外 | lost と unrecorded と実データの文字列 `undefined` を保存後のファセットでも区別。期間の重なり、欠損除外数、含む指定を確認 | 統合回帰の「FR-DM-04 / FR-FL-06 / audit #10」と「FR-FL-06 / audit #10」、`src/core/filter/facets.test.ts` | MVP のデータ処理を確認済み。時間の画面操作はフェーズ2 |
-| #11 地図からの絞り込み | 地図の範囲をフィルタへ変換し、他のビューと連動する | `src/app/filter-regressions.test.ts`、`src/map/viewport.test.ts`、`tests/e2e/map-range.spec.ts` | T3-06 で矩形の確定・中断、他の条件との組み合わせ、表・グラフとの連動、履歴、日付変更線、欠損と射影、保存・再読込を確認。UC-3 の一連の操作は T3-07 |
+| #11 地図からの絞り込み | 地図の範囲をフィルタへ変換し、他のビューと連動する | `src/app/filter-regressions.test.ts`、`src/map/viewport.test.ts`、`tests/e2e/map-range.spec.ts`、`tests/e2e/uc3.spec.ts` | T3-06 で矩形の確定・中断、他の条件との組み合わせ、表・グラフとの連動、履歴、日付変更線、欠損と射影、保存・再読込を確認。T3-07 で UC-3 の一連の操作（書簡の表の読み込みから、範囲で絞り込み、表・グラフの連動、書き出し、保存・再読込まで）を確認 |
 
 ## 関連 issue の扱い
 

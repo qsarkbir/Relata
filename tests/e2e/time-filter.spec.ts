@@ -36,7 +36,9 @@ async function shownNodes(page: Page): Promise<number> {
 async function loadSample(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 800 });
   await startApp(page);
-  await page.getByRole('button', { name: 'サンプルを読み込む' }).click();
+  await page
+    .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を読み込む' })
+    .click();
   await expect(conditions(page)).toContainText('/ 219');
 }
 

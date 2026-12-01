@@ -113,7 +113,9 @@ test('FR-VG-12: 絞り込みで 0 件のとき、データなしと区別して�
 test.describe('時期ごとの欠損率（サンプル）', () => {
   /** 公開サンプル（日付は属性 Year、ノード 219）を開く。 */
   async function loadSample(page: Page): Promise<void> {
-    await page.getByRole('button', { name: 'サンプルを読み込む' }).click();
+    await page
+      .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を読み込む' })
+      .click();
     await expect(page.getByRole('region', { name: '適用中の条件' })).toContainText('/ 219');
     await page.getByRole('checkbox', { name: '孤立ノードを表示する' }).check();
   }

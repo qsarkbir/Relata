@@ -11,12 +11,16 @@ test('FR-IN-09: 日本語の説明と承認済み英題を表示し1クリック
       exact: true,
     }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'サンプルを読み込む' }).click();
+  await page
+    .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を読み込む' })
+    .click();
   await expect(loadedNotice(page)).toContainText('Scholars and Sufis');
   await expect(counts(page)).toContainText('/ 219');
   await expect(counts(page)).toContainText('/ 204');
   await expect(exportButton(page)).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'サンプルを読み込む' })).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を読み込む' }),
+  ).toHaveCount(0);
 });
 
 test('FR-IN-09: 取得失敗を知らせ、再試行で読める', async ({ page }) => {
@@ -24,7 +28,9 @@ test('FR-IN-09: 取得失敗を知らせ、再試行で読める', async ({ page
     route.fulfill({ status: 503, body: '' }),
   );
   await startApp(page);
-  const open = page.getByRole('button', { name: 'サンプルを読み込む' });
+  const open = page.getByRole('button', {
+    name: 'サンプル「マグリブの学者とスーフィー」を読み込む',
+  });
   await open.click();
   await expect(page.getByRole('alert').filter({ hasText: 'もう一度' })).toBeVisible();
   await expect(open).toBeEnabled();
@@ -52,7 +58,9 @@ for (const cancel of [true, false]) {
       finished = true;
     });
     await startApp(page);
-    await page.getByRole('button', { name: 'サンプルを読み込む' }).click();
+    await page
+      .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を読み込む' })
+      .click();
     await expect.poll(() => fetched).toBe(true);
     if (cancel) await page.getByRole('button', { name: /サンプルデータ.*取り消す/ }).click();
     await openProject(page, 'maghrib.relata.json');
@@ -68,7 +76,29 @@ test('FR-IN-09 / FR-UI-01: 英語でも承認した説明と読み込み操作�
   const page = await context.newPage();
   await startApp(page);
   await expect(page.getByText(/This dataset records the social network/)).toBeVisible();
-  await page.getByRole('button', { name: 'Load sample dataset' }).click();
+  await page
+    .getByRole('button', { name: 'Load sample: Scholars and Sufis of the Maghrib' })
+    .click();
   await expect(loadedNotice(page)).toContainText('Scholars and Sufis');
   await context.close();
+});
+
+test('FR-IN-09 / UC-3: 架空の書簡網のサンプルを 1 クリックで開け、練習用の CSV も同じサイトから保存できる', async ({
+  page,
+}) => {
+  await startApp(page);
+  const card = page.getByRole('article', { name: '架空の書簡網（チュートリアル用）' });
+  await expect(card).toContainText('A Fictional Correspondence Network');
+  await expect(card).toContainText('チュートリアル用の架空のデータです。');
+  // CSV はサイトに同梱したファイル（外部への通信ではない）。
+  const pending = page.waitForEvent('download');
+  await card.getByRole('link', { name: '書簡の表' }).click();
+  const file = await pending;
+  expect(file.suggestedFilename()).toBe('letters.csv');
+  await card
+    .getByRole('button', { name: 'サンプル「架空の書簡網（チュートリアル用）」を読み込む' })
+    .click();
+  await expect(loadedNotice(page)).toContainText('A Fictional Correspondence Network');
+  await expect(counts(page)).toContainText('/ 38');
+  await expect(counts(page)).toContainText('/ 320');
 });
