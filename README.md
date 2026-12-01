@@ -8,7 +8,7 @@
 
 **Relata**（ラテン語で「関係づけられたもの」）は、歴史研究のためのネットワーク可視化ツールです。表データ（CSV、Excel など）を読み込み、絞り込み、ネットワーク指標を計算し、グラフ・地図・年表・表で見られるようにします。サーバーを持たない静的なブラウザアプリで、**読み込んだデータはブラウザの外に送りません**。
 
-> **開発中です（v0.2）。** フェーズ 2（研究機能）までを公開しています。地図と edge bundling はフェーズ 3 で加えます。公開サイトへの反映状況と未完了事項は [進行表](docs/progress.md) と [v0.2 の公開前チェック](docs/release-v0.2.md) を確認してください。
+> **開発中です（v0.3）。** フェーズ 3（地図と edge bundling）までを公開しています。公開サイトへの反映状況と未完了事項は [進行表](docs/progress.md) と [v0.3 の公開前チェック](docs/release-v0.3.md) を確認してください。
 
 ### できること
 
@@ -27,11 +27,21 @@
 - **配置**: 力学モデルに加えて、層状（型ごとの列）と地理座標の配置。
 - **確からしさ**: 「確実／おそらく／可能性あり」をノードとエッジに持たせ、絞り込みと書き出しに使えます。
 
-最初は空画面のサンプルから試せます。配置と指標の計算中は進行表示から取り消せます。公開先は [GitHub Pages](https://qsarkbir.github.io/Relata/) です。
+フェーズ 3（v0.3）で加わった主な機能:
 
-地図、edge bundling、旧Palladioファイルの直接読み込みは後続フェーズの対象です。性能測定の条件とブラウザごとの確認状況は、公開前チェックに記録しています。
+- **地図**: 「グラフ｜地図」の切り替えで、座標を持つノードとエッジを地図に描きます。背景は OpenStreetMap、外部へ通信しない簡易背景（Natural Earth の陸地）、自分の地図タイル（XYZ）から選べます。座標の無いノードは「地図に載らないノード」として理由とともに数えます。
+- **地図の時間アニメーション**: 年表の再生と連動し、エッジが日付の幅の間に徐々に現れ、粒子が差出人から受取人へ動き、ノードは累積の次数で大きくなります。
+- **地図の範囲で絞り込む**: Shift ＋ ドラッグで囲んだ範囲を、全ビュー共通のフィルタにします。
+- **edge bundling**: グラフ図と地図で、近い経路のエッジを束ね、束の太さで主な流れを示します。
+- **書き出し**: 地図を SVG・PNG で書き出せます。凡例と出典表記だけを SVG やテキストで書き出し、スライドで配置を整えることもできます。
+- **時点ごとの指標**: 年表の区切りごとに指標を計算し、選んだノードの値の変化を折れ線と CSV で見られます。
+- **チュートリアル**: 架空の書簡網の見本で、読み込みから地図・再生・束ね・絞り込み・書き出しまでをたどる[チュートリアル](docs/tutorial-letters.md)を用意しました。
 
-> **Safari について:** 実機の Safari（Mac、iPhone、iPad）での動作は、まだ確かめていません。v0.1 では Chrome、Edge、Firefox と WebKit（Safari と同じ描画エンジン）での自動テストが通っています。v0.2 の自動テストは Chromium で行いました。
+最初は空画面のサンプルから試せます（承認済みのマグリブの学者とスーフィーのデータと、チュートリアル用の架空の書簡網）。配置と指標の計算中は進行表示から取り消せます。公開先は [GitHub Pages](https://qsarkbir.github.io/Relata/) です。
+
+旧Palladioファイルの直接読み込みは後続フェーズの対象です。性能測定の条件とブラウザごとの確認状況は、公開前チェックに記録しています。
+
+> **Safari について:** 実機の Safari（Mac、iPhone、iPad）での動作は、まだ確かめていません。v0.1 では Chrome、Edge、Firefox と WebKit（Safari と同じ描画エンジン）での自動テストが通っています。v0.2 と v0.3 の自動テストは Chromium で行いました。
 
 ### Palladio との関係
 
@@ -77,7 +87,7 @@ npm run test:e2e  # E2E テスト（Playwright）
 
 **Relata** (Latin for "things related") is a network visualization tool for historical research. It loads tabular data (CSV, Excel, etc.), lets you filter it, computes network metrics, and shows the result as graphs, maps, timelines, and tables. It is a static, serverless browser app: **your data never leaves your browser**.
 
-> **Under development (v0.2).** Phase 2 (research features) is published. Maps and edge bundling come in Phase 3. See [progress](docs/progress.md) and the [v0.2 release checklist](docs/release-v0.2.md) (in Japanese) for deployment status and remaining checks.
+> **Under development (v0.3).** Phase 3 (maps and edge bundling) is published. See [progress](docs/progress.md) and the [v0.3 release checklist](docs/release-v0.3.md) (in Japanese) for deployment status and remaining checks.
 
 ### What you can do
 
@@ -96,11 +106,21 @@ Main additions in Phase 2 (v0.2):
 - **Layouts**: layered (one column per type) and geographic layouts, in addition to the force-directed layout.
 - **Certainty**: mark nodes and edges as certain, probable or possible, and use this in filters and exports.
 
-Try the sample on the empty screen. Layout and metric jobs can be cancelled from the progress panel. The deployment URL is [GitHub Pages](https://qsarkbir.github.io/Relata/).
+Main additions in Phase 3 (v0.3):
 
-Maps, edge bundling and direct import of legacy Palladio projects belong to later phases. The release checklist records performance measurement conditions and verification status for each browser.
+- **Map**: switch between Graph and Map to draw nodes with coordinates and their edges on a map. Choose OpenStreetMap, a simple background that makes no external requests (Natural Earth land), or your own XYZ tiles. Nodes without coordinates are listed and counted by reason.
+- **Map animation**: linked to timeline playback, edges appear gradually over their date ranges, particles travel from sender to recipient, and nodes grow with their cumulative degree.
+- **Filter by map area**: Shift + drag to select an area and turn it into a filter shared by all views.
+- **Edge bundling**: bundle nearby edges in the graph and on the map, with band widths showing the main flows.
+- **Export**: save the map as SVG or PNG. You can also export just the legend and credit line, as SVG or text, to arrange them yourself in slides.
+- **Metrics over time**: compute a metric for each timeline bin and follow selected nodes as a line chart or CSV.
+- **Tutorial**: a [tutorial](docs/tutorial-letters.md) (in Japanese) walks through import, map, playback, bundling, filtering and export with a fictional correspondence network.
 
-> **About Safari:** Relata has not yet been tested in Safari on a real device (Mac, iPhone, iPad). For v0.1, automated tests passed in Chrome, Edge, Firefox and WebKit, the engine Safari uses. The v0.2 automated tests ran in Chromium.
+Try the samples on the empty screen (the approved Maghrib scholars and Sufis dataset, and the fictional correspondence network for the tutorial). Layout and metric jobs can be cancelled from the progress panel. The deployment URL is [GitHub Pages](https://qsarkbir.github.io/Relata/).
+
+Direct import of legacy Palladio projects belongs to a later phase. The release checklist records performance measurement conditions and verification status for each browser.
+
+> **About Safari:** Relata has not yet been tested in Safari on a real device (Mac, iPhone, iPad). For v0.1, automated tests passed in Chrome, Edge, Firefox and WebKit, the engine Safari uses. The v0.2 and v0.3 automated tests ran in Chromium.
 
 ### Relationship to Palladio
 

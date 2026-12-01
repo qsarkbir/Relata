@@ -13,7 +13,8 @@ import {
 } from '../../core/project';
 import { geoDataset } from '../../core/geo/fixtures/geoDataset';
 import sampleV1 from '../../../tests/fixtures/io/project/v1/maghrib-v0.1.relata.json?raw';
-import sampleV2 from '../../../public/samples/maghrib.relata.json?raw';
+// 【なぜ】v0.2 で公開した見本（版 2）の写し。公開ファイルは v0.3 で版 3 に作り直したので、写しで移行を確かめる。
+import sampleV2 from '../../../tests/fixtures/io/project/v2/maghrib-v0.2.relata.json?raw';
 import e2eMaghrib from '../../../tests/fixtures/e2e/maghrib.relata.json?raw';
 import e2eFiltered from '../../../tests/fixtures/e2e/maghrib-filtered.relata.json?raw';
 import e2eWarnings from '../../../tests/fixtures/e2e/warnings.relata.json?raw';
@@ -145,7 +146,7 @@ describe('版 3 への移行の連鎖（D-59、FR-PJ-03）', () => {
     expect(r.value.formatVersion).toBe(CURRENT_FORMAT_VERSION);
     expect(r.warnings).toEqual([]);
   });
-  it('FR-PJ-03: 版 2 の公開サンプルが 2 → 3 で、警告なしで開ける', () => {
+  it('FR-PJ-03: 版 2 の公開サンプル（v0.2 の写し）が 2 → 3 で、警告なしで開ける', () => {
     expect(obj(sampleV2).formatVersion).toBe(2);
     const r = ok(parseProject(sampleV2));
     expect(r.value.formatVersion).toBe(3);
