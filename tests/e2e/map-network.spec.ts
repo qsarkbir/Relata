@@ -1,6 +1,6 @@
 /** 地図のネットワーク表示と表・グラフとの連動。簡易背景を使い、外部へ通信しない。 */
 /// <reference lib="dom" />
-import { expect, test, type Page } from './fixtures';
+import { expect, siteHost, test, type Page } from './fixtures';
 import { readFileSync } from 'node:fs';
 import { facetValue, openAttr, openProject, saveProjectFile, startApp } from './support';
 
@@ -150,7 +150,7 @@ test('FR-MP-02・FR-TB-02・NFR-09・NFR-02: 地図と表で点とエッジを�
   const mapRequests: string[] = [];
   page.on('request', (request) => {
     const url = new URL(request.url());
-    if (url.hostname !== 'localhost' && url.protocol.startsWith('http')) external.push(url.href);
+    if (url.hostname !== siteHost() && url.protocol.startsWith('http')) external.push(url.href);
     if (/\/map-[^/]+\.js$/u.test(url.pathname)) mapRequests.push(url.href);
   });
   await startApp(page);

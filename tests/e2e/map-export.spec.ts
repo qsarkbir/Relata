@@ -6,7 +6,7 @@
  */
 /// <reference lib="dom" />
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from './fixtures';
+import { expect, siteHost, test, type Page } from './fixtures';
 import { gregorianToJdn } from '../../src/core/time';
 import { openExportDialog, openProject, startApp } from './support';
 
@@ -190,7 +190,7 @@ test.describe('FR-OUT-06: 地図の書き出し', () => {
     page.on('request', (request) => {
       const url = new URL(request.url());
       if (url.hostname === 'tile.openstreetmap.org') tiles.push(url.href);
-      else if (url.hostname !== 'localhost' && url.protocol.startsWith('http'))
+      else if (url.hostname !== siteHost() && url.protocol.startsWith('http'))
         external.push(url.href);
     });
     await startApp(page);
