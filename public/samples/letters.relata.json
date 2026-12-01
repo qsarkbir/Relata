@@ -107,9 +107,9 @@
       {
         "id": "K7:default:p10",
         "type": "default",
-        "label": "قانصوه الحسني",
+        "label": "طوغان الجمالي",
         "attrs": {
-          "transliteration": { "kind": "value", "value": "Qānṣūh al-Ḥasanī" },
+          "transliteration": { "kind": "value", "value": "Ṭūghān al-Jamālī" },
           "city": { "kind": "value", "value": "Alexandria" },
           "occupation": { "kind": "value", "value": "official" }
         },
@@ -182,9 +182,9 @@
       {
         "id": "K7:default:p16",
         "type": "default",
-        "label": "برهان الدين إبراهيم المقدسي",
+        "label": "تقي الدين عمر بن سالم البيري",
         "attrs": {
-          "transliteration": { "kind": "value", "value": "Burhān al-Dīn Ibrāhīm al-Maqdisī" },
+          "transliteration": { "kind": "value", "value": "Taqī al-Dīn ʿUmar b. Sālim al-Bīrī" },
           "city": { "kind": "value", "value": "Jerusalem" },
           "occupation": { "kind": "value", "value": "scholar" }
         },
@@ -204,11 +204,11 @@
       {
         "id": "K7:default:p18",
         "type": "default",
-        "label": "كمال الدين محمد بن يوسف الصالحي",
+        "label": "علاء الدين علي بن خليل الدمشقي",
         "attrs": {
           "transliteration": {
             "kind": "value",
-            "value": "Kamāl al-Dīn Muḥammad b. Yūsuf al-Ṣāliḥī"
+            "value": "ʿAlāʾ al-Dīn ʿAlī b. Khalīl al-Dimashqī"
           },
           "city": { "kind": "value", "value": "Damascus" },
           "occupation": { "kind": "value", "value": "scholar" }
@@ -240,9 +240,9 @@
       {
         "id": "K7:default:p21",
         "type": "default",
-        "label": "يعقوب بن إسحاق",
+        "label": "إلياس بن يوحنا",
         "attrs": {
-          "transliteration": { "kind": "value", "value": "Yaʿqūb b. Isḥāq" },
+          "transliteration": { "kind": "value", "value": "Ilyās b. Yūḥannā" },
           "city": { "kind": "value", "value": "Aleppo" },
           "occupation": { "kind": "value", "value": "merchant" }
         },
@@ -284,9 +284,9 @@
       {
         "id": "K7:default:p25",
         "type": "default",
-        "label": "خواجه سنان",
+        "label": "خواجه درویش",
         "attrs": {
-          "transliteration": { "kind": "value", "value": "Khwāja Sinān" },
+          "transliteration": { "kind": "value", "value": "Khwāja Darvīsh" },
           "city": { "kind": "value", "value": "Istanbul" },
           "occupation": { "kind": "value", "value": "merchant" }
         },

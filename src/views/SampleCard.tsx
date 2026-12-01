@@ -73,17 +73,23 @@ export function SampleCard() {
             <p lang="en">{sample.title}</p>
             <p lang="en">{sample.description}</p>
             {locale === 'ja' && <p lang="ja">{t(TEXT[sample.id].description)}</p>}
-            {sample.id === 'letters' && (
-              <p>
-                {t('sample.letters.tables')}{' '}
-                <a href={`${import.meta.env.BASE_URL}samples/letters/persons.csv`} download>
-                  {t('sample.letters.persons')}
-                </a>
-                {locale === 'ja' ? '、' : ', '}
-                <a href={`${import.meta.env.BASE_URL}samples/letters/letters.csv`} download>
-                  {t('sample.letters.letters')}
-                </a>
-              </p>
+            {'tables' in sample && (
+              // 【TS】`'tables' in sample` は型ガード。この分岐の中では、表を持つ見本だけに絞られる。
+              <div>
+                <p>{t('sample.letters.tables')}</p>
+                <ul>
+                  <li>
+                    <a href={import.meta.env.BASE_URL + sample.tables.persons} download>
+                      {t('sample.letters.persons')}
+                    </a>
+                  </li>
+                  <li>
+                    <a href={import.meta.env.BASE_URL + sample.tables.letters} download>
+                      {t('sample.letters.letters')}
+                    </a>
+                  </li>
+                </ul>
+              </div>
             )}
             <button
               type="button"

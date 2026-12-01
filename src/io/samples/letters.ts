@@ -56,9 +56,13 @@ const CITIES: Readonly<Record<string, readonly [number, number]>> = {
   Calicut: [11.2588, 75.7804],
 };
 
-// 【なぜ】名前は実在の著名人と重ならないよう選んだ架空のもの。ペルシア語・オスマン語の名前には
+// 【なぜ】名前は架空。同じ時代・都市・職業の著名人と、ラカブ（尊称）・名・ナサブ（父の名）・ニスバ（由来名）の
+// 組み合わせが重ならないよう選んだ（T3-07 のレビューで、実在の学者と重なる 2 人などを改めた）。
+// ありふれた名前なので、同名の人物が史料にいても別人である。ペルシア語・オスマン語の名前には
 // ی、گ、چ を使い、アラビア語の ي との表記の揺れも残す（照合キーで同一視される。設計書 §5.2）。
-const PERSONS: readonly Person[] = [
+// 【TS】`readonly [string, string, string, string, Occupation]` は「5 つの値の組（タプル）」。
+//       職業の位置を `Occupation` にしておくと、4 種以外の文字列を書いたときに型エラーになる。
+const PERSON_ROWS: readonly (readonly [string, string, string, string, Occupation])[] = [
   ['p01', 'محمد بن علي الزرهوني', 'Muḥammad b. ʿAlī al-Zarhūnī', 'Fez', 'merchant'],
   ['p02', 'عبد الرحمن بن موسى الصنهاجي', 'ʿAbd al-Raḥmān b. Mūsā al-Ṣanhājī', 'Fez', 'scholar'],
   ['p03', 'أحمد بن قاسم الفخار', 'Aḥmad b. Qāsim al-Fakhkhār', 'Fez', 'merchant'],
@@ -68,7 +72,7 @@ const PERSONS: readonly Person[] = [
   ['p07', 'إبراهيم بن عبد الله القيرواني', 'Ibrāhīm b. ʿAbd Allāh al-Qayrawānī', 'Tunis', 'qadi'],
   ['p08', 'خليل بن حسن الطرابلسي', 'Khalīl b. Ḥasan al-Ṭarābulusī', 'Tripoli', 'merchant'],
   ['p09', 'علي بن يوسف الإسكندري', 'ʿAlī b. Yūsuf al-Iskandarī', 'Alexandria', 'merchant'],
-  ['p10', 'قانصوه الحسني', 'Qānṣūh al-Ḥasanī', 'Alexandria', 'official'],
+  ['p10', 'طوغان الجمالي', 'Ṭūghān al-Jamālī', 'Alexandria', 'official'],
   [
     'p11',
     'شمس الدين محمد بن أبي بكر الدمياطي',
@@ -94,26 +98,26 @@ const PERSONS: readonly Person[] = [
   ],
   [
     'p16',
-    'برهان الدين إبراهيم المقدسي',
-    'Burhān al-Dīn Ibrāhīm al-Maqdisī',
+    'تقي الدين عمر بن سالم البيري',
+    'Taqī al-Dīn ʿUmar b. Sālim al-Bīrī',
     'Jerusalem',
     'scholar',
   ],
   ['p17', 'عيسى بن موسى البعلي', 'ʿĪsā b. Mūsā al-Baʿlī', 'Damascus', 'merchant'],
   [
     'p18',
-    'كمال الدين محمد بن يوسف الصالحي',
-    'Kamāl al-Dīn Muḥammad b. Yūsuf al-Ṣāliḥī',
+    'علاء الدين علي بن خليل الدمشقي',
+    'ʿAlāʾ al-Dīn ʿAlī b. Khalīl al-Dimashqī',
     'Damascus',
     'scholar',
   ],
   ['p19', 'سودون العلائي', 'Sūdūn al-ʿAlāʾī', 'Damascus', 'official'],
   ['p20', 'عبد الكريم بن داود الحلبي', 'ʿAbd al-Karīm b. Dāwūd al-Ḥalabī', 'Aleppo', 'merchant'],
-  ['p21', 'يعقوب بن إسحاق', 'Yaʿqūb b. Isḥāq', 'Aleppo', 'merchant'],
+  ['p21', 'إلياس بن يوحنا', 'Ilyās b. Yūḥannā', 'Aleppo', 'merchant'],
   ['p22', 'محمود بگ', 'Maḥmūd Beg', 'Istanbul', 'official'],
   ['p23', 'حسین چلبی', 'Ḥüseyin Çelebi', 'Istanbul', 'official'],
   ['p24', 'مصطفى بن حمزه', 'Muṣṭafā b. Ḥamza', 'Istanbul', 'scholar'],
-  ['p25', 'خواجه سنان', 'Khwāja Sinān', 'Istanbul', 'merchant'],
+  ['p25', 'خواجه درویش', 'Khwāja Darvīsh', 'Istanbul', 'merchant'],
   ['p26', 'حاجی احمد بورسوی', 'Ḥācī Aḥmed Bursevī', 'Bursa', 'merchant'],
   ['p27', 'خواجه علی تبریزی', 'Khwāja ʿAlī Tabrīzī', 'Tabriz', 'merchant'],
   ['p28', 'مولانا حسن گیلانی', 'Mawlānā Ḥasan Gīlānī', 'Tabriz', 'scholar'],
@@ -134,14 +138,16 @@ const PERSONS: readonly Person[] = [
   ['p37', 'إبراهيم بن محمد الكاليكوتي', 'Ibrāhīm b. Muḥammad al-Kālīkūtī', 'Calicut', 'merchant'],
   // 居住地の記録が無い人物（地図に載らない。FR-MP-05 の練習）。
   ['p38', 'أبو الفضل الغريب', 'Abū al-Faḍl al-Gharīb', '', 'scholar'],
-].map(([id, name, transliteration, city, occupation]) => ({
-  id: id ?? '',
-  name: name ?? '',
-  transliteration: transliteration ?? '',
-  city: city ?? '',
-  // 【なぜ】上の表は文字列の組なので、職業だけ型を絞る。表の値は 4 種のどれかに限って書いている。
-  occupation: occupation as Occupation,
-}));
+];
+const PERSONS: readonly Person[] = PERSON_ROWS.map(
+  ([id, name, transliteration, city, occupation]) => ({
+    id,
+    name,
+    transliteration,
+    city,
+    occupation,
+  }),
+);
 
 /**
  * 書簡を交わす 2 人と、その頻度・期間（ヒジュラ暦の年）。
@@ -247,6 +253,7 @@ function mulberry32(seed: number): () => number {
 }
 
 // 重みに比例して 1 つ選ぶ（O(候補の数)）。
+// 【TS】`<T>` はジェネリクス（型の引数）。候補がどんな型でも使え、返り値は候補と同じ型になる。
 function pickWeighted<T>(random: () => number, items: readonly T[], weight: (t: T) => number): T {
   const total = items.reduce((sum, t) => sum + weight(t), 0);
   let r = random() * total;
@@ -417,6 +424,7 @@ export function buildLettersTables(): LettersTables {
 }
 
 /** 書簡の表の欠損の記号。「□」は史料の破損で読めない（失われた）値。 */
+// 【TS】`as const` で、理由を `string` でなく `'lost'` という文字列リテラルの型にする（`MissingReason` に合う）。
 export const LETTERS_MISSING_TOKENS = [{ token: '□', reason: 'lost' }] as const;
 
 /**

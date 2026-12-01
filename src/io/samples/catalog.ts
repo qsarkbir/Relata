@@ -21,6 +21,8 @@ export const LETTERS_SAMPLE = {
   description:
     'A fictional tutorial dataset. The people and letters are invented; only the cities, their coordinates and the historical background (the Ottoman conquest of Egypt in 923/1517, Portuguese expansion into the Indian Ocean, the Battle of Chaldiran in 920/1514) are real. It contains 38 people in 18 cities and 320 dated letters, with dates written in the Hijri calendar as in the sources, including approximate dates, ranges and lost dates.',
   path: 'samples/letters.relata.json',
+  /** 読み込みのウィザードの練習に使う 2 表（CSV。サイトに同梱）。 */
+  tables: { persons: 'samples/letters/persons.csv', letters: 'samples/letters/letters.csv' },
 } as const;
 
 /** 空の画面に並べるサンプル（上から順に）。 */

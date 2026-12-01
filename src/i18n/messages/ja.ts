@@ -163,8 +163,8 @@ export const ja = {
   'sample.letters.description.ja':
     'チュートリアル用の架空のデータです。人物と書簡は創作で、都市とその座標、時代の背景（923/1517年のオスマン朝のエジプト征服、ポルトガルのインド洋進出、920/1514年のチャルディランの戦い）だけが実在のものです。18都市の38人と、日付のある書簡320通を収め、日付は史料のとおりヒジュラ暦で書いています（「頃」、年の範囲、欠落を含みます）。地図、時間の再生、関係の束ね方の練習に使えます。',
   'sample.letters.tables': 'ウィザードでの読み込みの練習用の表（CSV）:',
-  'sample.letters.persons': '人物の表',
-  'sample.letters.letters': '書簡の表',
+  'sample.letters.persons': '人物の表（CSV）',
+  'sample.letters.letters': '書簡の表（CSV）',
   'sample.task': 'サンプルデータを読み込み中',
   'sample.error': 'サンプルを読み込めませんでした。もう一度お試しください。',
   'sample.maghrib.description.ja':

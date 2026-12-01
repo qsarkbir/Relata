@@ -92,7 +92,7 @@ test('FR-IN-09 / UC-3: 架空の書簡網のサンプルを 1 クリックで開
   await expect(card).toContainText('チュートリアル用の架空のデータです。');
   // CSV はサイトに同梱したファイル（外部への通信ではない）。
   const pending = page.waitForEvent('download');
-  await card.getByRole('link', { name: '書簡の表' }).click();
+  await card.getByRole('link', { name: '書簡の表（CSV）' }).click();
   const file = await pending;
   expect(file.suggestedFilename()).toBe('letters.csv');
   await card

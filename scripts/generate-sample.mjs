@@ -20,12 +20,16 @@ try {
     ),
   );
   const out = (name) => new URL(`../public/samples/${name}`, import.meta.url);
+  // 【なぜ】リポジトリの整形の設定（行の幅など）に合わせる。合わせないと、作り直したファイルが
+  // 整形の検査（prettier --check）に通らない。
+  const writeJson = async (url, text) =>
+    writeFile(url, await format(text, { ...(await resolveConfig(url)), parser: 'json' }));
   await mkdir(out('letters/'), { recursive: true });
   // 再生成時に差分を出さない固定日時。元データの作成日時を意味しない。
   const project = buildMaghribSample(source);
-  await writeFile(
+  await writeJson(
     out('maghrib.relata.json'),
-    await format(serializeProject(project, '2026-11-21T00:00:00.000Z'), { parser: 'json' }),
+    serializeProject(project, '2026-11-21T00:00:00.000Z'),
   );
   process.stdout.write(
     `Maghrib: ${project.dataset.nodes.length} nodes, ${project.dataset.edges.length} edges\n`,
@@ -35,15 +39,9 @@ try {
   await writeFile(out('letters/persons.csv'), tables.persons);
   await writeFile(out('letters/letters.csv'), tables.letters);
   const letters = buildLettersSample(tables);
-  // 【なぜ】リポジトリの整形の設定（行の幅など）に合わせる。合わせないと、作り直したファイルが
-  // 整形の検査（prettier --check）に通らない。
-  const lettersPath = out('letters.relata.json');
-  await writeFile(
-    lettersPath,
-    await format(serializeProject(letters, '2026-12-01T00:00:00.000Z'), {
-      ...(await resolveConfig(lettersPath)),
-      parser: 'json',
-    }),
+  await writeJson(
+    out('letters.relata.json'),
+    serializeProject(letters, '2026-12-01T00:00:00.000Z'),
   );
   process.stdout.write(
     `Letters: ${letters.dataset.nodes.length} nodes, ${letters.dataset.edges.length} edges\n`,

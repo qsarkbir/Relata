@@ -122,14 +122,21 @@ test('UC-3 / FR-MP-01〜05 / FR-VG-13 / FR-OUT-06 / FR-PJ-01: 書簡の表を読
 
   // 5. Shift ＋ ドラッグでマグリブ西部（チュニスより西）を囲み、「この範囲で絞り込む」。
   //    トリポリ（チュニスの東）は外す。他のビュー（表・グラフ）も同じ条件で絞られる（filter-audit #11）。
-  const tunis = nodeAt(bundled, 'p06');
+  // 【なぜ】囲む範囲は、残したい 7 人の点の位置から決める（窓の大きさや表示範囲が少し変わっても崩れない）。
+  //   右端は、チュニスとトリポリの中間（チュニスより東にいるのはトリポリが最も近い）。
+  const points = MAGHRIB.map((id) => nodeAt(bundled, id));
   const tripoli = nodeAt(bundled, 'p08');
+  const west = Math.min(...points.map((p) => p.x));
+  const east = Math.max(...points.map((p) => p.x));
+  const top = Math.min(...points.map((p) => p.y));
+  const bottomEdge = Math.max(...points.map((p) => p.y));
+  expect(tripoli.x).toBeGreaterThan(east);
   const box = await engine(page).boundingBox();
   if (box === null) throw new Error('地図の枠がありません');
-  await page.mouse.move(box.x + 8, box.y + 8);
+  await page.mouse.move(box.x + Math.max(2, west - 20), box.y + Math.max(2, top - 20));
   await page.keyboard.down('Shift');
   await page.mouse.down();
-  await page.mouse.move(box.x + (tunis.x + tripoli.x) / 2, box.y + tunis.y + 30, { steps: 5 });
+  await page.mouse.move(box.x + (east + tripoli.x) / 2, box.y + bottomEdge + 20, { steps: 5 });
   await page.mouse.up();
   await page.keyboard.up('Shift');
   await page.getByRole('button', { name: 'この範囲で絞り込む' }).click();
