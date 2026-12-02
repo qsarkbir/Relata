@@ -1,22 +1,17 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId } from 'react';
 import { useStore } from 'zustand';
 import { PROJECTION_METHODS } from '../core/graph';
 import type { GraphOptions, ProjectionMethod } from '../core/graph';
 import type { Dataset, NodeTypeId } from '../core/model';
-import { DEFAULT_GRAPH_OPTIONS } from '../core/graph';
 import { buildOptions, graphViewStore, selectGraphOptions } from '../state';
 import type { MessageKey } from '../i18n';
-import { assertNever } from '../core/util/assertNever';
 import { useData, useT, useUi } from './hooks';
-import { getNumberFormat } from './intl';
 import { useNetwork } from './useNetwork';
-import { buildPanelStore } from './buildPanelStore';
 import { useCurrentMetrics } from './metrics/useCurrentMetrics';
-import { Chip } from './ui/Chip';
 import { Field } from './ui/Field';
 import { IconButton } from './ui/icons';
+import { InfoTip } from './ui/InfoTip';
 import { ProjectionIssues } from './ProjectionNotice';
-import './conditions.css';
 
 // 【TS】`Record<ProjectionMethod, MessageKey>` は、方式の全部をキーに持つ表。方式を足して書き忘れると型エラーになる。
 const METHOD_NAMES: Record<ProjectionMethod, MessageKey> = {
@@ -31,180 +26,38 @@ const METHOD_HELP: Record<ProjectionMethod, MessageKey> = {
 };
 
 /**
- * 型の ID から、データの型の名前（利用者の値）を引く。無ければ ID をそのまま返す。
+ * 「表示」のタブの「構築」の節の中身（FR-GR-01〜05。方針 §3.2、§3.8）。
  *
- * @param dataset - データセット
- * @param id - ノードの型の ID
- * @returns 型の名前
- */
-function typeLabel(dataset: Dataset, id: NodeTypeId): string {
-  return dataset.nodeTypes.find((type) => type.id === id)?.label ?? id;
-}
-
-/**
- * 適用中の条件の行に置く「ネットワークの構築」の項目と、そこから開く小さなパネル（FR-GR-03〜05）。
+ * 設定の変更は即時に反映され（指標と配置を計算し直す）、`buildOptions` を通して元に戻せる。
+ * 構築の履歴は絞り込みの履歴と別（D-39 補足）なので、この節の中の Ctrl/⌘+Z・Y は構築の取り消しにする。
  *
- * 項目には、実際に適用されている値（射影、既定と違う重み、自己ループの除外）だけを出す。既定のままなら
- * 名前だけを出す（パネルを開く入口が要るため）。パネルは図の上に常時展開せず、押したときだけ開く
- * （方針 §1.2）。開閉はこの部品だけの状態で、フィルタ・選択・viewport には触れない。
- * 設定の変更は即時に反映され、`buildOptions` を通して元に戻せる。
- * @returns 項目とパネル
+ * @returns 構築の設定。データが無いときは null
  */
-export function BuildControl() {
-  const t = useT();
-  const locale = useUi((s) => s.locale);
-  const nf = getNumberFormat(locale);
+export function BuildSettings() {
   const dataset = useData((s) => s.dataset);
   const options = useStore(graphViewStore, selectGraphOptions);
-  const network = useNetwork();
-  // 【なぜ】開閉は小さなストアに置く。図の上の注意（ProjectionIssues）が、開いている間は出ないように共有する。
-  const open = useStore(buildPanelStore, (b) => b.open);
-  const setOpen = (value: boolean) => {
-    buildPanelStore.getState().setOpen(value);
-  };
-  const toggle = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLElement>(null);
-  const panelId = useId();
-
-  // 【なぜ】開いたらパネルへフォーカスを移す（キーボードの利用者が、押した場所から探し回らずに済むように）。
-  useEffect(() => {
-    if (open) panel.current?.focus();
-  }, [open]);
-  // 【なぜ】パネルの外を押したら閉じる。閉じる操作でフォーカスは動かさない（押した先を優先する）。
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target;
-      if (!(target instanceof Node)) return;
-      if (panel.current?.contains(target) || toggle.current?.contains(target)) return;
-      buildPanelStore.getState().setOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-    };
-  }, [open]);
-
-  if (dataset === null || network === null) return null;
-  const close = () => {
-    setOpen(false);
-    toggle.current?.focus();
-  };
-  const status = network.projection;
-
-  // 項目に出す、実際に適用されている値。
-  const parts: ReactNode[] = [];
-  // 【TS】`switch` と `assertNever` で、射影の状態を足したときの書き忘れを型で検出する。
-  switch (status.kind) {
-    case 'none':
-      break;
-    case 'applied':
-      parts.push(
-        <span key="projection">
-          {t('build.summary.projection')} <bdi>{typeLabel(dataset, status.options.target)}</bdi> ←{' '}
-          <bdi>{typeLabel(dataset, status.options.via)}</bdi>
-        </span>,
-      );
-      break;
-    case 'invalid':
-      parts.push(<span key="projection">{t('build.summary.projectionInvalid')}</span>);
-      break;
-    default:
-      assertNever(status);
-  }
-  if (options.weight !== DEFAULT_GRAPH_OPTIONS.weight) {
-    const w = options.weight;
-    const weightName =
-      typeof w === 'string'
-        ? w === 'count'
-          ? t('graph.count')
-          : t('graph.weightValue')
-        : (dataset.schema.find((a) => a.key === w.attr)?.label ?? w.attr);
-    parts.push(
-      <span key="weight">
-        {t('build.summary.weight')} <bdi>{weightName}</bdi>
-      </span>,
-    );
-  }
-  if (options.selfLoops !== DEFAULT_GRAPH_OPTIONS.selfLoops) {
-    parts.push(<span key="loops">{t('build.summary.noLoops')}</span>);
-  }
-  const label =
-    parts.length === 0 ? (
-      t('build.open')
-    ) : (
-      <>
-        {t('build.summaryPrefix')}{' '}
-        {parts.map((part, index) => (
-          <span key={index}>
-            {index > 0 && ' · '}
-            {part}
-          </span>
-        ))}
-      </>
-    );
-
+  const titleId = useId();
+  if (dataset === null) return null;
   return (
-    <>
-      <button
-        type="button"
-        ref={toggle}
-        className="rl-chip build-toggle"
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        aria-haspopup="dialog"
-        onClick={() => {
-          setOpen(!open);
-        }}
-      >
-        <span className="rl-chip-text">{label}</span>
-      </button>
-      {status.kind === 'applied' && (
-        <Chip>
-          {t('build.afterProjection', {
-            nodes: nf.format(network.graph.order),
-            edges: nf.format(network.graph.size),
-          })}
-        </Chip>
-      )}
-      {open && (
-        <section
-          id={panelId}
-          ref={panel}
-          className="build-panel"
-          role="dialog"
-          aria-labelledby={`${panelId}-title`}
-          tabIndex={-1}
-          onKeyDown={(event) => {
-            // 【なぜ】Esc で閉じ、押した項目へフォーカスを戻す（他のパネルと同じ作法）。
-            if (event.key === 'Escape') {
-              event.stopPropagation();
-              close();
-              return;
-            }
-            // 【なぜ】パネルの中の Ctrl/Cmd+Z は、フィルタではなく構築の設定の Undo/Redo にする。パネルの中の欄は
-            // select とチェックボックスだけで、文字を打つ欄が無いので、ブラウザ標準の取り消しとは衝突しない。
-            // `stopPropagation` で、document に付いたフィルタのショートカット（useFilterShortcuts）へ届かせない。
-            if ((event.ctrlKey || event.metaKey) && !event.altKey) {
-              const key = event.key.toLowerCase();
-              if (key === 'z' || (key === 'y' && event.ctrlKey && !event.shiftKey)) {
-                event.preventDefault();
-                event.stopPropagation();
-                if (key === 'y' || event.shiftKey) buildOptions.redo();
-                else buildOptions.undo();
-              }
-            }
-          }}
-        >
-          <BuildPanelBody dataset={dataset} options={options} titleId={`${panelId}-title`} />
-          <div className="build-panel-actions">
-            <button type="button" onClick={close}>
-              {t('build.close')}
-            </button>
-          </div>
-        </section>
-      )}
-    </>
+    <div
+      className="build-settings"
+      role="group"
+      aria-labelledby={titleId}
+      onKeyDown={(event) => {
+        // 【なぜ】節の中の Ctrl+Z は構築の取り消し（絞り込みの履歴と混ぜない。D-39 補足）。
+        if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+          const key = event.key.toLowerCase();
+          if (key === 'z' || (key === 'y' && event.ctrlKey && !event.shiftKey)) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (key === 'y' || event.shiftKey) buildOptions.redo();
+            else buildOptions.undo();
+          }
+        }
+      }}
+    >
+      <BuildPanelBody dataset={dataset} options={options} titleId={titleId} />
+    </div>
   );
 }
 
@@ -237,7 +90,6 @@ function BuildPanelBody({ dataset, options, titleId }: BodyProps) {
   // 【なぜ】射影が実際に効いているとき（applied）だけ、重みと自己ループを無効にする。射影の設定があっても
   // 無効（型が無いなど）なら、これらの設定は使われているので触れるようにする。
   const projectionApplied = network?.projection.kind === 'applied';
-  const methodHelpId = useId();
 
   // 【TS】`GraphOptions['projection']` は「射影の設定」の型（任意項目なので undefined を含む）。`NonNullable` で
   //       undefined を除き、`Partial` で「変えたい項目だけ」を渡せるようにする。
@@ -282,7 +134,9 @@ function BuildPanelBody({ dataset, options, titleId }: BodyProps) {
   return (
     <>
       <div className="build-panel-head">
-        <h3 id={titleId}>{t('build.title')}</h3>
+        <h4 id={titleId} className="visually-hidden">
+          {t('build.title')}
+        </h4>
         <IconButton
           icon="undo"
           label={t('build.undo')}
@@ -300,8 +154,6 @@ function BuildPanelBody({ dataset, options, titleId }: BodyProps) {
           }}
         />
       </div>
-      <p className="rl-section-note">{t('build.scope')}</p>
-      <p className="rl-section-note">{t('build.noteShortcut')}</p>
       <div role="status" className="build-progress">
         {busy && (
           <>
@@ -354,7 +206,22 @@ function BuildPanelBody({ dataset, options, titleId }: BodyProps) {
       </fieldset>
 
       <fieldset className="build-group">
-        <legend>{t('build.section.projection')}</legend>
+        <legend>
+          {t('build.section.projection')}
+          {/* 【なぜ】射影と各方式の説明は、常に出さず ⓘ のダイアログにまとめる（D-63 補足、2026-12 の確認）。 */}
+          <InfoTip topic={t('build.section.projection')}>
+            <p>{t('build.projection.info.needs')}</p>
+            <p>{t('build.projection.hint')}</p>
+            <dl>
+              {PROJECTION_METHODS.map((method) => (
+                <div key={method}>
+                  <dt>{t(METHOD_NAMES[method])}</dt>
+                  <dd>{t(METHOD_HELP[method])}</dd>
+                </div>
+              ))}
+            </dl>
+          </InfoTip>
+        </legend>
         <Field label={t('build.projection.enable')} inline>
           <input
             type="checkbox"
@@ -368,10 +235,9 @@ function BuildPanelBody({ dataset, options, titleId }: BodyProps) {
         </Field>
         {!canProject && (
           <p className="rl-section-note">
-            {t('build.projection.unavailable', { count: String(types.length) })}
+            {t('build.projection.unavailableShort', { count: String(types.length) })}
           </p>
         )}
-        {canProject && <p className="rl-section-note">{t('build.projection.hint')}</p>}
         {projection !== undefined && (
           <>
             <Field label={t('build.projection.target')}>
@@ -401,7 +267,6 @@ function BuildPanelBody({ dataset, options, titleId }: BodyProps) {
             <Field label={t('build.projection.method')}>
               <select
                 aria-label={t('build.projection.method')}
-                aria-describedby={methodHelpId}
                 value={projection.method}
                 onChange={(e) => {
                   const method = PROJECTION_METHODS.find((m) => m === e.currentTarget.value);
@@ -415,9 +280,6 @@ function BuildPanelBody({ dataset, options, titleId }: BodyProps) {
                 ))}
               </select>
             </Field>
-            <p id={methodHelpId} className="rl-section-note">
-              {t(METHOD_HELP[projection.method])}
-            </p>
           </>
         )}
         {network !== null && <ProjectionIssues status={network.projection} />}

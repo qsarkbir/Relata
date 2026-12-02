@@ -15,15 +15,20 @@ import {
   saveProjectFile,
   startApp,
   waitForAutosave,
+  openBand,
+  openTable,
+  workArea,
+  conditionsArea,
+  expectFilterChips,
 } from './support';
 
 test.use({ locale: 'ja-JP' });
 
 function conditions(page: Page): Locator {
-  return page.getByRole('region', { name: '適用中の条件' });
+  return conditionsArea(page);
 }
 function bottom(page: Page): Locator {
-  return page.getByRole('region', { name: '下の段' });
+  return workArea(page);
 }
 /** 年表の付近の再生の操作。 */
 function controls(page: Page): Locator {
@@ -54,7 +59,7 @@ async function loadSample(page: Page): Promise<void> {
     .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を読み込む' })
     .click();
   await expect(conditions(page)).toContainText('/ 219');
-  await page.getByRole('tab', { name: '年表' }).click();
+  await openBand(page, '年表');
   await expect(controls(page)).toBeVisible();
   // 図が描かれるまで待つ。
   await expect(page.locator('#graph-view-nodes > *').first()).toBeAttached();
@@ -143,15 +148,15 @@ test.describe('時間の再生', () => {
     expect(total).toBeGreaterThan(0);
     // 表示件数（孤立ノードは既定で出さないので 219 より少ない）。再生の前後で同じ。
     const shownText = async (): Promise<string> =>
-      /ノード\s*[\d,]+\s*\/\s*219/u.exec((await conditions(page).textContent()) ?? '')?.[0] ?? '';
+      /[\d,]+\s*\/\s*219\s*ノード/u.exec((await conditions(page).textContent()) ?? '')?.[0] ?? '';
     const countsBefore = await shownText();
     expect(countsBefore).not.toBe('');
     // 表の行数（時刻を動かす前）
-    await page.getByRole('tab', { name: '表', exact: true }).click();
+    await openTable(page);
     const rows = bottom(page).locator('tbody tr');
     await expect(rows.first()).toBeVisible();
     const rowsBefore = await rows.count();
-    await page.getByRole('tab', { name: '年表' }).click();
+    await openBand(page, '年表');
 
     await controls(page).getByRole('button', { name: '次のコマ' }).click();
     // 先頭の区切りの末日までの累積。多くのノードがまだ始まっていないので薄くなる。
@@ -180,9 +185,9 @@ test.describe('時間の再生', () => {
     await expect(detail).toContainText('件数と表は変わりません');
     // 件数（表示件数）とフィルタの数は変わらない。適用中の条件の行には時刻が加わるだけ。
     expect(await shownText()).toBe(countsBefore);
-    await expect(conditions(page)).toContainText('フィルタ 0');
+    await expectFilterChips(page, 0);
     // 表の行数も変わらない。
-    await page.getByRole('tab', { name: '表', exact: true }).click();
+    await openTable(page);
     await expect(rows.first()).toBeVisible();
     expect(await rows.count()).toBe(rowsBefore);
   });
@@ -288,7 +293,7 @@ test.describe('時間の再生', () => {
     // 再読み込み: 自動保存から復元し、同じ時刻で止まっている（勝手に動き出さない）。
     await page.reload();
     await expect(conditions(page)).toContainText('/ 219');
-    await page.getByRole('tab', { name: '年表' }).click();
+    await openBand(page, '年表');
     await expect(timeState(page)).toHaveText(stateText);
     await expect(controls(page).getByLabel('表示方式')).toHaveValue('window');
     await expect(controls(page).getByLabel('速度')).toHaveValue('50');
@@ -308,7 +313,7 @@ test.describe('時間の再生', () => {
       mimeType: 'application/json',
       buffer: Buffer.from(text),
     });
-    await page.getByRole('tab', { name: '年表' }).click();
+    await openBand(page, '年表');
     await expect(timeState(page)).toHaveText(stateText);
   });
 

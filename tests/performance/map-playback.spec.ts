@@ -134,7 +134,7 @@ test('NFR-05: 2,000 ノードの実際の地図 WebGL 描画を再生中に測�
     const name: unknown = gl?.getParameter(debug.UNMASKED_RENDERER_WEBGL);
     return typeof name === 'string' ? name : null;
   });
-  const time = page.getByTestId('map-time-note');
+  const time = page.getByTestId('time-state');
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(time).toBeVisible();
   const oldTime = await time.innerText();

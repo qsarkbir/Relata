@@ -48,6 +48,7 @@ import {
   viewportToCamera,
   WORLD_BBOX,
 } from './viewport';
+import type { FitOptions } from './viewport';
 import {
   buildMapScene,
   mapLabels,
@@ -128,6 +129,10 @@ export interface MapEngineOptions {
    * （OSM への無駄な要求になる。D-51）。最初から正しい範囲で作れば、取るのは表示する段だけで済む。
    */
   readonly initialBounds?: GeoBBox;
+  /**
+   * `initialBounds` を収めるときの、浮いた操作部に隠れる幅（px）。見える範囲に収める（D-62）。
+   */
+  readonly initialInsets?: FitOptions['insets'];
   /** 実行中の問題の通知（タイルや簡易背景のデータの取得の失敗）。 */
   readonly onError?: (error: MapEngineError) => void;
   /** Shift ＋ ドラッグで選んだ地理範囲の通知。 */
@@ -142,6 +147,8 @@ export interface FitBoundsOptions {
   readonly padding?: number;
   /** ズームの上限（既定 12。点が 1 つのときに寄りすぎないため）。 */
   readonly maxZoom?: number;
+  /** 枠のうち、浮いた操作部に隠れる幅（px）。範囲はその内側に収める（D-62）。 */
+  readonly insets?: FitOptions['insets'];
 }
 
 /** 凡例だけの書き出しで渡す、画面の背景の情報（出典表記の行を決める）。 */
@@ -350,7 +357,11 @@ export function createMapEngine(
   const range = MAP_ZOOM_RANGE;
   const initial = clampViewport(
     options.viewport ??
-      fitViewport(options.initialBounds ?? WORLD_BBOX, { ...sizeOf(container), range }),
+      fitViewport(options.initialBounds ?? WORLD_BBOX, {
+        ...sizeOf(container),
+        range,
+        ...(options.initialInsets === undefined ? {} : { insets: options.initialInsets }),
+      }),
     range,
   );
 

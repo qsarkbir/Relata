@@ -1,26 +1,22 @@
-/* 下の段と表ビュー（T2-07a）。値は src/app/tokens.css の --rl-… から取る。 */
-.bottom-panel {
-  margin-block-start: var(--rl-space-3);
-  border: var(--rl-border-width) solid var(--rl-border);
-  border-radius: var(--rl-radius);
+/* 時間の帯（D-49 改訂）と表ビュー（T2-07a）。値は src/app/tokens.css の --rl-… から取る。 */
+.time-band {
+  position: relative;
+  z-index: 4;
   background: var(--rl-surface);
+  border-block-start: var(--rl-border-width) solid var(--rl-border-panel);
   min-inline-size: 0;
-  /* 【なぜ】D-49: 段の高さは body の block-size（保存した高さと中央の列の割合の小さいほう）で決まる。 */
   display: flex;
   flex-direction: column;
-  /* 図を優先する（D-49）。段は自分の高さで置き、縮めない。縮める側は、図の枠（graph-view）と中央の列のスクロール。 */
   flex: 0 0 auto;
-  overflow: hidden;
 }
 .bottom-resizer {
-  block-size: 10px;
+  block-size: 8px;
   cursor: row-resize;
   touch-action: none;
-  background: var(--rl-surface-subtle);
-  border-block-end: var(--rl-border-width) solid var(--rl-border);
+  background: var(--rl-surface);
   /* つまみの印（色だけに頼らず、形で「つかめる」ことを示す） */
-  background-image: linear-gradient(var(--rl-border-strong), var(--rl-border-strong));
-  background-size: 48px 2px;
+  background-image: linear-gradient(var(--rl-border), var(--rl-border));
+  background-size: 36px 3px;
   background-repeat: no-repeat;
   background-position: center;
 }
@@ -31,13 +27,15 @@
   outline: var(--rl-focus-ring);
   outline-offset: -3px;
 }
-.bottom-bar {
+.band-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--rl-space-2);
-  padding-inline: var(--rl-space-2);
-  background: var(--rl-surface-subtle);
+  min-block-size: 52px;
+  padding-inline: var(--rl-space-3);
+}
+.time-band[data-open='true'] .band-bar {
+  min-block-size: 44px;
 }
 .bottom-body {
   display: flex;
@@ -93,6 +91,9 @@
   background: var(--rl-selected);
   font-weight: 700;
   border-color: var(--rl-accent);
+}
+.table-target[hidden] {
+  display: none;
 }
 .table-toolbar > button {
   min-block-size: var(--rl-control-size);
@@ -152,7 +153,9 @@
 .table-scroll th,
 .table-scroll td {
   /* 行の高さを詰めすぎない。アラビア文字の上下の記号（ダイアクリティカルマーク）が切れないため。 */
-  padding: 0.35rem var(--rl-space-3);
+  /* 【なぜ】上下 4px。行の高さはおよそ 32px（文字 24px ＋ 余白）。以前の 0.35rem と 32px の選択ボタンでは
+     約 43px になり、表として間延びして見えた（2026-12 の利用者の確認）。 */
+  padding: 4px var(--rl-space-3);
   line-height: 1.8;
   text-align: start;
   vertical-align: middle;
@@ -203,8 +206,12 @@
   border-inline-start: 4px solid var(--rl-accent);
 }
 .table-select {
-  inline-size: var(--rl-control-size);
-  block-size: var(--rl-control-size);
+  /* 【なぜ】チェックボックスほどの大きさにする（行の高さを決めないように）。押せる範囲は 20px を保つ。 */
+  inline-size: 20px;
+  min-inline-size: 20px;
+  block-size: 20px;
+  min-block-size: 20px;
+  font-size: 12px;
   padding: 0;
   display: inline-flex;
   align-items: center;

@@ -1,9 +1,11 @@
 import { EncodingControls } from './EncodingControls';
+import { GeoSourceInfo } from './GeoSourceControls';
 import { MissingDisplayControls } from './MissingDisplayControls';
 import { graphEncodingWithLegends } from './graphEncoding';
 import { createGraphMeasure } from './graphMeasure';
 /** グラフ表示と操作。元データとフィルタは既存ストアを参照する（T1-19）。 */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useStore } from 'zustand';
 import { toSnapshot } from '../core/graph';
 import { DEFAULT_BUNDLING_VIEW, DEFAULT_GRAPH_VIEW, resolveGeoSource } from '../core/project';
@@ -30,19 +32,15 @@ import { createSvgExport } from '../io/export';
 import { setFigureSource } from './figureExport';
 import type { FigureRequest } from './figureExport';
 import { buildFigureLegend } from './figureLegend';
-import { Icon, IconButton } from './ui/icons';
+import { Icon } from './ui/icons';
 import { InfoTip } from './ui/InfoTip';
-import { CollapsibleSection } from './ui/CollapsibleSection';
+import { PanelSection } from './ui/CollapsibleSection';
 import { Field } from './ui/Field';
 import { LayoutMethodControls, NoCoordinatesNote } from './LayoutMethodControls';
 import { effectiveGeoAttrs, geoInputsFor, geoLayoutState } from './geoInputs';
-import { GraphSearch } from './GraphSearch';
-import { MainViewTabs } from './MainViewTabs';
 import { getNumberFormat } from './intl';
 import { StatusMessage } from './ui/StatusMessage';
-import { Toolbar, ToolbarGroup } from './ui/Toolbar';
-import { Chip } from './ui/Chip';
-import { BundlingControls, BundlingStatus } from './BundlingControls';
+import { BundlingControls, BundlingInfo, BundlingStatus } from './BundlingControls';
 import { useBundling } from './useBundling';
 import {
   bundlingController,
@@ -60,10 +58,13 @@ import { useTimeFade } from './timeFade';
 import { useNetwork } from './useNetwork';
 import { clientToSvg, useRangeSelect } from './useRangeSelect';
 import { RangeSelectSummary } from './RangeSelectSummary';
-import { buildPanelStore } from './buildPanelStore';
-import { ProjectionIssues } from './ProjectionNotice';
 import { NeighborEvidence, SelectedEdges } from './ProjectionEvidence';
 import { NodeNeighbors, SelectionCard } from './SelectionCard';
+import { SettingsSummary, ZoomControls } from './shell/FloatingControls';
+import { useVisibleInsets } from './shell/insets';
+import { shellStore, useShell } from './shell/shellStore';
+import { bundlingSummaryPart, encodingSummaryParts } from './shell/summary';
+import { assertNever } from '../core/util/assertNever';
 import './graph.css';
 
 /** 図の枠の既定の大きさ（CSS ピクセル）。枠の大きさを測るまでと、測れない環境で使う。 */
@@ -138,14 +139,15 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
   // 設定の引き出しやカードの開閉では変わらない。データを置き換えると、ストア側が空にする。
   const selected = useSelection((s) => s.nodes);
   const selectedEdges = useSelection((s) => s.edges);
-  const [query, setQuery] = useState('');
-  // 【なぜ】引き出しとカードの開閉は、この部品の一時的な状態。開閉しても、viewport・選択・配置・フィルタは
-  // 別の場所（ストア）にあるので変わらない。閉じても中身は描いたまま隠す（hidden）。
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [cardOpen, setCardOpen] = useState(true);
-  const drawer = useRef<HTMLElement>(null);
+  // 【なぜ】検索の語は左上の検索欄（骨格）が持つ。図は合うノードを強調するだけ（フィルタではない）。
+  const query = useShell((s) => s.query);
+  // 【なぜ】設定と詳細は、左パネルの中の描き場所へポータルで描く（D-63）。計算の状態（配置の世代、
+  //   計算中など）をこの部品の外へ出さずに、パネルの中で操作できる。
+  const displaySlot = useShell((s) => s.slots['display-graph']);
+  const detailSlot = useShell((s) => s.slots['detail-graph']);
+  const displayOpen = useUi((s) => s.panelOpen && s.panelTab === 'display');
+  const insets = useVisibleInsets();
   const cardTitle = useRef<HTMLHeadingElement>(null);
-  const drawerToggle = useRef<HTMLButtonElement>(null);
   const [highlight, setHighlight] = useState<'both' | 'in' | 'out'>('both');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -197,8 +199,6 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
     if (g?.hasEdge(key) !== true) return [];
     return g.getEdgeAttribute(key, 'edgeIds');
   });
-  // 【なぜ】構築のパネルが開いている間は、同じ理由をパネルの中だけに出す（支援技術の二重の読み上げを防ぐ）。
-  const buildPanelOpen = useStore(buildPanelStore, (b) => b.open);
   const graph = network?.graph ?? null;
   const selectedEdgeKeys = useMemo(
     () => (graph === null ? [] : selectedGraphEdges(graph, selectedEdges)),
@@ -358,9 +358,22 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
    * 全体が枠に収まるように、倍率と位置を決めて反映する。ノードが 0 件のときは何もしない。
    * 【なぜ】0 件の図は余白だけなので、収める倍率が巨大になり、フィルタを解除した後も残ってしまう。
    */
+  // 【なぜ】全体表示は「見える範囲」（パネルと浮いた操作部を除いた範囲）に収める（D-62）。
+  //   見える範囲が狭すぎる（窓が小さい）ときは、枠の全体を使う。
+  const visible = useMemo(() => {
+    const width = canvas.width - insets.left - insets.right;
+    const height = canvas.height - insets.top - insets.bottom;
+    return width >= 160 && height >= 120
+      ? { x: insets.left, y: insets.top, width, height }
+      : { x: 0, y: 0, width: canvas.width, height: canvas.height };
+  }, [canvas, insets.left, insets.right, insets.top, insets.bottom]);
+  const visibleRef = useRef(visible);
+  useEffect(() => {
+    visibleRef.current = visible;
+  }, [visible]);
   const fit = useCallback(() => {
     if (graph === null) return;
-    const fitted = fitZoomFor((z) => buildAt(graph, positions, z), canvas);
+    const fitted = fitZoomFor((z) => buildAt(graph, positions, z), visible);
     const first = fitted.scene.nodes[0];
     if (first === undefined) return;
     const dx = first.x - (positions.get(first.id)?.x ?? 0) * fitted.zoom;
@@ -370,11 +383,11 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
       ...(graphViewStore.getState().view ?? DEFAULT_GRAPH_VIEW),
       viewport: {
         zoom: fitted.zoom,
-        x: canvas.width / 2 - (fitted.scene.width / 2 - dx),
-        y: canvas.height / 2 - (fitted.scene.height / 2 - dy),
+        x: visible.x + visible.width / 2 - (fitted.scene.width / 2 - dx),
+        y: visible.y + visible.height / 2 - (fitted.scene.height / 2 - dy),
       },
     });
-  }, [graph, positions, canvas, buildAt]);
+  }, [graph, positions, visible, buildAt]);
   const hasNodes = (scene?.nodes.length ?? 0) > 0;
   // 【なぜ】フィルタなどで 0 件になった後、1 件以上に戻ったときは、自動で全体を表示する。0 件の間に
   //   変えた倍率（や、以前の巨大な倍率）を引き継ぐと、解除した直後の図が画面の外に出る（利用者の報告）。
@@ -407,11 +420,10 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
     );
     if (graph.nodes().some((id) => !saved.has(toNodeId(id)))) setIteration((v) => v + 1);
   };
-  const [previousDataset, setPreviousDataset] = useState(dataset);
-  if (previousDataset !== dataset) {
-    setPreviousDataset(dataset);
-    setQuery('');
-  }
+  // 【なぜ】データを置き換えたら、前のデータの検索語を残さない。
+  useEffect(() => {
+    shellStore.getState().setQuery('');
+  }, [dataset]);
 
   useEffect(() => {
     if (graph === null) return;
@@ -480,7 +492,8 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
           refitAfterLayout.current = false;
           // 保存された全座標は再開時にそのまま使う。初回だけ全体を収める。
           const raw = new Map(nextPositions.map((p) => [p.id, p]));
-          const size = canvasRef.current;
+          // 【なぜ】収める先は「見える範囲」（パネルと浮いた操作部を除く。D-62）。
+          const size = visibleRef.current;
           // 【なぜ】全体表示の倍率は、半径や文字が px のままのシーンから求める（fitZoomFor）。
           //   収め直すときだけ計算する（シーンの組み立てを 3 回するため。計算の途中の反映では省く）。
           const fitted =
@@ -497,8 +510,8 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
               positions: nextPositions,
               viewport: {
                 zoom: fitted.zoom,
-                x: size.width / 2 - (fitted.scene.width / 2 - dx),
-                y: size.height / 2 - (fitted.scene.height / 2 - dy),
+                x: size.x + size.width / 2 - (fitted.scene.width / 2 - dx),
+                y: size.y + size.height / 2 - (fitted.scene.height / 2 - dy),
               },
             });
           } else patch({ positions: nextPositions });
@@ -713,75 +726,90 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
     // 生成器が検証・エスケープしたSVGの中身だけを使う。任意の利用者HTMLは挿入しない。
     return markup.slice(markup.indexOf('>') + 1, markup.lastIndexOf('</svg>'));
   }, [scene, graph, query, visibleSelected, selectedEdgeSet, highlight, timeFade]);
+  /**
+   * 見える範囲の中心を動かさずに拡大・縮小する。
+   *
+   * @param factor - 倍率に掛ける値
+   */
+  const zoomBy = (factor: number) => {
+    if (!hasNodes) return;
+    zoomAround(factor, visible.x + visible.width / 2, visible.y + visible.height / 2);
+  };
+  /**
+   * ノードを見える範囲の中央へ移す（倍率は変えない。方針 §5）。
+   *
+   * @param id - ノードの ID
+   */
+  const centerOn = (id: NodeId) => {
+    const p = positions.get(id);
+    if (p === undefined) return;
+    const current = (graphViewStore.getState().view ?? DEFAULT_GRAPH_VIEW).viewport;
+    patch({
+      viewport: {
+        ...current,
+        x: visible.x + visible.width / 2 - p.x * current.zoom,
+        y: visible.y + visible.height / 2 - p.y * current.zoom,
+      },
+    });
+  };
+  // 【なぜ】骨格（キーボードの近道、検索）から届く命令を、見えているときだけ 1 回実行する。最新の関数は
+  //   ref に写し、命令の効果が描画のたびに走らないようにする。
+  const command = useShell((s) => s.command);
+  const handledCommand = useRef(command?.seq ?? 0);
+  const actions = useRef({ zoomBy, centerOn, fit });
+  useEffect(() => {
+    actions.current = { zoomBy, centerOn, fit };
+  });
+  useEffect(() => {
+    if (command === null || command.seq <= handledCommand.current) return;
+    handledCommand.current = command.seq;
+    if (!active) return;
+    if (command.kind === 'zoom') {
+      if (command.dir === 'fit') actions.current.fit();
+      else actions.current.zoomBy(command.dir === 'in' ? 1.25 : 0.8);
+      return;
+    }
+    actions.current.centerOn(command.id);
+    // 【なぜ】検索で選んだ後にフォーカスが body へ落ちないよう、「詳細」の見出しへ移す。詳細はポータルで
+    //   後から描かれるので、見出しが現れるまで数フレーム待つ。
+    let frames = 10;
+    const focusHeading = () => {
+      if (cardTitle.current !== null && cardTitle.current.offsetParent !== null)
+        cardTitle.current.focus();
+      else if (frames-- > 0) requestAnimationFrame(focusHeading);
+    };
+    requestAnimationFrame(focusHeading);
+  }, [command, active]);
+
   if (dataset === null || graph === null || scene === null) return null;
-  const matches = graph
-    .nodes()
-    .filter(
-      (id) =>
-        query !== '' &&
-        (matchIncludes(graph.getNodeAttribute(id, 'label'), query, LOOSE_MATCH) ||
-          matchIncludes(id, query, LOOSE_MATCH)),
-    );
-  // 表示中の選択を優先し、無ければ（絞り込みで見えなくなった）選択の先頭をカードに出す。
+  // 選択中の先頭。表示中の選択を優先し、無ければ（絞り込みで見えなくなった）選択の先頭を詳細に出す。
   const selectedId = [...visibleSelected][0] ?? [...selected][0];
   const point = (clientX: number, clientY: number) => clientToSvg(svg.current, clientX, clientY);
   // 【なぜ】シーンは倍率 sceneZoom で作ってある。今の倍率との差は、作り直しを待つ間だけ引き伸ばして見せる
   //   （軽い図や、待ちが終わった後は 1 で、`translate` だけ）。位置が viewport.zoom のとおりに並ぶ。
   const stretch = view.viewport.zoom / sceneZoom;
-  const zoomBy = (factor: number) => {
-    if (!hasNodes) return;
-    zoomAround(factor, canvas.width / 2, canvas.height / 2);
-  };
   const choose = (id: string) => {
     if (id === '') {
       selectionStore.getState().clear();
       return;
     }
     selectionStore.getState().select({ nodes: [toNodeId(id)] });
-    // 【なぜ】カードを畳んだ後に別のノードを選んでも閉じたままだと、選んでも反応が無いように見える。
-    //   選び直したら開く（畳むのは「今の選択の詳細を隠す」操作で、以後ずっと隠す設定ではない）。
-    setCardOpen(true);
   };
   // 選択中のノードの名前。表示されていなければ元のデータから引く（選択は消さない）。
   const nodeLabel = (id: NodeId): string =>
     graph.hasNode(id)
       ? graph.getNodeAttribute(id, 'label')
       : (dataset.nodes.find((n) => n.id === id)?.label ?? id);
-  const openDrawer = () => {
-    const next = !drawerOpen;
-    setDrawerOpen(next);
-    // 【なぜ】開いたら引き出しへフォーカスを移す。引き出しは図の後ろにあるので、移さないと
-    // キーボードの利用者が図を通り過ぎるまで Tab を押すことになる。
-    if (next) {
-      requestAnimationFrame(() => {
-        drawer.current?.focus();
-      });
-    }
+  const nodeTypeLabel = (id: NodeId): string | null => {
+    const node = dataset.nodes.find((n) => n.id === id);
+    if (node === undefined) return null;
+    return dataset.nodeTypes.find((nt) => nt.id === node.type)?.label ?? node.type;
   };
 
   // 選んだ元のエッジが、今のグラフのどのエッジにも対応しない（射影の設定やフィルタが変わった）。
   // 【なぜ】選択は消さず、表示されていないと示す（D-40）。
   const hiddenEdges = selectedEdges.size > 0 && selectedEdgeKeys.length === 0;
-  const hasSelection = selected.size > 0 || selectedEdges.size > 0;
-  const selectedFirst = [...selected][0];
-  const selectionText =
-    selected.size === 1 && selectedFirst !== undefined ? (
-      <>
-        <bdi>{nodeLabel(selectedFirst)}</bdi>
-        {!visibleSelected.has(selectedFirst) && <> ({t('graph.selection.hiddenShort')})</>}
-      </>
-    ) : selected.size === 0 ? (
-      hiddenEdges ? (
-        t('evidence.selectedEdges')
-      ) : (
-        t('evidence.edgeCount', { count: nf.format(selectedEdgeKeys.length) })
-      )
-    ) : (
-      t('graph.selection.count', { count: nf.format(selected.size) })
-    );
-  // カードの見出し。ノードを選んでいればその名前、エッジだけなら選んだ本数。
-  // 複数選択のときは件数にする（先頭のノード名にすると、本文の一覧と重なる）。
-  // 選択の要約と「選択したノードで絞り込む」のボタン。件数に応じてカードの中の位置を変える。
+  // 選択の要約と「選択したノードで絞り込む」のボタン。件数に応じて詳細の中の位置を変える。
   const rangeSummary =
     selected.size >= 1 ? (
       <RangeSelectSummary
@@ -792,6 +820,8 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
         isVisible={(id) => graph.hasNode(id)}
       />
     ) : null;
+  // 詳細の見出し。ノードを選んでいればその名前、エッジだけなら選んだ本数。
+  // 複数選択のときは件数にする（先頭のノード名にすると、本文の一覧と重なる）。
   const cardHeading =
     selected.size > 1
       ? t('graph.selection.count', { count: nf.format(selected.size) })
@@ -801,543 +831,516 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
           ? t('evidence.selectedEdges')
           : t('evidence.edgeCount', { count: nf.format(selectedEdgeKeys.length) });
   const selectedVisible = selectedId !== undefined && graph.hasNode(selectedId);
+  const typeName = selectedId === undefined || selected.size > 1 ? null : nodeTypeLabel(selectedId);
+  const summary = [
+    t('summary.layout', { value: layoutName(t, view.layout) }),
+    ...encodingSummaryParts(t, dataset, view.encoding),
+    bundlingSummaryPart(t, bundlingSettings.enabled),
+  ].join(' · ');
+  const zoomOff = hasNodes ? null : t('graph.zoomDisabled');
+
+  const detail =
+    selectedId !== undefined || selectedEdges.size > 0 ? (
+      <SelectionCard
+        heading={cardHeading}
+        headingRef={cardTitle}
+        meta={
+          selectedId !== undefined && selected.size <= 1 ? (
+            <>
+              {typeName !== null && <>{typeName} · </>}
+              <bdi className="detail-id">{selectedId}</bdi>
+            </>
+          ) : undefined
+        }
+        onEscape={() => {
+          selectionStore.getState().clear();
+          // 詳細が消えたら、キーボードの利用者が続けて操作できるよう図へ戻す。
+          svg.current?.focus();
+        }}
+      >
+        {/* 【なぜ】複数選択では、絞り込みのボタンを先頭に置く（単一ノードの操作は出さないため）。 */}
+        {selected.size > 1 && rangeSummary}
+        {selectedEdgeKeys.length > 0 && <SelectedEdges graph={graph} edgeKeys={selectedEdgeKeys} />}
+        {hiddenEdges && (
+          <>
+            <p className="graph-card-hidden">{t('evidence.edgeHidden')}</p>
+            <button
+              type="button"
+              onClick={() => {
+                // ノードの選択は残し、表示されていないエッジの選択だけを解除する。
+                selectionStore.getState().select({ nodes: selected });
+              }}
+            >
+              {t('evidence.clearEdges')}
+            </button>
+          </>
+        )}
+        {selectedId === undefined || selected.size > 1 ? null : selectedVisible ? (
+          <>
+            <div className="detail-actions">
+              <button
+                type="button"
+                onClick={() => {
+                  centerOn(selectedId);
+                }}
+              >
+                <Icon name="locate" />
+                {t('detail.center')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  // 【なぜ】計算開始時の固定状態を持つWorker結果で、直後の固定操作を上書きしない。
+                  // ドラッグと同じく世代を進め、待機中の結果も失敗も無効にする。
+                  interruptLayout();
+                  patch({
+                    positions: (graphViewStore.getState().view ?? DEFAULT_GRAPH_VIEW).positions.map(
+                      (p) => (p.id === selectedId ? { ...p, fixed: !p.fixed } : p),
+                    ),
+                  });
+                  resumeLayout();
+                }}
+              >
+                <Icon name="pin" />
+                {positions.get(selectedId)?.fixed ? t('graph.unpin') : t('graph.pin')}
+              </button>
+            </div>
+            <div className="detail-highlight">
+              <Field label={t('graph.highlight')} inline>
+                <select
+                  aria-label={t('graph.highlight')}
+                  value={highlight}
+                  onChange={(e) => {
+                    const v = e.currentTarget.value;
+                    if (v === 'both' || v === 'in' || v === 'out') setHighlight(v);
+                  }}
+                >
+                  <option value="both">{t('graph.both')}</option>
+                  <option value="in">{t('graph.in')}</option>
+                  <option value="out">{t('graph.out')}</option>
+                </select>
+              </Field>
+              <InfoTip topic={t('graph.highlight')}>
+                <p>{t('graph.highlightLegend')}</p>
+              </InfoTip>
+            </div>
+            {network?.projection.kind === 'applied' && (
+              <NeighborEvidence graph={graph} nodeId={selectedId} />
+            )}
+            <NodeNeighbors
+              graph={graph}
+              id={selectedId}
+              onPick={(id) => {
+                selectionStore.getState().select({ nodes: [id] });
+              }}
+            />
+          </>
+        ) : (
+          // 【なぜ】フィルタで見えなくなっても選択は消さない（R-19）。理由を文で示し、色だけに頼らない。
+          <p className="graph-card-hidden">{t('graph.selection.hidden')}</p>
+        )}
+        {/* 【なぜ】1 件の選択では、主な操作（固定）を先に置き、絞り込みは末尾に置く（キーボードの順を変えない）。 */}
+        {selected.size === 1 && rangeSummary}
+      </SelectionCard>
+    ) : null;
+
+  const settings = (
+    <aside id="graph-settings-drawer" className="view-settings" aria-label={t('graph.drawer')}>
+      <PanelSection
+        title={t('display.category.layout')}
+        id="display-graph-layout"
+        info={
+          <>
+            <p>{t('graph.relayout.note')}</p>
+            <h3>{t('graph.layered')}</h3>
+            <p>{t('graph.layered.note')}</p>
+            <h3>{t('graph.geo')}</h3>
+            <p>{t('graph.geo.note')}</p>
+            <GeoSourceInfo />
+          </>
+        }
+      >
+        <Field label={t('graph.layout')}>
+          <select
+            aria-label={t('graph.layout')}
+            value={view.layout}
+            onChange={(e) => {
+              const value = e.currentTarget.value;
+              if (
+                value === 'forceatlas2' ||
+                value === 'circular' ||
+                value === 'fixed' ||
+                value === 'layered' ||
+                value === 'geo'
+              ) {
+                patch({ layout: value });
+                refitAfterLayout.current = true;
+                setIteration((v) => v + 1);
+              }
+            }}
+          >
+            <option value="forceatlas2">ForceAtlas2</option>
+            <option value="circular">{t('graph.circular')}</option>
+            <option value="fixed">{t('graph.fixed')}</option>
+            <option value="layered">{t('graph.layered')}</option>
+            <option value="geo">{t('graph.geo')}</option>
+          </select>
+        </Field>
+        <LayoutMethodControls
+          dataset={dataset}
+          graph={graph}
+          view={view}
+          onChange={(change) => {
+            // 【なぜ】列の順・属性の変更は配置の明示的な操作なので、ここで計算を始める。
+            patch(change);
+            refitAfterLayout.current = true;
+            setIteration((v) => v + 1);
+          }}
+        />
+        <Field label={t('graph.seed')}>
+          <input
+            type="number"
+            min="0"
+            max="4294967295"
+            value={view.seed}
+            onChange={(e) => {
+              const value = e.currentTarget.valueAsNumber;
+              if (Number.isInteger(value) && value >= 0 && value <= 0xffffffff) {
+                patch({ seed: value, positions: view.positions.filter((p) => p.fixed) });
+                setIteration((v) => v + 1);
+              }
+            }}
+          />
+        </Field>
+        <div className="panel-action-row">
+          <button
+            type="button"
+            className="rl-primary"
+            disabled={busy}
+            onClick={() => {
+              refitAfterLayout.current = true;
+              setIteration((v) => v + 1);
+            }}
+          >
+            {t('graph.relayout')}
+          </button>
+        </div>
+      </PanelSection>
+      <PanelSection
+        title={t('display.category.display')}
+        id="display-graph-labels"
+        info={
+          <>
+            <h3>{t('graph.section.missing')}</h3>
+            <p>{t('missing.display.note')}</p>
+            <p>{t('missing.display.legend')}</p>
+          </>
+        }
+      >
+        <Field label={t('graph.labels')}>
+          <select
+            aria-label={t('graph.labels')}
+            value={view.labels}
+            onChange={(e) => {
+              const value = e.currentTarget.value;
+              if (value === 'all' || value === 'selected' || value === 'large')
+                patch({ labels: value });
+            }}
+          >
+            <option value="all">{t('graph.all')}</option>
+            <option value="selected">{t('graph.selected')}</option>
+            <option value="large">{t('graph.large')}</option>
+          </select>
+        </Field>
+        <Field label={t('graph.direction')}>
+          <select
+            aria-label={t('graph.direction')}
+            value={view.direction}
+            onChange={(e) => {
+              const value = e.currentTarget.value;
+              if (value === 'arrow' || value === 'taper' || value === 'gradient')
+                patch({ direction: value });
+            }}
+          >
+            <option value="arrow">{t('graph.arrow')}</option>
+            <option value="taper">{t('graph.taper')}</option>
+            <option value="gradient">{t('graph.gradient')}</option>
+          </select>
+        </Field>
+        <h4 className="rl-panel-subtitle">{t('graph.section.missing')}</h4>
+        <MissingDisplayControls
+          dataset={dataset}
+          settings={view.missingDisplay}
+          onChange={(value) => {
+            patch({ missingDisplay: value });
+          }}
+        />
+      </PanelSection>
+      <PanelSection title={t('display.category.style')} id="display-graph-style">
+        <EncodingControls
+          dataset={dataset}
+          settings={view.encoding}
+          onChange={(value) => {
+            patch({ encoding: value });
+          }}
+        />
+      </PanelSection>
+      <PanelSection
+        title={t('graph.section.bundling')}
+        id="display-graph-bundling"
+        info={<BundlingInfo />}
+      >
+        <BundlingControls
+          settings={bundlingSettings}
+          view={bundlingView}
+          controller={bundlingController}
+          onChange={(next) => {
+            patch({ bundling: next });
+          }}
+        />
+      </PanelSection>
+    </aside>
+  );
+
   return (
     <section className="graph-view" aria-labelledby="graph-title">
       <h2 id="graph-title" className="visually-hidden">
         {t('graph.title')}
       </h2>
-      <Toolbar label={t('graph.toolbar')}>
-        <MainViewTabs host="graph" />
-        <GraphSearch
-          query={query}
-          onQuery={setQuery}
-          hits={matches.map((id) => ({ id, label: graph.getNodeAttribute(id, 'label') }))}
-          formatCount={(count) => t('graph.search.count', { count: nf.format(count) })}
-          onPick={(id) => {
-            choose(id);
-            const p = positions.get(toNodeId(id));
-            if (p !== undefined)
+      <div className="graph-canvas" data-main-frame="graph" ref={frame}>
+        <svg
+          ref={svg}
+          viewBox={`0 0 ${String(canvas.width)} ${String(canvas.height)}`}
+          role="img"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            const offsets: Record<string, [number, number]> = {
+              ArrowLeft: [-20, 0],
+              ArrowRight: [20, 0],
+              ArrowUp: [0, -20],
+              ArrowDown: [0, 20],
+            };
+            if (e.key === 'Escape') {
+              // ドラッグ中は矩形の取り消しだけ。そうでなければ選択を解除する。
+              if (range.active()) range.cancel();
+              else selectionStore.getState().clear();
+              return;
+            }
+            const delta = offsets[e.key];
+            if (delta !== undefined) {
+              e.preventDefault();
               patch({
                 viewport: {
                   ...view.viewport,
-                  x: canvas.width / 2 - p.x * view.viewport.zoom,
-                  y: canvas.height / 2 - p.y * view.viewport.zoom,
+                  x: view.viewport.x + delta[0],
+                  y: view.viewport.y + delta[1],
                 },
               });
-            // 【なぜ】選んだら一覧を閉じ、図を隠さない（探索中の少ない手順）。
-            setQuery('');
-            // 【なぜ】選んだ後にフォーカスが body へ落ちないよう、カードの見出しへ移す。
-            // そこから Tab で、畳むボタン、固定ボタンへ進める。
-            setCardOpen(true);
-            requestAnimationFrame(() => {
-              cardTitle.current?.focus();
-            });
-          }}
-        />
-        {hasSelection && (
-          <Chip
-            title={
-              selected.size === 1 && selectedFirst !== undefined
-                ? nodeLabel(selectedFirst)
-                : undefined
-            }
-            onRemove={{
-              label: t('graph.selection.clear'),
-              run: () => {
-                selectionStore.getState().clear();
-              },
-            }}
-          >
-            {selectionText}
-          </Chip>
-        )}
-        <ToolbarGroup>
-          <Field label={t('graph.highlight')}>
-            <select
-              aria-label={t('graph.highlight')}
-              value={highlight}
-              onChange={(e) => {
-                const v = e.currentTarget.value;
-                if (v === 'both' || v === 'in' || v === 'out') setHighlight(v);
-              }}
-            >
-              <option value="both">{t('graph.both')}</option>
-              <option value="in">{t('graph.in')}</option>
-              <option value="out">{t('graph.out')}</option>
-            </select>
-          </Field>
-          <InfoTip topic={t('graph.highlight')}>
-            <p>{t('graph.highlightLegend')}</p>
-          </InfoTip>
-        </ToolbarGroup>
-        <ToolbarGroup>
-          <Field label={t('graph.bundle.toggle')} inline>
-            <input
-              type="checkbox"
-              checked={bundlingSettings.enabled}
-              onChange={(e) => {
-                patch({ bundling: { ...bundlingSettings, enabled: e.currentTarget.checked } });
-              }}
-            />
-          </Field>
-        </ToolbarGroup>
-        <ToolbarGroup>
-          <IconButton
-            icon="zoomIn"
-            label={t('graph.zoomIn')}
-            disabled={!hasNodes}
-            description={hasNodes ? undefined : t('graph.zoomDisabled')}
-            onClick={() => {
-              zoomBy(1.25);
-            }}
-          />
-          <IconButton
-            icon="zoomOut"
-            label={t('graph.zoomOut')}
-            disabled={!hasNodes}
-            description={hasNodes ? undefined : t('graph.zoomDisabled')}
-            onClick={() => {
-              zoomBy(0.8);
-            }}
-          />
-          <IconButton
-            icon="fit"
-            label={t('graph.fit')}
-            onClick={fit}
-            disabled={!hasNodes}
-            description={hasNodes ? undefined : t('graph.zoomDisabled')}
-          />
-        </ToolbarGroup>
-        <span className="rl-toolbar-spacer" />
-        <button
-          type="button"
-          ref={drawerToggle}
-          className="graph-settings-toggle"
-          aria-expanded={drawerOpen}
-          aria-controls="graph-settings-drawer"
-          onClick={openDrawer}
-        >
-          <Icon name="settings" /> {t('graph.settings')}
-        </button>
-      </Toolbar>
-      {network !== null && !buildPanelOpen && <ProjectionIssues status={network.projection} />}
-      <NoCoordinatesNote dataset={dataset} graph={graph} view={view} />
-      {/* 【なぜ】引き出しが閉じている間も、計算中・確認・失敗が分かるよう、図の上に状態を出す（開いている間は引き出しの中）。 */}
-      {!drawerOpen && (
-        <BundlingStatus
-          view={bundlingView}
-          enabled={bundlingSettings.enabled}
-          controller={bundlingController}
-        />
-      )}
-      {graph.order === 0 && (
-        <StatusMessage
-          state={
-            dataset.nodes.length === 0
-              ? { kind: 'empty', message: t('graph.empty') }
-              : {
-                  kind: 'no-results',
-                  message: t('graph.noNodes'),
-                  hint: t('graph.noNodesHint'),
-                }
-          }
-        />
-      )}
-      <div className="graph-body" data-drawer={drawerOpen ? 'open' : 'closed'}>
-        <div className="graph-main">
-          <div className="graph-stage">
-            <div className="graph-canvas" data-main-frame="graph" ref={frame}>
-              <svg
-                ref={svg}
-                viewBox={`0 0 ${String(canvas.width)} ${String(canvas.height)}`}
-                role="img"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  const offsets: Record<string, [number, number]> = {
-                    ArrowLeft: [-20, 0],
-                    ArrowRight: [20, 0],
-                    ArrowUp: [0, -20],
-                    ArrowDown: [0, 20],
-                  };
-                  if (e.key === 'Escape') {
-                    // ドラッグ中は矩形の取り消しだけ。そうでなければ選択を解除する。
-                    if (range.active()) range.cancel();
-                    else selectionStore.getState().clear();
-                    return;
-                  }
-                  const delta = offsets[e.key];
-                  if (delta !== undefined) {
-                    e.preventDefault();
-                    patch({
-                      viewport: {
-                        ...view.viewport,
-                        x: view.viewport.x + delta[0],
-                        y: view.viewport.y + delta[1],
-                      },
-                    });
-                  }
-                }}
-                aria-label={t('graph.figure')}
-                data-zoom={view.viewport.zoom}
-                onPointerDown={(e) => {
-                  if (e.button !== 0) return;
-                  if (range.begin(e)) return;
-                  const p = point(e.clientX, e.clientY);
-                  const element =
-                    e.target instanceof Element ? e.target.closest('[data-id]') : null;
-                  const id =
-                    element?.closest('#graph-view-nodes') === null
-                      ? undefined
-                      : (element?.getAttribute('data-id') ?? undefined);
-                  const position = id === undefined ? undefined : positions.get(toNodeId(id));
-                  // 【なぜ】エッジも押して選べる。射影したエッジの根拠を見るため（FR-GR-04）。
-                  const edgeKey =
-                    id === undefined &&
-                    element?.closest(
-                      '#graph-view-edges, #graph-view-bundles, #graph-view-bundles-faded',
-                    ) != null
-                      ? (element.getAttribute('data-id') ?? undefined)
-                      : undefined;
-                  drag.current = {
-                    ...(id === undefined ? {} : { id: toNodeId(id) }),
-                    ...(edgeKey === undefined ? {} : { edgeKey }),
-                    x: p.x,
-                    y: p.y,
-                    px: position?.x ?? view.viewport.x,
-                    py: position?.y ?? view.viewport.y,
-                    moved: false,
-                  };
-                  svg.current?.setPointerCapture(e.pointerId);
-                  if (id !== undefined) interruptLayout();
-                }}
-                onPointerMove={(e) => {
-                  if (range.active()) {
-                    range.move(e);
-                    return;
-                  }
-                  const start = drag.current;
-                  if (start === null) return;
-                  const p = point(e.clientX, e.clientY);
-                  const dx = p.x - start.x;
-                  const dy = p.y - start.y;
-                  start.moved ||= Math.abs(dx) + Math.abs(dy) > 2;
-                  if (!start.moved) return;
-                  if (start.id !== undefined) setDragging(true);
-                  if (start.id === undefined)
-                    patch({
-                      viewport: {
-                        ...(graphViewStore.getState().view ?? DEFAULT_GRAPH_VIEW).viewport,
-                        x: start.px + dx,
-                        y: start.py + dy,
-                      },
-                    });
-                  else
-                    patch({
-                      positions: (
-                        graphViewStore.getState().view ?? DEFAULT_GRAPH_VIEW
-                      ).positions.map((position) =>
-                        position.id === start.id
-                          ? {
-                              ...position,
-                              x:
-                                start.px +
-                                dx /
-                                  (graphViewStore.getState().view ?? DEFAULT_GRAPH_VIEW).viewport
-                                    .zoom,
-                              y:
-                                start.py +
-                                dy /
-                                  (graphViewStore.getState().view ?? DEFAULT_GRAPH_VIEW).viewport
-                                    .zoom,
-                              fixed: true,
-                            }
-                          : position,
-                      ),
-                    });
-                }}
-                onPointerUp={(e) => {
-                  if (range.active()) {
-                    range.end(e);
-                    setCardOpen(true);
-                    return;
-                  }
-                  const start = drag.current;
-                  drag.current = null;
-                  setDragging(false);
-                  if (start !== null && !start.moved) {
-                    if (start.edgeKey !== undefined && graph.hasEdge(start.edgeKey)) {
-                      // 選ぶのは元のエッジ ID。表の選択と同じ ID で持つ（D-40）。
-                      selectionStore
-                        .getState()
-                        .select({ edges: graph.getEdgeAttribute(start.edgeKey, 'edgeIds') });
-                      setCardOpen(true);
-                    } else choose(start.id ?? '');
-                  }
-                  if (svg.current?.hasPointerCapture(e.pointerId))
-                    svg.current.releasePointerCapture(e.pointerId);
-                  resumeLayout();
-                }}
-                onLostPointerCapture={() => {
-                  range.cancel();
-                }}
-                onPointerCancel={() => {
-                  range.cancel();
-                  drag.current = null;
-                  setDragging(false);
-                  resumeLayout();
-                }}
-              >
-                <g
-                  transform={`translate(${String(view.viewport.x - offset.x * stretch)} ${String(view.viewport.y - offset.y * stretch)}) scale(${String(stretch)})`}
-                  dangerouslySetInnerHTML={{ __html: inner }}
-                />
-                {/* 【なぜ】矩形は常に置き、フックが属性を直接書き換える（ドラッグ中に再描画しない）。
-                    色だけに頼らず破線で示し、操作の対象にはしない。 */}
-                <rect
-                  ref={rangeRect}
-                  className="graph-range"
-                  visibility="hidden"
-                  data-testid="range-rect"
-                />
-              </svg>
-            </div>
-            {active && <TimeFadeNote fade={timeFade} />}
-            {(selectedId !== undefined || selectedEdges.size > 0) && (
-              <SelectionCard
-                bodyId="graph-card-body"
-                heading={cardHeading}
-                headingRef={cardTitle}
-                expanded={cardOpen}
-                onToggle={() => {
-                  setCardOpen((v) => !v);
-                }}
-                onEscape={() => {
-                  selectionStore.getState().clear();
-                  // カードが消えたら、キーボードの利用者が続けて操作できるよう図へ戻す。
-                  svg.current?.focus();
-                }}
-              >
-                {selectedId !== undefined && selected.size <= 1 && (
-                  <p>
-                    <bdi>{selectedId}</bdi>
-                  </p>
-                )}
-                {/* 【なぜ】複数選択では、絞り込みのボタンをカードの先頭に置く（単一ノードの操作は出さないため）。 */}
-                {selected.size > 1 && rangeSummary}
-                {selectedEdgeKeys.length > 0 && (
-                  <SelectedEdges graph={graph} edgeKeys={selectedEdgeKeys} />
-                )}
-                {hiddenEdges && (
-                  <>
-                    <p className="graph-card-hidden">{t('evidence.edgeHidden')}</p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        // ノードの選択は残し、表示されていないエッジの選択だけを解除する。
-                        selectionStore.getState().select({ nodes: selected });
-                      }}
-                    >
-                      {t('evidence.clearEdges')}
-                    </button>
-                  </>
-                )}
-                {selectedId === undefined || selected.size > 1 ? null : selectedVisible ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        // 【なぜ】計算開始時の固定状態を持つWorker結果で、直後の固定操作を上書きしない。
-                        // ドラッグと同じく世代を進め、待機中の結果も失敗も無効にする。
-                        interruptLayout();
-                        patch({
-                          positions: (
-                            graphViewStore.getState().view ?? DEFAULT_GRAPH_VIEW
-                          ).positions.map((p) =>
-                            p.id === selectedId ? { ...p, fixed: !p.fixed } : p,
-                          ),
-                        });
-                        resumeLayout();
-                      }}
-                    >
-                      {positions.get(selectedId)?.fixed ? t('graph.unpin') : t('graph.pin')}
-                    </button>
-                    {network?.projection.kind === 'applied' && (
-                      <NeighborEvidence graph={graph} nodeId={selectedId} />
-                    )}
-                    <NodeNeighbors graph={graph} id={selectedId} />
-                  </>
-                ) : (
-                  // 【なぜ】フィルタで見えなくなっても選択は消さない（R-19）。理由を文で示し、色だけに頼らない。
-                  <p className="graph-card-hidden">{t('graph.selection.hidden')}</p>
-                )}
-                {/* 【なぜ】1 件の選択では、主な操作（固定）を先に置き、絞り込みはカードの末尾に置く（キーボードの順を変えない）。 */}
-                {selected.size === 1 && rangeSummary}
-              </SelectionCard>
-            )}
-          </div>
-          <div role="status">
-            {busy ? (
-              <StatusMessage
-                announce={false}
-                state={{ kind: 'loading', message: t('graph.computing') }}
-              />
-            ) : (
-              t('graph.ready', { count: String(scene.nodes.length) })
-            )}
-          </div>
-          <div role="alert">
-            {error && (
-              <StatusMessage
-                announce={false}
-                state={{ kind: 'error', message: t('graph.failed') }}
-              />
-            )}
-          </div>
-        </div>
-        <aside
-          id="graph-settings-drawer"
-          className="graph-drawer"
-          ref={drawer}
-          tabIndex={-1}
-          hidden={!drawerOpen}
-          aria-label={t('graph.drawer')}
-          onKeyDown={(e) => {
-            // 【なぜ】Esc で閉じ、開閉ボタンへフォーカスを戻す。
-            if (e.key === 'Escape' && drawerOpen) {
-              e.stopPropagation();
-              setDrawerOpen(false);
-              drawerToggle.current?.focus();
             }
           }}
+          aria-label={t('graph.figure')}
+          data-zoom={view.viewport.zoom}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            if (range.begin(e)) return;
+            const p = point(e.clientX, e.clientY);
+            const element = e.target instanceof Element ? e.target.closest('[data-id]') : null;
+            const id =
+              element?.closest('#graph-view-nodes') === null
+                ? undefined
+                : (element?.getAttribute('data-id') ?? undefined);
+            const position = id === undefined ? undefined : positions.get(toNodeId(id));
+            // 【なぜ】エッジも押して選べる。射影したエッジの根拠を見るため（FR-GR-04）。
+            const edgeKey =
+              id === undefined &&
+              element?.closest(
+                '#graph-view-edges, #graph-view-bundles, #graph-view-bundles-faded',
+              ) != null
+                ? (element.getAttribute('data-id') ?? undefined)
+                : undefined;
+            drag.current = {
+              ...(id === undefined ? {} : { id: toNodeId(id) }),
+              ...(edgeKey === undefined ? {} : { edgeKey }),
+              x: p.x,
+              y: p.y,
+              px: position?.x ?? view.viewport.x,
+              py: position?.y ?? view.viewport.y,
+              moved: false,
+            };
+            svg.current?.setPointerCapture(e.pointerId);
+            if (id !== undefined) interruptLayout();
+          }}
+          onPointerMove={(e) => {
+            if (range.active()) {
+              range.move(e);
+              return;
+            }
+            const start = drag.current;
+            if (start === null) return;
+            const p = point(e.clientX, e.clientY);
+            const dx = p.x - start.x;
+            const dy = p.y - start.y;
+            start.moved ||= Math.abs(dx) + Math.abs(dy) > 2;
+            if (!start.moved) return;
+            if (start.id !== undefined) setDragging(true);
+            if (start.id === undefined)
+              patch({
+                viewport: {
+                  ...(graphViewStore.getState().view ?? DEFAULT_GRAPH_VIEW).viewport,
+                  x: start.px + dx,
+                  y: start.py + dy,
+                },
+              });
+            else
+              patch({
+                positions: (graphViewStore.getState().view ?? DEFAULT_GRAPH_VIEW).positions.map(
+                  (position) =>
+                    position.id === start.id
+                      ? {
+                          ...position,
+                          x:
+                            start.px +
+                            dx /
+                              (graphViewStore.getState().view ?? DEFAULT_GRAPH_VIEW).viewport.zoom,
+                          y:
+                            start.py +
+                            dy /
+                              (graphViewStore.getState().view ?? DEFAULT_GRAPH_VIEW).viewport.zoom,
+                          fixed: true,
+                        }
+                      : position,
+                ),
+              });
+          }}
+          onPointerUp={(e) => {
+            if (range.active()) {
+              range.end(e);
+              return;
+            }
+            const start = drag.current;
+            drag.current = null;
+            setDragging(false);
+            if (start !== null && !start.moved) {
+              if (start.edgeKey !== undefined && graph.hasEdge(start.edgeKey)) {
+                // 選ぶのは元のエッジ ID。表の選択と同じ ID で持つ（D-40）。
+                selectionStore
+                  .getState()
+                  .select({ edges: graph.getEdgeAttribute(start.edgeKey, 'edgeIds') });
+              } else choose(start.id ?? '');
+            }
+            if (svg.current?.hasPointerCapture(e.pointerId))
+              svg.current.releasePointerCapture(e.pointerId);
+            resumeLayout();
+          }}
+          onLostPointerCapture={() => {
+            range.cancel();
+          }}
+          onPointerCancel={() => {
+            range.cancel();
+            drag.current = null;
+            setDragging(false);
+            resumeLayout();
+          }}
         >
-          <h3 className="graph-drawer-title">{t('graph.drawer')}</h3>
-          <p className="rl-section-note graph-drawer-note">{t('graph.settingsScope')}</p>
-          <CollapsibleSection title={t('graph.section.layout')} defaultOpen>
-            <Field label={t('graph.layout')}>
-              <select
-                aria-label={t('graph.layout')}
-                value={view.layout}
-                onChange={(e) => {
-                  const value = e.currentTarget.value;
-                  if (
-                    value === 'forceatlas2' ||
-                    value === 'circular' ||
-                    value === 'fixed' ||
-                    value === 'layered' ||
-                    value === 'geo'
-                  ) {
-                    patch({ layout: value });
-                    refitAfterLayout.current = true;
-                    setIteration((v) => v + 1);
-                  }
-                }}
-              >
-                <option value="forceatlas2">ForceAtlas2</option>
-                <option value="circular">{t('graph.circular')}</option>
-                <option value="fixed">{t('graph.fixed')}</option>
-                <option value="layered">{t('graph.layered')}</option>
-                <option value="geo">{t('graph.geo')}</option>
-              </select>
-            </Field>
-            <LayoutMethodControls
-              dataset={dataset}
-              graph={graph}
-              view={view}
-              onChange={(change) => {
-                // 【なぜ】列の順・属性の変更は配置の明示的な操作なので、ここで計算を始める。
-                patch(change);
-                refitAfterLayout.current = true;
-                setIteration((v) => v + 1);
-              }}
-            />
-            <Field label={t('graph.seed')}>
-              <input
-                type="number"
-                min="0"
-                max="4294967295"
-                value={view.seed}
-                onChange={(e) => {
-                  const value = e.currentTarget.valueAsNumber;
-                  if (Number.isInteger(value) && value >= 0 && value <= 0xffffffff) {
-                    patch({ seed: value, positions: view.positions.filter((p) => p.fixed) });
-                    setIteration((v) => v + 1);
-                  }
-                }}
-              />
-            </Field>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                refitAfterLayout.current = true;
-                setIteration((v) => v + 1);
-              }}
-            >
-              {t('graph.relayout')}
-            </button>
-          </CollapsibleSection>
-          <CollapsibleSection title={t('graph.section.appearance')}>
-            <EncodingControls
-              dataset={dataset}
-              settings={view.encoding}
-              onChange={(value) => {
-                patch({ encoding: value });
-              }}
-            />
-          </CollapsibleSection>
-          <CollapsibleSection title={t('graph.section.labels')} defaultOpen>
-            <Field label={t('graph.labels')}>
-              <select
-                aria-label={t('graph.labels')}
-                value={view.labels}
-                onChange={(e) => {
-                  const value = e.currentTarget.value;
-                  if (value === 'all' || value === 'selected' || value === 'large')
-                    patch({ labels: value });
-                }}
-              >
-                <option value="all">{t('graph.all')}</option>
-                <option value="selected">{t('graph.selected')}</option>
-                <option value="large">{t('graph.large')}</option>
-              </select>
-            </Field>
-            <Field label={t('graph.direction')}>
-              <select
-                aria-label={t('graph.direction')}
-                value={view.direction}
-                onChange={(e) => {
-                  const value = e.currentTarget.value;
-                  if (value === 'arrow' || value === 'taper' || value === 'gradient')
-                    patch({ direction: value });
-                }}
-              >
-                <option value="arrow">{t('graph.arrow')}</option>
-                <option value="taper">{t('graph.taper')}</option>
-                <option value="gradient">{t('graph.gradient')}</option>
-              </select>
-            </Field>
-          </CollapsibleSection>
-          <CollapsibleSection title={t('graph.section.bundling')}>
-            <BundlingControls
-              settings={bundlingSettings}
-              view={bundlingView}
-              controller={bundlingController}
-              onChange={(next) => {
-                patch({ bundling: next });
-              }}
-            />
-          </CollapsibleSection>
-          <CollapsibleSection title={t('graph.section.missing')} note={t('missing.display.note')}>
-            <MissingDisplayControls
-              dataset={dataset}
-              settings={view.missingDisplay}
-              onChange={(value) => {
-                patch({ missingDisplay: value });
-              }}
-            />
-          </CollapsibleSection>
-        </aside>
+          <g
+            transform={`translate(${String(view.viewport.x - offset.x * stretch)} ${String(view.viewport.y - offset.y * stretch)}) scale(${String(stretch)})`}
+            dangerouslySetInnerHTML={{ __html: inner }}
+          />
+          {/* 【なぜ】矩形は常に置き、フックが属性を直接書き換える（ドラッグ中に再描画しない）。
+                色だけに頼らず破線で示し、操作の対象にはしない。 */}
+          <rect
+            ref={rangeRect}
+            className="graph-range"
+            visibility="hidden"
+            data-testid="range-rect"
+          />
+        </svg>
       </div>
+      <NoCoordinatesNote dataset={dataset} graph={graph} view={view} />
+      {graph.order === 0 && (
+        <div className="view-center-note">
+          <StatusMessage
+            state={
+              dataset.nodes.length === 0
+                ? { kind: 'empty', message: t('graph.empty') }
+                : {
+                    kind: 'no-results',
+                    message: t('graph.noNodes'),
+                    hint: t('graph.noNodesHint'),
+                  }
+            }
+          />
+        </div>
+      )}
+      {active && <TimeFadeNote fade={timeFade} />}
+      <div className="view-status" role="status">
+        {busy ? (
+          <StatusMessage
+            announce={false}
+            state={{ kind: 'loading', message: t('graph.computing') }}
+          />
+        ) : (
+          // 【なぜ】件数は件数の行に 1 か所だけ見せる（P5）。計算が済んだことは読み上げにだけ伝える。
+          <span className="visually-hidden">
+            {t('graph.ready', { count: String(scene.nodes.length) })}
+          </span>
+        )}
+      </div>
+      <div className="view-status view-status-alert" role="alert">
+        {error && (
+          <StatusMessage announce={false} state={{ kind: 'error', message: t('graph.failed') }} />
+        )}
+      </div>
+      <ZoomControls
+        labels={{ in: t('graph.zoomIn'), out: t('graph.zoomOut'), fit: t('graph.fit') }}
+        onZoomIn={() => {
+          zoomBy(1.25);
+        }}
+        onZoomOut={() => {
+          zoomBy(0.8);
+        }}
+        onFit={fit}
+        disabled={{ zoom: zoomOff, fit: zoomOff }}
+      />
+      <SettingsSummary
+        summary={summary}
+        status={
+          // 【なぜ】「表示」を開いている間は、束ねる計算の状態をパネルの中だけに出す（二重の読み上げを防ぐ）。
+          displayOpen ? undefined : (
+            <BundlingStatus
+              view={bundlingView}
+              enabled={bundlingSettings.enabled}
+              controller={bundlingController}
+            />
+          )
+        }
+      />
+      {displaySlot !== undefined && createPortal(settings, displaySlot)}
+      {detailSlot !== undefined && detail !== null && createPortal(detail, detailSlot)}
     </section>
   );
+}
+
+/**
+ * 配置の方法の名前（左下の要約に使う）。
+ *
+ * @param t - 翻訳の関数
+ * @param layout - 配置の方法
+ * @returns 名前
+ */
+function layoutName(t: ReturnType<typeof useT>, layout: GraphViewSettings['layout']): string {
+  switch (layout) {
+    case 'forceatlas2':
+      return 'ForceAtlas2';
+    case 'circular':
+      return t('graph.circular');
+    case 'fixed':
+      return t('graph.fixed');
+    case 'layered':
+      return t('graph.layered');
+    case 'geo':
+      return t('graph.geo');
+    default:
+      return assertNever(layout, 'layout');
+  }
 }

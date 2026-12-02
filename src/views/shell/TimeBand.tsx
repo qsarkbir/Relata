@@ -1,49 +1,59 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
-import { WORKSPACE_HEIGHT_MAX, WORKSPACE_HEIGHT_MIN } from '../core/project';
-import type { WorkspaceTab } from '../core/project';
-import { workspaceStore } from '../state';
-import { useT, useWorkspaceView } from './hooks';
-import { MissingView } from './MissingView';
-import { TableView } from './TableView';
-import { TimelineView } from './timeline/TimelineView';
-import { TimeMetricsView } from './timeMetrics/TimeMetricsView';
-import { Icon } from './ui/icons';
-import { Tabs } from './ui/Tabs';
-import { tabElementId, tabPanelElementId } from './ui/tabIds';
-import './workspace.css';
+import { timelineSourceOptions } from '../../core/filter';
+import { WORKSPACE_HEIGHT_MAX, WORKSPACE_HEIGHT_MIN } from '../../core/project';
+import type { BandTab } from '../../core/project';
+import { workspaceStore } from '../../state';
+import { useData, useT, useWorkspaceView } from '../hooks';
+import { TimelineView } from '../timeline/TimelineView';
+import { TimeControls } from '../timeline/TimeControls';
+import { TimeMetricsView } from '../timeMetrics/TimeMetricsView';
+import { Icon } from '../ui/icons';
+import { Tabs } from '../ui/Tabs';
+import { tabElementId, tabPanelElementId } from '../ui/tabIds';
+import '../workspace.css';
 
 /** タブとパネルを結ぶ ID の接頭辞。 */
-const PREFIX = 'workspace';
+const PREFIX = 'band';
 /** 矢印キー 1 回で変える高さ（CSS ピクセル）と、PageUp / PageDown の幅。 */
 const STEP = 24;
 /** 図の高さの下限（CSS ピクセル）。graph.css の `.graph-canvas` の min-block-size と同じ（D-49）。 */
 const GRAPH_HEIGHT_MIN = 240;
 /**
- * 下の段の高さの上限を、中央の列の内側の高さに対する割合で表す（D-49）。
+ * 帯の高さの上限を、骨格の内側の高さに対する割合で表す（D-49）。
  * CSS の `min(保存した高さ, 40cqb)`（下の style）と、広げる操作の丸めの両方で同じ値を使う。
  */
 export const BOTTOM_MAX_RATIO = 0.4;
-/** 年表の棒グラフの下限（CSS ピクセル）。timeline.css の `.timeline-main` の min-block-size と同じ。 */
-const TIMELINE_CHART_MIN = 120;
+/** 年表の棒グラフの下限（CSS ピクセル）。方針 §3.7 で 160px 以上。timeline.css の `.timeline-main` と同じ。 */
+const TIMELINE_CHART_MIN = 160;
 /** 年表の下限を測れるまでの仮の値（初回の描画だけ）。 */
 const TIMELINE_FLOOR_FALLBACK = 290;
-/** 表の下限: ツールバー、見出し、3 行ほどが見える高さ（15rem 相当。D-49）。 */
-const TABLE_FLOOR = 240;
 const BIG_STEP = 96;
 
 /**
- * 下の段（フェーズ 2 の方針 §3.1）。図の下に置く、開閉と高さの変更ができるタブの領域。
+ * 時間の帯（D-49 改訂、方針 §3.7）。旧版の下の段の代わりに、図の下に置く。
  *
- * タブは「年表」「表」「欠損」（空のタブを置かない）。
- * 開閉、開いているタブ、高さは workspaceStore に持ち、プロジェクトに保存する（D-44）。
+ * 畳むと 1 行（再生・時点・スクラバー・前後のコマ）。広げると、年表か時点ごとの指標（FR-MT-07）を出す。
+ * 時間の情報があるときだけ出し、データ表示のときは隠す。
+ * 中身（`tab`）、広げているか（`open`）、高さは workspaceStore に持ち、プロジェクトに保存する（D-44）。
  *
- * 【なぜ】閉じても中身は描いたまま隠す（`hidden`）。外すと、表の並べ替えやページを失うため
- * （`SidePanel` と同じ考え方）。開閉は、フィルタ、選択、viewport に触れない。
- * @returns 下の段の要素
+ * 【なぜ】畳んでも中身は描いたまま隠す（`hidden`）。外すと、年表の範囲の選択や指標の計算を失うため。
+ * 開閉は、フィルタ、選択、viewport に触れない。
+ * @returns 時間の帯。時間の情報が無いか、データ表示のときは null
  */
-export function BottomPanel() {
+export function TimeBand() {
   const t = useT();
+  const dataset = useData((s) => s.dataset);
+  const mainView = useWorkspaceView((s) => s.workspace.mainView);
+  // 【なぜ】時間の情報（日付の出どころの候補）があるときだけ出す。データ表示のときは隠す（方針 §7）。
+  const hasTime = useMemo(
+    () =>
+      dataset !== null &&
+      (timelineSourceOptions(dataset, 'node').length > 0 ||
+        timelineSourceOptions(dataset, 'edge').length > 0),
+    [dataset],
+  );
+  const visible = hasTime && mainView !== 'data';
   const { tab, open, height } = useWorkspaceView((s) => s.workspace);
   const drag = useRef<{ y: number; height: number } | null>(null);
   const panel = useRef<HTMLElement | null>(null);
@@ -91,8 +101,7 @@ export function BottomPanel() {
     );
   };
   // 開いているタブの下限（中身で決まる。D-49）。
-  const floor =
-    tab === 'timeline' ? timelineFloor : tab === 'table' ? TABLE_FLOOR : WORKSPACE_HEIGHT_MIN;
+  const floor = tab === 'timeline' ? timelineFloor : WORKSPACE_HEIGHT_MIN;
   useEffect(() => {
     const body = panel.current?.querySelector<HTMLElement>('.bottom-body:not([hidden])');
     if (!open || body === null || body === undefined) return;
@@ -123,18 +132,16 @@ export function BottomPanel() {
     // 【なぜ】measure は描画のたびに作り直される関数。依存に入れると毎回つなぎ直すので、
     //   測る元になる値（開閉、タブ、保存した高さ）だけを依存にする。
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 上の理由で、依存を絞っている
-  }, [open, tab, height]);
-  const patch = (change: { open?: boolean; height?: number; tab?: WorkspaceTab }) => {
+  }, [open, tab, height, visible]);
+  const patch = (change: { open?: boolean; height?: number; tab?: BandTab }) => {
     workspaceStore.getState().patchWorkspace(change);
   };
-  // 【TS】`as const` で ID を `string` ではなく文字列リテラル型 `'table'` に保つ（`Tabs` の型引数 Id になる）。
+  // 【TS】`as const` で ID を `string` ではなく文字列リテラル型 `'timeline'` に保つ（`Tabs` の型引数 Id になる）。
   const tabs = [
     { id: 'timeline' as const, label: t('workspace.tab.timeline') },
-    { id: 'table' as const, label: t('workspace.tab.table') },
-    { id: 'missing' as const, label: t('workspace.tab.missing') },
     { id: 'timeMetrics' as const, label: t('workspace.tab.timeMetrics') },
   ];
-  const toggleLabel = t(open ? 'workspace.close' : 'workspace.open');
+  const toggleLabel = t(open ? 'band.collapse' : 'band.expand');
   /**
    * いまの実際の高さをその場で測る。キーを続けて押したとき、`effective`（ResizeObserver 経由で遅れて
    * 更新される）ではなく、直前の操作が反映された DOM の値を基準にするため。
@@ -195,13 +202,9 @@ export function BottomPanel() {
   };
   // 【なぜ】高さは「保存した高さ」と「中央の列の割合」の小さいほう（cqb は列の内側の高さの 1%）。
   const bodySize = `min(${String(height)}px, ${String(BOTTOM_MAX_RATIO * 100)}cqb)`;
+  if (!visible) return null;
   return (
-    <section
-      ref={panel}
-      className="bottom-panel"
-      aria-label={t('workspace.region')}
-      data-open={open}
-    >
+    <section ref={panel} className="time-band" aria-label={t('band.region')} data-open={open}>
       {open && (
         // 【なぜ】WAI-ARIA の「ウィンドウ分割バー」。フォーカスでき、矢印キーで動かせる。
         //   ドラッグでもキーでも同じ patchWorkspace を通すので、保存と範囲の制限が 1 か所に集まる。
@@ -210,7 +213,7 @@ export function BottomPanel() {
           role="separator"
           aria-orientation="horizontal"
           aria-controls={tabPanelElementId(PREFIX, tab)}
-          aria-label={t('workspace.resize')}
+          aria-label={t('band.resize')}
           aria-valuenow={effective}
           aria-valuemin={Math.min(floor, effective)}
           aria-valuemax={Math.max(growthMax, effective)}
@@ -223,20 +226,26 @@ export function BottomPanel() {
           onPointerCancel={endDrag}
         />
       )}
-      <div className="bottom-bar">
-        <Tabs
-          label={t('workspace.tabs')}
-          idPrefix={PREFIX}
-          tabs={tabs}
-          selected={tab}
-          onSelect={(id) => {
-            // 閉じているときにタブを押したら、開く（押したのに何も起きないように見せない）。
-            patch({ tab: id, open: true });
-          }}
+      <div className="band-bar">
+        <TimeControls
+          variant={open ? 'full' : 'compact'}
+          middle={
+            open ? (
+              <Tabs
+                label={t('band.tabs')}
+                idPrefix={PREFIX}
+                tabs={tabs}
+                selected={tab}
+                onSelect={(id) => {
+                  patch({ tab: id, open: true });
+                }}
+              />
+            ) : undefined
+          }
         />
         <button
           type="button"
-          className="icon-button"
+          className="shell-icon-button"
           aria-label={toggleLabel}
           title={toggleLabel}
           aria-expanded={open}
@@ -248,11 +257,11 @@ export function BottomPanel() {
           <Icon name={open ? 'chevronDown' : 'chevronUp'} />
         </button>
       </div>
-      {/* 閉じても描いたまま隠す。タブごとにパネルを並べ、選んでいないものを隠す（中身を作り直さない）。 */}
+      {/* 畳んでも描いたまま隠す。中身ごとにパネルを並べ、選んでいないものを隠す（中身を作り直さない）。 */}
       <div
         id={tabPanelElementId(PREFIX, 'timeline')}
-        role="tabpanel"
-        aria-labelledby={tabElementId(PREFIX, 'timeline')}
+        role={open ? 'tabpanel' : undefined}
+        aria-labelledby={open ? tabElementId(PREFIX, 'timeline') : undefined}
         className="bottom-body bottom-body-timeline"
         style={{ blockSize: bodySize, minBlockSize: timelineFloor }}
         hidden={!open || tab !== 'timeline'}
@@ -260,29 +269,9 @@ export function BottomPanel() {
         <TimelineView />
       </div>
       <div
-        id={tabPanelElementId(PREFIX, 'table')}
-        role="tabpanel"
-        aria-labelledby={tabElementId(PREFIX, 'table')}
-        className="bottom-body bottom-body-table"
-        style={{ blockSize: bodySize, minBlockSize: TABLE_FLOOR }}
-        hidden={!open || tab !== 'table'}
-      >
-        <TableView />
-      </div>
-      <div
-        id={tabPanelElementId(PREFIX, 'missing')}
-        role="tabpanel"
-        aria-labelledby={tabElementId(PREFIX, 'missing')}
-        className="bottom-body bottom-body-missing"
-        style={{ blockSize: bodySize }}
-        hidden={!open || tab !== 'missing'}
-      >
-        <MissingView />
-      </div>
-      <div
         id={tabPanelElementId(PREFIX, 'timeMetrics')}
-        role="tabpanel"
-        aria-labelledby={tabElementId(PREFIX, 'timeMetrics')}
+        role={open ? 'tabpanel' : undefined}
+        aria-labelledby={open ? tabElementId(PREFIX, 'timeMetrics') : undefined}
         className="bottom-body bottom-body-time-metrics"
         style={{ blockSize: bodySize }}
         hidden={!open || tab !== 'timeMetrics'}

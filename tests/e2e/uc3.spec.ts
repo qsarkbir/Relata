@@ -16,10 +16,16 @@ import { expect, test, type Page } from './fixtures';
 import {
   appliedRegion,
   counts,
-  exportButton,
   openProject,
   saveProjectFile,
   startApp,
+  openBand,
+  openTable,
+  workArea,
+  exportMenuItem,
+  closeMenu,
+  openExportDialog,
+  loadedNotice,
 } from './support';
 import { importPair } from './uc-support';
 
@@ -46,7 +52,7 @@ const drawer = (page: Page) => page.getByRole('complementary', { name: '地図�
 
 /** 書き出しのダイアログから地図の SVG を保存し、中身を返す。 */
 async function exportMapSvg(page: Page): Promise<string> {
-  await page.getByRole('button', { name: '書き出し', exact: true }).click();
+  await openExportDialog(page);
   const dialog = page.getByRole('dialog', { name: '書き出し', exact: true });
   const downloading = page.waitForEvent('download');
   await dialog.getByRole('button', { name: '地図の SVG', exact: true }).click();
@@ -88,8 +94,8 @@ test('UC-3 / FR-MP-01〜05 / FR-VG-13 / FR-OUT-06 / FR-PJ-01: 書簡の表を読
     { sender: { role: 'source' }, recipient: { role: 'target' }, date: { calendar: 'hijri' } },
     [{ symbol: '□', reason: 'lost' }],
   );
-  await expect(counts(page)).toContainText('ノード 38 / 38');
-  await expect(counts(page)).toContainText('エッジ 320 / 320');
+  await expect(counts(page)).toContainText('38 / 38 ノード');
+  await expect(counts(page)).toContainText('320 / 320 エッジ');
 
   // 2. 地図に切り替え、外部へ通信しない簡易背景にする。居住地の記録が無い 1 人は地図に載らない。
   await mapTab(page).click();
@@ -97,19 +103,19 @@ test('UC-3 / FR-MP-01〜05 / FR-VG-13 / FR-OUT-06 / FR-PJ-01: 書簡の表を読
   await expect(page.getByText('地図に載らないノード 1 件')).toBeVisible();
   await page.getByRole('button', { name: '表示の設定', exact: true }).click();
   await drawer(page)
-    .getByRole('radio', { name: /簡易背景/u })
+    .getByRole('radio', { name: /簡易地図/u })
     .check();
   await page.getByRole('button', { name: '表示の設定', exact: true }).click();
   await expect(drawer(page)).toBeHidden();
 
   // 3. 年表の対象を書簡（エッジ）にし、時刻を動かす。累積なので、時刻が進むほど関係が増える。
-  const bottom = page.getByRole('region', { name: '下の段' });
-  await bottom.getByRole('tab', { name: '年表', exact: true }).click();
+  const bottom = workArea(page);
+  await openBand(page, '年表');
   await bottom.getByLabel('対象').selectOption('edge');
   await expect(bottom.getByText('年代なし 10 件')).toBeVisible();
   const slider = page.getByRole('slider', { name: '時刻', exact: true });
   await expect(slider).toBeEnabled();
-  const note = page.getByTestId('map-time-note');
+  const note = page.getByTestId('time-state');
   await slider.fill('0');
   await expect(note).toContainText('（累積）');
   const early = await exportMapSvg(page);
@@ -120,8 +126,9 @@ test('UC-3 / FR-MP-01〜05 / FR-VG-13 / FR-OUT-06 / FR-PJ-01: 書簡の表を読
   expect(edgePaths(early)).toBeGreaterThan(0);
   expect(late).toBeGreaterThan(edgePaths(early) * 3);
 
-  // 4. 地図で関係を束ねる（向きと重みを保ったまま、近い経路をまとめる）。
-  await page.getByRole('checkbox', { name: '束ねる' }).check();
+  // 4. 地図で関係を束ねる（向きと重みを保ったまま、近い経路をまとめる）。設定は左パネルの「表示」にある。
+  await page.getByRole('button', { name: '表示の設定', exact: true }).click();
+  await drawer(page).getByRole('checkbox', { name: '束ねる' }).check();
   await expect(
     page.getByRole('status').filter({ hasText: /^\d+ 本のエッジを束ねました。$/u }),
   ).toBeVisible();
@@ -138,6 +145,8 @@ test('UC-3 / FR-MP-01〜05 / FR-VG-13 / FR-OUT-06 / FR-PJ-01: 書簡の表を読
   const top = Math.min(...points.map((p) => p.y));
   const bottomEdge = Math.max(...points.map((p) => p.y));
   expect(tripoli.x).toBeGreaterThan(east);
+  // 【なぜ】知らせは地図の上端の中央に重ねて出る（D-62）。囲む操作の前に閉じる。
+  await loadedNotice(page).getByRole('button', { name: '閉じる' }).click();
   const box = await engine(page).boundingBox();
   if (box === null) throw new Error('地図の枠がありません');
   await page.mouse.move(box.x + Math.max(2, west - 20), box.y + Math.max(2, top - 20));
@@ -147,11 +156,11 @@ test('UC-3 / FR-MP-01〜05 / FR-VG-13 / FR-OUT-06 / FR-PJ-01: 書簡の表を読
   await page.mouse.up();
   await page.keyboard.up('Shift');
   await page.getByRole('button', { name: 'この範囲で絞り込む' }).click();
-  await expect(counts(page)).toContainText(`ノード ${String(MAGHRIB.length)} / 38`);
-  await expect(counts(page)).toContainText(`エッジ ${String(MAGHRIB_LETTERS)} / 320`);
+  await expect(counts(page)).toContainText(`${String(MAGHRIB.length)} / 38 ノード`);
+  await expect(counts(page)).toContainText(`${String(MAGHRIB_LETTERS)} / 320 エッジ`);
   // 適用中の一覧で、座標の範囲と、座標が無いので除いた 1 人が読める。
   await expect(appliedRegion(page)).toContainText('欠損で除外: 1 件');
-  await bottom.getByRole('tab', { name: '表', exact: true }).click();
+  await openTable(page);
   await expect(bottom.locator('tbody tr[data-id]')).toHaveCount(MAGHRIB.length);
   await page.getByRole('tab', { name: 'グラフ', exact: true }).click();
   await expect(page.locator('#graph-view-nodes [data-id]')).toHaveCount(MAGHRIB.length);
@@ -181,15 +190,17 @@ test('UC-3 / FR-MP-01〜05 / FR-VG-13 / FR-OUT-06 / FR-PJ-01: 書簡の表を読
   // 【なぜ】再読み込みの後、自動保存の復元が終わるのを待ってから開く。待たないと、開く操作の確認
   //   （「今のデータを置き換えますか」）の要否を復元の前に判断し、復元の後に出た確認に答えないまま進む
   //   （公開サイトに対して実行したとき、通信が遅く復元が遅れて起きた。T3-08）。
-  await expect(exportButton(page)).toBeEnabled();
+  await expect(await exportMenuItem(page)).toBeEnabled();
+  await closeMenu(page);
   await openProject(page, {
     name: download.suggestedFilename(),
     mimeType: 'application/json',
     buffer: saved,
   });
-  await expect(counts(page)).toContainText(`ノード ${String(MAGHRIB.length)} / 38`);
+  await expect(counts(page)).toContainText(`${String(MAGHRIB.length)} / 38 ノード`);
   await expect(mapTab(page)).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('checkbox', { name: '束ねる' })).toBeChecked();
+  await page.getByRole('button', { name: '表示の設定', exact: true }).click();
+  await expect(drawer(page).getByRole('checkbox', { name: '束ねる' })).toBeChecked();
   // 地図の時刻の注記（再生の時刻）も、保存したときと同じ。
   await expect(note).toHaveText(time);
 });

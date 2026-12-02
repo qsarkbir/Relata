@@ -102,7 +102,6 @@ export function GeoSourceControls({ dataset, geoAttrs, onGeoAttrs, alwaysShowAtt
   return (
     <fieldset className="map-geo-source">
       <legend>{t('map.geo.kind')}</legend>
-      <p className="rl-section-note">{t('map.geo.note')}</p>
       <label className="map-radio">
         <input
           type="radio"
@@ -143,5 +142,21 @@ export function GeoSourceControls({ dataset, geoAttrs, onGeoAttrs, alwaysShowAtt
         </>
       )}
     </fieldset>
+  );
+}
+
+/**
+ * 座標の出どころの説明（節の ⓘ のダイアログの本文。D-63 補足）。地図とグラフの「地理座標」の配置で共通。
+ *
+ * @returns 説明の段落
+ */
+export function GeoSourceInfo() {
+  const t = useT();
+  return (
+    <>
+      <p>{t('map.geo.info.geo')}</p>
+      <p>{t('map.geo.info.attrs')}</p>
+      <p>{t('map.geo.note')}</p>
+    </>
   );
 }

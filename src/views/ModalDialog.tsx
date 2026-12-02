@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import type { DialogId } from '../state';
+import { uiStore, type DialogId } from '../state';
 import { useT, useUi } from './hooks';
 
 /** {@link ModalDialog} の props。 */
@@ -43,7 +43,8 @@ export function ModalDialog({ id, title, className, children }: ModalDialogProps
       onClose={(event) => {
         // 【なぜ】close イベントは閉じた後に遅れて届く。その間にもう一度開いていたら、閉じ直さない
         // （素早く開き直すと、古い close で新しいダイアログまで閉じてしまうため）。
-        if (!event.currentTarget.open) setOpenDialog(null);
+        // 別のダイアログへ移った後（openDialog が他の値）の close でも、そちらを閉じない。
+        if (!event.currentTarget.open && uiStore.getState().openDialog === id) setOpenDialog(null);
       }}
     >
       <h2 id={titleId}>{title}</h2>

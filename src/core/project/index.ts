@@ -5,6 +5,8 @@ export {
   DEFAULT_TABLE_VIEW,
   DEFAULT_WORKSPACE,
   WORKSPACE_TABS,
+  BAND_TABS,
+  DATA_TABS,
   MAIN_VIEWS,
   WORKSPACE_HEIGHT_MIN,
   WORKSPACE_HEIGHT_MAX,
@@ -22,6 +24,8 @@ export type {
   TableViewSettings,
   WorkspaceSettings,
   WorkspaceTab,
+  BandTab,
+  DataTab,
 } from './tableView';
 export { DEFAULT_TIMELINE, parseTimeline } from './timelineView';
 export type { TimelineSettings } from './timelineView';

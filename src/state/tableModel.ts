@@ -463,6 +463,7 @@ const rowCache = new WeakMap<FilterResult, Map<string, readonly TableItem[]>>();
  * @param target - ノード表かエッジ表か
  * @param sort - 並べ替え。null か、実在しない列ならデータの順
  * @param locale - 文字の比較に使う言語
+ * @param extra - データの外から足す列（指標の列。方針 §3.6）。並べ替えの候補に含める
  * @returns 表に出す行
  */
 export function getTableRows(
@@ -471,17 +472,24 @@ export function getTableRows(
   target: TableTarget,
   sort: TableSort | null,
   locale: Locale,
+  extra: readonly TableColumn[] = [],
 ): readonly TableItem[] {
   const column =
-    sort === null ? undefined : getTableColumns(dataset, target).find((c) => c.key === sort.column);
+    sort === null
+      ? undefined
+      : (getTableColumns(dataset, target).find((c) => c.key === sort.column) ??
+        extra.find((c) => c.key === sort.column));
   const direction: SortDirection = sort?.direction ?? 'asc';
+  // 【なぜ】足した列（指標）は計算のたびに作り直されるので、使い回しの鍵に列の配列そのものを使えない。
+  //   足した列で並べるときは使い回さない（O(n log n) で、ページ送りのたびの並べ直しは小さい）。
+  const fromExtra = column !== undefined && extra.includes(column);
   const cacheKey = JSON.stringify([target, column?.key ?? null, direction, locale]);
   let byKey = rowCache.get(result);
   if (byKey === undefined) {
     byKey = new Map();
     rowCache.set(result, byKey);
   }
-  const cached = byKey.get(cacheKey);
+  const cached = fromExtra ? undefined : byKey.get(cacheKey);
   // 【なぜ】データセットが違えば、同じ FilterResult は来ない（結果は dataset ごとに作る）。
   if (cached !== undefined) return cached;
   const rows: readonly TableItem[] =
@@ -506,7 +514,7 @@ export function getTableRows(
     });
     sorted = keyed.map((k) => k.row);
   }
-  byKey.set(cacheKey, sorted);
+  if (!fromExtra) byKey.set(cacheKey, sorted);
   return sorted;
 }
 

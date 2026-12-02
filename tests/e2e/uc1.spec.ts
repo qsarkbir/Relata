@@ -11,6 +11,7 @@ import {
   saveProjectFile,
   saveSvgFile,
   startApp,
+  openImportWizard,
 } from './support';
 
 /**
@@ -37,7 +38,7 @@ test('UC-1 / FR-IN-04 / FR-VG-03 / FR-MT-04 / FR-OUT-01/02 / FR-PJ-01: 書簡を
   page,
 }) => {
   await startApp(page);
-  await page.getByRole('button', { name: '表データを読み込む', exact: true }).click();
+  await openImportWizard(page);
   const dialog = page.getByRole('dialog', { name: '表データの読み込み', exact: true });
   await dialog
     .getByLabel('表の貼り付け', { exact: true })
@@ -62,7 +63,7 @@ test('UC-1 / FR-IN-04 / FR-VG-03 / FR-MT-04 / FR-OUT-01/02 / FR-PJ-01: 書簡を
   const search = page.getByRole('search', { name: 'ノードのテキスト検索' });
   await search.getByRole('searchbox').fill('Group A');
   await search.getByRole('button', { name: '検索', exact: true }).click();
-  await expect(counts(page)).toContainText('ノード 2 / 3');
+  await expect(counts(page)).toContainText('2 / 3 ノード');
   await expect(nodes).toHaveCount(2);
   expect(await csvText(page, '全体指標CSV')).toContain('edgeCount,2,ok,directed');
   const metricCsv = await csvText(page, 'ノード指標CSV');

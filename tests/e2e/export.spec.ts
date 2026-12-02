@@ -1,6 +1,15 @@
 import { expect, test, type Download, type Page } from './fixtures';
 import { readFileSync } from 'node:fs';
-import { exportFigureAs, openExportDialog, openProject, saveButton, startApp } from './support';
+import {
+  exportFigureAs,
+  openExportDialog,
+  openProject,
+  saveMenuItem,
+  startApp,
+  switchLocale,
+  menuItem,
+  openPanelTab,
+} from './support';
 
 test.use({ locale: 'ja-JP' });
 
@@ -25,7 +34,7 @@ test.describe('T2-08: 書き出し', () => {
   }) => {
     await startApp(page);
     await openProject(page, 'maghrib.relata.json');
-    await saveButton(page).click();
+    await (await saveMenuItem(page)).click();
     const save = page.getByRole('dialog', { name: '保存', exact: true });
     await expect(save.getByRole('button', { name: /^プロジェクトを保存/ })).toBeVisible();
     await expect(save.getByRole('button', { name: /SVG|PNG|PDF|図を保存/ })).toHaveCount(0);
@@ -69,9 +78,9 @@ test.describe('T2-08: 書き出し', () => {
   }) => {
     await startApp(page);
     await openProject(page, 'maghrib.relata.json');
-    await page.getByRole('button', { name: 'English', exact: true }).click();
+    await switchLocale(page, 'English');
     const dialog = page.getByRole('dialog', { name: 'Export' });
-    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    await (await menuItem(page, 'Export…')).click();
     await dialog.getByLabel('Include a legend', { exact: false }).uncheck();
     const pending = page.waitForEvent('download');
     await dialog.getByRole('button', { name: 'SVG', exact: true }).click();
@@ -166,6 +175,7 @@ test.describe('T2-08: 書き出し', () => {
   test('§9.1: 指標の CSV の最後の列に、グラフの設定（重み・射影）が残る', async ({ page }) => {
     await startApp(page);
     await openProject(page, 'maghrib.relata.json');
+    await openPanelTab(page, '指標');
     await expect(page.getByTestId('metric-global-nodeCount')).toBeVisible();
     const dialog = await openExportDialog(page);
     const button = dialog.getByRole('button', { name: '全体指標CSV', exact: true });

@@ -1,15 +1,24 @@
 import { expect, test } from './fixtures';
 import { readFile } from 'node:fs/promises';
-import { startApp, openCsvDialog, openProject } from './support';
+import {
+  startApp,
+  openCsvDialog,
+  openProject,
+  openMetricsTab,
+  exportMenuItem,
+  closeMenu,
+} from './support';
 test.use({ locale: 'ja-JP' });
 
 test('FR-OUT-02 / FR-MT-04: 上部の「書き出し」から、ノード・エッジ・指標を別々のUTF8 CSVとして保存できる', async ({
   page,
 }) => {
   await startApp(page);
-  await expect(page.getByRole('button', { name: '書き出し', exact: true })).toBeDisabled();
+  await expect(await exportMenuItem(page)).toBeDisabled();
+  await closeMenu(page);
   await openProject(page, 'maghrib.relata.json');
   // 【なぜ】指標の計算が終わってから開くと、指標の CSV も保存できる。
+  await openMetricsTab(page);
   await expect(page.getByTestId('metric-global-nodeCount')).toBeVisible();
   const dialog = await openCsvDialog(page);
   const metrics = dialog.getByRole('button', { name: 'ノード指標CSV', exact: true });
@@ -45,6 +54,7 @@ test('FR-OUT-02 / FR-MT-04: 上部の「書き出し」から、ノード・エ�
 test('FR-MT-04: 新しい計算中や取消後は古い指標CSVを保存させない', async ({ page }) => {
   await startApp(page);
   await openProject(page, 'maghrib.relata.json');
+  await openMetricsTab(page);
   await expect(page.getByTestId('metric-global-nodeCount')).toBeVisible();
   await page.route('**/assets/metrics.worker-*.js', (route) => route.abort());
   await page.getByRole('button', { name: '指標を再計算', exact: true }).click();
@@ -61,6 +71,11 @@ test('FR-UI-04: 指標の計算上の注意は、〇に！のアイコンから�
 }) => {
   await startApp(page);
   await openProject(page, 'maghrib.relata.json');
+  await openMetricsTab(page);
+  // 注意は隠さず、常に見える行で要旨を出す（方針 §3.6）。全文はアイコンから開く。
+  await expect(page.getByRole('list', { name: '指標の計算上の注意' })).toContainText(
+    '向きを無視して計算しました',
+  );
   const open = page.getByRole('button', { name: /^説明: 指標の意味と計算上の注意（注意/u });
   await expect(open).toBeVisible();
   await open.click();

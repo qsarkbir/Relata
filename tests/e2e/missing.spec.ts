@@ -6,12 +6,22 @@
  */
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from './fixtures';
-import { openGraphSection, openProject, readAutosave, startApp } from './support';
+import {
+  openGraphSection,
+  openProject,
+  readAutosave,
+  startApp,
+  openBand,
+  openMissing,
+  workArea,
+  counts,
+  openMainView,
+} from './support';
 
 test.use({ locale: 'ja-JP' });
 
 function workspace(page: Page) {
-  return page.getByRole('region', { name: /^(下の段|Bottom panel)$/ });
+  return workArea(page);
 }
 function missingTable(page: Page) {
   return page.getByTestId('missing-table');
@@ -27,10 +37,10 @@ test.beforeEach(async ({ page }) => {
   await openProject(page, 'maghrib.relata.json');
 });
 
-test('FR-VG-12: 「欠損」タブは属性ごとに、絞り込み後と全体の欠損を理由別に並べ、閉じても描いたまま', async ({
+test('FR-VG-12: データ表示の「欠損」は属性ごとに、絞り込み後と全体の欠損を理由別に並べ、切り替えても描いたまま', async ({
   page,
 }) => {
-  await page.getByRole('tab', { name: '欠損' }).click();
+  await openMissing(page);
   const table = missingTable(page);
   await expect(table).toBeVisible();
   const row = (attr: string, scope: 'filtered' | 'whole') =>
@@ -49,11 +59,10 @@ test('FR-VG-12: 「欠損」タブは属性ごとに、絞り込み後と全体�
   await expect(row('地名', 'filtered').getByTestId('missing-total')).toHaveText(/^1（25%）$/);
   expect(before).not.toContain('1（25%）');
   await expect(row('地名', 'whole').getByTestId('missing-total')).toHaveText(/^4（26\.7%）$/);
-  // 閉じても中身は描いたまま（隠すだけ）。
-  await page.getByRole('button', { name: '下の段を閉じる' }).click();
+  // グラフへ切り替えても中身は描いたまま（隠すだけ。D-48）。
+  await openMainView(page, 'グラフ');
   await expect(table).toBeHidden();
   await expect(table).toBeAttached();
-  await expect(workspace(page)).toBeVisible();
 });
 
 test('FR-VG-12: 「欠損の表示」で選んだ属性が欠損しているノードの枠線が破線になり、保存して開き直しても残る', async ({
@@ -84,7 +93,9 @@ test('FR-VG-12: 「欠損の表示」で選んだ属性が欠損しているノ�
 });
 
 test('FR-VG-12: キーボードだけで、タブの切り替えと欠損の表示の選択ができる', async ({ page }) => {
-  await page.getByRole('tab', { name: '表', exact: true }).focus();
+  await openMainView(page, 'データ');
+  await page.getByRole('tab', { name: 'ノード表' }).focus();
+  await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('tab', { name: '欠損' })).toHaveAttribute('aria-selected', 'true');
   await openGraphSection(page, '欠損の表示');
@@ -94,7 +105,7 @@ test('FR-VG-12: キーボードだけで、タブの切り替えと欠損の表�
 });
 
 test('FR-VG-12: 絞り込みで 0 件のとき、データなしと区別して「0 件」を示す', async ({ page }) => {
-  await page.getByRole('tab', { name: '欠損' }).click();
+  await openMissing(page);
   await expect(page.getByText('絞り込みで 0 件です')).toBeHidden();
   // ノードのテキスト検索で、合うものが無い条件にする（表の E2E と同じ手順）。
   const search = page.getByRole('search', { name: 'ノードのテキスト検索' });
@@ -116,7 +127,7 @@ test.describe('時期ごとの欠損率（サンプル）', () => {
     await page
       .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を読み込む' })
       .click();
-    await expect(page.getByRole('region', { name: '適用中の条件' })).toContainText('/ 219');
+    await expect(counts(page)).toContainText('/ 219');
     await page.getByRole('checkbox', { name: '孤立ノードを表示する' }).check();
   }
   const periodTable = (page: Page) => page.getByTestId('missing-period-table');
@@ -126,7 +137,7 @@ test.describe('時期ごとの欠損率（サンプル）', () => {
   }) => {
     await page.goto('./');
     await loadSample(page);
-    await page.getByRole('tab', { name: '欠損' }).click();
+    await openMissing(page);
     await expect(page.getByTestId('missing-period-basis')).toContainText('区切り: 10 年');
     await expect(periodTable(page)).toBeVisible();
     const rows = periodTable(page).locator('tbody tr[data-period]');
@@ -134,9 +145,9 @@ test.describe('時期ごとの欠損率（サンプル）', () => {
     expect(before).toBeGreaterThan(1);
     await expect(rows.first().locator('td').first()).toHaveText(/^\d+ \/ \d+（.+）$/);
     // 年表のタブで区切りを 100 年にすると、欠損の時期ごとの行も数え直される。
-    await page.getByRole('tab', { name: '年表' }).click();
+    await openBand(page, '年表');
     await page.getByLabel('区切り').selectOption('100');
-    await page.getByRole('tab', { name: '欠損' }).click();
+    await openMissing(page);
     await expect(page.getByTestId('missing-period-basis')).toContainText('区切り: 100 年');
     expect(await rows.count()).toBeLessThan(before);
   });
@@ -154,7 +165,7 @@ test.describe('時期ごとの欠損率（サンプル）', () => {
       buffer: Buffer.from(JSON.stringify(file)),
     });
     await page.getByRole('checkbox', { name: '孤立ノードを表示する' }).check();
-    await page.getByRole('tab', { name: '欠損' }).click();
+    await openMissing(page);
     // サンプルにも日付のないノードが 1 つあるので、合わせて 4。
     await expect(periodTable(page).locator('tr[data-period="noDate"] th')).toContainText('(4)');
   });
@@ -167,7 +178,7 @@ test.describe('時期ごとの欠損率（サンプル）', () => {
     const search = page.getByRole('search', { name: 'ノードのテキスト検索' });
     await search.getByRole('searchbox').fill('zzzz-none');
     await search.getByRole('button', { name: '検索', exact: true }).click();
-    await page.getByRole('tab', { name: '欠損' }).click();
+    await openMissing(page);
     await expect(page.getByText('時期ごとの欠損率は数えられません')).toBeVisible();
     await expect(periodTable(page)).toHaveCount(0);
   });
@@ -187,7 +198,7 @@ test.describe('時期ごとの欠損率（サンプル）', () => {
       buffer: Buffer.from(JSON.stringify(file)),
     });
     await page.getByRole('checkbox', { name: '孤立ノードを表示する' }).check();
-    await page.getByRole('tab', { name: '欠損' }).click();
+    await openMissing(page);
     await expect(page.getByText('日付のあるものがありません')).toBeVisible();
     await expect(periodTable(page).locator('tr[data-period="noDate"]')).toBeVisible();
   });

@@ -23,9 +23,9 @@
 .timeline-main {
   display: flex;
   gap: var(--rl-space-3);
-  /* 【なぜ】D-49: 棒グラフを優先する。下限 120 px を割らず、余りがあれば伸びる。 */
-  flex: 1 0 120px;
-  min-block-size: 120px;
+  /* 【なぜ】D-49: 棒グラフを優先する。下限 160 px を割らず（方針 §3.7）、余りがあれば伸びる。 */
+  flex: 1 0 160px;
+  min-block-size: 160px;
 }
 /* 図の下の補足。段が低いときは、図を縮めずに、この欄の中でスクロールする。 */
 .timeline-foot {
@@ -137,22 +137,40 @@
 }
 
 /* ---- 時間の再生（T2-06）: 操作、年表のカーソルと窓の帯 ---- */
-/* 【なぜ】下の段は低いので、操作は 1 行（折り返しても 2 行）に詰め、ラベルは横に並べる。 */
+/* 【なぜ】時間の帯の 1 行（D-49 改訂）。畳んだ帯は 再生・時点・スクラバー、広げた帯は設定も並べる。 */
 .time-controls {
   display: flex;
-  flex-direction: column;
-  gap: var(--rl-space-1);
-}
-.time-controls-row {
-  display: flex;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--rl-space-2);
+  gap: 6px;
+  min-inline-size: 0;
+}
+.time-controls .time-play {
+  background: var(--rl-accent);
+  color: var(--rl-accent-text);
+  border-radius: 18px;
+}
+.time-controls .time-play:hover:not(:disabled) {
+  background: var(--rl-accent-hover);
+}
+.time-controls .time-play .icon {
+  inline-size: 16px;
+  block-size: 16px;
 }
 .time-inline {
   display: inline-flex;
   align-items: center;
-  gap: var(--rl-space-1);
+  gap: 6px;
+  color: var(--rl-text-muted);
+  font-size: var(--rl-font-sm);
+}
+.time-inline select {
+  min-block-size: 28px;
+  font-size: var(--rl-font-sm);
+}
+.time-controls > button:not(.shell-icon-button) {
+  min-block-size: 28px;
   font-size: var(--rl-font-sm);
 }
 .time-slider {
@@ -160,15 +178,49 @@
   align-items: center;
   gap: var(--rl-space-1);
   font-size: var(--rl-font-sm);
-  min-inline-size: 9rem;
+  min-inline-size: 6rem;
+  flex: 1 1 8rem;
+}
+.time-slider-grow {
   flex: 1 1 9rem;
+  margin-inline: 8px;
 }
 .time-slider input {
   flex: 1;
   min-inline-size: 0;
 }
 .time-state {
-  font-size: var(--rl-font-sm);
+  min-inline-size: 96px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 13.5px;
+}
+.time-end {
+  color: var(--rl-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.time-settings-text {
+  margin: 0 0 0 8px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.time-controls .rl-tabs {
+  margin-inline: 8px;
+  padding: 3px;
+  border: var(--rl-border-width) solid var(--rl-border-float);
+  border-radius: var(--rl-radius-float);
+}
+.time-controls .rl-tab {
+  min-block-size: 28px;
+  border: 0;
+  border-radius: 5px;
+  font-size: 13px;
+}
+.time-controls .rl-tab[aria-selected='true'] {
+  background: var(--rl-selected);
+  color: var(--rl-selected-text);
+  font-weight: 600;
 }
 /* カーソルは実線と三角の頭で示す（色だけに頼らない）。窓は帯と両端の線。 */
 .tl-time-cursor {

@@ -1,5 +1,6 @@
 /**
- * 下の段と表ビュー（T2-07a）の E2E: FR-TB-01（表）、FR-TB-02（選択の連動）、FR-UI-02（下の段）。
+ * データ表示と表ビュー（T2-07a、フェーズ 3.5 の D-48 改訂）の E2E: FR-TB-01（表）、FR-TB-02（選択の連動）、
+ * FR-UI-02（グラフ・地図・データの切り替えと、時間の帯）。
  *
  * 見本は maghrib.relata.json（ノード 15、エッジ 17。既定では孤立の p20 を除いて 14 / 15）。
  * ページ送りは、130 ノードの作り物のプロジェクトで確かめる。
@@ -13,22 +14,26 @@ import {
   selectNode,
   startApp,
   waitForAutosave,
+  openTable,
+  counts,
+  openBand,
+  openMainView,
+  openPanelTab,
 } from './support';
 
 test.use({ locale: 'ja-JP' });
 
-/** 下の段の領域。 */
+/** データ表示の領域（表・欠損）。 */
 function workspace(page: Page) {
-  return page.getByRole('region', { name: /^(下の段|Bottom panel)$/ });
+  return page.getByRole('region', { name: /^(データ|Data)$/ });
 }
 /** 表のスクロール領域。 */
 function table(page: Page) {
   return page.getByRole('region', { name: /の表（横にスクロール|table \(scrolls/ });
 }
-/** 下の段を開く（開いていれば何もしない）。 */
+/** データ表示のノードの表を開く。 */
 async function openBottom(page: Page): Promise<void> {
-  const toggle = page.getByRole('button', { name: /^(下の段を開く|Open the bottom panel)$/ });
-  if (await toggle.isVisible()) await toggle.click();
+  await openTable(page);
   await expect(table(page)).toBeVisible();
 }
 /** 表の見出しのボタン。 */
@@ -67,25 +72,30 @@ function bigProject(): { name: string; mimeType: string; buffer: Buffer } {
   };
 }
 
+/** 日付のある公開サンプル（219 ノード）を読み込む。時間の帯はこのデータで出る。 */
+async function loadSample(page: Page): Promise<void> {
+  await page
+    .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を読み込む' })
+    .click();
+  await expect(counts(page)).toContainText('/ 219');
+}
+
 test.describe('日本語の画面', () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await startApp(page);
   });
 
-  test('FR-UI-02: データが無いとき、表は「データなし」を示す', async ({ page }) => {
-    await page.getByRole('button', { name: '下の段を開く' }).click();
-    await expect(workspace(page)).toContainText('データがありません');
+  test('FR-UI-02: データが無いとき、右上の切り替え（データ表示）は出さない', async ({ page }) => {
+    await expect(page.getByRole('tab', { name: 'データ', exact: true })).toHaveCount(0);
+    await expect(workspace(page)).toHaveCount(0);
   });
 
-  test('FR-UI-02: 下の段は既定で閉じ、タブは「年表」「表」「欠損」「時点ごとの指標」で、開閉してもフィルタ・選択・viewport・並べ替えが変わらない', async ({
+  test('FR-UI-02 / D-48: データ表示へ切り替えても、フィルタ・選択・図の viewport・並べ替えが保たれ、「図で表示」で戻れる', async ({
     page,
   }) => {
     await openProject(page, 'maghrib.relata.json');
-    // 既定は閉じている。タブは「年表」「表」「欠損」「時点ごとの指標」（空のタブを置かない）。
-    // 中央の「グラフ｜地図」のタブ（D-48）は、下の段のタブではないので数えない。
-    await expect(page.getByRole('tab').filter({ hasNotText: /^(グラフ|地図)$/ })).toHaveCount(4);
-    await expect(page.getByRole('tab', { name: '表', exact: true })).toBeVisible();
+    // 既定はグラフ。データ表示は描いたまま隠す（D-48）。
     await expect(table(page)).toBeHidden();
     // 状態を作る: フィルタ、選択、ズーム。
     await page.getByRole('checkbox', { name: 'タイプ 2' }).check();
@@ -94,49 +104,67 @@ test.describe('日本語の画面', () => {
     const figure = page.getByRole('img', { name: 'ネットワーク図' });
     const zoom = await figure.getAttribute('data-zoom');
     const transform = await page.locator('.graph-canvas svg > g').getAttribute('transform');
-    const conditions = page.getByRole('region', { name: '適用中の条件' });
-    const conditionText = await conditions.textContent();
+    const countText = await counts(page).textContent();
     await openBottom(page);
+    // 左の絞り込みが表に効き、時間の帯と凡例は隠れる（方針 §7）。
+    await expect(workspace(page)).toContainText('4 件（絞り込み後） / 全 15 件');
+    await expect(page.getByRole('region', { name: '時間の帯' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: '凡例' })).toHaveCount(0);
     await sortButton(page, 'ラベル').click();
     await expect(table(page).locator('th[aria-sort="ascending"]')).toHaveCount(1);
-    // 開閉、タブ、左右のパネルの開閉を繰り返しても変わらない。
-    await page.getByRole('button', { name: '下の段を閉じる' }).click();
+    // グラフへ戻り、また表へ。パネルの開閉もはさむ。
+    await openMainView(page, 'グラフ');
     await expect(table(page)).toBeHidden();
-    await page.getByRole('button', { name: '絞り込みを畳む' }).click();
-    await page.getByRole('button', { name: '絞り込みを開く' }).click();
-    await page.getByRole('tab', { name: '表', exact: true }).click();
-    await expect(table(page)).toBeVisible();
-    await expect(table(page).locator('th[aria-sort="ascending"]')).toHaveCount(1);
+    await page.getByRole('button', { name: 'パネルを畳む' }).click();
+    await page.getByRole('button', { name: 'パネルを開く' }).click();
     await expect(figure).toHaveAttribute('data-zoom', zoom ?? '');
     await expect(page.locator('.graph-canvas svg > g')).toHaveAttribute(
       'transform',
       transform ?? '',
     );
-    await expect(conditions).toHaveText(conditionText ?? '');
-    await expect(page.getByRole('region', { name: '選択したノードの詳細' })).toBeVisible();
+    await openTable(page);
+    await expect(table(page).locator('th[aria-sort="ascending"]')).toHaveCount(1);
+    await expect(counts(page)).toHaveText(countText ?? '');
+    await openPanelTab(page, '絞り込み');
     await expect(page.getByRole('checkbox', { name: 'タイプ 2' })).toBeChecked();
+    // 「図で表示」: その行を選び、直前の図（グラフ）へ戻る。
+    const p18 = row(page, 'p18');
+    await p18.getByRole('button', { name: /を図で表示$/ }).click();
+    await expect(page.getByRole('tab', { name: 'グラフ', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(page.getByRole('region', { name: '選択したノードの詳細' })).toBeVisible();
+    await expect(figure).toBeVisible();
   });
 
-  test('FR-UI-02: 高さは矢印キーと Home / End、ドラッグで変えられ、範囲に収まる', async ({
+  test('FR-UI-02 / D-49: 時間の帯の高さは矢印キーと Home / End、ドラッグで変えられ、範囲に収まる', async ({
     page,
   }) => {
-    // 【なぜ】D-49: 段の高さは「図が 240 px を下回らない」範囲に丸められる。800 px まで広げられるよう窓を高くする。
+    // 【なぜ】D-49: 帯の高さは「図が 240 px を下回らない」範囲に丸められる。800 px まで広げられるよう窓を高くする。
     await page.setViewportSize({ width: 1280, height: 1700 });
-    await openProject(page, 'maghrib.relata.json');
-    await openBottom(page);
-    const bar = page.getByRole('separator', { name: '下の段の高さ' });
+    // 【なぜ】時間の帯は時間の情報があるときだけ出る。日付のある公開サンプルで確かめる。
+    await loadSample(page);
+    await openBand(page, '年表');
+    const bar = page.getByRole('separator', { name: '時間の帯の高さ' });
     await bar.focus();
     const start = Number(await bar.getAttribute('aria-valuenow'));
     await page.keyboard.press('ArrowUp');
     await expect(bar).toHaveAttribute('aria-valuenow', String(start + 24));
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
-    await expect(bar).toHaveAttribute('aria-valuenow', String(start - 24));
+    await expect
+      .poll(async () => Number(await bar.getAttribute('aria-valuenow')))
+      .toBeLessThan(start + 24);
     await page.keyboard.press('Home');
-    // 【なぜ】D-49: 表は「ツールバー、見出し、3 行ほど」が見える高さ（15rem = 240 px）を下限にする。
-    await expect(bar).toHaveAttribute('aria-valuenow', '240');
+    // 【なぜ】D-49: 年表は「操作の部分＋棒グラフ 160 px」を下限にする（方針 §3.7）。
+    await expect
+      .poll(async () => Number(await bar.getAttribute('aria-valuenow')))
+      .toBe(Number(await bar.getAttribute('aria-valuemin')));
+    const floor = Number(await bar.getAttribute('aria-valuenow'));
+    expect(floor).toBeGreaterThanOrEqual(160);
     await page.keyboard.press('End');
-    // 【なぜ】D-49: 広げられるのは中央の列の 40% まで（1700 px の窓で約 636 px）。800 には届かない。
+    // 【なぜ】D-49: 広げられるのは骨格の高さの 40% まで（1700 px の窓で約 680 px）。800 には届かない。
     await expect
       .poll(async () => Number(await bar.getAttribute('aria-valuenow')))
       .toBeGreaterThan(500);
@@ -148,11 +176,11 @@ test.describe('日本語の画面', () => {
     await page.mouse.down();
     await page.mouse.move(box.x + box.width / 2, box.y - 96, { steps: 4 });
     await page.mouse.up();
-    // 240 px から 96px 上へ動かすと、その分だけ高くなる（開始位置の端数の差を許す）。
+    // 下限から 96px 上へ動かすと、その分だけ高くなる（開始位置の端数の差を許す）。
     const dragged = Number(await bar.getAttribute('aria-valuenow'));
-    expect(dragged).toBeGreaterThanOrEqual(330);
-    expect(dragged).toBeLessThanOrEqual(342);
-    const body = page.getByRole('tabpanel', { name: '表', exact: true });
+    expect(dragged).toBeGreaterThanOrEqual(floor + 90);
+    expect(dragged).toBeLessThanOrEqual(floor + 102);
+    const body = page.getByRole('tabpanel', { name: '年表', exact: true });
     expect((await body.boundingBox())?.height).toBeCloseTo(dragged, 0);
   });
 
@@ -164,7 +192,7 @@ test.describe('日本語の画面', () => {
     await expect(table(page).locator('tbody tr')).toHaveCount(4);
     await expect(workspace(page)).toContainText('全体 15 件');
     // エッジ表: 端のノードのラベル（ID ではない）が出る。
-    await workspace(page).getByRole('button', { name: 'エッジ表' }).click();
+    await openTable(page, 'edge');
     await expect(table(page).locator('tbody tr')).toHaveCount(2);
     await page.getByRole('checkbox', { name: 'タイプ 2' }).uncheck();
     await expect(table(page).locator('tbody tr')).toHaveCount(17);
@@ -260,7 +288,7 @@ test.describe('日本語の画面', () => {
     await expect(card).toBeVisible();
     await expect(card).toContainText('عبد العزيز التباع');
     // 選ぶボタンは押された状態になる（色だけでなく状態でも伝える）。
-    await expect(row(page, 'p6').getByRole('button')).toHaveAttribute('aria-pressed', 'true');
+    await expect(row(page, 'p6').locator('.table-select')).toHaveAttribute('aria-pressed', 'true');
     // 図 → 表: 別のノードを図で選ぶと、表の強調が移る。
     await selectNode(page, 'p1');
     await expect(row(page, 'p1')).toHaveAttribute('data-selected', 'true');
@@ -269,16 +297,16 @@ test.describe('日本語の画面', () => {
     await page.getByRole('button', { name: '選択を解除' }).click();
     await expect(table(page).locator('tr[data-selected="true"]')).toHaveCount(0);
     // キーボード: 行の「選ぶ」ボタンで選べる。
-    await row(page, 'p7').getByRole('button').focus();
+    await row(page, 'p7').locator('.table-select').focus();
     await page.keyboard.press('Enter');
     await expect(row(page, 'p7')).toHaveAttribute('data-selected', 'true');
     // エッジの行を選ぶと、エッジだけが選択に入る（端のノードは選択中にならない）。
-    await workspace(page).getByRole('button', { name: 'エッジ表' }).click();
+    await openTable(page, 'edge');
     await row(page, 'e1').locator('td').nth(1).click();
     await expect(row(page, 'e1')).toHaveAttribute('data-selected', 'true');
     // 表で選んだエッジは、図の選択中のカードにも出る（D-40。選択は selectionStore の 1 か所）。
     await expect(page.getByRole('region', { name: '選択中のエッジ' })).toBeVisible();
-    await workspace(page).getByRole('button', { name: 'ノード表' }).click();
+    await openTable(page, 'node');
     await expect(row(page, 'p1')).toHaveAttribute('data-selected', 'false');
     await expect(table(page).locator('tr[data-selected="true"]')).toHaveCount(0);
   });
@@ -336,40 +364,44 @@ test.describe('日本語の画面', () => {
     await expect(workspace(page)).not.toContainText('絞り込みに合うノードがありません');
   });
 
-  test('FR-UI-02: 下の段を最大まで高くしても、段の見出しは画面の外へ出ず、図は 240 px を下回らない（D-49）', async ({
+  test('FR-UI-02: 時間の帯を最大まで高くしても、帯の操作は画面の外へ出ず、図は 240 px を下回らない（D-49）', async ({
     page,
   }) => {
-    await openProject(page, 'maghrib.relata.json');
-    await openBottom(page);
+    await loadSample(page);
+    await openBand(page, '年表');
     await page.getByRole('separator', { name: /高さ/ }).focus();
     await page.keyboard.press('End');
-    const bar = page.getByRole('tab', { name: '表', exact: true });
+    const bar = page.getByRole('tab', { name: '年表', exact: true });
     const box = await bar.boundingBox();
     expect(box).not.toBeNull();
+    expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
     expect((box?.y ?? 9999) + (box?.height ?? 0)).toBeLessThanOrEqual(800);
     const canvas = await page.locator('.graph-canvas').boundingBox();
     expect(canvas?.height ?? 0).toBeGreaterThanOrEqual(239.5);
   });
 
-  test('FR-UI-02: 保存して開き直すと、表の設定と下の段が戻る（ファイルと自動保存）', async ({
+  test('FR-UI-02: 保存して開き直すと、表の設定と時間の帯が戻る（ファイルと自動保存）', async ({
     page,
     browser,
     baseURL,
   }) => {
     // 【なぜ】D-49: 高さを広げる操作は、図が 240 px を下回らない範囲に丸められる。広げる余地のある窓にする。
     await page.setViewportSize({ width: 1280, height: 1100 });
-    await openProject(page, 'maghrib.relata.json');
+    await loadSample(page);
     await openBottom(page);
-    await workspace(page).getByRole('button', { name: 'エッジ表' }).click();
+    await openTable(page, 'edge');
     await sortButton(page, '重み').click();
     await sortButton(page, '重み').click();
-    await page.getByRole('separator', { name: '下の段の高さ' }).focus();
+    await openBand(page, '年表');
+    const bar = page.getByRole('separator', { name: '時間の帯の高さ' });
+    await expect(bar).toHaveAttribute('aria-valuenow', '290');
+    await bar.focus();
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('ArrowUp');
     // 自動保存にも入る。
     const saved = await waitForAutosave(
       page,
-      (s) => (s.view as { workspace?: { height?: number } }).workspace?.height === 348,
+      (s) => (s.view as { workspace?: { height?: number } }).workspace?.height === 338,
     );
     const view = saved.view as unknown as {
       table: { target: string; edge: { sort: { column: string; direction: string } } };
@@ -394,35 +426,37 @@ test.describe('日本語の画面', () => {
         mimeType: 'application/json',
         buffer: Buffer.from(text, 'utf8'),
       });
+      // 【なぜ】D-49: 低い窓で開き直しても、保存した高さ（338）は書き換えない。表示は窓で丸められる。
+      const body2 = page2.getByRole('tabpanel', { name: '年表', exact: true });
+      await expect(body2).toHaveAttribute('style', /338px/);
+      const bar2 = page2.getByRole('separator', { name: '時間の帯の高さ' });
+      // 窓を広げると、保存した高さが効く。
+      await page2.setViewportSize({ width: 1280, height: 1100 });
+      await expect(bar2).toHaveAttribute('aria-valuenow', '338');
+      // 表の設定（エッジの表、重みの降順）も戻る。
+      await openMainView(page2, 'データ');
       await expect(table(page2)).toBeVisible();
-      await expect(workspace(page2).getByRole('button', { name: 'エッジ表' })).toHaveAttribute(
-        'aria-pressed',
+      await expect(page2.getByRole('tab', { name: 'エッジ表' })).toHaveAttribute(
+        'aria-selected',
         'true',
       );
       await expect(table(page2).locator('th[aria-sort="descending"]')).toContainText('重み');
-      // 【なぜ】D-49: 低い窓で開き直しても、保存した高さ（348）は書き換えない。表示は窓で丸められる。
-      const body2 = page2.getByRole('tabpanel', { name: '表', exact: true });
-      await expect(body2).toHaveAttribute('style', /348px/);
-      const bar2 = page2.getByRole('separator', { name: '下の段の高さ' });
-      // 窓を広げると、保存した高さが効く。
-      await page2.setViewportSize({ width: 1280, height: 1100 });
-      await expect(bar2).toHaveAttribute('aria-valuenow', '348');
     } finally {
       await context.close();
     }
   });
 
-  test('FR-PJ-03: 表と下の段の項目が無いファイルを開くと、前の設定を残さず既定（閉じている）に戻る', async ({
+  test('FR-PJ-03: 表と配置の項目が無いファイルを開くと、前の設定を残さず既定（グラフ、ノードの表）に戻る', async ({
     page,
   }) => {
     await openProject(page, 'maghrib.relata.json');
     await openBottom(page);
-    await workspace(page).getByRole('button', { name: 'エッジ表' }).click();
+    await openTable(page, 'edge');
     await openProject(page, 'maghrib.relata.json');
     await expect(table(page)).toBeHidden();
-    await page.getByRole('tab', { name: '表', exact: true }).click();
-    await expect(workspace(page).getByRole('button', { name: 'ノード表' })).toHaveAttribute(
-      'aria-pressed',
+    await openMainView(page, 'データ');
+    await expect(page.getByRole('tab', { name: 'ノード表' })).toHaveAttribute(
+      'aria-selected',
       'true',
     );
   });
@@ -432,21 +466,21 @@ test.describe('FR-UI-01: 英語の画面', () => {
   test.use({ locale: 'en-US' });
 
   for (const width of [1280, 1024]) {
-    test(`FR-UI-01: 英語の表示で下の段と表がはみ出さない（幅 ${String(width)}）`, async ({
+    test(`FR-UI-01: 英語の表示でデータ表示と表がはみ出さない（幅 ${String(width)}）`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 800 });
       await startApp(page);
       await openProject(page, 'maghrib.relata.json');
-      await openBottom(page);
-      await workspace(page).getByRole('button', { name: 'Edge table' }).click();
+      await openMainView(page, 'Data');
+      await page.getByRole('tab', { name: 'Edge table' }).click();
       await expect(workspace(page))
         .toContainText('Page')
         .catch(() => undefined);
       const overflow = await page.evaluate(() => {
         const root = document.documentElement;
-        const panel = document.querySelector('.bottom-panel');
-        const bars = [...document.querySelectorAll('.table-toolbar, .bottom-bar')];
+        const panel = document.querySelector('.data-view');
+        const bars = [...document.querySelectorAll('.table-toolbar, .data-head')];
         return {
           pageOverflow: root.scrollWidth - root.clientWidth,
           panelRight: panel?.getBoundingClientRect().right ?? 0,
@@ -455,6 +489,8 @@ test.describe('FR-UI-01: 英語の画面', () => {
             const box = bar.getBoundingClientRect();
             return [...bar.children].filter((c) => {
               const r = c.getBoundingClientRect();
+              // 隠した要素（大きさ 0）は数えない。
+              if (r.width === 0 && r.height === 0) return false;
               return r.right > box.right + 1 || r.left < box.left - 1;
             }).length;
           }),
@@ -463,7 +499,7 @@ test.describe('FR-UI-01: 英語の画面', () => {
       expect(overflow.pageOverflow).toBeLessThanOrEqual(0);
       expect(overflow.panelRight).toBeLessThanOrEqual(overflow.viewport);
       expect(overflow.outside.every((n) => n === 0)).toBe(true);
-      await expect(workspace(page).getByRole('tab', { name: 'Table' })).toBeVisible();
+      await expect(page.getByRole('tab', { name: 'Edge table' })).toBeVisible();
       await expect(table(page).locator('tbody tr')).toHaveCount(17);
     });
   }

@@ -4,8 +4,8 @@ import type { Dataset, GraphMode } from '../core/model';
 import { MISSING_REASONS, isMissingReason } from '../core/model';
 import type { MissingToken } from '../io/project';
 import { inferColumnType } from '../io/table';
-import { applySnapshot, dataStore, filterStore } from '../state';
-import { useData, useT } from './hooks';
+import { applySnapshot, dataStore, filterStore, uiStore } from '../state';
+import { useData, useT, useUi } from './hooks';
 import { ConfirmOpenDialog } from './ConfirmOpenDialog';
 import { projectNoticeStore } from './projectNotice';
 import { Columns } from './import/Columns';
@@ -31,7 +31,10 @@ export function ImportWizard() {
   const t = useT();
   const dataset = useData((s) => s.dataset);
   const ref = useRef<HTMLDialogElement>(null);
-  const opener = useRef<HTMLButtonElement>(null);
+  // 【なぜ】ウィザードはメニューや空の画面から開く。閉じたら、開く前にフォーカスがあった要素へ戻す。
+  const opener = useRef<HTMLElement | null>(null);
+  const importRequest = useUi((s) => s.importRequest);
+  const seenRequest = useRef(importRequest);
   const attempt = useRef(0);
   const [open, setOpen] = useState(false);
   const [session, setSession] = useState(0);
@@ -157,11 +160,15 @@ export function ImportWizard() {
       setError(failure instanceof Error ? failure.message : String(failure));
     }
   };
+  useEffect(() => {
+    // 【なぜ】開く要求（通し番号）が増えたときだけ開く。描画のたびには開かない。
+    if (importRequest === seenRequest.current) return;
+    seenRequest.current = importRequest;
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    launch();
+  }, [importRequest]);
   return (
     <>
-      <button ref={opener} type="button" onClick={launch}>
-        {t('import.open')}
-      </button>
       {report !== null && report.dataset === dataset && report.warnings.length > 0 && (
         <details className="import-report">
           <summary>{t('import.report', { count: String(report.warnings.length) })}</summary>
@@ -196,6 +203,20 @@ export function ImportWizard() {
         {open && (
           <>
             <div hidden={step !== 'files'}>
+              {/* 【なぜ】表を持っていない人も、ここから見本を開けるようにする（2026-12 の利用者の確認）。 */}
+              <p className="hint import-sample-hint">
+                {t('import.sampleHint')}{' '}
+                <button
+                  type="button"
+                  className="rl-link"
+                  onClick={() => {
+                    close();
+                    uiStore.getState().setOpenDialog('samples');
+                  }}
+                >
+                  {t('import.openSamples')}
+                </button>
+              </p>
               <label>
                 {t('import.mode')}
                 <select

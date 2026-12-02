@@ -1,0 +1,528 @@
+/*
+ * 左パネル（D-62、D-63）。値は src/app/tokens.css の --rl-… から取る。
+ * 幅 360px で図に重ねる。上に検索・件数・条件のチップ、その下に 4 つのタブ。中だけでスクロールする。
+ */
+.left-panel {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: 15;
+  inline-size: var(--rl-panel-width);
+  display: flex;
+  flex-direction: column;
+  background: var(--rl-surface);
+  border-inline-end: var(--rl-border-width) solid var(--rl-border-panel);
+  box-shadow: 2px 0 8px rgb(31 35 40 / 0.05);
+}
+/* 畳むと、検索と件数・チップだけが浮いて残る（Design の「パネルを畳んだ状態」）。 */
+.left-panel[data-open='false'] {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  pointer-events: none;
+}
+.left-panel[data-open='false'] .panel-top,
+.left-panel[data-open='false'] .panel-handle {
+  pointer-events: auto;
+}
+.panel-top {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 12px 10px;
+}
+.left-panel[data-open='false'] .panel-top {
+  padding-inline-end: 0;
+  gap: 8px;
+}
+.left-panel[data-open='false'] .panel-summary {
+  padding: 8px;
+  background: var(--rl-surface);
+  border: var(--rl-border-width) solid var(--rl-border-float);
+  border-radius: var(--rl-radius-float);
+  box-shadow: var(--rl-shadow);
+}
+.panel-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.panel-counts-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-inline: 4px;
+}
+.panel-counts {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: var(--rl-font-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--rl-text-muted);
+}
+.panel-counts-note {
+  margin: -4px 0 0;
+  padding-inline: 4px;
+  color: var(--rl-text-muted);
+  font-size: var(--rl-font-xs);
+}
+.panel-chips {
+  padding-inline: 4px;
+}
+.panel-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* 条件のチップ（押すと該当箇所へ、×で解除） */
+.cond-chip {
+  display: inline-flex;
+  align-items: center;
+  max-inline-size: 100%;
+  block-size: 26px;
+  border-radius: 13px;
+  background: var(--rl-selected);
+  color: var(--rl-selected-text);
+  font-size: var(--rl-font-sm);
+}
+.cond-chip[data-warn='true'] {
+  background: var(--rl-warn-surface);
+  color: var(--rl-warn-text);
+}
+.cond-chip-body {
+  min-block-size: 26px;
+  min-inline-size: 0;
+  gap: 4px;
+  padding: 0 2px 0 10px;
+  border: 0;
+  border-radius: 13px 0 0 13px;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+}
+.cond-chip-body:hover:not(:disabled) {
+  background: transparent;
+  text-decoration: underline;
+}
+.cond-chip-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-inline-size: 240px;
+}
+.cond-chip-warn {
+  display: inline-flex;
+  color: var(--rl-warn-icon);
+}
+.cond-chip-warn .icon {
+  inline-size: 14px;
+  block-size: 14px;
+}
+.cond-chip-x {
+  inline-size: 26px;
+  min-inline-size: 26px;
+  min-block-size: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 0 13px 13px 0;
+  background: transparent;
+  color: inherit;
+}
+.cond-chip-x:hover:not(:disabled) {
+  background: rgb(11 61 145 / 0.1);
+}
+.cond-chip-x .icon {
+  inline-size: 14px;
+  block-size: 14px;
+}
+.cond-chip-more,
+.cond-chip-clear {
+  min-block-size: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  color: var(--rl-accent);
+  font-size: var(--rl-font-sm);
+}
+
+/* タブと中身 */
+.panel-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+.panel-body[hidden] {
+  display: none;
+}
+.panel-body > .rl-tabs {
+  gap: 2px;
+  padding: 0 12px;
+  border-block-end: 1px solid #e6e9ed;
+}
+.panel-body > .rl-tabs .rl-tab {
+  block-size: 38px;
+  padding: 0 10px;
+  border-block-end-width: 2px;
+  color: var(--rl-text-muted);
+  font-size: 13px;
+}
+.panel-body > .rl-tabs .rl-tab[aria-selected='true'] {
+  color: var(--rl-text);
+  font-weight: 600;
+}
+.panel-body > .rl-tabs .rl-tab:hover {
+  background: transparent;
+  color: var(--rl-text);
+}
+.panel-tabpanel {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.panel-tabpanel[hidden] {
+  display: none;
+}
+.panel-slot[hidden] {
+  display: none;
+}
+.panel-back-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px 4px;
+}
+.panel-back-row .icon {
+  inline-size: 16px;
+  block-size: 16px;
+}
+.panel-back-note {
+  color: var(--rl-text-muted);
+  font-size: 12px;
+  text-align: end;
+}
+.panel-placeholder {
+  margin: 0;
+  padding: 14px 16px;
+  color: var(--rl-text-muted);
+  font-size: var(--rl-font-sm);
+}
+.panel-handle {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: -24px;
+  margin-block-start: -24px;
+  inline-size: 24px;
+  min-inline-size: 24px;
+  block-size: 48px;
+  padding: 0;
+  border: var(--rl-border-width) solid var(--rl-border-panel);
+  border-inline-start: 0;
+  border-radius: 0 6px 6px 0;
+  background: var(--rl-surface);
+  color: var(--rl-text-muted);
+}
+.left-panel[data-open='false'] .panel-handle {
+  inset-inline-end: auto;
+  inset-inline-start: 0;
+}
+.panel-handle .icon {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+/* ---- 節（絞り込み、表示、指標） ---- */
+.rl-panel-section,
+.filter-panel > section,
+.filter-panel > .applied,
+.filter-panel > fieldset,
+.filter-panel > details,
+.metrics-panel > section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 16px;
+  border-block-end: 1px solid var(--rl-divider);
+}
+.rl-panel-section:focus-visible {
+  outline: 3px solid var(--rl-focus);
+  outline-offset: -3px;
+}
+.rl-panel-section-title,
+.filter-panel h3,
+.metrics-panel h3 {
+  margin: 0;
+  color: var(--rl-text);
+  font-size: var(--rl-font-sm);
+  font-weight: 600;
+}
+.rl-panel-subtitle,
+.filter-panel h4 {
+  margin: 6px 0 0;
+  color: var(--rl-text-muted);
+  font-size: var(--rl-font-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.panel-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 16px 10px;
+  border-block-end: 1px solid var(--rl-divider);
+}
+.panel-category {
+  min-block-size: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--rl-surface-hover);
+  color: #3b434c;
+  font-size: var(--rl-font-sm);
+}
+.panel-category:hover:not(:disabled) {
+  background: var(--rl-selected);
+  color: var(--rl-selected-text);
+}
+.panel-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rl-panel-section .rl-field,
+.filter-panel .rl-field {
+  font-size: var(--rl-font-sm);
+}
+.rl-panel-section select,
+.rl-panel-section input:not([type='checkbox'], [type='radio'], [type='range']) {
+  inline-size: 100%;
+}
+.rl-panel-section .rl-field-inline select {
+  inline-size: auto;
+}
+.build-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.build-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.build-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.build-group legend {
+  margin-block-end: 6px;
+}
+.build-issue-line {
+  display: block;
+}
+
+/* ---- 「詳細」（選択中の対象。方針 §6） ---- */
+.detail-card {
+  display: flex;
+  flex-direction: column;
+}
+.detail-head {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 16px 12px;
+  border-block-end: 1px solid var(--rl-divider);
+}
+.detail-head-text {
+  min-inline-size: 0;
+}
+.detail-head h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.detail-head h3:focus-visible {
+  outline: 3px solid var(--rl-focus);
+  outline-offset: 2px;
+}
+.detail-meta {
+  margin: 2px 0 0;
+  color: var(--rl-text-muted);
+  font-size: 13px;
+}
+.detail-id {
+  font-family: var(--rl-font-mono);
+  font-size: 12px;
+}
+.detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 16px 16px;
+}
+.detail-body h4 {
+  margin: 4px 0 0;
+  color: var(--rl-text-muted);
+  font-size: var(--rl-font-xs);
+  font-weight: 600;
+}
+.detail-body ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.detail-body p {
+  margin: 0;
+}
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.detail-actions .icon {
+  inline-size: 16px;
+  block-size: 16px;
+}
+.detail-highlight {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.detail-neighbors ul {
+  display: flex;
+  flex-direction: column;
+}
+.detail-neighbor {
+  justify-content: flex-start;
+  inline-size: 100%;
+  min-block-size: 30px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  text-align: start;
+}
+.detail-count {
+  color: var(--rl-text-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- 絞り込みの中身（中身と意味は変えない。見た目だけそろえる） ---- */
+.filter-panel {
+  display: flex;
+  flex-direction: column;
+}
+.filter-panel .applied-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.filter-panel .applied-head button {
+  min-block-size: 26px;
+  border: 0;
+  color: var(--rl-accent);
+  font-size: 12px;
+}
+.metrics-panel {
+  display: flex;
+  flex-direction: column;
+}
+.metrics-panel > h2 {
+  margin: 0;
+  padding: 14px 16px 0;
+  font-size: var(--rl-font-sm);
+}
+.metrics-panel > p,
+.metrics-panel > progress,
+.metrics-panel > .metrics-actions,
+.metrics-panel > [role='alert'] {
+  margin: 0;
+  padding: 6px 16px;
+}
+.metrics-panel > p:empty {
+  display: none;
+}
+
+/* ---- 狭い画面（720px 未満）: 下からせり上がるシート（NFR-06 補足） ---- */
+@media (max-width: 719.98px) {
+  .left-panel,
+  .left-panel[data-open='false'] {
+    inset-block: auto 0;
+    inset-inline: 0;
+    inline-size: auto;
+    max-block-size: 45dvh;
+    border: 0;
+    border-radius: 14px 14px 0 0;
+    background: var(--rl-surface);
+    box-shadow: 0 -4px 16px rgb(31 35 40 / 0.12);
+    pointer-events: auto;
+  }
+  .left-panel[data-open='false'] {
+    max-block-size: none;
+  }
+  .panel-top {
+    padding-block-start: 16px;
+  }
+  /* 検索の箱は上に浮かせたまま（図の上の左上）。 */
+  .panel-top > .shell-search {
+    position: fixed;
+    inset-block-start: 10px;
+    inset-inline: 10px;
+    z-index: 30;
+  }
+  .left-panel[data-open='false'] .panel-summary {
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+  .panel-handle,
+  .left-panel[data-open='false'] .panel-handle {
+    inset-block-start: 4px;
+    inset-inline: calc(50% - 24px) auto;
+    margin: 0;
+    inline-size: 48px;
+    block-size: 12px;
+    min-block-size: 12px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--rl-border);
+    color: transparent;
+  }
+  .panel-handle .icon {
+    display: none;
+  }
+}
+
+/* 狭い画面で、まだデータが無いとき: 下からのシートを出さない（中身は「読み込むと出ます」だけで、
+   空の画面の「読み込む」や見本のボタンを覆ってしまうため。2026-12 の確認）。検索の箱だけを残す。 */
+@media (max-width: 719.98px) {
+  .app[data-empty='true'] .left-panel {
+    background: none;
+    border: 0;
+    box-shadow: none;
+    pointer-events: none;
+  }
+  .app[data-empty='true'] .left-panel .panel-body,
+  .app[data-empty='true'] .left-panel .panel-handle {
+    display: none;
+  }
+}
+
+/* 節の見出しと、その節の説明を開く ⓘ を横に並べる（D-63 補足）。 */
+.rl-panel-section-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}

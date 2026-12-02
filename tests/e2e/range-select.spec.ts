@@ -1,6 +1,6 @@
 /** グラフの範囲選択（Shift ＋ ドラッグ）と選択で絞り込む: FR-FL-11 */
 import { test, expect, type Page } from './fixtures';
-import { appliedRegion, openProject, startApp } from './support';
+import { openProject, startApp, conditionsArea } from './support';
 
 const NODES = '.graph-canvas #graph-view-nodes > [data-id]';
 
@@ -17,7 +17,8 @@ async function shiftDragAll(page: Page): Promise<void> {
   const box = await figure(page).boundingBox();
   if (box === null) throw new Error('図が見つからない');
   await page.keyboard.down('Shift');
-  await page.mouse.move(box.x + 2, box.y + 2);
+  // 【なぜ】左パネル（幅 360 px）は図に重なる（D-62）。ドラッグは見える範囲から始める。
+  await page.mouse.move(box.x + 372, box.y + 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width - 2, box.y + box.height / 2, { steps: 4 });
   await expect(page.getByTestId('range-rect')).toBeVisible();
@@ -42,23 +43,23 @@ test.describe('日本語の画面', () => {
     // 通常のドラッグ（Shift なし）はパンで、選択を変えない。
     const box = await figure(page).boundingBox();
     if (box === null) throw new Error('図が見つからない');
-    await page.mouse.move(box.x + 5, box.y + box.height - 5);
+    await page.mouse.move(box.x + 380, box.y + box.height - 90);
     await page.mouse.down();
-    await page.mouse.move(box.x + 40, box.y + box.height - 30, { steps: 4 });
+    await page.mouse.move(box.x + 420, box.y + box.height - 120, { steps: 4 });
     await page.mouse.up();
     await expect(card(page)).toContainText('14 件を選択中');
 
     // 絞り込む前は条件が増えない。押すと nodeSet が足される。
-    await expect(appliedRegion(page)).not.toContainText('選択したノード（');
+    await expect(conditionsArea(page)).not.toContainText('選択したノード（');
     await card(page).getByRole('button', { name: '選択したノードで絞り込む' }).click();
-    await expect(appliedRegion(page)).toContainText('選択したノード（14 件）');
+    await expect(conditionsArea(page)).toContainText('選択したノード（14 件）');
     // 同じ選択で押し直せない（履歴を積まない）。
     await expect(card(page).getByRole('button', { name: '絞り込みに適用済み' })).toBeDisabled();
 
     await page.keyboard.press('Control+z');
-    await expect(appliedRegion(page)).not.toContainText('選択したノード（');
+    await expect(conditionsArea(page)).not.toContainText('選択したノード（');
     await page.keyboard.press('Control+Shift+z');
-    await expect(appliedRegion(page)).toContainText('選択したノード（14 件）');
+    await expect(conditionsArea(page)).toContainText('選択したノード（14 件）');
 
     // カードの中で Esc を押すと選択が消え、フォーカスは図に戻る。
     await card(page).getByRole('heading').focus();
@@ -80,7 +81,7 @@ test.describe('日本語の画面', () => {
     await nodes.nth(1).click({ modifiers: ['Shift'] });
     await expect(card(page)).not.toContainText('2 件を選択中');
     await card(page).getByRole('button', { name: '選択したノードで絞り込む' }).click();
-    await expect(appliedRegion(page)).toContainText('選択したノード（1 件）');
+    await expect(conditionsArea(page)).toContainText('選択したノード（1 件）');
   });
 
   test('FR-FL-11: 拡大・パンの後も、見えているノードだけを矩形で選ぶ', async ({ page }) => {
@@ -134,12 +135,12 @@ test.describe('日本語の画面', () => {
     await nodes.nth(0).click({ modifiers: ['Shift'] });
     await nodes.nth(1).click({ modifiers: ['Shift'] });
     await card(page).getByRole('button', { name: '選択したノードで絞り込む' }).click();
-    await expect(appliedRegion(page)).toContainText('選択したノード（2 件）');
+    await expect(conditionsArea(page)).toContainText('選択したノード（2 件）');
     await expect(nodes).toHaveCount(2);
     await nodes.nth(1).click({ modifiers: ['Shift'] });
     await card(page).getByRole('button', { name: '選択したノードで絞り込む' }).click();
-    await expect(appliedRegion(page)).toContainText('選択したノード（1 件）');
-    await expect(appliedRegion(page).getByText('選択したノード（')).toHaveCount(1);
+    await expect(conditionsArea(page)).toContainText('選択したノード（1 件）');
+    await expect(conditionsArea(page).getByText('選択したノード（')).toHaveCount(1);
   });
 });
 
@@ -157,10 +158,8 @@ test.describe('射影の適用中', () => {
     // アラビア文字のラベルは <bdi> に入る。
     await expect(card(page).locator('bdi', { hasText: 'ابن عسكر' })).toBeVisible();
     await card(page).getByRole('button', { name: '選択したノードで絞り込む' }).click();
-    await expect(appliedRegion(page)).toContainText('選択したノード（5 件。組織はすべて通す）');
-    await expect(page.getByRole('region', { name: /適用中の条件/ })).toContainText(
-      '射影後: ノード 5 · エッジ 6',
-    );
+    await expect(conditionsArea(page)).toContainText('選択したノード（5 件。組織はすべて通す）');
+    await expect(conditionsArea(page)).toContainText('射影後: ノード 5 · エッジ 6');
   });
 });
 
@@ -173,9 +172,7 @@ test.describe('英語の画面', () => {
     await shiftDragAll(page);
     await expect(card(page)).toContainText('14 selected');
     await card(page).getByRole('button', { name: 'Filter to the selected nodes' }).click();
-    await expect(page.getByRole('region', { name: 'Active filters' })).toContainText(
-      'Selected nodes (14)',
-    );
+    await expect(conditionsArea(page)).toContainText('Selected nodes (14)');
     await figure(page).focus();
     await page.keyboard.press('Escape');
     await expect(card(page)).toHaveCount(0);

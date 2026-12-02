@@ -1,10 +1,11 @@
 /**
- * 画面の高さ（T3-00、D-49）の E2E: アプリを窓の高さに収め、パネルの中でスクロールする。
+ * 画面の高さ（T3-00、D-49 改訂）の E2E: アプリを窓の高さに収め、パネルの中でスクロールする。
+ * 図は全面、時間の帯は図の下（畳むと 1 行、広げると年表。中央の 40% まで）。
  *
  * 見本は「サンプルを読み込む」のデータ（public/samples/maghrib.relata.json。219 ノード、年表に年代がある）。座標は使わず、要素の大きさとスクロールの量だけを調べる。
  */
 import { expect, test, type Page } from './fixtures';
-import { loadedNotice, startApp } from './support';
+import { counts, loadedNotice, openBand, openTable, startApp, timeBand } from './support';
 
 test.use({ locale: 'ja-JP' });
 
@@ -19,13 +20,11 @@ async function loadSample(page: Page): Promise<void> {
   await page
     .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を読み込む' })
     .click();
-  await expect(page.getByRole('region', { name: '適用中の条件' })).toContainText('/ 219');
+  await expect(counts(page)).toContainText('/ 219');
 }
 
 async function openTimeline(page: Page): Promise<void> {
-  const toggle = page.getByRole('button', { name: '下の段を開く', exact: true });
-  if (await toggle.isVisible()) await toggle.click();
-  await page.getByRole('tab', { name: '年表', exact: true }).click();
+  await openBand(page, '年表');
   await expect(page.locator('.timeline-chart')).toBeVisible();
 }
 
@@ -40,12 +39,11 @@ test('FR-UI-02: D-49 900 px の窓で、年表の棒グラフは見え、図は 
   await expect(page.locator('.timeline-chart')).toBeInViewport({ ratio: 0.9 });
   const canvas = await page.locator('[data-main-frame]').boundingBox();
   expect(canvas?.height ?? 0).toBeGreaterThanOrEqual(239.5);
-  // 読み込みの知らせを閉じると、図はさらに高くなる。
+  // 読み込みの知らせは図に重ねて出す（上端の中央）。閉じても図の高さは減らない。
   await loadedNotice(page).getByRole('button', { name: '閉じる' }).click();
   await expect
     .poll(async () => (await page.locator('[data-main-frame]').boundingBox())?.height ?? 0)
-    // 【なぜ】中央の「グラフ｜地図」のタブの行（約 36 px。D-48）の分だけ、以前の 290 px より低い。知らせの分だけ高くなることを確かめる。
-    .toBeGreaterThan((canvas?.height ?? 0) + 10);
+    .toBeGreaterThanOrEqual(canvas?.height ?? 0);
   await expect(page.locator('.timeline-chart')).toBeInViewport({ ratio: 0.9 });
 });
 
@@ -69,14 +67,12 @@ test('FR-UI-02: D-49 900 px の窓で、棒を指すと区切りの件数が、�
   await expect(page.locator('.timeline-status')).toBeInViewport({ ratio: 0.9 });
 });
 
-test('FR-UI-02: D-49 900 px の窓で、表は 3 行以上が見える', async ({ page }) => {
+test('FR-UI-02 / D-48: 900 px の窓のデータ表示で、表は 10 行以上が見える', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await loadSample(page);
-  const toggle = page.getByRole('button', { name: '下の段を開く', exact: true });
-  if (await toggle.isVisible()) await toggle.click();
-  await page.getByRole('tab', { name: '表', exact: true }).click();
+  await openTable(page, 'node');
   const visibleRows = await page
-    .locator('.bottom-body:not([hidden]) .table-scroll')
+    .locator('.data-body:not([hidden]) .table-scroll')
     .evaluate((sc) => {
       const box = sc.getBoundingClientRect();
       const head = sc.querySelector('thead')?.getBoundingClientRect().bottom ?? box.top;
@@ -85,16 +81,21 @@ test('FR-UI-02: D-49 900 px の窓で、表は 3 行以上が見える', async (
         return r.top >= head - 1 && r.bottom <= box.bottom + 1;
       }).length;
     });
-  expect(visibleRows).toBeGreaterThanOrEqual(3);
+  expect(visibleRows).toBeGreaterThanOrEqual(10);
+  expect(await pageHeight(page)).toBeLessThanOrEqual(900);
 });
 
-test('FR-UI-02: D-49 下の段を閉じると、見出しの高さだけになる', async ({ page }) => {
+test('FR-UI-02: D-49 時間の帯は既定で畳まれ、1 行（約 52 px）だけになる', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await loadSample(page);
-  // 下の段は既定で閉じている（開閉の既定は変えない）。
-  await expect(page.getByRole('button', { name: '下の段を開く', exact: true })).toBeVisible();
-  const box = await page.locator('.bottom-panel').boundingBox();
+  await expect(
+    timeBand(page).getByRole('button', { name: '年表を広げる', exact: true }),
+  ).toBeVisible();
+  const box = await timeBand(page).boundingBox();
   expect(box?.height ?? 999).toBeLessThanOrEqual(60);
+  // 図は帯の上の全面（帯の分だけ低い）。
+  const canvas = await page.locator('[data-main-frame]').boundingBox();
+  expect(canvas?.height ?? 0).toBeGreaterThanOrEqual(900 - 60);
 });
 
 test('FR-UI-02: D-49 End で広げても中央の列の 40% に丸められ、分割バーの値は段の実際の高さに合う', async ({
@@ -103,11 +104,9 @@ test('FR-UI-02: D-49 End で広げても中央の列の 40% に丸められ、�
   await page.setViewportSize({ width: 1280, height: 1100 });
   await loadSample(page);
   await openTimeline(page);
-  const bar = page.getByRole('separator', { name: '下の段の高さ' });
+  const bar = page.getByRole('separator', { name: '時間の帯の高さ' });
   const limit = async () =>
-    page
-      .locator('[data-bottom-column]')
-      .evaluate((el) => Math.floor((el.clientHeight - 16) /* 上下の余白 0.5rem × 2 */ * 0.4));
+    page.locator('[data-bottom-column]').evaluate((el) => Math.floor(el.clientHeight * 0.4));
   // 【なぜ】描画が落ち着き、分割バーの上限が測り直されてから押す（測る前に押すと、古い上限で丸まる）。
   await expect
     .poll(async () => Math.abs(Number(await bar.getAttribute('aria-valuemax')) - (await limit())))
@@ -144,7 +143,7 @@ test('FR-UI-02: D-49 左のパネルは、長くなってもパネルの中だ�
 }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
   await loadSample(page);
-  const panel = page.getByRole('complementary', { name: '絞り込み' });
+  const panel = page.locator('.panel-tabpanel:not([hidden])');
   const sizes = await panel.evaluate((el) => ({ all: el.scrollHeight, shown: el.clientHeight }));
   expect(sizes.all).toBeGreaterThan(sizes.shown);
   await panel.evaluate((el) => {
@@ -155,11 +154,10 @@ test('FR-UI-02: D-49 左のパネルは、長くなってもパネルの中だ�
   expect(await pageHeight(page)).toBeLessThanOrEqual(600);
 });
 
-test('FR-UI-02: D-49 窓が低いと、中央が中でスクロールして、下の段まで届く', async ({ page }) => {
+test('FR-UI-02: D-49 窓が低くても、時間の帯の操作は窓の中に見える', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 420 });
   await loadSample(page);
-  const tab = page.getByRole('tab', { name: '年表', exact: true });
-  await tab.scrollIntoViewIfNeeded();
-  await expect(tab).toBeInViewport();
+  const toggle = timeBand(page).getByRole('button', { name: '年表を広げる', exact: true });
+  await expect(toggle).toBeInViewport();
   expect(await pageHeight(page)).toBeLessThanOrEqual(420);
 });

@@ -16,6 +16,8 @@ import {
   openProject,
   startApp,
   waitForAutosave,
+  menuItem,
+  saveMenuItem,
 } from './support';
 import { crc32, deflateSync } from 'node:zlib';
 
@@ -168,7 +170,7 @@ const mapTab = (page: Page) => page.getByRole('tab', { name: '地図', exact: tr
 const graphTab = (page: Page) => page.getByRole('tab', { name: 'グラフ', exact: true });
 const frame = (page: Page) => page.locator('[data-main-frame="map"]');
 
-/** 地図の枠の画面上の色を、中央（横 50%、縦 60%）で読む。 */
+/** 地図の枠の画面上の色を、浮いた操作部とデータを避けた点（横 72%、縦 72%）で読む。 */
 async function centerColor(page: Page): Promise<[number, number, number]> {
   const shot = await page.locator('.map-engine').screenshot();
   return page.evaluate(async (b64) => {
@@ -180,7 +182,14 @@ async function centerColor(page: Page): Promise<[number, number, number]> {
     const ctx = c.getContext('2d');
     if (ctx === null) throw new Error('2D の文脈を作れません');
     ctx.drawImage(bmp, 0, 0);
-    const d = ctx.getImageData(Math.floor(bmp.width / 2), Math.floor(bmp.height * 0.6), 1, 1).data;
+    // 【なぜ】地図は全面で、左にパネル、右上に凡例、左下に要約、右下にズームが重なる（D-62）。データの点と線は
+    //   見える範囲の中央に集まるので、それらを避けた右寄りの下の点（横 72%、縦 72%）で読む。
+    const d = ctx.getImageData(
+      Math.floor(bmp.width * 0.72),
+      Math.floor(bmp.height * 0.72),
+      1,
+      1,
+    ).data;
     return [d[0] ?? 0, d[1] ?? 0, d[2] ?? 0] as [number, number, number];
   }, shot.toString('base64'));
 }
@@ -188,10 +197,14 @@ async function centerColor(page: Page): Promise<[number, number, number]> {
 /** 色が近づくまで待つ（タイルの読み込みを待つ）。 */
 async function expectColor(page: Page, rgb: number[], tol = 8): Promise<void> {
   await expect
-    .poll(async () => {
-      const c = await centerColor(page);
-      return rgb.every((e, i) => Math.abs((c[i] ?? 0) - e) <= tol);
-    })
+    .poll(
+      async () => {
+        const c = await centerColor(page);
+        return rgb.every((e, i) => Math.abs((c[i] ?? 0) - e) <= tol);
+      },
+      { timeout: 15_000 },
+    )
+    // 【なぜ】地図は全面（D-62）で描くタイルが多く、並行して走らせると読み込みに 5 秒を超えることがある。
     .toBe(true);
 }
 
@@ -310,10 +323,13 @@ test.describe('FR-MP-01・FR-MP-06・NFR-02: OSM の背景', () => {
     const zooms = new Set(osm.map((r) => /\/(\d+)\/\d+\/\d+\.png$/u.exec(r.url())?.[1]));
     expect(zooms.size).toBe(1);
     expect(new Set(osm.map((r) => r.url())).size).toBe(osm.length);
-    // 先読みしない: 表示範囲を覆う枚数（各辺 ceil(長さ/256)+1 枚）を超えない。
+    // 先読みしない: 表示範囲を覆う枚数（各辺 ceil(長さ/タイルの幅)+1 枚）を超えない。
+    // 【なぜ】ズームが端数のとき、MapLibre は近いほうの段のタイルを縮めて描く（最小で 256/√2 ≈ 181 px）。
+    //   全体表示は「見える範囲」に収めるので（D-62）、ズームは端数になりやすい。
     const area = await page.locator('.map-engine').boundingBox();
     if (area === null) throw new Error('表示範囲の大きさが取れません');
-    const limit = (Math.ceil(area.width / 256) + 1) * (Math.ceil(area.height / 256) + 1);
+    const tile = 256 / Math.SQRT2;
+    const limit = (Math.ceil(area.width / tile) + 1) * (Math.ceil(area.height / tile) + 1);
     expect(osm.length).toBeLessThanOrEqual(limit);
     expect(rec.hosted().some((r) => r.url().includes('/geo/'))).toBe(false);
   });
@@ -380,7 +396,7 @@ test.describe('FR-MP-01・FR-MP-06・NFR-02: 背景の切り替えと利用者�
     await expectColor(page, OSM_TILE_RGB);
     expect(rec.hosted().some((r) => r.url().includes('/geo/'))).toBe(false);
     const drawer = await openMapSettings(page);
-    await drawer.getByRole('radio', { name: /簡易背景/ }).check();
+    await drawer.getByRole('radio', { name: /簡易地図/ }).check();
     await expect(page.locator('[data-map-attribution]')).toHaveText('Natural Earth');
     await expect.poll(() => rec.hosted().filter((r) => r.url().includes('/geo/')).length).toBe(1);
     await savedView(page, (v) => v.map?.background === 'simple');
@@ -396,13 +412,15 @@ test.describe('FR-MP-01・FR-MP-06・NFR-02: 背景の切り替えと利用者�
     await openProject(page, projectWithCoords({ coords: 'geo' }));
     await openMapTab(page);
     const drawer = await openMapSettings(page);
-    await drawer.getByRole('radio', { name: /自分の地図タイル/ }).check();
-    await expect(drawer.getByRole('alert')).toContainText('入力するまで');
+    await drawer.getByRole('radio', { name: /地図タイル/ }).check();
+    await expect(drawer.getByRole('alert').filter({ hasText: '入力するまで' })).toBeVisible();
     rec.requests.length = 0;
     await setCustomUrl(drawer, 'http://tiles.example.test/{z}/{x}/{y}.png');
-    await expect(drawer.getByRole('alert')).toContainText('https で始まる');
+    await expect(drawer.getByRole('alert').filter({ hasText: 'https で始まる' })).toBeVisible();
     await setCustomUrl(drawer, 'https://tiles.example.test/{x}/{y}.png');
-    await expect(drawer.getByRole('alert')).toContainText('{z}、{x}、{y} をすべて含めて');
+    await expect(
+      drawer.getByRole('alert').filter({ hasText: '{z}、{x}、{y} をすべて含めて' }),
+    ).toBeVisible();
     // 【なぜ】networkidle ではなく、描画を 2 フレーム進めてから数える（要求は描画の更新で出るため）。
     await page.evaluate(
       () =>
@@ -420,20 +438,22 @@ test.describe('FR-MP-01・FR-MP-06・NFR-02: 背景の切り替えと利用者�
     await attr.fill('<b>古地図</b> 1900');
     await attr.press('Enter');
     await expectColor(page, CUSTOM_TILE_RGB);
-    await expect(drawer.getByRole('alert')).toHaveCount(0);
+    await expect(drawer.getByRole('alert').filter({ hasText: /\S/u })).toHaveCount(0);
     await expect(page.locator('[data-map-attribution]')).toHaveText('<b>古地図</b> 1900');
     expect(rec.external().every((r) => r.url().startsWith('https://tiles.example.test/old/'))).toBe(
       true,
     );
-    // 通信の注意が引き出しにある。
-    await expect(drawer.getByTestId('map-privacy')).toContainText('タイルのサーバーに伝わります');
+    // 通信の注意は、「背景地図」の節の ⓘ のダイアログにある（D-63 補足。節ごとの説明）。
+    await drawer.getByRole('button', { name: '説明: 背景地図' }).click();
+    await expect(page.getByTestId('map-privacy')).toContainText('タイルのサーバーに伝わります');
+    await page.keyboard.press('Escape');
   });
 
   test('NFR-02・FR-MP-06: 「このツールについて」に、タイルの通信の注意と背景の出典がある', async ({
     page,
   }) => {
     await startApp(page);
-    await page.getByRole('button', { name: 'このツールについて' }).click();
+    await (await menuItem(page, 'このツールについて')).click();
     await expect(page.getByTestId('about-map-privacy')).toContainText('表示中の範囲とズーム');
     await expect(page.getByRole('dialog')).toContainText('Natural Earth');
     await expect(page.getByRole('dialog')).toContainText('OpenStreetMap contributors');
@@ -713,7 +733,7 @@ test.describe('FR-MP-05: 地図に載らないノード', () => {
       'aria-pressed',
       'true',
     );
-    await expect(page.locator('.map-view .rl-toolbar')).toContainText('عبد الله الغزواني');
+    await expect(page.locator('.shell-search-selection')).toContainText('عبد الله الغزواني');
     await graphTab(page).click();
     await expect(page.getByRole('region', { name: '選択したノードの詳細' })).toContainText(
       'عبد الله الغزواني',
@@ -790,7 +810,7 @@ test.describe('FR-MP-01・NFR-02: 保存と鍵', () => {
     // 鍵つきの URL が（差し替えた）タイルの要求に使われている。
     expect(rec.external().some((r) => r.url().includes('access_token=SECRET123'))).toBe(true);
     const downloading = page.waitForEvent('download');
-    await page.getByRole('button', { name: /^保存$/ }).click();
+    await (await saveMenuItem(page)).click();
     await page
       .getByRole('dialog', { name: /^保存$/ })
       .getByRole('button', { name: /^プロジェクトを保存/ })
@@ -818,7 +838,7 @@ test.describe('FR-MP-01・NFR-02: 保存と鍵', () => {
     await page.getByTestId('map-gate').getByRole('button', { name: '地図を表示する' }).click();
     await expect(page.locator('.map-overlay-key')).toContainText('access_token');
     const drawer = await openMapSettings(page);
-    await expect(drawer.getByRole('radio', { name: /自分の地図タイル/ })).toBeChecked();
+    await expect(drawer.getByRole('radio', { name: /地図タイル/ })).toBeChecked();
     await expect(drawer.getByLabel('タイルの URL')).toHaveValue(`${CUSTOM_URL}?style=old`);
     await expect(drawer.getByTestId('map-removed-params')).toContainText('access_token');
     // URL を編集すると、入れ直しの促しは消える。
@@ -839,7 +859,7 @@ test.describe('FR-MP-01・NFR-02: 保存と鍵', () => {
     await openProject(page, projectWithCoords({ coords: 'geo' }));
     await openMapTab(page);
     const drawer = await openMapSettings(page);
-    await drawer.getByRole('radio', { name: /簡易背景/ }).check();
+    await drawer.getByRole('radio', { name: /簡易地図/ }).check();
     await savedView(page, (v) => v.map?.background === 'simple' && v.workspace?.mainView === 'map');
     await page.reload();
     await expect(mapTab(page)).toHaveAttribute('aria-selected', 'true');

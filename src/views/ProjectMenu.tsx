@@ -14,6 +14,7 @@ import {
 } from '../state';
 import { useData, useT, useUi } from './hooks';
 import { ModalDialog } from './ModalDialog';
+import { PROJECT_FILE_INPUT_ID } from './shell/AppMenu';
 import { ConfirmOpenDialog } from './ConfirmOpenDialog';
 import { downloadText, projectFileName } from './projectFile';
 import { openProjectFile } from './projectLoad';
@@ -28,7 +29,7 @@ export interface ProjectMenuProps {
 /**
  * プロジェクトの「保存」「開く」ボタンと、保存のダイアログ（FR-PJ-01、FR-IN-08、FR-PJ-02、FR-OUT-01）。
  *
- * 「保存」を押すとダイアログが開き、プロジェクト（.relata.json）を保存する。自動保存を消す操作も、このダイアログに置く。
+ * メニューの「保存…」（Ctrl/⌘+S）でダイアログが開き、プロジェクト（.relata.json）を保存する。自動保存を消す操作も、このダイアログに置く。
  * 【なぜ】図（SVG・PNG・PDF）やグラフのデータ、CSV の書き出しは、別の「書き出し」のダイアログにまとめた
  * （T2-08。保存はプロジェクトだけ。保存と書き出しは別の操作）。
  *
@@ -65,25 +66,7 @@ export function ProjectMenu({ onClearAutosave }: ProjectMenuProps) {
   };
 
   return (
-    <div role="group" aria-label={t('project.group')} className="project-menu">
-      {/* 【なぜ】データが無くても押せる。自動保存を消す操作はデータが無いときにも要るため。 */}
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        onClick={() => {
-          setOpenDialog('save');
-        }}
-      >
-        {t('project.save')}
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          input.current?.click();
-        }}
-      >
-        {t('project.open')}
-      </button>
+    <>
       <ModalDialog id="save" title={t('save.title')} className="save-dialog">
         <ul className="save-choices">
           <li>
@@ -112,9 +95,10 @@ export function ProjectMenu({ onClearAutosave }: ProjectMenuProps) {
           {t('project.clearAutosave')}
         </button>
       </ModalDialog>
-      {/* 【なぜ】見えない input をボタンから開く。ボタンならキーボードで操作でき、フォーカスも見える。 */}
+      {/* 【なぜ】見えない input を、メニューの「プロジェクトを開く…」と Ctrl/⌘+O から開く（ID で探す）。 */}
       <input
         ref={input}
+        id={PROJECT_FILE_INPUT_ID}
         type="file"
         accept=".json,application/json"
         hidden
@@ -139,6 +123,6 @@ export function ProjectMenu({ onClearAutosave }: ProjectMenuProps) {
           setPending(null);
         }}
       />
-    </div>
+    </>
   );
 }

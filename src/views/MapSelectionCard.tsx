@@ -23,8 +23,6 @@ interface Props {
   readonly subscribePlaybackVisibility: MapEngine['onPlaybackVisibility'];
   readonly viaType?: NodeTypeId;
   readonly heading: string;
-  readonly expanded: boolean;
-  readonly onToggle: () => void;
   readonly onEscape: () => void;
 }
 
@@ -51,8 +49,6 @@ export function MapSelectionCard({
   subscribePlaybackVisibility,
   viaType,
   heading,
-  expanded,
-  onToggle,
   onEscape,
 }: Props) {
   const t = useT();
@@ -116,13 +112,7 @@ export function MapSelectionCard({
   const nodeId = selected.size === 1 ? selected.values().next().value : undefined;
   const note = nodeId === undefined ? undefined : nodeNote(nodeId);
   return (
-    <SelectionCard
-      bodyId="map-card-body"
-      heading={heading}
-      expanded={expanded}
-      onToggle={onToggle}
-      onEscape={onEscape}
-    >
+    <SelectionCard heading={heading} onEscape={onEscape}>
       {area !== null && <MapAreaSummary bbox={area} source={source} viaType={viaType} />}
       {nodeId !== undefined && (
         <>

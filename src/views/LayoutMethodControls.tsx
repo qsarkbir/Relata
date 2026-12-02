@@ -93,7 +93,6 @@ export function LayoutMethodControls({ dataset, graph, view, onChange }: Control
     };
     return (
       <div className="graph-layout-method">
-        <p className="rl-section-note">{t('graph.layered.note')}</p>
         {order.length <= 1 && <p className="rl-section-note">{t('graph.layered.single')}</p>}
         <ol className="graph-column-order" aria-label={t('graph.layered.order')} ref={list}>
           {order.map((type, i) => (
@@ -132,7 +131,6 @@ export function LayoutMethodControls({ dataset, graph, view, onChange }: Control
   if (view.layout === 'geo') {
     return (
       <div className="graph-layout-method">
-        <p className="rl-section-note">{t('graph.geo.note')}</p>
         {/* 【なぜ】座標の出どころは地図と共通（D-46）。地図の設定と同じ部品を使い、選んだら配置を計算し直す。 */}
         <GeoSourceControls
           dataset={dataset}

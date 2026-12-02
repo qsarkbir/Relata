@@ -15,7 +15,23 @@ const graphTab = (page: Page) => page.getByRole('tab', { name: 'Graph', exact: t
 const mapFrame = (page: Page) => page.locator('.map-engine');
 const clear = (page: Page) => page.getByRole('button', { name: 'Clear selection' });
 const row = (page: Page, id: string) => page.locator(`tbody tr[data-id="${id}"]`);
-const bundleToggle = (page: Page) => page.getByRole('checkbox', { name: 'Bundle edges' });
+const dataTab = (page: Page) => page.getByRole('tab', { name: 'Data', exact: true });
+/**
+ * データ表示の表（ノードかエッジ）へ切り替える（D-48 改訂。地図と表は切り替えて見る）。
+ *
+ * @param page - ページ
+ * @param target - ノード表かエッジ表か
+ */
+async function toTable(page: Page, target: 'Node table' | 'Edge table'): Promise<void> {
+  await dataTab(page).click();
+  await page.getByRole('tab', { name: target, exact: true }).click();
+}
+/** 見えているビューの「表示」を開き、「束ねる」のチェックボックスを返す（D-63。ツールバーから移した）。 */
+async function bundleToggle(page: Page) {
+  const tab = page.getByRole('tab', { name: 'Display', exact: true });
+  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+  return page.getByRole('checkbox', { name: 'Bundle edges' });
+}
 
 function project(variant: 'default' | 'details' | 'missing' = 'default') {
   const missing = variant === 'missing';
@@ -174,7 +190,10 @@ test('FR-MP-02・FR-TB-02・NFR-09・NFR-02: 地図と表で点とエッジを�
       ];
     })
     .toEqual([true, true]);
+  // 表で選ぶと、地図に戻ったときにラベルが出る（選択は共有。FR-TB-02）。
+  await toTable(page, 'Node table');
   await row(page, 'west').locator('td').nth(1).click();
+  await mapTab(page).click();
   await expect(label).toHaveText(arabic);
   await expect(label).toHaveAttribute('direction', 'rtl');
   await expect(label).toHaveAttribute('unicode-bidi', 'embed');
@@ -187,20 +206,23 @@ test('FR-MP-02・FR-TB-02・NFR-09・NFR-02: 地図と表で点とエッジを�
   await expect(label).toHaveCount(0);
   // SVG のラベルではなく、投影した点の中心をクリックする（WebGL の描画と位置を同時に検査）。
   await clickMap(page, -horizontalDelta);
-  await expect(row(page, 'west')).toHaveAttribute('data-selected', 'true');
   await expect(label).toHaveText(arabic);
-  await page.getByRole('button', { name: 'Edge table', exact: true }).click();
+  await toTable(page, 'Node table');
+  await expect(row(page, 'west')).toHaveAttribute('data-selected', 'true');
+  await mapTab(page).click();
   const [before] = await mapPixels(page, [[0, 0]]);
   await clickMap(page, 0);
-  await expect(row(page, 'e1')).toHaveAttribute('data-selected', 'true');
   await expect(label).toHaveCount(0);
+  await toTable(page, 'Edge table');
+  await expect(row(page, 'e1')).toHaveAttribute('data-selected', 'true');
   await row(page, 'e2').locator('td').nth(1).click();
   await expect(row(page, 'e2')).toHaveAttribute('data-selected', 'true');
+  await mapTab(page).click();
   await expect.poll(async () => (await mapPixels(page, [[0, 0]]))[0]).not.toEqual(before);
 
   await graphTab(page).click();
   await expect(page.getByRole('region', { name: 'Selected edges' })).toBeVisible();
-  await mapTab(page).click();
+  await toTable(page, 'Edge table');
   await expect(row(page, 'e2')).toHaveAttribute('data-selected', 'true');
   expect(mapRequests).toHaveLength(1);
   expect(external).toEqual([]);
@@ -220,19 +242,20 @@ test('FR-TB-02: 地図の選択カードは集約前の関係と、座標なし�
   await expect(card.getByText('Second reading', { exact: true })).toBeVisible();
   await expect(card.getByText('e1', { exact: true })).toBeVisible();
   await expect(card.getByText('e3', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Edge table', exact: true }).click();
+  await toTable(page, 'Edge table');
   await expect(row(page, 'e1')).toHaveAttribute('data-selected', 'true');
   await expect(row(page, 'e3')).toHaveAttribute('data-selected', 'true');
   await row(page, 'e4').locator('td').nth(1).click();
+  // データ表示の間も、「詳細」には直前の地図の詳細が出る（D-63）。
   await expect(card).toContainText('An endpoint of the selected edge has no usable coordinates.');
   const documentKind = await openAttr(page, 'Document kind');
   await facetValue(documentKind, 'Located').check();
+  await page.getByRole('tab', { name: 'Details', exact: true }).click();
   await expect(card).toContainText('The selected edge is excluded by the current filters.');
   await expect(card.getByText('e4', { exact: true })).toBeVisible();
   await expect(card).not.toContainText('has no usable coordinates');
-  await card.getByRole('button', { name: 'Collapse the selection card' }).click();
-  await expect(card.getByText('e4', { exact: true })).toBeHidden();
-  await card.getByRole('button', { name: 'Expand the selection card' }).press('Escape');
+  // 詳細の中で Esc を押すと、選択を解除する。
+  await card.getByRole('heading').first().press('Escape');
   await expect(card).toHaveCount(0);
 });
 
@@ -249,25 +272,29 @@ test('FR-VG-12・FR-MP-02: 欠損値の輪郭とエッジの破線が WebGL の�
       return [center + 10 * Math.cos(angle), 10 * Math.sin(angle)];
     });
   await expect
-    .poll(async () => {
-      const pixels = await mapPixels(page, [
-        ...xs.map((x): [number, number] => [x, 0]),
-        ...xs.map((x): [number, number] => [x, solidY]),
-        ...ring(-horizontalDelta),
-        ...ring(horizontalDelta),
-        [-horizontalDelta, 0],
-      ]);
-      const colors = (from: number, count: number) =>
-        new Set(pixels.slice(from, from + count).map((pixel) => pixel.join(','))).size;
-      // 破線のすき間から、同じ点の中心と同じ塗りの色が見える。地図の背景や輪郭の色とは別に数える。
-      const fill = pixels.at(-1)?.join(',');
-      const gaps = (from: number) =>
-        pixels.slice(from, from + 36).filter((pixel) => pixel.join(',') === fill).length;
-      return [
-        colors(0, xs.length) > colors(xs.length, xs.length),
-        gaps(2 * xs.length) - gaps(2 * xs.length + 36) >= 5,
-      ];
-    })
+    .poll(
+      async () => {
+        const pixels = await mapPixels(page, [
+          ...xs.map((x): [number, number] => [x, 0]),
+          ...xs.map((x): [number, number] => [x, solidY]),
+          ...ring(-horizontalDelta),
+          ...ring(horizontalDelta),
+          [-horizontalDelta, 0],
+        ]);
+        const colors = (from: number, count: number) =>
+          new Set(pixels.slice(from, from + count).map((pixel) => pixel.join(','))).size;
+        // 破線のすき間から、同じ点の中心と同じ塗りの色が見える。地図の背景や輪郭の色とは別に数える。
+        const fill = pixels.at(-1)?.join(',');
+        const gaps = (from: number) =>
+          pixels.slice(from, from + 36).filter((pixel) => pixel.join(',') === fill).length;
+        return [
+          colors(0, xs.length) > colors(xs.length, xs.length),
+          gaps(2 * xs.length) - gaps(2 * xs.length + 36) >= 5,
+        ];
+      },
+      { timeout: 15_000 },
+    )
+    // 【なぜ】地図は全面（D-62）で描く量が多く、並行して走らせると描画に 5 秒を超えることがある。
     .toEqual([true, true]);
 });
 
@@ -280,13 +307,13 @@ test('FR-VG-13/14: 地図の束ねる計算はグラフ、ズームと別で、�
   });
   await startApp(page);
   await openProject(page, project());
-  await bundleToggle(page).check();
+  await (await bundleToggle(page)).check();
   const ready = page.getByRole('status').filter({ hasText: /^Bundled 2 edges\.$/u });
   await expect(ready).toBeVisible();
   expect(workers).toHaveLength(1);
   await mapTab(page).click();
-  await expect(bundleToggle(page)).not.toBeChecked();
-  await bundleToggle(page).check();
+  await expect(await bundleToggle(page)).not.toBeChecked();
+  await (await bundleToggle(page)).check();
   await expect(ready).toBeVisible();
   expect(workers).toHaveLength(2);
   await page.getByRole('button', { name: 'Zoom the map in' }).click();
@@ -299,10 +326,9 @@ test('FR-VG-13/14: 地図の束ねる計算はグラフ、ズームと別で、�
       return JSON.stringify(point) !== JSON.stringify(outsidePoint);
     })
     .toBe(true);
-  await page.getByRole('button', { name: 'Display settings', exact: true }).click();
   const drawer = page.getByRole('complementary', { name: 'Map display settings' });
-  const bundleSection = drawer.locator('summary').filter({ hasText: /^Edge bundling$/u });
-  await bundleSection.click();
+  if (!(await drawer.isVisible()))
+    await page.getByRole('button', { name: 'Display settings', exact: true }).click();
   await drawer.getByLabel('Drawing style', { exact: true }).selectOption('overlay');
   await drawer.getByLabel('Initial iterations', { exact: true }).fill('80');
   await drawer.getByLabel(/Bundle distance ε/).fill('2.5');
@@ -314,7 +340,7 @@ test('FR-VG-13/14: 地図の束ねる計算はグラフ、ズームと別で、�
   expect(workers).toHaveLength(3);
   await graphTab(page).click();
   await expect(ready).toBeVisible();
-  await expect(bundleToggle(page)).toBeChecked();
+  await expect(await bundleToggle(page)).toBeChecked();
   await mapTab(page).click();
   await expect(ready).toBeVisible();
   expect(workers).toHaveLength(3);
@@ -329,11 +355,9 @@ test('FR-VG-13/14: 地図の束ねる計算はグラフ、ズームと別で、�
     buffer: saved,
   });
   await expect(mapTab(page)).toHaveAttribute('aria-selected', 'true');
-  await expect(bundleToggle(page)).toBeChecked();
+  await expect(await bundleToggle(page)).toBeChecked();
   const settings = page.getByRole('button', { name: 'Display settings', exact: true });
   if ((await settings.getAttribute('aria-expanded')) !== 'true') await settings.click();
-  if (!(await bundleSection.evaluate((summary) => summary.parentElement?.hasAttribute('open'))))
-    await bundleSection.click();
   await expect(drawer.getByLabel('Initial iterations', { exact: true })).toHaveValue('80');
   await expect(drawer.getByLabel(/Bundle distance ε/)).toHaveValue('2.5');
   await expect(drawer.getByLabel('Drawing style', { exact: true })).toHaveValue('overlay');

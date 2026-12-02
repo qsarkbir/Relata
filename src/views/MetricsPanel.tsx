@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { MessageKey } from '../i18n';
 import {
   GLOBAL_METRIC_IDS,
@@ -8,17 +8,13 @@ import {
   type MetricsResult,
 } from '../core/metrics/types';
 import { metricsController } from '../state';
-import { useData, useT, useUi } from './hooks';
+import { getTableColumns, workspaceStore } from '../state';
+import { useData, useT, useUi, useWorkspaceView } from './hooks';
+import { metricTableColumns } from './data/metricColumns';
+import { Icon } from './ui/icons';
 import { useNetwork } from './useNetwork';
 import { InfoTip } from './ui/InfoTip';
-import { getCollator } from './intl';
-import {
-  NODE_METRIC_LABELS,
-  metricColumns,
-  sortMetricRows,
-  type MetricColumn,
-  type MetricSort,
-} from './metrics/columns';
+import { NODE_METRIC_LABELS, metricColumns } from './metrics/columns';
 import { useCurrentMetrics } from './metrics/useCurrentMetrics';
 import './metrics/metrics.css';
 
@@ -122,11 +118,20 @@ export function MetricsPanel() {
   );
 }
 
+/**
+ * 計算の結果（全体の指標、計算上の注意、ノードごとの指標の表への入口）を表示する。
+ *
+ * 【なぜ】ノードごとの指標の表は、データ表示のノードの表の列にまとめた（方針 §3.6、決定 Q2）。ここには
+ * 全体の指標と注意を残し、表へ移るボタンを置く。注意は隠さず、常に見える行で件数と要旨を出す。
+ *
+ * @param props - 計算結果
+ * @returns 結果の要素
+ */
 function MetricResults({ result }: { readonly result: MetricsResult }) {
   const t = useT();
   const locale = useUi((s) => s.locale);
   const dataset = useData((s) => s.dataset);
-  // 射影中は、指標が射影後のグラフで計算されていることを見出しの横に示す（FR-GR-03）。
+  const table = useWorkspaceView((s) => s.table);
   const projected = useNetwork()?.projection.kind === 'applied';
   const nf = useMemo(
     () => new Intl.NumberFormat(locale, { maximumSignificantDigits: 6 }),
@@ -134,57 +139,25 @@ function MetricResults({ result }: { readonly result: MetricsResult }) {
   );
   const counts = useMemo(() => new Intl.NumberFormat(locale), [locale]);
   const columns = useMemo(() => metricColumns(result), [result]);
-  const [sort, setSort] = useState<MetricSort>({ column: 'label', descending: false });
-  const [pagination, setPagination] = useState<{ result: MetricsResult | null; index: number }>({
-    result: null,
-    index: 0,
-  });
-  const pageIndex =
-    pagination.result === result
-      ? Math.min(pagination.index, Math.max(0, Math.ceil(result.nodeIds.length / 50) - 1))
-      : 0;
-  const rows = useMemo(() => {
-    const labels = new Map(dataset?.nodes.map((node) => [String(node.id), node.label]));
-    return result.nodeIds.map((id, index) => ({ id, label: labels.get(id) ?? id, index }));
-  }, [dataset, result]);
-  const ordered = useMemo(
-    () => sortMetricRows(rows, columns, sort, getCollator(locale)),
-    [rows, columns, sort, locale],
-  );
-  const visible = ordered.slice(pageIndex * 50, (pageIndex + 1) * 50);
-  const sorting = (id: string, label: string, helpText?: string) => (
-    <th
-      key={id}
-      scope="col"
-      aria-sort={sort.column === id ? (sort.descending ? 'descending' : 'ascending') : 'none'}
-    >
-      <button
-        type="button"
-        title={helpText}
-        aria-label={t('metrics.sortBy', { label })}
-        onClick={() => {
-          setSort({
-            column: id,
-            descending: sort.column === id ? !sort.descending : id !== 'label' && id !== 'id',
-          });
-          setPagination({ result, index: 0 });
-        }}
-      >
-        {label}
-        {sort.column === id ? (sort.descending ? ' ↓' : ' ↑') : ''}
-      </button>
-    </th>
-  );
-  const cellText = (column: MetricColumn, index: number): string => {
-    const value = column.values?.[index];
-    return value !== undefined && Number.isFinite(value)
-      ? nf.format(value)
-      : t(failureNames[column.failure ?? 'notComputed']);
-  };
-  // 説明一覧は title のツールチップを開けないキーボード・タッチ利用者にも提供する。
   const definitions = new Map<MessageKey, MessageKey>();
   for (const column of columns) definitions.set(column.name, column.help);
   for (const id of GLOBAL_METRIC_IDS) definitions.set(globalNames[id], globalHelp[id]);
+  /** データ表示のノードの表を開き、指標の列を出す。 */
+  const openTable = () => {
+    if (dataset === null) return;
+    const ws = workspaceStore.getState();
+    const base = getTableColumns(dataset, 'node');
+    const current = table.node.columns ?? base.filter((c) => c.defaultVisible).map((c) => c.key);
+    const metricKeys = metricTableColumns(result).map((c) => c.key);
+    ws.patchTable({
+      target: 'node',
+      node: {
+        ...table.node,
+        columns: [...current, ...metricKeys.filter((k) => !current.includes(k))],
+      },
+    });
+    ws.patchWorkspace({ mainView: 'data', dataTab: 'table' });
+  };
   return (
     <>
       <section aria-labelledby="metrics-global-title">
@@ -195,9 +168,6 @@ function MetricResults({ result }: { readonly result: MetricsResult }) {
               {t('metrics.projected')}
             </span>
           )}{' '}
-          {/* 【なぜ】計算上の注意と指標の意味を、1 つのアイコンにまとめる。狭いパネルに長い説明を
-              広げると読みにくいため、ダイアログで読む（利用者の指摘、2026-11-22）。
-              注意があるときは、件数をアイコンの横に示して気づけるようにする。 */}
           <InfoTip topic={t('metrics.info.topic')} count={result.notes.length}>
             {result.notes.length > 0 && (
               <section>
@@ -235,87 +205,56 @@ function MetricResults({ result }: { readonly result: MetricsResult }) {
             <p className="hint">{t('metrics.notes.docs')}</p>
           </InfoTip>
         </h3>
+        {/* 【なぜ】計算上の注意は隠さない（方針 §3.6）。件数と要旨を常に見える行で出す。全文は (i) の中。 */}
+        {result.notes.length > 0 && (
+          <ul className="metrics-note-lines" aria-label={t('metrics.notes.title')}>
+            {result.notes.map((note) => (
+              <li key={note.code}>
+                <Icon name="warning" />
+                {t(noteNames[note.code])}
+              </li>
+            ))}
+          </ul>
+        )}
         <dl className="metrics-global">
           {GLOBAL_METRIC_IDS.map((id) => {
             const outcome = result.global[id];
+            const value =
+              outcome?.ok && Number.isFinite(outcome.value)
+                ? (['nodeCount', 'edgeCount', 'components'].includes(id) ? counts : nf).format(
+                    outcome.value,
+                  )
+                : t(
+                    failureNames[
+                      outcome === undefined || outcome.ok ? 'notComputed' : outcome.code
+                    ],
+                  );
             return (
               <div key={id}>
                 <dt title={t(globalHelp[id])}>{t(globalNames[id])}</dt>
-                <dd data-testid={'metric-global-' + id}>
-                  {outcome?.ok && Number.isFinite(outcome.value)
-                    ? (['nodeCount', 'edgeCount', 'components'].includes(id) ? counts : nf).format(
-                        outcome.value,
-                      )
-                    : t(
-                        failureNames[
-                          outcome === undefined || outcome.ok ? 'notComputed' : outcome.code
-                        ],
-                      )}
+                <dd
+                  data-testid={'metric-global-' + id}
+                  title={outcome?.ok === true ? String(outcome.value) : undefined}
+                >
+                  {value}
                 </dd>
               </div>
             );
           })}
         </dl>
       </section>
-      <div
-        className="metrics-table-wrap"
-        role="region"
-        aria-label={t('metrics.nodes')}
-        tabIndex={0}
-      >
-        <table className="metrics-table">
-          <caption>{t('metrics.nodes')}</caption>
-          <thead>
-            <tr>
-              {sorting('label', t('metrics.label'))}
-              {sorting('id', t('metrics.id'))}
-              {columns.map((column) => sorting(column.id, t(column.name), t(column.help)))}
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((row) => (
-              <tr key={row.id}>
-                <th scope="row">
-                  <bdi>{row.label}</bdi>
-                </th>
-                <td>
-                  <bdi>{row.id}</bdi>
-                </td>
-                {columns.map((column) => (
-                  <td key={column.id}>{cellText(column, row.index)}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="metrics-pagination">
-        <p>
-          {t('metrics.page', {
-            from: counts.format(ordered.length === 0 ? 0 : pageIndex * 50 + 1),
-            to: counts.format(Math.min((pageIndex + 1) * 50, ordered.length)),
-            total: counts.format(ordered.length),
-          })}
-        </p>
-        <button
-          type="button"
-          disabled={pageIndex === 0}
-          onClick={() => {
-            setPagination({ result, index: pageIndex - 1 });
-          }}
-        >
-          {t('metrics.previous')}
+      <section aria-labelledby="metrics-nodes-title">
+        <h3 id="metrics-nodes-title">
+          {t('metrics.nodes')}
+          <InfoTip topic={t('metrics.nodes')}>
+            <p>{t('metrics.nodesHint')}</p>
+          </InfoTip>
+        </h3>
+        <button type="button" onClick={openTable}>
+          <Icon name="viewData" />
+          {t('metrics.openTable')}
         </button>
-        <button
-          type="button"
-          disabled={(pageIndex + 1) * 50 >= ordered.length}
-          onClick={() => {
-            setPagination({ result, index: pageIndex + 1 });
-          }}
-        >
-          {t('metrics.next')}
-        </button>
-      </div>
+      </section>
     </>
   );
 }

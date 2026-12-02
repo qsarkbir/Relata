@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, siteHost, test, type Page } from './fixtures';
 import { gregorianToJdn } from '../../src/core/time';
-import { openExportDialog, openProject, startApp } from './support';
+import { openExportDialog, openProject, startApp, menuItem } from './support';
 
 test.use({ locale: 'ja-JP' });
 
@@ -160,6 +160,8 @@ test.describe('FR-OUT-06: 地図の書き出し', () => {
   });
 
   test('FR-OUT-06: 地図の PNG を保存でき、寸法は倍率（1 倍・4 倍）に合う', async ({ page }) => {
+    // 【なぜ】地図は全面（D-62）。4 倍が GPU の描ける大きさの上限（環境で 4096 px など）に収まる窓にする。
+    await page.setViewportSize({ width: 960, height: 720 });
     await startApp(page);
     await openProject(page, project({ background: 'simple' }));
     await waitForMap(page);
@@ -342,11 +344,10 @@ test.describe('FR-OUT-06: 再生中の地図の書き出し', () => {
     await openProject(page, timedProject());
     await expect(page.locator('.map-engine canvas')).toHaveCount(2);
     const slider = page.getByRole('slider', { name: 'Time', exact: true });
-    const note = page.getByTestId('map-time-note');
+    const note = page.getByTestId('time-state');
     const exportSvg = async (): Promise<string> => {
       const dialog = page.getByRole('dialog', { name: 'Export', exact: true });
-      if (!(await dialog.isVisible()))
-        await page.getByRole('button', { name: 'Export', exact: true }).click();
+      if (!(await dialog.isVisible())) await (await menuItem(page, 'Export…')).click();
       const downloading = page.waitForEvent('download');
       await dialog.getByRole('button', { name: 'Map SVG', exact: true }).click();
       const path = await (await downloading).path();

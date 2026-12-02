@@ -5,7 +5,14 @@
 /// <reference lib="dom" />
 import { expect, solidTilePng, test, type Locator, type Page, type Request } from './fixtures';
 import { readFileSync } from 'node:fs';
-import { fixturePath, openGraphSettings, openProject, startApp, waitForAutosave } from './support';
+import {
+  fixturePath,
+  openGraphSettings,
+  openProject,
+  startApp,
+  waitForAutosave,
+  counts,
+} from './support';
 
 test.use({ locale: 'ja-JP' });
 
@@ -157,12 +164,8 @@ test.describe('FR-MP-06: 帰属表示と UI の部品を重ねない', () => {
       expect(r.attrOnTop).toBe(true);
       expect(overlap(r.attr, r.drawer)).toBe(false);
       expect(overlap(r.attr, r.list)).toBe(false);
-      // 引き出しは地図の枠の外（横）にあり、地図に重ならない。
-      const frame = await page.locator('[data-main-frame="map"]').boundingBox();
-      if (frame === null) throw new Error('枠');
-      expect(overlap({ x: frame.x, y: frame.y, w: frame.width, h: frame.height }, r.drawer)).toBe(
-        false,
-      );
+      // 設定は左パネルの中（幅 360 px）にあり、地図の右下（帰属表示）へはみ出さない（D-62）。
+      expect(r.drawer.x + r.drawer.w).toBeLessThanOrEqual(361);
     });
   }
 });
@@ -301,19 +304,23 @@ test.describe('FR-MP-05: 地図に載らないノードの一覧の選択', () =
   });
 });
 
-test.describe('D-48: 「グラフ｜地図」のタブは各ビューのツールバーの先頭にある', () => {
-  test('D-48: グラフと地図のどちらのツールバーでも、タブが先頭に出る', async ({ page }) => {
+test.describe('D-48 改訂: 右上の「グラフ｜地図｜データ」は、どのビューでも同じ位置にある', () => {
+  test('D-48: 切り替えはアイコンだけで名前を持ち、グラフ・地図で同じ位置、押したタブにフォーカスが残る', async ({
+    page,
+  }) => {
     await startApp(page);
     await openProject(page, project('geo'));
-    const g = page.getByRole('group', { name: 'グラフの操作' });
-    await expect(g.getByRole('tablist').first()).toBeVisible();
-    expect(await g.locator('> *').first().getAttribute('role')).toBe('tablist');
+    const list = page.getByRole('tablist', { name: '主な表示の切り替え' });
+    await expect(list.getByRole('tab')).toHaveCount(3);
+    await expect(list.getByRole('tab', { name: 'グラフ', exact: true })).toHaveAttribute(
+      'title',
+      'グラフ',
+    );
+    const before = await list.boundingBox();
     await mapTab(page).click();
-    const m = page.getByRole('group', { name: '地図の操作' });
-    await expect(m.getByRole('tablist')).toBeVisible();
-    expect(await m.locator('> *').first().getAttribute('role')).toBe('tablist');
     await expect(mapTab(page)).toHaveAttribute('aria-selected', 'true');
     await expect(mapTab(page)).toBeFocused();
+    expect(await list.boundingBox()).toEqual(before);
   });
 });
 
@@ -330,7 +337,7 @@ test.describe('FR-MP-06: 引き出しを開いても、地図の枠は窓の高�
       await page
         .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を読み込む' })
         .click();
-      await expect(page.getByRole('region', { name: '適用中の条件' })).toContainText('/ 219');
+      await expect(counts(page)).toContainText('/ 219');
       await page.getByRole('button', { name: '閉じる' }).first().click();
       await mapTab(page).click();
       await expect(page.locator('[data-map-attribution]')).toBeVisible();
@@ -342,8 +349,11 @@ test.describe('FR-MP-06: 引き出しを開いても、地図の枠は窓の高�
               ? null
               : { top: b.top, bottom: b.bottom, left: b.left, right: b.right };
           };
+          // 右上の「データ」の切り替え（アイコンだけのタブ。名前は aria-label）。
           const tab = Array.from(document.querySelectorAll('[role="tab"]')).find(
-            (el) => el.textContent === '表' && (el as HTMLElement).offsetParent !== null,
+            (el) =>
+              el.getAttribute('aria-label') === 'データ' &&
+              (el as HTMLElement).offsetParent !== null,
           );
           return {
             frame: box(document.querySelector('[data-main-frame="map"]')),
@@ -362,7 +372,7 @@ test.describe('FR-MP-06: 引き出しを開いても、地図の枠は窓の高�
       expect(inside(closed.attr, closed.w, closed.h)).toBe(true);
       expect(inside(closed.tab, closed.w, closed.h)).toBe(true);
       const drawer = await openMapSettings(page);
-      await drawer.getByRole('radio', { name: /簡易背景/ }).check();
+      await drawer.getByRole('radio', { name: /簡易地図/ }).check();
       for (const step of ['drawer', 'list'] as const) {
         if (step === 'list') {
           await page.getByRole('button', { name: /地図に載らないノード/ }).click();

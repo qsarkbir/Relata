@@ -6,11 +6,11 @@ import type { Dataset } from '../core/model';
 import { MAP_BACKGROUNDS, MAP_EDGE_DIRECTIONS, MAP_EDGE_SHAPES, MAP_LABELS } from '../core/project';
 import type { GraphViewSettings, MapBackground } from '../core/project';
 import { mapBundlingController, mapViewStore, type BundlingView } from '../state';
-import { BundlingControls } from './BundlingControls';
+import { BundlingControls, BundlingInfo } from './BundlingControls';
 import { EncodingControls } from './EncodingControls';
-import { GeoSourceControls } from './GeoSourceControls';
+import { GeoSourceControls, GeoSourceInfo } from './GeoSourceControls';
 import { useMapView, useT } from './hooks';
-import { CollapsibleSection } from './ui/CollapsibleSection';
+import { PanelSection } from './ui/CollapsibleSection';
 import { Field } from './ui/Field';
 import { tRich } from './richText';
 
@@ -72,7 +72,21 @@ export function MapSettings({ dataset, geoAttrs, bundlingView }: Props) {
 
   return (
     <>
-      <CollapsibleSection title={t('map.background')} defaultOpen>
+      <PanelSection
+        title={t('map.background')}
+        id="display-map-background"
+        info={
+          <>
+            <p>{t('map.background.info.osm')}</p>
+            <p>{t('map.background.info.simple')}</p>
+            <p>{t('map.background.info.custom')}</p>
+            <h3>{t('map.privacy.title')}</h3>
+            <p data-testid="map-privacy">{t('map.privacy.body')}</p>
+            <p>{t('map.tileAttribution.hint')}</p>
+            <p>{t('map.tileTerms')}</p>
+          </>
+        }
+      >
         <fieldset className="map-background">
           <legend className="visually-hidden">{t('map.background')}</legend>
           {MAP_BACKGROUNDS.map((b: MapBackground) => (
@@ -89,9 +103,6 @@ export function MapSettings({ dataset, geoAttrs, bundlingView }: Props) {
             </label>
           ))}
         </fieldset>
-        {map.background === 'simple' && (
-          <p className="rl-section-note">{t('map.background.simpleNote')}</p>
-        )}
         {map.background === 'custom' && (
           <div className="map-custom-tiles">
             <Field label={t('map.tileUrl')}>
@@ -134,19 +145,13 @@ export function MapSettings({ dataset, geoAttrs, bundlingView }: Props) {
                 onKeyDown={commitOnEnter(commitAttr)}
               />
             </Field>
-            <p className="rl-section-note">{t('map.tileAttribution.hint')}</p>
-            <p className="rl-section-note">{t('map.tileTerms')}</p>
           </div>
         )}
-        <h4 className="map-privacy-title">{t('map.privacy.title')}</h4>
-        <p className="rl-section-note" data-testid="map-privacy">
-          {t('map.privacy.body')}
-        </p>
-      </CollapsibleSection>
-      <CollapsibleSection title={t('map.geo.title')} defaultOpen>
+      </PanelSection>
+      <PanelSection title={t('map.geo.title')} id="display-map-geo" info={<GeoSourceInfo />}>
         <GeoSourceControls dataset={dataset} geoAttrs={geoAttrs} />
-      </CollapsibleSection>
-      <CollapsibleSection title={t('map.appearance')}>
+      </PanelSection>
+      <PanelSection title={t('display.category.style')} id="display-map-style">
         <Field label={t('map.edgeShape')}>
           <select
             value={map.edgeShape}
@@ -187,8 +192,12 @@ export function MapSettings({ dataset, geoAttrs, bundlingView }: Props) {
             patchMap({ encoding });
           }}
         />
-      </CollapsibleSection>
-      <CollapsibleSection title={t('graph.section.bundling')}>
+      </PanelSection>
+      <PanelSection
+        title={t('graph.section.bundling')}
+        id="display-map-bundling"
+        info={<BundlingInfo />}
+      >
         <BundlingControls
           settings={map.bundling}
           view={bundlingView}
@@ -197,8 +206,8 @@ export function MapSettings({ dataset, geoAttrs, bundlingView }: Props) {
             patchMap({ bundling });
           }}
         />
-      </CollapsibleSection>
-      <CollapsibleSection title={t('map.labels')}>
+      </PanelSection>
+      <PanelSection title={t('map.labels')} id="display-map-labels">
         <Field label={t('map.labels')}>
           <select
             value={map.labels}
@@ -214,8 +223,8 @@ export function MapSettings({ dataset, geoAttrs, bundlingView }: Props) {
             ))}
           </select>
         </Field>
-      </CollapsibleSection>
-      <CollapsibleSection title={t('map.playback.title')}>
+      </PanelSection>
+      <PanelSection title={t('map.playback.title')} id="display-map-playback">
         <Field label={t('map.playback.particles')} inline>
           <input
             type="checkbox"
@@ -236,7 +245,7 @@ export function MapSettings({ dataset, geoAttrs, bundlingView }: Props) {
             }}
           />
         </Field>
-      </CollapsibleSection>
+      </PanelSection>
     </>
   );
 }

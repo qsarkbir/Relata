@@ -86,7 +86,8 @@ const engine = (page: Page) => page.locator('.map-engine');
 const label = (page: Page, id: string) => engine(page).locator(`text[data-node-id="${id}"]`);
 const row = (page: Page, id: string) => page.locator(`tbody tr[data-id="${id}"]`);
 const areaFilter = (page: Page) => page.getByRole('button', { name: 'Filter this area' });
-const appliedRegion = (page: Page) => page.getByRole('region', { name: 'Active filters' });
+// 【なぜ】一覧は左パネルの「絞り込み」にある。「詳細」を開いている間も読めるよう、ID で選ぶ。
+const appliedRegion = (page: Page) => page.locator('#applied-filters');
 
 async function center(page: Page): Promise<{ x: number; y: number }> {
   const bounds = await engine(page).boundingBox();
@@ -113,10 +114,11 @@ test('FR-MP-04: ノードを含まない矩形もツールバーの選択解除�
   await expect(label(page, 'right')).toBeVisible();
   await dragArea(page, -20, 20);
   await expect(areaFilter(page)).toBeVisible();
-  const clear = page.getByRole('button', { name: 'Clear selection' });
-  await clear.click();
+  // 点の無い範囲だけの選択も、詳細の中の Esc で解除できる。
+  const card = page.getByRole('region', { name: 'Selected node details' });
+  await card.getByRole('heading').first().press('Escape');
   await expect(areaFilter(page)).toHaveCount(0);
-  await expect(clear).toHaveCount(0);
+  await expect(card).toHaveCount(0);
 });
 
 test('FR-MP-04 / audit #11: 矩形の選択・適用・Undo/Redo と表・グラフが連動する', async ({
@@ -128,7 +130,6 @@ test('FR-MP-04 / audit #11: 矩形の選択・適用・Undo/Redo と表・グラ
   const { x, y } = await center(page);
   await page.mouse.click(x + 91, y);
   await expect(row(page, 'right')).toHaveAttribute('data-selected', 'true');
-  await page.getByRole('button', { name: 'Collapse the selection card' }).click();
 
   await dragArea(page, -120, -60, true);
   await expect(areaFilter(page)).toHaveCount(0);
@@ -182,7 +183,6 @@ test('FR-MP-04: 日付変更線の両側を囲み、座標属性、射影の仲�
   const { x, y } = await center(page);
   await page.mouse.click(x + 68, y);
   await expect(row(page, 'right')).toHaveAttribute('data-selected', 'true');
-  await page.getByRole('button', { name: 'Collapse the selection card' }).click();
   await dragArea(page, -105, 105);
   await expect(row(page, 'left')).toHaveAttribute('data-selected', 'true');
   await expect(row(page, 'right')).toHaveAttribute('data-selected', 'true');

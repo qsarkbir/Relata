@@ -9,12 +9,14 @@ import {
   loadedNotice,
   type SavedProject,
   saveProjectFile,
+  openImportWizard,
+  menuButton,
 } from './support';
 
 test.use({ locale: 'ja-JP' });
 async function begin(page: import('@playwright/test').Page) {
   await startApp(page);
-  await page.getByRole('button', { name: '表データを読み込む', exact: true }).click();
+  await openImportWizard(page);
   return page.getByRole('dialog', { name: '表データの読み込み', exact: true });
 }
 test('FR-IN-04 / FR-IN-05: 1表の貼付→列設定→確認→読込を1つの操作で使える', async ({ page }) => {
@@ -33,15 +35,15 @@ test('FR-IN-04 / FR-IN-05: 1表の貼付→列設定→確認→読込を1つの
   await expect(dialog).toContainText('ノード 3 件、エッジ 2 件');
   await dialog.getByRole('button', { name: 'このデータを読み込む', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(counts(page)).toContainText('ノード 3 / 3');
-  await expect(counts(page)).toContainText('エッジ 2 / 2');
+  await expect(counts(page)).toContainText('3 / 3 ノード');
+  await expect(counts(page)).toContainText('2 / 2 エッジ');
 });
 test('FR-IN-03 / FR-IN-06: 2表の不正参照をレコード番号で示し、既存データを変更しない', async ({
   page,
 }) => {
   await startApp(page);
   await openProject(page, 'maghrib.relata.json');
-  await page.getByRole('button', { name: '表データを読み込む', exact: true }).click();
+  await openImportWizard(page);
   const dialog = page.getByRole('dialog', { name: '表データの読み込み', exact: true });
   await dialog.getByRole('combobox', { name: '表の形式', exact: true }).selectOption('pair');
   const nodes = dialog.getByRole('group', { name: 'ノード表', exact: true });
@@ -63,7 +65,7 @@ test('FR-IN-03 / FR-IN-06: 修正した表を読み直し、置換確認の取�
 }) => {
   await startApp(page);
   await openProject(page, 'maghrib.relata.json');
-  await page.getByRole('button', { name: '表データを読み込む', exact: true }).click();
+  await openImportWizard(page);
   const dialog = page.getByRole('dialog', { name: '表データの読み込み', exact: true });
   await dialog.getByRole('combobox', { name: '表の形式', exact: true }).selectOption('pair');
   for (const [label, text] of [
@@ -83,7 +85,7 @@ test('FR-IN-03 / FR-IN-06: 修正した表を読み直し、置換確認の取�
   await dialog.getByRole('button', { name: 'このデータを読み込む' }).click();
   await confirmDialog(page).getByRole('button', { name: '開く', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(counts(page)).toContainText('ノード 2 / 2');
+  await expect(counts(page)).toContainText('2 / 2 ノード');
 });
 test('FR-IN-01: Shift_JISを判定し、手動のUTF-8設定とプレビューを切り替えられる', async ({
   page,
@@ -139,7 +141,7 @@ test('FR-IN-02: Excelのシートを選んでプレビュー・読み込みが�
   await dialog.getByRole('button', { name: '列の対応へ' }).click();
   await dialog.getByRole('button', { name: '変換して結果を確認' }).click();
   await dialog.getByRole('button', { name: 'このデータを読み込む' }).click();
-  await expect(counts(page)).toContainText('ノード 2 / 2');
+  await expect(counts(page)).toContainText('2 / 2 ノード');
 });
 test('FR-IN-07: 欠損の記号を判読不能へ対応づけ、エラーでなく読める', async ({ page }) => {
   const dialog = await begin(page);
@@ -161,8 +163,11 @@ test('FR-UI-01 / NFR-07: 英語のキーボード操作で開いてEscで閉じ�
   const context = await browser.newContext({ locale: 'en-US' });
   const page = await context.newPage();
   await startApp(page);
-  const button = page.getByRole('button', { name: 'Import tables', exact: true });
+  // 操作: メニューのボタンへフォーカスし、Enter で開いて、最初の項目（Import table data…）を Enter で選ぶ。
+  const button = menuButton(page);
   await button.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'Import table data…' })).toBeFocused();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Import tabular data', exact: true });
   await expect(dialog).toBeVisible();
@@ -226,7 +231,7 @@ test('FR-UI-01 / FR-IN-06: 英語の解析失敗を主文で知らせ、修正�
   const context = await browser.newContext({ locale: 'en-US' });
   const page = await context.newPage();
   await startApp(page);
-  await page.getByRole('button', { name: 'Import tables', exact: true }).click();
+  await openImportWizard(page);
   const dialog = page.getByRole('dialog', { name: 'Import tabular data', exact: true });
   await dialog.getByRole('textbox', { name: 'Paste a table', exact: true }).fill('From,To\n"open');
   await dialog.getByRole('button', { name: 'Read and preview table' }).click();
@@ -303,7 +308,7 @@ test('FR-IN-06 / FR-UI-03: 変換待機中は列・型名・欠損を変更で�
   await cancel.click();
   await expect(dialog).toBeHidden();
   await page.clock.runFor(100);
-  await page.getByRole('button', { name: '表データを読み込む', exact: true }).click();
+  await openImportWizard(page);
   await expect(dialog.getByRole('button', { name: '列の対応へ' })).toBeDisabled();
   await expect(dialog.getByRole('button', { name: 'このデータを読み込む' })).toHaveCount(0);
 });
@@ -312,7 +317,7 @@ test('FR-UI-04 / NFR-07: ウィザードの説明はアイコンのダイアロ�
   page,
 }) => {
   await startApp(page);
-  await page.getByRole('button', { name: '表データを読み込む', exact: true }).click();
+  await openImportWizard(page);
   const wizard = page.getByRole('dialog', { name: '表データの読み込み', exact: true });
   await wizard.getByLabel('表の貼り付け', { exact: true }).fill('From,To\nA,B');
   await wizard.getByRole('button', { name: '表を解析してプレビュー', exact: true }).click();

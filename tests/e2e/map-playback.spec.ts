@@ -147,7 +147,7 @@ test('FR-MP-03・FR-TM-03: 年表を動かすと地図で関係が現れ、粒�
   await expect(page.locator('#deckgl-overlay')).toBeVisible();
   const slider = page.getByRole('slider', { name: 'Time', exact: true });
   await expect(slider).toHaveAttribute('max', '5');
-  const note = page.getByTestId('map-time-note');
+  const note = page.getByTestId('time-state');
   const state = page.getByTestId('time-state');
   await slider.fill('0');
   await expect(note).toContainText('1500');
@@ -170,10 +170,6 @@ test('FR-MP-03・FR-TM-03: 年表を動かすと地図で関係が現れ、粒�
   await expect(note).toContainText('1502');
 
   await page.getByRole('button', { name: 'Display settings', exact: true }).click();
-  await page
-    .locator('#map-settings-drawer summary')
-    .filter({ hasText: /^During playback$/u })
-    .click();
   await page.getByLabel('Show moving particles').uncheck();
   await page.getByLabel('Size nodes by cumulative degree').uncheck();
   await expect.poll(async () => (await mapMarks(page)).travel).toEqual([]);
@@ -195,7 +191,7 @@ test('FR-MP-03: 半径が変わるコマでも無関係な点と線の濃さが�
   await expect(page.locator('#deckgl-overlay')).toBeVisible();
   const slider = page.getByRole('slider', { name: 'Time', exact: true });
   await slider.fill('0');
-  await expect(page.getByTestId('map-time-note')).toContainText('1500');
+  await expect(page.getByTestId('time-state')).toContainText('1500');
   await expect.poll(async () => (await mapMarks(page)).line).toBe(0);
   const before = await mapMarks(page);
   expect(before.enlarged).toBe(false);
@@ -210,7 +206,7 @@ test('FR-MP-03: 半径が変わるコマでも無関係な点と線の濃さが�
   expect(after.contextNode).toBeGreaterThan(before.contextNode + 10);
 
   await slider.fill('2');
-  await expect(page.getByTestId('map-time-note')).toContainText('1502');
+  await expect(page.getByTestId('time-state')).toContainText('1502');
   await settleMap(page);
   const steady = await mapMarks(page);
   expect(steady.contextLine).toBeCloseTo(after.contextLine, 0);
@@ -228,13 +224,14 @@ test('FR-MP-03: 選択カードは帯状の退出中を表示中とし、地図�
   const box = await map.boundingBox();
   if (box === null) throw new Error('No map');
   await map.click({ position: { x: box.width / 2 - 40, y: box.height / 2 } });
-  const card = page.locator('#map-card-body');
+  // 地図の詳細（左パネルの「詳細」の、地図の描き場所。D-63）。
+  const card = page.locator('[data-slot="detail-map"] .detail-card');
   const outside = 'This selection is outside the current playback time.';
   await expect(card.getByRole('region', { name: 'Selected edges' })).toBeVisible();
   await expect(card).not.toContainText(outside);
 
   await page.getByRole('tab', { name: 'Graph', exact: true }).click();
-  await expect(card).toHaveCount(0);
+  await expect(card).toBeHidden();
   await page.getByRole('button', { name: 'Next step', exact: true }).click();
   await page.getByRole('tab', { name: 'Map', exact: true }).click();
   await expect(card).toContainText(outside);
@@ -252,6 +249,7 @@ test('FR-MP-03・FR-VG-14: 時刻で束の帯を変え、粒子が束を通っ�
   });
   await startApp(page);
   await openProject(page, project());
+  await page.getByRole('button', { name: 'Display settings', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Bundle edges' }).check();
   await expect(page.getByRole('status').filter({ hasText: /^Bundled 2 edges\.$/u })).toBeVisible();
   const slider = page.getByRole('slider', { name: 'Time', exact: true });
@@ -260,7 +258,7 @@ test('FR-MP-03・FR-VG-14: 時刻で束の帯を変え、粒子が束を通っ�
   await slider.fill('2');
   await expect.poll(async () => (await mapMarks(page, true)).travel.length).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Clear time', exact: true }).click();
-  await expect(page.getByTestId('map-time-note')).toHaveCount(0);
+  await expect(page.getByTestId('time-state')).toHaveText(/^No time/);
   await expect.poll(async () => (await mapMarks(page, true)).travel).toEqual([]);
   expect(workers).toHaveLength(1);
 });

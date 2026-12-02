@@ -40,7 +40,7 @@ describe('workspaceStore', () => {
       table: workspace.getState().table,
     };
     workspace.getState().patchWorkspace({ open: true });
-    workspace.getState().patchWorkspace({ tab: 'table' });
+    workspace.getState().patchWorkspace({ tab: 'timeMetrics', dataTab: 'missing' });
     workspace.getState().patchWorkspace({ open: false });
     expect(filter.getState().history.present).toBe(before.filter);
     expect(selection.getState().nodes).toBe(before.selection);
@@ -71,9 +71,10 @@ describe('保存と読み込みのスナップショット', () => {
     expect(snap?.view.table?.target).toBe('edge');
     expect(snap?.view.workspace).toEqual({
       mainView: 'graph',
-      tab: 'table',
+      tab: 'timeline',
       open: true,
       height: 410,
+      dataTab: 'table',
     });
     if (snap === null) throw new Error('snapshot');
 

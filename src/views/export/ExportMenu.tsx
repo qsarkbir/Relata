@@ -35,20 +35,8 @@ import { useTimeFade } from '../timeFade';
  */
 export function ExportMenu() {
   const t = useT();
-  const setOpenDialog = useUi((s) => s.setOpenDialog);
-  const { dataset } = useCurrentMetrics();
   return (
     <>
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        disabled={dataset === null}
-        onClick={() => {
-          setOpenDialog('export');
-        }}
-      >
-        {t('export.open')}
-      </button>
       <ModalDialog id="export" title={t('export.title')} className="export-dialog">
         <ExportBody />
       </ModalDialog>

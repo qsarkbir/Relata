@@ -7,8 +7,6 @@ import {
   getFilterIssues,
   getFilterResult,
   hasCertainty,
-  selectCanRedo,
-  selectCanUndo,
   selectFilterState,
 } from '../state';
 import { findFilters } from './filter/activeFilters';
@@ -20,9 +18,7 @@ import { RangeControl } from './filter/RangeControl';
 import { TextSearch } from './filter/TextSearch';
 import { TimeControl } from './filter/TimeControl';
 import { useFilterShortcuts } from './filter/useFilterShortcuts';
-import { useData, useFilter, useT, useUi } from './hooks';
-import { getNumberFormat } from './intl';
-import { Icon } from './ui/icons';
+import { useData, useFilter, useT } from './hooks';
 import { InfoTip } from './ui/InfoTip';
 
 /**
@@ -36,42 +32,13 @@ import { InfoTip } from './ui/InfoTip';
 export function FilterPanel() {
   const t = useT();
   const dataset = useData((s) => s.dataset);
-  const canUndo = useFilter(selectCanUndo);
-  const canRedo = useFilter(selectCanRedo);
-  const undo = useFilter((s) => s.undo);
-  const redo = useFilter((s) => s.redo);
   useFilterShortcuts(dataset !== null);
 
   if (dataset === null) {
-    return <p className="placeholder">{t('app.region.filters.placeholder')}</p>;
+    return <p className="panel-placeholder">{t('app.region.filters.placeholder')}</p>;
   }
   return (
     <div className="filter-panel">
-      <div className="filter-toolbar">
-        <h2>{t('filter.title')}</h2>
-        <button
-          type="button"
-          className="icon-button"
-          disabled={!canUndo}
-          onClick={undo}
-          aria-label={t('filter.undo')}
-          title={`${t('filter.undo')}（${t('filter.shortcuts')}）`}
-          aria-keyshortcuts="Control+Z Meta+Z"
-        >
-          <Icon name="undo" />
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          disabled={!canRedo}
-          onClick={redo}
-          aria-label={t('filter.redo')}
-          title={`${t('filter.redo')}（${t('filter.shortcuts')}）`}
-          aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
-        >
-          <Icon name="redo" />
-        </button>
-      </div>
       {/* 【なぜ】key にデータの識別番号を渡す。データが替わったら、部品の下書きと開閉の状態を捨てる。 */}
       <PanelBody key={datasetKey(dataset)} dataset={dataset} />
     </div>
@@ -97,33 +64,14 @@ interface PanelBodyProps {
 
 function PanelBody({ dataset }: PanelBodyProps) {
   const t = useT();
-  const locale = useUi((s) => s.locale);
   const state = useFilter(selectFilterState);
   const setEdgeRule = useFilter((s) => s.setEdgeRule);
   const setShowIsolated = useFilter((s) => s.setShowIsolated);
 
   const result = getFilterResult(dataset, state);
   const issues = getFilterIssues(dataset, state);
-  const nf = getNumberFormat(locale);
-  const { counts } = result;
   return (
     <>
-      {/* FR-FL-09: 絞り込み後と全体の数。変わったら読み上げる（role="status"）。 */}
-      <p className="filter-counts" role="status" aria-label={t('filter.counts.region')}>
-        <span>
-          {t('filter.counts.nodes', {
-            shown: nf.format(counts.nodes.shown),
-            total: nf.format(counts.nodes.total),
-          })}
-        </span>
-        <span>
-          {t('filter.counts.edges', {
-            shown: nf.format(counts.edges.shown),
-            total: nf.format(counts.edges.total),
-          })}
-        </span>
-      </p>
-
       <AppliedList
         dataset={dataset}
         filters={state.filters}

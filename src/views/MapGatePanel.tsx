@@ -1,7 +1,5 @@
 import { mapGateStore } from './mapGate';
-import { MainViewTabs } from './MainViewTabs';
 import { useT } from './hooks';
-import { Toolbar } from './ui/Toolbar';
 import './graph.css';
 import './map.css';
 
@@ -27,9 +25,6 @@ export function MapGate({ host }: Props) {
       <h2 id="map-gate-title" className="visually-hidden">
         {t('map.title')}
       </h2>
-      <Toolbar label={t('map.toolbar')}>
-        <MainViewTabs host="gate" />
-      </Toolbar>
       <div className="graph-canvas map-canvas map-gate" data-main-frame="map">
         <div className="map-overlay map-overlay-center" data-testid="map-gate">
           <p>{t('map.gate.body', { host })}</p>

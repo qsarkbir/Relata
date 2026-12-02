@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useStore } from 'zustand';
 // 【TS】`import type` は型だけを取り込み、実行時には消える（JavaScript に何も残らない）。地図の部品の本体
 //       （maplibre-gl と deck.gl を含む大きな塊）は、下の `import('../map')` で地図を初めて開くときに読む。
@@ -33,6 +34,7 @@ import {
   selectedGraphEdges,
   selectionStore,
   timeStore,
+  uiStore,
 } from '../state';
 import {
   useData,
@@ -44,7 +46,6 @@ import {
   useUi,
 } from './hooks';
 import { getNumberFormat } from './intl';
-import { MainViewTabs } from './MainViewTabs';
 import { MapSettings } from './MapSettings';
 import { MapSelectionCard } from './MapSelectionCard';
 import { MapUnplaced } from './MapUnplaced';
@@ -56,13 +57,12 @@ import type { Scene } from '../render';
 import { UNPLACED_REASONS } from '../state';
 import { useBundling } from './useBundling';
 import { useNetwork } from './useNetwork';
-import { Chip } from './ui/Chip';
-import { Field } from './ui/Field';
-import { Icon, IconButton } from './ui/icons';
 import { StatusMessage } from './ui/StatusMessage';
-import { Toolbar, ToolbarGroup } from './ui/Toolbar';
 import { tRich } from './richText';
-import { useTimeStateText } from './timeFade';
+import { SettingsSummary, ZoomControls } from './shell/FloatingControls';
+import { useVisibleInsets } from './shell/insets';
+import { useShell } from './shell/shellStore';
+import { bundlingSummaryPart, encodingSummaryParts } from './shell/summary';
 import './graph.css';
 import './map.css';
 
@@ -82,17 +82,6 @@ interface AreaSelection {
   readonly source: GeoSource;
   readonly nodes: ReadonlySet<NodeId>;
   readonly edges: ReadonlySet<EdgeId>;
-}
-
-// この小さな注記だけが表示上の時刻を購読し、地図の画面全体を毎コマ描き直さない。
-function MapTimeNote() {
-  const t = useT();
-  const time = useTimeStateText();
-  return time === '' ? null : (
-    <p className="graph-time-note" data-testid="map-time-note" dir="auto">
-      <bdi>{t('map.playback.time', { time })}</bdi>
-    </p>
-  );
 }
 
 /**
@@ -132,11 +121,20 @@ export function MapView({ active }: Props) {
   const mapModule = useRef<typeof import('../map') | null>(null);
   const [status, setStatus] = useState<EngineStatus>('loading');
   const [engineReady, setEngineReady] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [cardOpen, setCardOpen] = useState(true);
   const [areaSelection, setAreaSelection] = useState<AreaSelection | null>(null);
-  const drawer = useRef<HTMLElement>(null);
-  const drawerToggle = useRef<HTMLButtonElement>(null);
+  // 【なぜ】設定と詳細は、左パネルの中の描き場所へポータルで描く（D-63。グラフと同じ）。
+  const displaySlot = useShell((s) => s.slots['display-map']);
+  const detailSlot = useShell((s) => s.slots['detail-map']);
+  const displayOpen = useUi((s) => s.panelOpen && s.panelTab === 'display');
+  const insets = useVisibleInsets();
+  // 【なぜ】全体表示は「見える範囲」（パネルと浮いた操作部を除いた範囲）に収める（D-62）。
+  //   地図の部品へ渡す関数から読むので、最新の値を ref に写す。
+  const insetsRef = useRef(insets);
+  useEffect(() => {
+    insetsRef.current = insets;
+  });
+  const command = useShell((s) => s.command);
+  const handledCommand = useRef(command?.seq ?? 0);
 
   // 座標の出どころは、地図とグラフの地理座標の配置で共通（D-46）。
   // 【なぜ】グラフの表示設定（`graphView`）は、グラフを動かすたびに作り直される。読み替えの結果が同じなら
@@ -284,7 +282,9 @@ export function MapView({ active }: Props) {
         const result = m.createMapEngine(host, {
           background: { background: current.background, customTiles: current.customTiles },
           viewport: current.viewport,
-          ...(current.viewport === null && dataBox !== null ? { initialBounds: dataBox } : {}),
+          ...(current.viewport === null && dataBox !== null
+            ? { initialBounds: dataBox, initialInsets: insetsRef.current }
+            : {}),
           texts: { reportMapErrorLabel: tr('map.reportError') },
           onSelectArea: (selectedBox) => {
             const current = latest.current;
@@ -308,7 +308,8 @@ export function MapView({ active }: Props) {
               nodes,
               edges,
             });
-            setCardOpen(true);
+            // 【なぜ】点の無い範囲でも、範囲の要約（「この範囲で絞り込む」）を「詳細」に出す（D-63）。
+            uiStore.getState().showPanelTab('detail', true);
           },
         });
         if (!result.ok) {
@@ -533,9 +534,8 @@ export function MapView({ active }: Props) {
       if (item.kind === 'node') selection.select({ nodes: [item.id] });
       else if (graph?.hasEdge(item.id) === true)
         selection.select({ edges: graph.getEdgeAttribute(item.id, 'edgeIds') });
-      setCardOpen(true);
     },
-    [clearSelection, graph, setAreaSelection, setCardOpen],
+    [clearSelection, graph, setAreaSelection],
   );
 
   useEffect(() => {
@@ -570,35 +570,43 @@ export function MapView({ active }: Props) {
       return;
     if (fitted.current?.dataset === dataset && fitted.current.source === source) return;
     fitted.current = { dataset, source };
-    engine.fitBounds(bbox);
+    engine.fitBounds(bbox, { insets: insetsRef.current });
   }, [active, engineReady, map.viewport, bbox, dataset, source]);
 
   const fitAll = useCallback(() => {
     const engine = engineRef.current;
     if (engine === null || bbox === null) return;
     // 「全体を表示」は利用者が選んだ範囲なので、返った値を保存する。
-    mapViewStore.getState().setViewport(engine.fitBounds(bbox));
+    mapViewStore.getState().setViewport(engine.fitBounds(bbox, { insets: insetsRef.current }));
   }, [bbox]);
 
-  // 一覧のノードを押すと選択に入り、選択中のノードを押すと選択から外れる（`aria-pressed` の切り替えと合わせる）。
-  const pick = useCallback(
-    (id: NodeId) => {
-      const sel = selectionStore.getState();
-      if (sel.nodes.has(id)) sel.remove({ nodes: [id] });
-      else {
-        sel.select({ nodes: [id] });
-        setCardOpen(true);
-      }
-    },
-    [setCardOpen],
-  );
+  // 【なぜ】骨格（キーボードの近道、検索）から届く命令を、見えているときだけ 1 回実行する。
+  //   検索で選んだノードは、座標があればその点を見える範囲の中央へ移す（無ければ「詳細」に理由が出る）。
+  useEffect(() => {
+    if (command === null || command.seq <= handledCommand.current) return;
+    handledCommand.current = command.seq;
+    const engine = engineRef.current;
+    if (!active || engine === null || status !== 'ready') return;
+    if (command.kind === 'zoom') {
+      if (command.dir === 'in') engine.zoomIn();
+      else if (command.dir === 'out') engine.zoomOut();
+      else fitAll();
+      return;
+    }
+    const node = placement?.placed.find((p) => p.id === command.id);
+    if (node === undefined) return;
+    const current = engine.getViewport();
+    const box = { west: node.lon, east: node.lon, south: node.lat, north: node.lat };
+    const target = engine.fitBounds(box, { insets: insetsRef.current, maxZoom: current.zoom });
+    mapViewStore.getState().setViewport(target);
+  }, [command, active, status, fitAll, placement]);
 
-  const toggleDrawer = (): void => {
-    const next = !drawerOpen;
-    setDrawerOpen(next);
-    // 【なぜ】開いたら引き出しへフォーカスを移す（グラフの設定と同じ。キーボードの利用者が地図を通り過ぎずに済む）。
-    if (next) requestAnimationFrame(() => drawer.current?.focus());
-  };
+  // 一覧のノードを押すと選択に入り、選択中のノードを押すと選択から外れる（`aria-pressed` の切り替えと合わせる）。
+  const pick = useCallback((id: NodeId) => {
+    const sel = selectionStore.getState();
+    if (sel.nodes.has(id)) sel.remove({ nodes: [id] });
+    else sel.select({ nodes: [id] });
+  }, []);
 
   if (dataset === null || graph === null || placement === null) return null;
 
@@ -625,189 +633,121 @@ export function MapView({ active }: Props) {
           ? t('map.unavailable.loadFailed')
           : null;
 
+  const summary = [
+    t('summary.background', {
+      value: t(
+        map.background === 'osm'
+          ? 'summary.background.osm'
+          : map.background === 'custom'
+            ? 'summary.background.custom'
+            : 'summary.background.simple',
+      ),
+    }),
+    ...encodingSummaryParts(t, dataset, map.encoding),
+    bundlingSummaryPart(t, map.bundling.enabled),
+  ].join(' · ');
+  const zoomOff = status === 'ready' ? null : t('map.loading');
+
+  const settings = (
+    <aside id="map-settings-drawer" className="view-settings" aria-label={t('map.drawer')}>
+      <MapSettings dataset={dataset} geoAttrs={graphView?.geoAttrs} bundlingView={bundlingView} />
+    </aside>
+  );
+  const detail = hasSelection ? (
+    <MapSelectionCard
+      dataset={dataset}
+      graph={graph}
+      selected={selected}
+      selectedEdges={selectedEdges}
+      edgeKeys={selectedEdgeList}
+      placed={positions}
+      area={area}
+      source={source}
+      subscribePlaybackVisibility={subscribePlaybackVisibility}
+      {...(network?.projection.kind === 'applied'
+        ? { viaType: network.projection.options.via }
+        : {})}
+      heading={selectionTitle}
+      onEscape={() => {
+        clearSelection();
+        engineHost.current?.querySelector<HTMLCanvasElement>('canvas.maplibregl-canvas')?.focus();
+      }}
+    />
+  ) : null;
+
   return (
     <section className="graph-view map-view" aria-labelledby="map-title">
       <h2 id="map-title" className="visually-hidden">
         {t('map.title')}
       </h2>
-      <Toolbar label={t('map.toolbar')}>
-        <MainViewTabs host="map" />
-        {hasSelection && (
-          <Chip
-            title={
-              selected.size === 1 && firstSelected !== undefined
-                ? labelOf(firstSelected)
-                : undefined
-            }
-            onRemove={{
-              label: t('graph.selection.clear'),
-              run: clearSelection,
-            }}
-          >
-            {selected.size === 1 && firstSelected !== undefined ? (
-              <>
-                <bdi>{labelOf(firstSelected)}</bdi>
-                {!positions.has(firstSelected) && <> ({t('graph.selection.hiddenShort')})</>}
-              </>
-            ) : (
-              selectionTitle
-            )}
-          </Chip>
-        )}
-        <ToolbarGroup>
-          <IconButton
-            icon="zoomIn"
-            label={t('map.zoomIn')}
-            disabled={status !== 'ready'}
-            onClick={() => {
-              engineRef.current?.zoomIn();
-            }}
-          />
-          <IconButton
-            icon="zoomOut"
-            label={t('map.zoomOut')}
-            disabled={status !== 'ready'}
-            onClick={() => {
-              engineRef.current?.zoomOut();
-            }}
-          />
-          <IconButton
-            icon="fit"
-            label={t('map.fit')}
-            disabled={status !== 'ready' || bbox === null}
-            description={bbox === null ? t('map.fit.disabled') : undefined}
-            onClick={fitAll}
-          />
-        </ToolbarGroup>
-        <ToolbarGroup>
-          <Field label={t('graph.bundle.toggle')} inline>
-            <input
-              type="checkbox"
-              checked={map.bundling.enabled}
-              onChange={(e) => {
-                mapViewStore.getState().patchMap({
-                  bundling: { ...map.bundling, enabled: e.currentTarget.checked },
-                });
-              }}
-            />
-          </Field>
-        </ToolbarGroup>
-        <span className="rl-toolbar-spacer" />
-        <button
-          type="button"
-          ref={drawerToggle}
-          className="graph-settings-toggle"
-          aria-expanded={drawerOpen}
-          aria-controls="map-settings-drawer"
-          onClick={toggleDrawer}
-        >
-          <Icon name="settings" /> {t('map.settings')}
-        </button>
-      </Toolbar>
-      {!drawerOpen && (
-        <BundlingStatus
-          view={bundlingView}
-          enabled={map.bundling.enabled}
-          controller={mapBundlingController}
+      <div className="graph-canvas map-canvas" data-main-frame="map" ref={frame}>
+        {/* 地図の部品が中身を管理する要素。React はここに子を描かない。 */}
+        <div
+          className="map-engine"
+          ref={engineHost}
+          title={canSelectArea ? t('map.selection.areaHint') : undefined}
         />
-      )}
-      <div className="graph-body" data-drawer={drawerOpen ? 'open' : 'closed'}>
-        <div className="graph-main">
-          <div className="graph-stage">
-            <div className="graph-canvas map-canvas" data-main-frame="map" ref={frame}>
-              {/* 地図の部品が中身を管理する要素。React はここに子を描かない。 */}
-              <div
-                className="map-engine"
-                ref={engineHost}
-                title={canSelectArea ? t('map.selection.areaHint') : undefined}
-              />
-              {status === 'loading' && (
-                <div className="map-overlay map-overlay-center">
-                  <StatusMessage state={{ kind: 'loading', message: t('map.loading') }} />
-                </div>
-              )}
-              {unavailableText !== null && (
-                <div className="map-overlay map-overlay-center" role="alert">
-                  <strong>{t('map.unavailable')}</strong>
-                  <p>{unavailableText}</p>
-                </div>
-              )}
-              {status === 'ready' && graph.order === 0 && (
-                <div className="map-overlay map-overlay-top" role="status">
-                  {t('map.noNodes')}
-                </div>
-              )}
-              {status === 'ready' && noCoordinates && (
-                <div
-                  className="map-overlay map-overlay-top"
-                  role="status"
-                  data-testid="map-no-coordinates"
-                >
-                  <strong>{t('map.noCoordinates.title')}</strong>
-                  <p>{t('map.noCoordinates.body')}</p>
-                </div>
-              )}
-              {keyNotice && status === 'ready' && (
-                <div className="map-overlay map-overlay-key" role="status">
-                  {tRich(t, 'map.tileKeysRemoved', {}, { names: removed.join(', ') })}
-                </div>
-              )}
-              <MapUnplaced placement={placement} onPick={pick} selected={selected} />
-              {active && status === 'ready' && <MapTimeNote />}
-            </div>
-            {active && hasSelection && (
-              <MapSelectionCard
-                dataset={dataset}
-                graph={graph}
-                selected={selected}
-                selectedEdges={selectedEdges}
-                edgeKeys={selectedEdgeList}
-                placed={positions}
-                area={area}
-                source={source}
-                subscribePlaybackVisibility={subscribePlaybackVisibility}
-                {...(network?.projection.kind === 'applied'
-                  ? { viaType: network.projection.options.via }
-                  : {})}
-                heading={selectionTitle}
-                expanded={cardOpen}
-                onToggle={() => {
-                  setCardOpen((v) => !v);
-                }}
-                onEscape={() => {
-                  clearSelection();
-                  engineHost.current
-                    ?.querySelector<HTMLCanvasElement>('canvas.maplibregl-canvas')
-                    ?.focus();
-                }}
-              />
-            )}
+        {status === 'loading' && (
+          <div className="map-overlay map-overlay-center">
+            <StatusMessage state={{ kind: 'loading', message: t('map.loading') }} />
           </div>
-        </div>
-        <aside
-          id="map-settings-drawer"
-          className="graph-drawer"
-          ref={drawer}
-          tabIndex={-1}
-          hidden={!drawerOpen}
-          aria-label={t('map.drawer')}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape' && drawerOpen) {
-              e.stopPropagation();
-              setDrawerOpen(false);
-              drawerToggle.current?.focus();
-            }
-          }}
-        >
-          <h3 className="graph-drawer-title">{t('map.drawer.title')}</h3>
-          <p className="rl-section-note graph-drawer-note">{t('map.settingsScope')}</p>
-          <MapSettings
-            dataset={dataset}
-            geoAttrs={graphView?.geoAttrs}
-            bundlingView={bundlingView}
-          />
-        </aside>
+        )}
+        {unavailableText !== null && (
+          <div className="map-overlay map-overlay-center" role="alert">
+            <strong>{t('map.unavailable')}</strong>
+            <p>{unavailableText}</p>
+          </div>
+        )}
+        {status === 'ready' && graph.order === 0 && (
+          <div className="map-overlay map-overlay-center" role="status">
+            {t('map.noNodes')}
+          </div>
+        )}
+        {status === 'ready' && noCoordinates && (
+          <div
+            className="map-overlay map-overlay-center"
+            role="status"
+            data-testid="map-no-coordinates"
+          >
+            <strong>{t('map.noCoordinates.title')}</strong>
+            <p>{t('map.noCoordinates.body')}</p>
+          </div>
+        )}
+        {keyNotice && status === 'ready' && (
+          <div className="map-overlay map-overlay-key" role="status">
+            {tRich(t, 'map.tileKeysRemoved', {}, { names: removed.join(', ') })}
+          </div>
+        )}
       </div>
+      <ZoomControls
+        labels={{ in: t('map.zoomIn'), out: t('map.zoomOut'), fit: t('map.fit') }}
+        onZoomIn={() => {
+          engineRef.current?.zoomIn();
+        }}
+        onZoomOut={() => {
+          engineRef.current?.zoomOut();
+        }}
+        onFit={fitAll}
+        disabled={{
+          zoom: zoomOff,
+          fit: zoomOff ?? (bbox === null ? t('map.fit.disabled') : null),
+        }}
+      />
+      <SettingsSummary
+        summary={summary}
+        above={<MapUnplaced placement={placement} onPick={pick} selected={selected} />}
+        status={
+          displayOpen ? undefined : (
+            <BundlingStatus
+              view={bundlingView}
+              enabled={map.bundling.enabled}
+              controller={mapBundlingController}
+            />
+          )
+        }
+      />
+      {displaySlot !== undefined && createPortal(settings, displaySlot)}
+      {detailSlot !== undefined && detail !== null && createPortal(detail, detailSlot)}
     </section>
   );
 }

@@ -35,7 +35,11 @@ async function countBundlingWorkers(page: Page): Promise<void> {
 const workerStarts = (page: Page) =>
   page.evaluate(() => (window as unknown as { __bundlingWorkers: number }).__bundlingWorkers);
 
-const toggle = (page: Page) => page.getByRole('checkbox', { name: '束ねる', exact: true });
+/** 「表示」の「束ねる」の節の、有効・無効のチェックボックス（D-63。図のツールバーから移した）。 */
+async function toggle(page: Page) {
+  await openGraphSection(page, /束ねる/);
+  return page.getByRole('checkbox', { name: '束ねる', exact: true });
+}
 const bands = (page: Page) => page.locator('.graph-canvas polygon[id^="graph-view-bundle-"]');
 
 test.describe('FR-VG-13/14: グラフ図の edge bundling', () => {
@@ -51,7 +55,7 @@ test.describe('FR-VG-13/14: グラフ図の edge bundling', () => {
     await expect(bands(page)).toHaveCount(0);
     expect(await workerStarts(page)).toBe(0);
 
-    await toggle(page).check();
+    await (await toggle(page)).check();
     // 計算中・計算後を通じて、図は消えない（ノードは描いたまま）。
     await expect(page.locator('.graph-canvas #graph-view-nodes > [data-id]').first()).toBeVisible();
     await expect(bands(page).first()).toBeVisible();
@@ -68,7 +72,7 @@ test.describe('FR-VG-13/14: グラフ図の edge bundling', () => {
     expect(await workerStarts(page)).toBe(1);
 
     // 無効にすると、元の（束ねない）図に戻る。
-    await toggle(page).uncheck();
+    await (await toggle(page)).uncheck();
     await expect(bands(page)).toHaveCount(0);
     await expect(edges).toHaveCount(plainEdges);
   });
@@ -77,7 +81,7 @@ test.describe('FR-VG-13/14: グラフ図の edge bundling', () => {
     await countBundlingWorkers(page);
     await startApp(page);
     await openProject(page, 'maghrib.relata.json');
-    await toggle(page).check();
+    await (await toggle(page)).check();
     await expect(bands(page).first()).toBeVisible();
     await openGraphSection(page, /束ねる/);
     await page.getByLabel('束ねる強さ', { exact: true }).fill('0.3');
@@ -95,10 +99,10 @@ test.describe('FR-VG-13/14: グラフ図の edge bundling', () => {
     await countBundlingWorkers(page);
     await startApp(page);
     await openProject(page, 'maghrib.relata.json');
-    await toggle(page).check();
+    await (await toggle(page)).check();
     await expect(bands(page).first()).toBeVisible();
     expect(await workerStarts(page)).toBe(1);
-    await openGraphSection(page, /配置/);
+    await openGraphSection(page, /レイアウト/);
     await page.getByLabel('配置方法', { exact: true }).selectOption('circular');
     await expect.poll(() => workerStarts(page)).toBe(2);
     await expect(bands(page).first()).toBeVisible();
@@ -107,7 +111,7 @@ test.describe('FR-VG-13/14: グラフ図の edge bundling', () => {
   test('FR-VG-13: 選択した関係の強調線が束ねた図にも出る', async ({ page }) => {
     await startApp(page);
     await openProject(page, 'maghrib.relata.json');
-    await toggle(page).check();
+    await (await toggle(page)).check();
     await expect(bands(page).first()).toBeVisible();
     const first = page.locator('.graph-canvas #graph-view-nodes > [data-id]').first();
     const id = await first.getAttribute('data-id');
@@ -125,7 +129,7 @@ test.describe('FR-VG-13/14: グラフ図の edge bundling', () => {
   }) => {
     await startApp(page);
     await openProject(page, 'maghrib.relata.json');
-    await toggle(page).check();
+    await (await toggle(page)).check();
     await expect(bands(page).first()).toBeVisible();
 
     const svgDownload = page.waitForEvent('download');
@@ -151,7 +155,7 @@ test.describe('FR-VG-13/14: グラフ図の edge bundling', () => {
         mimeType: 'application/json',
         buffer: Buffer.from(text, 'utf8'),
       });
-      await expect(toggle(page2)).toBeChecked();
+      await expect(await toggle(page2)).toBeChecked();
       await expect(bands(page2).first()).toBeVisible();
     } finally {
       await context.close();
@@ -208,7 +212,7 @@ test.describe('FR-VG-13/14: グラフ図の edge bundling', () => {
       buffer: Buffer.from(JSON.stringify(base), 'utf8'),
     });
     await expect(page.locator('.graph-canvas #graph-view-nodes > [data-id]').first()).toBeVisible();
-    await toggle(page).check();
+    await (await toggle(page)).check();
     const confirm = page.getByRole('alert').filter({ hasText: /5,001/ });
     await expect(confirm).toContainText('5,000');
     expect(await workerStarts(page)).toBe(0);

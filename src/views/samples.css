@@ -1,0 +1,108 @@
+/* 見本のカード（FR-IN-09）。空の画面と「サンプルを開く」のダイアログで使う。値は tokens.css の --rl-… から取る。 */
+.samples {
+  text-align: start;
+}
+.samples > h3 {
+  margin: 20px 0 12px;
+  font-size: var(--rl-font-md);
+  text-align: center;
+}
+/* 【なぜ】幅があれば 2 枚を横に並べ、狭ければ縦に積む（見本を足しても同じ規則で並ぶ）。 */
+.sample-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 12px;
+}
+.sample-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  background: var(--rl-surface);
+  border: var(--rl-border-width) solid var(--rl-border);
+  border-radius: var(--rl-radius-float);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.sample-card:hover,
+.sample-card:focus-within {
+  border-color: var(--rl-accent);
+  box-shadow: var(--rl-shadow);
+}
+.sample-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sample-badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--rl-selected);
+  color: var(--rl-accent);
+  font-size: var(--rl-font-xs);
+  font-weight: 600;
+}
+/* 架空のデータは、史実と取り違えないよう、色を変えて目立たせる。 */
+.sample-badge[data-badge='sample.badge.fictional'] {
+  background: var(--rl-warn-surface);
+  color: var(--rl-warn-text);
+}
+.sample-card h4 {
+  margin: 0;
+  font-size: var(--rl-font-md);
+}
+.shell-empty .sample-card p {
+  margin: 0;
+}
+.sample-card p {
+  margin: 0;
+}
+.sample-subtitle {
+  color: var(--rl-text-muted);
+  font-size: var(--rl-font-xs);
+  font-style: italic;
+}
+.sample-description {
+  flex: 1 1 auto;
+  font-size: var(--rl-font-sm);
+  line-height: 1.6;
+}
+.shell-empty .sample-description {
+  color: var(--rl-text);
+}
+.sample-tables {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  color: var(--rl-text-muted);
+  font-size: var(--rl-font-xs);
+}
+.sample-tables a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--rl-accent);
+}
+.sample-tables .icon {
+  inline-size: 14px;
+  block-size: 14px;
+}
+.sample-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.sample-card [role='alert'] p {
+  color: var(--rl-danger);
+  font-size: var(--rl-font-sm);
+}
+.samples-dialog {
+  inline-size: min(48rem, calc(100vw - 32px));
+}
+.import-sample-hint {
+  margin-block: 0 12px;
+}

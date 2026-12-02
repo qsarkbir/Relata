@@ -6,7 +6,7 @@
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { openExportDialog } from './support';
+import { openExportDialog, openImportWizard } from './support';
 
 /** 列の設定の上書き（用途、型、暦）。キーは見出しの文字列。 */
 export type ColumnOverrides = Readonly<
@@ -36,7 +36,7 @@ export async function importPair(
   edgeColumns: ColumnOverrides = {},
   tokens: readonly { symbol: string; reason: string }[] = [],
 ): Promise<void> {
-  await page.getByRole('button', { name: '表データを読み込む', exact: true }).click();
+  await openImportWizard(page);
   const dialog = wizard(page);
   await dialog.getByRole('combobox', { name: '表の形式', exact: true }).selectOption('pair');
   for (const [label, text] of [

@@ -20,7 +20,32 @@ export type IconName =
   | 'settings'
   | 'close'
   | 'chevronUp'
-  | 'chevronDown';
+  | 'chevronDown'
+  | 'chevronLeft'
+  | 'chevronRight'
+  | 'menu'
+  | 'check'
+  | 'search'
+  | 'plus'
+  | 'minus'
+  | 'viewGraph'
+  | 'viewMap'
+  | 'viewData'
+  | 'warning'
+  | 'back'
+  | 'play'
+  | 'pause'
+  | 'stepBack'
+  | 'stepForward'
+  | 'nodes'
+  | 'edges'
+  | 'missing'
+  | 'columns'
+  | 'locate'
+  | 'pin'
+  | 'filter'
+  | 'help'
+  | 'download';
 
 // 【TS】`Record<IconName, ReactNode>` は、IconName のすべての値をキーに持つことを型で強制する。
 //       種類を足して図を書き忘れると、型検査で分かる。
@@ -67,6 +92,93 @@ const PATHS: Record<IconName, ReactNode> = {
   close: <path d="M6 6l12 12M18 6L6 18" />,
   chevronUp: <path d="M6 15l6-6 6 6" />,
   chevronDown: <path d="M6 9l6 6 6-6" />,
+  chevronLeft: <path d="M14 6l-6 6 6 6" />,
+  chevronRight: <path d="M10 6l6 6-6 6" />,
+  // 3 本の線。メニューを開く（D-64）。
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4 4" />
+    </>
+  ),
+  plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
+  // 3 つの点と線（グラフ）、折りたたんだ紙の地図、表。右上の「グラフ｜地図｜データ」（アイコンのみ）。
+  viewGraph: (
+    <>
+      <circle cx="6" cy="7" r="2.2" />
+      <circle cx="18" cy="6" r="2.2" />
+      <circle cx="12" cy="17" r="2.2" />
+      <path d="M8 8l3 7M16 7.5l-3 7.5M8.2 7h7.6" />
+    </>
+  ),
+  viewMap: <path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14" />,
+  viewData: (
+    <>
+      <rect x="4" y="5" width="16" height="14" rx="1.5" />
+      <path d="M4 10h16M4 14.5h16M10 10v9" />
+    </>
+  ),
+  // 三角に「！」。注意（色だけで伝えない記号）。
+  warning: <path d="M12 4l9 16H3zM12 10v4M12 17v.2" />,
+  back: <path d="M10 6l-6 6 6 6M4 12h16" />,
+  play: <path d="M8 5.5v13l10-6.5z" fill="currentColor" />,
+  pause: <path d="M8 5v14M16 5v14" />,
+  stepBack: <path d="M17 6v12l-8-6zM7 6v12" />,
+  stepForward: <path d="M7 6v12l8-6zM17 6v12" />,
+  nodes: (
+    <>
+      <circle cx="7" cy="8" r="2.5" />
+      <circle cx="17" cy="8" r="2.5" />
+      <circle cx="12" cy="17" r="2.5" />
+    </>
+  ),
+  edges: (
+    <>
+      <circle cx="5.5" cy="17.5" r="2" />
+      <circle cx="18.5" cy="6.5" r="2" />
+      <path d="M7 16l10-8" />
+    </>
+  ),
+  // 欠けた格子（欠損）。
+  missing: (
+    <>
+      <rect x="4" y="5" width="16" height="14" rx="1.5" />
+      <path d="M4 10h16M10 10v9" />
+      <path d="M13 13l4 4M17 13l-4 4" />
+    </>
+  ),
+  columns: (
+    <>
+      <rect x="4" y="5" width="16" height="14" rx="1.5" />
+      <path d="M9.5 5v14M14.5 5v14" />
+    </>
+  ),
+  // 照準（図の中央に表示）。
+  locate: (
+    <>
+      <circle cx="12" cy="12" r="6" />
+      <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
+    </>
+  ),
+  pin: <path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7" />,
+  filter: <path d="M4 5h16l-6 7v6l-4 2v-8z" />,
+  help: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.2" />
+    </>
+  ),
+  // 下向きの矢印と受け皿。ファイルの保存（見本の CSV など）。
+  download: (
+    <>
+      <path d="M12 4v11" />
+      <path d="M7 10.5l5 5 5-5" />
+      <path d="M5 19.5h14" />
+    </>
+  ),
 };
 
 /**
@@ -84,7 +196,7 @@ export function Icon({ name }: { readonly name: IconName }) {
       height="1.25em"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
