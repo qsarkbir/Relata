@@ -129,6 +129,10 @@ export interface MapEngineOptions {
    * （OSM への無駄な要求になる。D-51）。最初から正しい範囲で作れば、取るのは表示する段だけで済む。
    */
   readonly initialBounds?: GeoBBox;
+  /**
+   * `initialBounds` を収めるときの、浮いた操作部に隠れる幅（px）。見える範囲に収める（D-62）。
+   */
+  readonly initialInsets?: FitOptions['insets'];
   /** 実行中の問題の通知（タイルや簡易背景のデータの取得の失敗）。 */
   readonly onError?: (error: MapEngineError) => void;
   /** Shift ＋ ドラッグで選んだ地理範囲の通知。 */
@@ -353,7 +357,11 @@ export function createMapEngine(
   const range = MAP_ZOOM_RANGE;
   const initial = clampViewport(
     options.viewport ??
-      fitViewport(options.initialBounds ?? WORLD_BBOX, { ...sizeOf(container), range }),
+      fitViewport(options.initialBounds ?? WORLD_BBOX, {
+        ...sizeOf(container),
+        range,
+        ...(options.initialInsets === undefined ? {} : { insets: options.initialInsets }),
+      }),
     range,
   );
 

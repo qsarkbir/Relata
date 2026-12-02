@@ -272,25 +272,29 @@ test('FR-VG-12・FR-MP-02: 欠損値の輪郭とエッジの破線が WebGL の�
       return [center + 10 * Math.cos(angle), 10 * Math.sin(angle)];
     });
   await expect
-    .poll(async () => {
-      const pixels = await mapPixels(page, [
-        ...xs.map((x): [number, number] => [x, 0]),
-        ...xs.map((x): [number, number] => [x, solidY]),
-        ...ring(-horizontalDelta),
-        ...ring(horizontalDelta),
-        [-horizontalDelta, 0],
-      ]);
-      const colors = (from: number, count: number) =>
-        new Set(pixels.slice(from, from + count).map((pixel) => pixel.join(','))).size;
-      // 破線のすき間から、同じ点の中心と同じ塗りの色が見える。地図の背景や輪郭の色とは別に数える。
-      const fill = pixels.at(-1)?.join(',');
-      const gaps = (from: number) =>
-        pixels.slice(from, from + 36).filter((pixel) => pixel.join(',') === fill).length;
-      return [
-        colors(0, xs.length) > colors(xs.length, xs.length),
-        gaps(2 * xs.length) - gaps(2 * xs.length + 36) >= 5,
-      ];
-    })
+    .poll(
+      async () => {
+        const pixels = await mapPixels(page, [
+          ...xs.map((x): [number, number] => [x, 0]),
+          ...xs.map((x): [number, number] => [x, solidY]),
+          ...ring(-horizontalDelta),
+          ...ring(horizontalDelta),
+          [-horizontalDelta, 0],
+        ]);
+        const colors = (from: number, count: number) =>
+          new Set(pixels.slice(from, from + count).map((pixel) => pixel.join(','))).size;
+        // 破線のすき間から、同じ点の中心と同じ塗りの色が見える。地図の背景や輪郭の色とは別に数える。
+        const fill = pixels.at(-1)?.join(',');
+        const gaps = (from: number) =>
+          pixels.slice(from, from + 36).filter((pixel) => pixel.join(',') === fill).length;
+        return [
+          colors(0, xs.length) > colors(xs.length, xs.length),
+          gaps(2 * xs.length) - gaps(2 * xs.length + 36) >= 5,
+        ];
+      },
+      { timeout: 15_000 },
+    )
+    // 【なぜ】地図は全面（D-62）で描く量が多く、並行して走らせると描画に 5 秒を超えることがある。
     .toEqual([true, true]);
 });
 

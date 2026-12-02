@@ -294,7 +294,9 @@ export function MapView({ active }: Props) {
         const result = m.createMapEngine(host, {
           background: { background: current.background, customTiles: current.customTiles },
           viewport: current.viewport,
-          ...(current.viewport === null && dataBox !== null ? { initialBounds: dataBox } : {}),
+          ...(current.viewport === null && dataBox !== null
+            ? { initialBounds: dataBox, initialInsets: insetsRef.current }
+            : {}),
           texts: { reportMapErrorLabel: tr('map.reportError') },
           onSelectArea: (selectedBox) => {
             const current = latest.current;

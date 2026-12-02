@@ -184,8 +184,12 @@ async function centerColor(page: Page): Promise<[number, number, number]> {
     ctx.drawImage(bmp, 0, 0);
     // 【なぜ】地図は全面で、左にパネル、右上に凡例、左下に要約、右下にズームが重なる（D-62）。データの点と線は
     //   見える範囲の中央に集まるので、それらを避けた右寄りの下の点（横 72%、縦 72%）で読む。
-    const d = ctx.getImageData(Math.floor(bmp.width * 0.72), Math.floor(bmp.height * 0.72), 1, 1)
-      .data;
+    const d = ctx.getImageData(
+      Math.floor(bmp.width * 0.72),
+      Math.floor(bmp.height * 0.72),
+      1,
+      1,
+    ).data;
     return [d[0] ?? 0, d[1] ?? 0, d[2] ?? 0] as [number, number, number];
   }, shot.toString('base64'));
 }
@@ -193,10 +197,14 @@ async function centerColor(page: Page): Promise<[number, number, number]> {
 /** 色が近づくまで待つ（タイルの読み込みを待つ）。 */
 async function expectColor(page: Page, rgb: number[], tol = 8): Promise<void> {
   await expect
-    .poll(async () => {
-      const c = await centerColor(page);
-      return rgb.every((e, i) => Math.abs((c[i] ?? 0) - e) <= tol);
-    })
+    .poll(
+      async () => {
+        const c = await centerColor(page);
+        return rgb.every((e, i) => Math.abs((c[i] ?? 0) - e) <= tol);
+      },
+      { timeout: 15_000 },
+    )
+    // 【なぜ】地図は全面（D-62）で描くタイルが多く、並行して走らせると読み込みに 5 秒を超えることがある。
     .toBe(true);
 }
 
@@ -315,10 +323,13 @@ test.describe('FR-MP-01・FR-MP-06・NFR-02: OSM の背景', () => {
     const zooms = new Set(osm.map((r) => /\/(\d+)\/\d+\/\d+\.png$/u.exec(r.url())?.[1]));
     expect(zooms.size).toBe(1);
     expect(new Set(osm.map((r) => r.url())).size).toBe(osm.length);
-    // 先読みしない: 表示範囲を覆う枚数（各辺 ceil(長さ/256)+1 枚）を超えない。
+    // 先読みしない: 表示範囲を覆う枚数（各辺 ceil(長さ/タイルの幅)+1 枚）を超えない。
+    // 【なぜ】ズームが端数のとき、MapLibre は近いほうの段のタイルを縮めて描く（最小で 256/√2 ≈ 181 px）。
+    //   全体表示は「見える範囲」に収めるので（D-62）、ズームは端数になりやすい。
     const area = await page.locator('.map-engine').boundingBox();
     if (area === null) throw new Error('表示範囲の大きさが取れません');
-    const limit = (Math.ceil(area.width / 256) + 1) * (Math.ceil(area.height / 256) + 1);
+    const tile = 256 / Math.SQRT2;
+    const limit = (Math.ceil(area.width / tile) + 1) * (Math.ceil(area.height / tile) + 1);
     expect(osm.length).toBeLessThanOrEqual(limit);
     expect(rec.hosted().some((r) => r.url().includes('/geo/'))).toBe(false);
   });
@@ -407,7 +418,9 @@ test.describe('FR-MP-01・FR-MP-06・NFR-02: 背景の切り替えと利用者�
     await setCustomUrl(drawer, 'http://tiles.example.test/{z}/{x}/{y}.png');
     await expect(drawer.getByRole('alert').filter({ hasText: 'https で始まる' })).toBeVisible();
     await setCustomUrl(drawer, 'https://tiles.example.test/{x}/{y}.png');
-    await expect(drawer.getByRole('alert').filter({ hasText: '{z}、{x}、{y} をすべて含めて' })).toBeVisible();
+    await expect(
+      drawer.getByRole('alert').filter({ hasText: '{z}、{x}、{y} をすべて含めて' }),
+    ).toBeVisible();
     // 【なぜ】networkidle ではなく、描画を 2 フレーム進めてから数える（要求は描画の更新で出るため）。
     await page.evaluate(
       () =>

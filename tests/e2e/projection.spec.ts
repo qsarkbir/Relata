@@ -304,9 +304,7 @@ test.describe('日本語の画面', () => {
     await expect(page.getByRole('region', { name: '選択したノードの詳細' })).toContainText('p2');
     await expect(svg).toHaveAttribute('data-zoom', zoom ?? '');
     // ×で射影を外す（構築の取り消しの履歴に入る）。
-    await conditionChips(page)
-      .getByRole('button', { name: '射影 人物 ← 組織 を解除' })
-      .click();
+    await conditionChips(page).getByRole('button', { name: '射影 人物 ← 組織 を解除' }).click();
     await expect(buildToggle(page)).toHaveCount(0);
     await expect(conditions(page)).not.toContainText('射影後');
   });

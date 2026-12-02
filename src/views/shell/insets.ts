@@ -50,11 +50,14 @@ export function useNarrow(): boolean {
 export function useVisibleInsets(): VisibleInsets {
   const panelOpen = useUi((s) => s.panelOpen);
   const narrow = useNarrow();
-  return {
-    top: 56,
-    right: 0,
-    bottom: 56,
-    // 【なぜ】狭い画面ではパネルは下からのシートなので、左は隠れない。
-    left: panelOpen && !narrow ? PANEL_WIDTH : 0,
-  };
+  // 【なぜ】狭い画面ではパネルは下からのシート（窓の高さの 45% まで）なので、左ではなく下が隠れる。
+  //   上は検索の箱と、その下の切り替え・ズームの分。
+  if (narrow)
+    return {
+      top: 110,
+      right: 0,
+      bottom: typeof window === 'undefined' ? 0 : Math.round(window.innerHeight * 0.45),
+      left: 0,
+    };
+  return { top: 56, right: 0, bottom: 56, left: panelOpen ? PANEL_WIDTH : 0 };
 }

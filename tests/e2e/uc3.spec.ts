@@ -25,6 +25,7 @@ import {
   exportMenuItem,
   closeMenu,
   openExportDialog,
+  loadedNotice,
 } from './support';
 import { importPair } from './uc-support';
 
@@ -144,6 +145,8 @@ test('UC-3 / FR-MP-01〜05 / FR-VG-13 / FR-OUT-06 / FR-PJ-01: 書簡の表を読
   const top = Math.min(...points.map((p) => p.y));
   const bottomEdge = Math.max(...points.map((p) => p.y));
   expect(tripoli.x).toBeGreaterThan(east);
+  // 【なぜ】知らせは地図の上端の中央に重ねて出る（D-62）。囲む操作の前に閉じる。
+  await loadedNotice(page).getByRole('button', { name: '閉じる' }).click();
   const box = await engine(page).boundingBox();
   if (box === null) throw new Error('地図の枠がありません');
   await page.mouse.move(box.x + Math.max(2, west - 20), box.y + Math.max(2, top - 20));
@@ -196,7 +199,8 @@ test('UC-3 / FR-MP-01〜05 / FR-VG-13 / FR-OUT-06 / FR-PJ-01: 書簡の表を読
   });
   await expect(counts(page)).toContainText(`${String(MAGHRIB.length)} / 38 ノード`);
   await expect(mapTab(page)).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('checkbox', { name: '束ねる' })).toBeChecked();
+  await page.getByRole('button', { name: '表示の設定', exact: true }).click();
+  await expect(drawer(page).getByRole('checkbox', { name: '束ねる' })).toBeChecked();
   // 地図の時刻の注記（再生の時刻）も、保存したときと同じ。
   await expect(note).toHaveText(time);
 });

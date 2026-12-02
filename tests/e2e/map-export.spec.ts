@@ -8,12 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, siteHost, test, type Page } from './fixtures';
 import { gregorianToJdn } from '../../src/core/time';
-import {
-  openExportDialog,
-  openProject,
-  startApp,
-  menuItem,
-} from './support';
+import { openExportDialog, openProject, startApp, menuItem } from './support';
 
 test.use({ locale: 'ja-JP' });
 
@@ -352,8 +347,7 @@ test.describe('FR-OUT-06: 再生中の地図の書き出し', () => {
     const note = page.getByTestId('map-time-note');
     const exportSvg = async (): Promise<string> => {
       const dialog = page.getByRole('dialog', { name: 'Export', exact: true });
-      if (!(await dialog.isVisible()))
-        await (await menuItem(page, 'Export…')).click();
+      if (!(await dialog.isVisible())) await (await menuItem(page, 'Export…')).click();
       const downloading = page.waitForEvent('download');
       await dialog.getByRole('button', { name: 'Map SVG', exact: true }).click();
       const path = await (await downloading).path();

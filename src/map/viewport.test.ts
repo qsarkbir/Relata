@@ -137,3 +137,32 @@ describe('FR-MP-01: 範囲に合わせる（fitBounds の計算）', () => {
     expect(Number.isFinite(v.zoom)).toBe(true);
   });
 });
+
+describe('fitViewport の見える範囲（D-62）', () => {
+  const bbox = { west: -10, south: 20, east: 30, north: 40 };
+  const size = { width: 1280, height: 800, padding: 0 };
+
+  it('D-62: 左に隠れる幅があると、範囲の中心は見える範囲の中央に来る（地図の中心は西へずれる）', () => {
+    const plain = fitViewport(bbox, size);
+    const inset = fitViewport(bbox, {
+      ...size,
+      insets: { top: 0, right: 0, bottom: 0, left: 360 },
+    });
+    // 見える幅が狭いので、ズームは同じか小さい。
+    expect(inset.zoom).toBeLessThanOrEqual(plain.zoom);
+    // 範囲の中心（経度 10）が見える範囲の中央（枠の中心から右へ 180 px）に来るよう、地図の中心は西へずれる。
+    expect(inset.lon).toBeLessThan(10);
+    const pxPerDegree = (512 * 2 ** inset.zoom) / 360;
+    expect((10 - inset.lon) * pxPerDegree).toBeCloseTo(180, 0);
+  });
+
+  it('D-62: 見える範囲が狭すぎるときは、枠の全体を使う', () => {
+    const tiny = fitViewport(bbox, {
+      width: 400,
+      height: 300,
+      padding: 0,
+      insets: { top: 0, right: 0, bottom: 0, left: 360 },
+    });
+    expect(tiny).toEqual(fitViewport(bbox, { width: 400, height: 300, padding: 0 }));
+  });
+});

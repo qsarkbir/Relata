@@ -32,6 +32,7 @@ import {
   exportMenuItem,
   closeMenu,
   menuButton,
+  menuItem,
 } from './support';
 
 test.use({ locale: 'ja-JP' });
@@ -464,12 +465,11 @@ test.describe('FR-UI-01: 英語の画面', () => {
     page,
   }) => {
     await startApp(page);
-    const group = page.getByRole('group', { name: 'Project' });
-    for (const name of ['Save', 'Open project']) {
-      await expect(group.getByRole('button', { name, exact: true })).toBeVisible();
-    }
+    // メニューの項目（保存・開く）が英語で出る。
+    for (const name of ['Save…', 'Open project…'])
+      await expect(await menuItem(page, name)).toBeVisible();
     // 「Clear autosave」は「Save」のダイアログの中にある。
-    await group.getByRole('button', { name: 'Save', exact: true }).click();
+    await (await menuItem(page, 'Save…')).click();
     const save = page.getByRole('dialog', { name: 'Save', exact: true });
     await expect(save.getByRole('button', { name: 'Clear autosave', exact: true })).toBeVisible();
     await expect(save.getByRole('button', { name: /^Save project/ })).toBeDisabled();

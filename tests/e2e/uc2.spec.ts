@@ -63,13 +63,13 @@ function metricRow(page: Page, label: string) {
   return page
     .getByRole('region', { name: /の表（横にスクロール/ })
     .locator('tbody tr')
-    .filter({ has: page.locator('bdi', { hasText: new RegExp(`^${label.replace(/[()]/g, '\\$&')}$`) }) });
+    .filter({
+      has: page.locator('bdi', { hasText: new RegExp(`^${label.replace(/[()]/g, '\\$&')}$`) }),
+    });
 }
 /** 構築のチップ（既定と違うときだけ出る）。 */
 function buildToggle(page: Page) {
-  return conditionChips(page)
-    .locator('.cond-chip-body')
-    .filter({ hasText: /^射影/ });
+  return conditionChips(page).locator('.cond-chip-body').filter({ hasText: /^射影/ });
 }
 
 test('UC-2 / FR-GR-03 / FR-GR-04 / FR-OUT-05 / FR-OUT-02 / FR-PJ-01: 所属の表を人物のネットワークに射影し、根拠・指標・書き出し・保存まで通す', async ({
