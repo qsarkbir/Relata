@@ -11,3 +11,30 @@ describe('view.workspace.timeMetric（D-57 補足、FR-MT-07）', () => {
     }
   });
 });
+
+describe('view.workspace の読み替え（D-44 補足、D-48 改訂）', () => {
+  it('FR-UI-02: 旧版で表を開いて保存したものは、図を出したまま、データ表示の小タブを表に合わせ、帯は畳む', () => {
+    const r = parseWorkspace({ mainView: 'graph', tab: 'table', open: true, height: 300 });
+    expect(r.ok && r.value).toEqual({
+      mainView: 'graph',
+      tab: 'timeline',
+      open: false,
+      height: 300,
+      dataTab: 'table',
+    });
+    const m = parseWorkspace({ tab: 'missing', open: true });
+    expect(m.ok && m.value).toMatchObject({ dataTab: 'missing', open: false, tab: 'timeline' });
+  });
+
+  it('FR-UI-02: 年表を広げていたものは帯を広げたまま読む', () => {
+    const r = parseWorkspace({ tab: 'timeline', open: true });
+    expect(r.ok && r.value).toMatchObject({ tab: 'timeline', open: true, dataTab: 'table' });
+  });
+
+  it('FR-UI-02: データ表示（mainView: data）と小タブを読み、知らない値は既定に戻す', () => {
+    const r = parseWorkspace({ mainView: 'data', dataTab: 'missing' });
+    expect(r.ok && r.value).toMatchObject({ mainView: 'data', dataTab: 'missing' });
+    const bad = parseWorkspace({ mainView: 'split', dataTab: 'chart' });
+    expect(bad.ok && bad.value).toMatchObject({ mainView: 'graph', dataTab: 'table' });
+  });
+});

@@ -107,17 +107,18 @@ describe('プロジェクトの往復', () => {
       expect(Object.hasOwn(loaded, key)).toBe(true);
     }
   });
-  it('FR-TB-01: 表の設定と下の段が往復し、無い項目は持たない（D-44）', () => {
+  it('FR-TB-01 / FR-UI-02: 表の設定と配置（データ表示、時間の帯）が往復し、無い項目は持たない（D-44）', () => {
     const table: TableViewSettings = {
       target: 'edge',
       node: { sort: { column: 'label', direction: 'desc' }, columns: ['label', 'id'] },
       edge: { sort: null, columns: [] },
     };
     const workspace: WorkspaceSettings = {
-      mainView: 'map',
-      tab: 'table',
+      mainView: 'data',
+      tab: 'timeMetrics',
       open: true,
       height: 420,
+      dataTab: 'missing',
     };
     const r = ok(serializeProject({ ...parts, view: { ...parts.view, table, workspace } }, AT));
     expect(r.value.view.table).toEqual(table);

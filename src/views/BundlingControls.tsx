@@ -122,7 +122,7 @@ interface ControlsProps {
 }
 
 /**
- * 「束ねる」の節の中身。強さ、描き方、「束ね直す」。
+ * 「束ねる」の節の中身。有効・無効、強さ、描き方、「束ね直す」。
  *
  * 【なぜ】強さの変更は自動では計算しない（重いため）。「束ね直す」で始める（phase3-plan §4.1）。描き方の切り替えは
  * 計算し直さず、すぐ図に反映される。
@@ -141,6 +141,16 @@ export function BundlingControls({ settings, view, onChange, controller }: Contr
   const { iterations, epsilonRatio } = BUNDLING_VIEW_NUMBERS;
   return (
     <div className="graph-bundle-controls">
+      {/* 【なぜ】有効・無効は、旧版では図のツールバーにあった。設定の節にまとめる（方針 §3.4）。 */}
+      <Field label={t('graph.bundle.toggle')} inline>
+        <input
+          type="checkbox"
+          checked={settings.enabled}
+          onChange={(e) => {
+            onChange({ ...settings, enabled: e.currentTarget.checked });
+          }}
+        />
+      </Field>
       <p className="rl-section-note">{t('graph.bundle.toggleHint')}</p>
       <Field label={t('graph.bundle.strength')}>
         <input

@@ -1,27 +1,36 @@
 import { MainViews } from '../views/MainViews';
-import { BottomPanel } from '../views/BottomPanel';
-import { ConditionsBar } from '../views/ConditionsBar';
 import { AboutDialog } from '../views/AboutDialog';
 import { ExportMenu } from '../views/export/ExportMenu';
-import { SidePanel } from '../views/ui/SidePanel';
-import { FilterPanel } from '../views/FilterPanel';
 import { SampleCard } from '../views/SampleCard';
 import { ProjectMenu } from '../views/ProjectMenu';
 import { ImportWizard } from '../views/ImportWizard';
 import { ProjectNotice } from '../views/ProjectNoticePanel';
 import { TaskPanel } from '../views/TaskPanel';
-import { MetricsPanel } from '../views/MetricsPanel';
+import { LeftPanel } from '../views/panel/LeftPanel';
+import { ViewSwitch } from '../views/shell/FloatingControls';
+import { Legend } from '../views/shell/Legend';
+import { TimeBand } from '../views/shell/TimeBand';
+import { useNarrow } from '../views/shell/insets';
+import { KeysDialog } from '../views/shell/shortcuts';
+import { useGlobalShortcuts } from '../views/shell/useGlobalShortcuts';
 import { useData, useT, useUi, useWorkspaceView } from '../views/hooks';
-import { LOCALES, LOCALE_NAMES } from '../i18n';
+import { uiStore } from '../state';
 import { clearAutosave } from './autosaveService';
 import { usePlaybackClock } from './playbackClock';
 import './tokens.css';
 import './app.css';
+import '../views/shell/shell.css';
 
 /**
- * アプリ全体の最上位コンポーネント。ヘッダ、主な領域、進行表示を並べる。
+ * アプリ全体の最上位コンポーネント。画面の骨格（D-62）を組み立てる。
  *
- * 配置: 左に絞り込み（T1-18）、中央に主な表示（グラフ T1-19）、右に指標（T1-20）。
+ * 配置（Design のキャンバスの「配置の約束」）:
+ * - 図（グラフ・地図）を全面に置く。データ表示のときは表を中央に出す。
+ * - 左: 唯一のパネル（上に検索・件数・条件、その下に 絞り込み｜詳細｜指標｜表示）。図に重ねる。
+ * - 右上: 「グラフ｜地図｜データ」の切り替えと凡例。右下: 拡大・縮小・全体表示（各ビュー）。
+ * - 左下: 「表示・レイアウト」と設定の要約（各ビュー）。下: 時間の帯（時間の情報があるときだけ）。
+ * - 上端の中央: 一時的な知らせ。進行表示と取り消しは時間の帯の上の中央。
+ *
  * 文言は `src/i18n/` の辞書から取る（FR-UI-01）。
  *
  * @returns アプリの要素
@@ -30,96 +39,69 @@ import './app.css';
 //       戻り値の型は、TypeScript が JSX の中身から推論するので書かなくてよい。
 export function App() {
   usePlaybackClock();
+  useGlobalShortcuts();
   const t = useT();
-  const locale = useUi((s) => s.locale);
-  const setLocale = useUi((s) => s.setLocale);
-  const setOpenDialog = useUi((s) => s.setOpenDialog);
   const dataset = useData((s) => s.dataset);
-  const collapsed = useUi((s) => s.collapsedPanels);
-  const bottomOpen = useWorkspaceView((s) => s.workspace.open);
+  const panelOpen = useUi((s) => s.panelOpen);
+  const mainView = useWorkspaceView((s) => s.workspace.mainView);
+  const narrow = useNarrow();
 
   return (
-    <div className="app">
-      <header className="app-header">
-        <h1>{t('app.title')}</h1>
-        <p className="tagline" title={t('app.tagline')}>
-          {t('app.tagline')}
-        </p>
-        <div className="header-actions">
-          <ImportWizard />
-          <ProjectMenu
-            onClearAutosave={() => {
-              void clearAutosave();
-            }}
-          />
-          <ExportMenu />
-          <div role="group" aria-label={t('locale.label')} className="locale-switch">
-            {LOCALES.map((l) => (
-              <button
-                key={l}
-                type="button"
-                lang={l}
-                aria-pressed={l === locale}
-                onClick={() => {
-                  setLocale(l);
-                }}
-              >
-                {LOCALE_NAMES[l]}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setOpenDialog('about');
-            }}
-          >
-            {t('about.open')}
-          </button>
-        </div>
-      </header>
-      <ProjectNotice />
-      <div
-        className="app-body"
-        data-filters={collapsed.filters ? 'collapsed' : 'open'}
-        data-metrics={collapsed.metrics ? 'collapsed' : 'open'}
-      >
-        <SidePanel
-          id="filters"
-          side="start"
-          className="region-filters"
-          label={t('app.region.filters')}
-        >
-          <FilterPanel />
-        </SidePanel>
-        <main
-          className="region-main"
-          data-bottom-column
-          aria-label={t('app.region.main')}
-          data-bottom={bottomOpen ? 'open' : 'closed'}
-        >
-          <ConditionsBar />
+    <div
+      className="app"
+      data-panel={panelOpen ? 'open' : 'closed'}
+      data-view={mainView}
+      data-narrow={narrow ? 'true' : 'false'}
+      data-empty={dataset === null ? 'true' : 'false'}
+    >
+      {/* 【なぜ】常設のアプリバーは置かない（図を広く使う。方針 §3.1）。題はメニューの上端に出し、
+          見出しの構造のために、ここには見えない h1 を置く。 */}
+      <h1 className="visually-hidden">{t('app.title')}</h1>
+      <div className="shell-stage" data-bottom-column>
+        <main className="shell-main" aria-label={t('app.region.main')}>
           <MainViews />
-          {dataset === null ? (
-            <div className="empty">
+          {dataset === null && (
+            <div className="shell-empty">
               <h2>{t('app.empty.title')}</h2>
               <p>{t('app.empty.body')}</p>
+              <div className="shell-empty-actions">
+                <button
+                  type="button"
+                  className="rl-primary"
+                  onClick={() => {
+                    uiStore.getState().requestImport();
+                  }}
+                >
+                  {t('menu.import')}
+                </button>
+              </div>
               <SampleCard />
             </div>
-          ) : null}
-          <BottomPanel />
+          )}
         </main>
-        <SidePanel
-          id="metrics"
-          side="end"
-          className="region-metrics"
-          label={t('app.region.metrics')}
-        >
-          <MetricsPanel />
-        </SidePanel>
+        <TimeBand />
+      </div>
+      <LeftPanel />
+      {dataset !== null && (
+        <div className="shell-top-right">
+          <ViewSwitch />
+          {mainView !== 'data' && <Legend />}
+        </div>
+      )}
+      <div className="shell-notices">
+        <ProjectNotice />
       </div>
       <TaskPanel />
+      {/* ダイアログ（メニューと近道から開く。中身は今までのまま）。 */}
+      <ImportWizard />
+      <ProjectMenu
+        onClearAutosave={() => {
+          void clearAutosave();
+        }}
+      />
+      <ExportMenu />
       <AboutDialog />
+      <KeysDialog />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { tabElementId, tabPanelElementId } from './tabIds';
 import './ui.css';
 
@@ -6,6 +6,8 @@ import './ui.css';
 export interface TabItem<Id extends string> {
   readonly id: Id;
   readonly label: string;
+  /** アイコン（任意）。`iconOnly` のときは、名前の代わりにこれだけを見せる。 */
+  readonly icon?: ReactNode;
 }
 
 /** {@link Tabs} の props。 */
@@ -22,6 +24,11 @@ interface TabsProps<Id extends string> {
   readonly tabs: readonly TabItem<Id>[];
   readonly selected: Id;
   readonly onSelect: (id: Id) => void;
+  /**
+   * アイコンだけのタブにするか。名前は `aria-label` とツールチップ（title）で示す（右上の切り替え、
+   * データ表示の小タブ。2026-12-01 利用者の指示）。
+   */
+  readonly iconOnly?: boolean;
 }
 
 /**
@@ -42,6 +49,7 @@ export function Tabs<Id extends string>({
   tabs,
   selected,
   onSelect,
+  iconOnly = false,
 }: TabsProps<Id>) {
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const next =
@@ -64,7 +72,11 @@ export function Tabs<Id extends string>({
     if (sibling instanceof HTMLElement) sibling.focus();
   };
   return (
-    <div className="rl-tabs" role="tablist" aria-label={label}>
+    <div
+      className={iconOnly ? 'rl-tabs rl-tabs-icon' : 'rl-tabs'}
+      role="tablist"
+      aria-label={label}
+    >
       {tabs.map((tab, index) => {
         const active = tab.id === selected;
         return (
@@ -77,6 +89,8 @@ export function Tabs<Id extends string>({
             aria-controls={tabPanelElementId(panelIdPrefix ?? idPrefix, tab.id)}
             tabIndex={active ? 0 : -1}
             className="rl-tab"
+            aria-label={iconOnly ? tab.label : undefined}
+            title={iconOnly ? tab.label : undefined}
             onClick={() => {
               onSelect(tab.id);
             }}
@@ -84,7 +98,8 @@ export function Tabs<Id extends string>({
               onKeyDown(e, index);
             }}
           >
-            {tab.label}
+            {tab.icon}
+            {!iconOnly && tab.label}
           </button>
         );
       })}

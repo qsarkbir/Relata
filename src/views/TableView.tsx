@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { assertNever } from '../core/util/assertNever';
 import { DEFAULT_TABLE_VIEW } from '../core/project';
@@ -23,8 +23,14 @@ import type { MessageKey } from '../i18n';
 import { useData, useFilter, useSelection, useT, useUi, useWorkspaceView } from './hooks';
 import { getNumberFormat } from './intl';
 import { StatusMessage } from './ui/StatusMessage';
+import { Icon } from './ui/icons';
+import { metricTableColumns } from './data/metricColumns';
+import { useCurrentMetrics } from './metrics/useCurrentMetrics';
+import { shellStore } from './shell/shellStore';
 import './workspace.css';
 
+/** 足す列が無いとき（同じ配列を使い回す）。 */
+const NO_COLUMNS: readonly TableColumn[] = [];
 const EMPTY_ROWS: readonly TableItem[] = [];
 
 /** 欠損の理由の表示に使う辞書のキー（フィルタの欄と同じ文言）。 */
@@ -165,9 +171,11 @@ function rowName(
  * 選択は selectionStore だけが持つ（表に別の選択を作らない）。
  * 表は射影の前の元のデータを出す（D-39）。
  *
+ * @param props - 置き場所
+ * @param props.embedded - データ表示の中に置くなら true（ノード・エッジの切り替えは上の小タブに任せる）
  * @returns 表ビューの要素
  */
-export function TableView() {
+export function TableView({ embedded = false }: { readonly embedded?: boolean }) {
   const t = useT();
   const locale = useUi((s) => s.locale);
   const nf = getNumberFormat(locale);
@@ -191,12 +199,21 @@ export function TableView() {
   };
 
   const result = dataset === null ? null : getFilterResult(dataset, filters);
-  const columns = dataset === null ? [] : getTableColumns(dataset, target);
+  // 【なぜ】ノードの表には、ノードごとの指標を列として足す（方針 §3.6、決定 Q2）。
+  const metrics = useCurrentMetrics().result;
+  const metricCols = useMemo(
+    () => (target === 'node' && metrics !== null ? metricTableColumns(metrics) : NO_COLUMNS),
+    [target, metrics],
+  );
+  const columns = useMemo(
+    () => (dataset === null ? NO_COLUMNS : [...getTableColumns(dataset, target), ...metricCols]),
+    [dataset, target, metricCols],
+  );
   const shown = visibleColumns(columns, settings.columns);
   const rows =
     dataset === null || result === null
       ? EMPTY_ROWS
-      : getTableRows(dataset, result, target, settings.sort, locale);
+      : getTableRows(dataset, result, target, settings.sort, locale, metricCols);
   const pages = pageCount(rows.length);
   const current = Math.min(page, pages - 1);
   const selection = { nodes: selectedNodes, edges: selectedEdges };
@@ -280,6 +297,22 @@ export function TableView() {
     patchTable({ target: next });
     setPage(0);
   };
+  /**
+   * 「図で表示」: その行を選び、直前の図（グラフか地図）へ戻って、その対象へ移る（方針 §7）。
+   * ズームと配置は離れる前のまま（描いたまま隠していたため）。
+   *
+   * @param row - 行
+   */
+  const showInFigure = (row: TableItem) => {
+    internalSelection.current = true;
+    workspaceStore.getState().patchWorkspace({ mainView: shellStore.getState().lastFigure });
+    // 【TS】`'source' in row` で、行がエッジ（GraphEdge）かノード（GraphNode）かを絞り込む。
+    if ('source' in row) selectionStore.getState().select({ edges: [row.id] });
+    else {
+      selectionStore.getState().select({ nodes: [row.id] });
+      shellStore.getState().send({ kind: 'focus', id: row.id });
+    }
+  };
   const onRowClick = (row: TableItem, e: MouseEvent) => {
     internalSelection.current = true;
     selectRow(selectionStore, row, e.ctrlKey || e.metaKey || e.shiftKey);
@@ -361,6 +394,11 @@ export function TableView() {
                   </th>
                 );
               })}
+              {embedded && (
+                <th scope="col">
+                  <span className="visually-hidden">{t('table.col.show')}</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -404,6 +442,22 @@ export function TableView() {
                       </td>
                     );
                   })}
+                  {embedded && (
+                    <td className="table-show">
+                      <button
+                        type="button"
+                        className="rl-link"
+                        aria-label={t('table.showInFigure', { label: name })}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          showInFigure(row);
+                        }}
+                      >
+                        <Icon name="locate" />
+                        {t('table.showInFigureShort')}
+                      </button>
+                    </td>
+                  )}
                 </tr>
               );
             })}
@@ -416,7 +470,8 @@ export function TableView() {
   return (
     <div className="table-view">
       <div className="table-toolbar">
-        <div className="table-target" role="group" aria-label={t('table.target')}>
+        {/* 【なぜ】データ表示の中では、ノード・エッジの切り替えは上の小タブにある（二重に置かない）。 */}
+        <div className="table-target" role="group" aria-label={t('table.target')} hidden={embedded}>
           {(['node', 'edge'] as const).map((k) => (
             <button
               key={k}

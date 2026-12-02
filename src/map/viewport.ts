@@ -153,6 +153,16 @@ export interface FitOptions {
   readonly maxZoom?: number;
   /** ズームの範囲（既定は地図全体の範囲）。 */
   readonly range?: ZoomRange;
+  /**
+   * 枠のうち、浮いた操作部に隠れる幅（px。上下左右）。範囲はその内側（見える範囲）に収める（D-62）。
+   * 【なぜ】左パネルは地図に重ねる（開閉で地図の枠を変えない）ので、枠の全体に収めるとパネルの下に隠れる。
+   */
+  readonly insets?: {
+    readonly top: number;
+    readonly right: number;
+    readonly bottom: number;
+    readonly left: number;
+  };
 }
 
 /**
@@ -179,15 +189,26 @@ export function fitViewport(bbox: GeoBBox, options: FitOptions): MapViewport {
   const yNorth = mercatorY(bbox.north);
   const ySouth = mercatorY(bbox.south);
   const dy = Math.abs(ySouth - yNorth);
-  const availW = Math.max(1, options.width - 2 * padding);
-  const availH = Math.max(1, options.height - 2 * padding);
+  const insets = options.insets ?? { top: 0, right: 0, bottom: 0, left: 0 };
+  // 見える範囲が狭すぎる（窓が小さい）ときは、枠の全体を使う。
+  const usable =
+    options.width - insets.left - insets.right >= 160 &&
+    options.height - insets.top - insets.bottom >= 120;
+  const inset = usable ? insets : { top: 0, right: 0, bottom: 0, left: 0 };
+  const availW = Math.max(1, options.width - inset.left - inset.right - 2 * padding);
+  const availH = Math.max(1, options.height - inset.top - inset.bottom - 2 * padding);
   // 範囲が 0 の向きは、その向きで決まるズームを無限大として、他方に任せる。
   const zx = dx > 0 ? Math.log2(availW / (WORLD_SIZE_AT_ZOOM_0 * dx)) : Number.POSITIVE_INFINITY;
   const zy = dy > 0 ? Math.log2(availH / (WORLD_SIZE_AT_ZOOM_0 * dy)) : Number.POSITIVE_INFINITY;
   const zoom = Math.min(range.max, Math.max(range.min, Math.min(zx, zy, maxZoom)));
+  // 見える範囲の中心は、枠の中心から (left - right) / 2、(top - bottom) / 2 ずれる。範囲の中心がそこに
+  // 来るよう、地図の中心を逆向きにずらす（メルカトルの座標は 0〜1。ズーム z で 1 が WORLD × 2^z px）。
+  const scale = WORLD_SIZE_AT_ZOOM_0 * 2 ** zoom;
+  const shiftX = (inset.left - inset.right) / 2 / scale;
+  const shiftY = (inset.top - inset.bottom) / 2 / scale;
   return {
-    lon: wrapLongitude((bbox.west + east) / 2),
-    lat: latitudeOfY((yNorth + ySouth) / 2),
+    lon: wrapLongitude((bbox.west + east) / 2 - shiftX * 360),
+    lat: latitudeOfY(Math.min(1, Math.max(0, (yNorth + ySouth) / 2 - shiftY))),
     zoom,
   };
 }

@@ -1,0 +1,146 @@
+import type { ReactNode } from 'react';
+import type { MainView } from '../../core/project';
+import { uiStore, workspaceStore } from '../../state';
+import { useT, useUi, useWorkspaceView } from '../hooks';
+import { Icon } from '../ui/icons';
+import type { IconName } from '../ui/icons';
+import { Tabs } from '../ui/Tabs';
+
+/** パネル（`MainViews` の入れ物）の ID の接頭辞。 */
+export const MAIN_VIEW_PANEL_PREFIX = 'main-view';
+
+const VIEW_ICONS: Record<MainView, IconName> = {
+  graph: 'viewGraph',
+  map: 'viewMap',
+  data: 'viewData',
+};
+
+/**
+ * 右上の「グラフ｜地図｜データ」の切り替え（D-48 改訂。`role="tablist"`）。アイコンだけで、名前は
+ * `aria-label` とツールチップで示す（2026-12-01 利用者の指示）。選んだビューは `view.workspace.mainView` に保存する。
+ *
+ * @returns タブの並び
+ */
+export function ViewSwitch() {
+  const t = useT();
+  const mainView = useWorkspaceView((s) => s.workspace.mainView);
+  return (
+    <div className="shell-view-switch shell-float">
+      <Tabs
+        label={t('main.views')}
+        idPrefix="main-view"
+        panelIdPrefix={MAIN_VIEW_PANEL_PREFIX}
+        iconOnly
+        tabs={(['graph', 'map', 'data'] as const).map((id) => ({
+          id,
+          label: t(`main.view.${id}`),
+          icon: <Icon name={VIEW_ICONS[id]} />,
+        }))}
+        selected={mainView}
+        onSelect={(id) => {
+          workspaceStore.getState().patchWorkspace({ mainView: id });
+        }}
+      />
+    </div>
+  );
+}
+
+/** {@link ZoomControls} の props。 */
+interface ZoomControlsProps {
+  /** 拡大・縮小・全体表示の名前（グラフと地図で文言が違う）。 */
+  readonly labels: { readonly in: string; readonly out: string; readonly fit: string };
+  readonly onZoomIn: () => void;
+  readonly onZoomOut: () => void;
+  readonly onFit: () => void;
+  /** 押せないとき、その理由（ツールチップに添える）。 */
+  readonly disabled?: { readonly zoom: string | null; readonly fit: string | null };
+}
+
+/**
+ * 右下の拡大・縮小・全体表示（36px の正方形を縦に。グラフと地図で同じ位置・見た目・キー。方針 §3.4）。
+ *
+ * @param props - 名前、操作、押せない理由
+ * @returns 操作の並び
+ */
+export function ZoomControls({ labels, onZoomIn, onZoomOut, onFit, disabled }: ZoomControlsProps) {
+  const t = useT();
+  const zoomOff = disabled?.zoom ?? null;
+  const fitOff = disabled?.fit ?? null;
+  const button = (
+    icon: IconName,
+    label: string,
+    key: string,
+    run: () => void,
+    off: string | null,
+  ) => (
+    <button
+      type="button"
+      className="shell-icon-button"
+      aria-label={label}
+      title={off === null ? `${label}（${key}）` : `${label}: ${off}`}
+      aria-description={off ?? undefined}
+      aria-keyshortcuts={key}
+      disabled={off !== null}
+      onClick={run}
+    >
+      <Icon name={icon} />
+    </button>
+  );
+  return (
+    <div className="shell-zoom shell-float" role="group" aria-label={t('zoom.group')}>
+      {button('plus', labels.in, '+', onZoomIn, zoomOff)}
+      <span className="shell-zoom-sep" aria-hidden="true" />
+      {button('minus', labels.out, '-', onZoomOut, zoomOff)}
+      <span className="shell-zoom-sep" aria-hidden="true" />
+      {button('fit', labels.fit, '0', onFit, fitOff)}
+    </div>
+  );
+}
+
+/** {@link SettingsSummary} の props。 */
+interface SettingsSummaryProps {
+  /** 主な 3〜4 項目の要約（読み取り専用の文）。 */
+  readonly summary: string;
+  /** 要約の上に置くもの（地図の「地図に載らない n 件」、束ねる計算の状態など）。 */
+  readonly above?: ReactNode;
+  /** 要約の横に置く状態（束ねる計算中など）。 */
+  readonly status?: ReactNode;
+}
+
+/**
+ * 左下の「表示・レイアウト」のボタンと、設定の要約（方針 §4）。要約はボタンに見えない文にする。
+ * ボタンで左パネルが「表示」に切り替わる（非モーダル。図を見ながら変えられる）。
+ *
+ * @param props - 要約、上に置くもの
+ * @returns 左下の操作
+ */
+export function SettingsSummary({ summary, above, status }: SettingsSummaryProps) {
+  const t = useT();
+  const displayOpen = useUi((s) => s.panelOpen && s.panelTab === 'display');
+  return (
+    <div className="shell-summary">
+      {above}
+      <div className="shell-summary-card shell-float">
+        <button
+          type="button"
+          className="shell-summary-button"
+          data-display-toggle
+          aria-expanded={displayOpen}
+          aria-controls="panel-panel-display"
+          onClick={() => {
+            const ui = uiStore.getState();
+            if (displayOpen) ui.panelGoBack();
+            else ui.showPanelTab('display', true);
+          }}
+        >
+          <Icon name="settings" />
+          {t('graph.settings')}
+        </button>
+        <span className="shell-summary-text" title={summary}>
+          {summary}
+        </span>
+        {status}
+      </div>
+    </div>
+  );
+}

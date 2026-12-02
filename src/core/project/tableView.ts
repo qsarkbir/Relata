@@ -41,39 +41,62 @@ export interface TableViewSettings {
 }
 
 // 【TS】`as const` は配列を読み取り専用の「リテラルの組」にする。`(typeof X)[number]` はその要素の型
-//       （ここでは `'timeline' | 'table' | 'missing' | 'timeMetrics'`）。タブを足すと、型も自動で広がる。
+//       （ここでは `'timeline' | 'table' | 'missing' | 'timeMetrics'`）。
 /**
- * 開けるタブの一覧（年表、表、欠損、時点ごとの指標）。タブは機能ができた順に足す（空のタブを置かない）。
+ * 旧版（フェーズ 3 まで）の下の段のタブの一覧（年表、表、欠損、時点ごとの指標）。読み込みの読み替えにだけ使う。
  * 値を足しても、古い版のアプリは知らないタブを既定に戻して開けるので、ファイルの版は上げない（D-24）。
  */
 export const WORKSPACE_TABS = ['timeline', 'table', 'missing', 'timeMetrics'] as const;
 
-/** 中央の主な領域のビュー。グラフか地図（D-48、D-59）。 */
-export type MainView = 'graph' | 'map';
-/** 主なビューの一覧。 */
-export const MAIN_VIEWS = ['graph', 'map'] as const satisfies readonly MainView[];
-
-/** 下の段のタブの ID。 */
+/** 旧版の下の段のタブの ID。 */
 export type WorkspaceTab = (typeof WORKSPACE_TABS)[number];
 
-/** 下の段の高さの下限と上限（CSS ピクセル）。 */
+/**
+ * 時間の帯（D-49 改訂）を広げたときの中身。年表か時点ごとの指標。
+ * 【なぜ】保存の項目名は旧版と同じ `tab` のまま。旧版のアプリも `timeline`／`timeMetrics` を読めるため。
+ */
+export const BAND_TABS = ['timeline', 'timeMetrics'] as const satisfies readonly WorkspaceTab[];
+/** 時間の帯の中身の ID。 */
+export type BandTab = (typeof BAND_TABS)[number];
+
+/** データ表示（D-48 改訂）の小タブ。表（ノード・エッジは `view.table.target`）か欠損。 */
+export const DATA_TABS = ['table', 'missing'] as const satisfies readonly WorkspaceTab[];
+/** データ表示の小タブの ID。 */
+export type DataTab = (typeof DATA_TABS)[number];
+
+/** 中央の主な領域のビュー。グラフ・地図・データ（D-48 改訂、D-59）。 */
+export type MainView = 'graph' | 'map' | 'data';
+/**
+ * 主なビューの一覧。
+ * 【なぜ】`'data'` は任意の値の追加。古い版の Relata は知らない値を `'graph'` として読むので、版は上げない。
+ */
+export const MAIN_VIEWS = ['graph', 'map', 'data'] as const satisfies readonly MainView[];
+
+/** 時間の帯を広げたときの高さの下限と上限（CSS ピクセル）。 */
 export const WORKSPACE_HEIGHT_MIN = 120;
 export const WORKSPACE_HEIGHT_MAX = 800;
 
-/** 下の段の設定（開いているタブ、開閉、高さ）と、中央に出すビュー。 */
+/** 画面の配置の設定: 中央に出すビュー、時間の帯（中身、広げているか、高さ）、データ表示の小タブ。 */
 export interface WorkspaceSettings {
   /**
    * 中央の主な領域に出すビュー（D-48）。無いファイルでは `'graph'`。
-   * 【なぜ】下の段と同じ「画面の配置」の設定なので、workspace に置く（D-59）。
+   * 【なぜ】時間の帯と同じ「画面の配置」の設定なので、workspace に置く（D-59）。
    */
   readonly mainView: MainView;
-  readonly tab: WorkspaceTab;
+  /** 時間の帯を広げたときの中身（年表か時点ごとの指標）。 */
+  readonly tab: BandTab;
+  /** 時間の帯を広げているか（畳んでいれば 1 行）。 */
   readonly open: boolean;
-  /** 段の中身の高さ（CSS ピクセル）。 */
+  /** 広げた帯の中身の高さ（CSS ピクセル）。 */
   readonly height: number;
   /**
+   * データ表示の小タブ（D-44 補足）。無いファイルでは `'table'`。
+   * 【なぜ】任意の項目の追加なので版を上げない。旧版のファイルの `tab: 'table' | 'missing'` はここへ読み替える。
+   */
+  readonly dataTab: DataTab;
+  /**
    * 時点ごとの指標で選んだ指標の列（FR-MT-07。例: `betweenness.value`）。無ければ画面の既定。
-   * 【なぜ】下の段のタブの中の選択なので、workspace に置く（D-57 補足）。列の ID が今のグラフで使えるかは
+   * 【なぜ】時間の帯の中の選択なので、workspace に置く（D-57 補足）。列の ID が今のグラフで使えるかは
    * 画面が確かめる（有向・無向で列が違うため）。
    */
   readonly timeMetric?: string;
@@ -88,16 +111,17 @@ export const DEFAULT_TABLE_VIEW: TableViewSettings = {
   edge: EMPTY_TARGET,
 };
 
-/** 未設定のときの下の段の設定。閉じておく（図を広く使う。表は見出しのタブから開く）。 */
+/** 未設定のときの配置。グラフを出し、時間の帯は畳んでおく（図を広く使う）。 */
 export const DEFAULT_WORKSPACE: WorkspaceSettings = {
   mainView: 'graph',
-  tab: 'table',
+  tab: 'timeline',
   open: false,
-  height: 300,
+  height: 290,
+  dataTab: 'table',
 };
 
 /**
- * 下の段の高さを許す範囲に収める。
+ * 時間の帯の高さを許す範囲に収める。
  *
  * @param height - 高さ
  * @returns 下限と上限の間の整数
@@ -155,7 +179,11 @@ export function parseTableView(x: unknown): ParseResult<TableViewSettings> {
 }
 
 /**
- * JSON から下の段の設定を組み立てる。無い項目と、読めない項目は既定で補う。
+ * JSON から配置の設定を組み立てる。無い項目と、読めない項目は既定で補う。
+ *
+ * 旧版（フェーズ 3 まで）のファイルの読み替え（D-44 補足）: 下の段のタブが `table`／`missing` だったものは、
+ * データ表示の小タブ（`dataTab`）に移し、帯は年表で畳む。中央のビューは保存されたまま（図を出したまま）に
+ * して、開いたときに図が隠れないようにする。
  *
  * @param x - 任意の入力
  * @returns 設定、または壊れた箇所
@@ -163,7 +191,11 @@ export function parseTableView(x: unknown): ParseResult<TableViewSettings> {
 export function parseWorkspace(x: unknown): ParseResult<WorkspaceSettings> {
   if (!isPlainObject(x)) return { ok: false, path: '', reason: '下の段の設定が不正です' };
   const get = (k: string): unknown => (Object.hasOwn(x, k) ? x[k] : undefined);
-  const tab = WORKSPACE_TABS.find((t) => t === get('tab')) ?? DEFAULT_WORKSPACE.tab;
+  const rawTab = WORKSPACE_TABS.find((t) => t === get('tab'));
+  const band = BAND_TABS.find((t) => t === rawTab);
+  const oldData = DATA_TABS.find((t) => t === rawTab);
+  const dataTab =
+    DATA_TABS.find((t) => t === get('dataTab')) ?? oldData ?? DEFAULT_WORKSPACE.dataTab;
   const open = get('open');
   const height = get('height');
   const timeMetric = get('timeMetric');
@@ -171,12 +203,14 @@ export function parseWorkspace(x: unknown): ParseResult<WorkspaceSettings> {
     ok: true,
     value: {
       mainView: MAIN_VIEWS.find((v) => v === get('mainView')) ?? DEFAULT_WORKSPACE.mainView,
-      tab,
-      open: typeof open === 'boolean' ? open : DEFAULT_WORKSPACE.open,
+      tab: band ?? DEFAULT_WORKSPACE.tab,
+      // 【なぜ】旧版で表・欠損を開いていたときの「開いている」は下の段のことで、年表のことではない。帯は畳む。
+      open: oldData === undefined && typeof open === 'boolean' ? open : DEFAULT_WORKSPACE.open,
       height:
         typeof height === 'number' && Number.isFinite(height)
           ? clampWorkspaceHeight(height)
           : DEFAULT_WORKSPACE.height,
+      dataTab,
       ...(isTimeMetricColumn(timeMetric) ? { timeMetric } : {}),
     },
   };

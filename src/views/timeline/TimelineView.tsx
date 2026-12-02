@@ -25,7 +25,6 @@ import { sourceToValue, valueToSource } from '../filter/timeInput';
 import { Field } from '../ui/Field';
 import { InfoTip } from '../ui/InfoTip';
 import { bandIndexes, binIndexAt, tickIndexes } from './timelineLayout';
-import { TimeControls } from './TimeControls';
 import { TimeCursor } from './TimeCursor';
 import './timeline.css';
 
@@ -472,7 +471,7 @@ export function TimelineView() {
 
   return (
     <div className="timeline-view">
-      {/* 【なぜ】操作の部分を 1 つの入れ物にまとめる。下の段が、この高さ＋棒グラフ 120 px を下限にする（D-49）。 */}
+      {/* 【なぜ】操作の部分を 1 つの入れ物にまとめる。時間の帯が、この高さ＋棒グラフ 120 px を下限にする（D-49）。 */}
       <div className="timeline-head">
         <div className="timeline-controls">
           <Field label={t('timeline.target')}>
@@ -536,7 +535,6 @@ export function TimelineView() {
             </button>
           )}
         </div>
-        <TimeControls />
         {/* 【なぜ】状態（選んだ範囲と案内）と指している区切りの件数は、図の上の 1 行にまとめる。下の段が低くても
           見えるようにするため（D-49。図の下の欄は、低いと隠れる）。 */}
         {/* 見える文は常に更新する。読み上げ用の文は、ドラッグ中は更新せず、離したとき（確定時）だけ更新する。 */}

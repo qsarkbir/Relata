@@ -131,6 +131,101 @@ function sizeItems(legend: ScaleLegend, f: (n: number) => string): LegendItemSpe
   }));
 }
 
+/** 画面の凡例（FR-UI-07）の入力。書き出しの凡例の入力のうち、ノードの見た目に関わるものだけ。 */
+export type NodeLegendInput = Pick<
+  FigureLegendInput,
+  't' | 'formatNumber' | 'dataset' | 'graph' | 'settings' | 'encoding' | 'legends'
+>;
+
+/**
+ * 凡例のうち、ノードの色・形・大きさの項目を作る（書き出しの凡例と、画面の凡例で共通。FR-UI-07）。
+ *
+ * 【なぜ】画面の凡例と書き出しの凡例の中身を同じにする（方針 §3.5）。同じ関数から作れば、ずれない。
+ *
+ * @param input - 割り当てとグラフ
+ * @returns 凡例の項目（見出しは太字の文字だけの行）
+ */
+export function nodeLegendItems(input: NodeLegendInput): LegendItemSpec[] {
+  const { t, formatNumber: f, dataset, graph, settings, encoding, legends } = input;
+  const items: LegendItemSpec[] = [];
+  const heading = (label: string): void => {
+    items.push({ label, fill: NEUTRAL, mark: 'none', bold: true });
+  };
+  const attrName = (key: string): string => dataset.schema.find((a) => a.key === key)?.label ?? key;
+  const metricName = (id: string): string =>
+    id === 'degree' || id === 'inDegree' || id === 'outDegree' ? t(`graph.${id}`) : id;
+  // --- 色（と型の形） ---
+  const typesInGraph = new Set(graph.mapNodes((_, a) => a.type));
+  const usedTypes = dataset.nodeTypes.filter((ty) => typesInGraph.has(ty.id));
+  const color = legends.color;
+  // 【TS】判別共用体の分岐は switch にし、default で `assertNever` を呼ぶ。色の種類を足したとき、
+  //       ここを直し忘れると型エラーになる（網羅性の検査）。
+  switch (color.kind) {
+    case 'nodeType': {
+      heading(t('legend.nodeType'));
+      for (const ty of usedTypes)
+        items.push({
+          label: ty.label,
+          fill: encoding.typeColors?.get(ty.id) ?? NEUTRAL,
+          shape: encoding.shapes?.get(ty.id) ?? 'circle',
+        });
+      break;
+    }
+    case 'category': {
+      heading(t('legend.nodeColor', { name: attrName(color.attr) }));
+      for (const e of color.legend.entries) items.push({ label: e.key, fill: e.color });
+      if (color.legend.otherCount > 0)
+        items.push({
+          label: t('legend.other', { n: color.legend.otherCount }),
+          fill: color.legend.otherColor,
+        });
+      if (color.legend.missingCount > 0)
+        items.push({ label: t('legend.missingValue'), fill: color.legend.missingColor });
+      break;
+    }
+    case 'gradient': {
+      heading(t('legend.nodeColor', { name: metricName(color.metric) }));
+      const g = color.legend;
+      if (g.state === 'range') {
+        items.push({
+          label: t('legend.max', { value: tickLabel(g.max, f) }),
+          fill: viridisColor(1),
+        });
+        items.push({ label: tickLabel((g.min + g.max) / 2, f), fill: viridisColor(0.5) });
+        items.push({
+          label: t('legend.min', { value: tickLabel(g.min, f) }),
+          fill: viridisColor(0),
+        });
+      } else if (g.state === 'single') {
+        items.push({ label: tickLabel(g.min, f), fill: viridisColor(0.5) });
+      }
+      if (g.missingCount > 0) items.push({ label: t('legend.missingValue'), fill: g.missingColor });
+      break;
+    }
+    default:
+      assertNever(color, 'EncodingLegends.color');
+  }
+  // 色を型以外にしたとき、形は型を表す。形で型を見分けられるよう、型の一覧を別に出す。
+  if (color.kind !== 'nodeType' && settings.nodeShape.kind === 'nodeType' && usedTypes.length > 1) {
+    heading(t('legend.nodeType'));
+    for (const ty of usedTypes)
+      items.push({
+        label: ty.label,
+        fill: NEUTRAL,
+        shape: encoding.shapes?.get(ty.id) ?? 'circle',
+      });
+  }
+
+  // --- 大きさ ---
+  const source = settings.nodeSize.source;
+  if (source.kind !== 'constant' && legends.size !== null) {
+    const name = source.kind === 'attr' ? attrName(source.attr) : metricName(source.metric);
+    heading(t('legend.nodeSize', { name }));
+    items.push(...sizeItems(legends.size, f));
+  }
+  return items;
+}
+
 /**
  * 書き出す図の凡例の指定を作る。
  *
@@ -141,7 +236,7 @@ function sizeItems(legend: ScaleLegend, f: (n: number) => string): LegendItemSpe
  * @returns 凡例の指定。出すものが無ければ undefined
  */
 export function buildFigureLegend(input: FigureLegendInput): LegendSpec | undefined {
-  const { t, formatNumber: f, dataset, graph, settings, encoding, legends, scene } = input;
+  const { t, formatNumber: f, graph, legends, scene } = input;
   const items: LegendItemSpec[] = [];
   const heading = (label: string): void => {
     items.push({ label, fill: NEUTRAL, mark: 'none', bold: true });
@@ -149,85 +244,9 @@ export function buildFigureLegend(input: FigureLegendInput): LegendSpec | undefi
   const text = (label: string): void => {
     items.push({ label, fill: NEUTRAL, mark: 'none' });
   };
-  const attrName = (key: string): string => dataset.schema.find((a) => a.key === key)?.label ?? key;
-  const metricName = (id: string): string =>
-    id === 'degree' || id === 'inDegree' || id === 'outDegree' ? t(`graph.${id}`) : id;
 
   if (input.legend) {
-    // --- 色（と型の形） ---
-    const typesInGraph = new Set(graph.mapNodes((_, a) => a.type));
-    const usedTypes = dataset.nodeTypes.filter((ty) => typesInGraph.has(ty.id));
-    const color = legends.color;
-    // 【TS】判別共用体の分岐は switch にし、default で `assertNever` を呼ぶ。色の種類を足したとき、
-    //       ここを直し忘れると型エラーになる（網羅性の検査）。
-    switch (color.kind) {
-      case 'nodeType': {
-        heading(t('legend.nodeType'));
-        for (const ty of usedTypes)
-          items.push({
-            label: ty.label,
-            fill: encoding.typeColors?.get(ty.id) ?? NEUTRAL,
-            shape: encoding.shapes?.get(ty.id) ?? 'circle',
-          });
-        break;
-      }
-      case 'category': {
-        heading(t('legend.nodeColor', { name: attrName(color.attr) }));
-        for (const e of color.legend.entries) items.push({ label: e.key, fill: e.color });
-        if (color.legend.otherCount > 0)
-          items.push({
-            label: t('legend.other', { n: color.legend.otherCount }),
-            fill: color.legend.otherColor,
-          });
-        if (color.legend.missingCount > 0)
-          items.push({ label: t('legend.missingValue'), fill: color.legend.missingColor });
-        break;
-      }
-      case 'gradient': {
-        heading(t('legend.nodeColor', { name: metricName(color.metric) }));
-        const g = color.legend;
-        if (g.state === 'range') {
-          items.push({
-            label: t('legend.max', { value: tickLabel(g.max, f) }),
-            fill: viridisColor(1),
-          });
-          items.push({ label: tickLabel((g.min + g.max) / 2, f), fill: viridisColor(0.5) });
-          items.push({
-            label: t('legend.min', { value: tickLabel(g.min, f) }),
-            fill: viridisColor(0),
-          });
-        } else if (g.state === 'single') {
-          items.push({ label: tickLabel(g.min, f), fill: viridisColor(0.5) });
-        }
-        if (g.missingCount > 0)
-          items.push({ label: t('legend.missingValue'), fill: g.missingColor });
-        break;
-      }
-      default:
-        assertNever(color, 'EncodingLegends.color');
-    }
-    // 色を型以外にしたとき、形は型を表す。形で型を見分けられるよう、型の一覧を別に出す。
-    if (
-      color.kind !== 'nodeType' &&
-      settings.nodeShape.kind === 'nodeType' &&
-      usedTypes.length > 1
-    ) {
-      heading(t('legend.nodeType'));
-      for (const ty of usedTypes)
-        items.push({
-          label: ty.label,
-          fill: NEUTRAL,
-          shape: encoding.shapes?.get(ty.id) ?? 'circle',
-        });
-    }
-
-    // --- 大きさ ---
-    const source = settings.nodeSize.source;
-    if (source.kind !== 'constant' && legends.size !== null) {
-      const name = source.kind === 'attr' ? attrName(source.attr) : metricName(source.metric);
-      heading(t('legend.nodeSize', { name }));
-      items.push(...sizeItems(legends.size, f));
-    }
+    items.push(...nodeLegendItems(input));
 
     // --- エッジの太さ ---
     // 【なぜ】帯の図では、エッジの太さの割り当ては束ねていないエッジにだけ効く。1 本も無ければ節を出さない。

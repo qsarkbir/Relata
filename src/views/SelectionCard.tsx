@@ -1,40 +1,35 @@
 import type { ReactNode, Ref } from 'react';
 import type { RelataGraph } from '../core/graph';
 import type { NodeId } from '../core/model';
+import { toNodeId } from '../core/model';
 import { useT } from './hooks';
-import { Icon } from './ui/icons';
 
 /** {@link SelectionCard} の props。表示内容と Escape 後のフォーカスはビューが決める。 */
 interface Props {
-  readonly bodyId: string;
   readonly heading: string;
   readonly headingRef?: Ref<HTMLHeadingElement>;
-  readonly expanded: boolean;
-  readonly onToggle: () => void;
+  /** 見出しの下の一行（型、ID など）。 */
+  readonly meta?: ReactNode;
+  /** 見出しの前に置く印（ノードの色の見本など）。 */
+  readonly marker?: ReactNode;
   readonly onEscape: () => void;
   readonly children: ReactNode;
 }
 
 /**
- * グラフと地図で共通の選択カードの枠。名前は書字方向を周囲から隔離する。
+ * グラフと地図で共通の「詳細」の枠（左パネルの「詳細」のタブ。方針 §6、D-63）。
  *
- * @param props - 見出し、開閉、解除と、カードに表示する内容
- * @returns 選択カード
+ * 見出しは名前（`dir="auto"`、`bdi`。アラビア文字と転写を併記するデータは両方を出せる）。
+ * Esc で選択を解除する。
+ *
+ * @param props - 見出し、補足の行、解除と、表示する内容
+ * @returns 詳細の節
  */
-export function SelectionCard({
-  bodyId,
-  heading,
-  headingRef,
-  expanded,
-  onToggle,
-  onEscape,
-  children,
-}: Props) {
+export function SelectionCard({ heading, headingRef, meta, marker, onEscape, children }: Props) {
   const t = useT();
-  const toggleLabel = t(expanded ? 'graph.selection.collapse' : 'graph.selection.expand');
   return (
     <section
-      className="graph-card"
+      className="detail-card"
       aria-label={t('graph.details')}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
@@ -43,55 +38,69 @@ export function SelectionCard({
         }
       }}
     >
-      <div className="graph-card-head">
-        <h3 ref={headingRef} tabIndex={-1} title={heading}>
-          <bdi>{heading}</bdi>
-        </h3>
-        <button
-          type="button"
-          className="icon-button"
-          aria-expanded={expanded}
-          aria-controls={bodyId}
-          aria-label={toggleLabel}
-          title={toggleLabel}
-          onClick={onToggle}
-        >
-          <Icon name={expanded ? 'chevronUp' : 'chevronDown'} />
-        </button>
+      <div className="detail-head">
+        {marker}
+        <div className="detail-head-text">
+          <h3 ref={headingRef} tabIndex={-1} title={heading} dir="auto">
+            <bdi>{heading}</bdi>
+          </h3>
+          {meta !== undefined && <p className="detail-meta">{meta}</p>}
+        </div>
       </div>
-      <div id={bodyId} className="graph-card-body" hidden={!expanded}>
-        {children}
-      </div>
+      <div className="detail-body">{children}</div>
     </section>
   );
 }
 
 /**
- * グラフと地図で共通の、選んだノードに入る関係と出る関係の一覧。
+ * グラフと地図で共通の、選んだノードに入る関係と出る関係の一覧（方針 §6）。名前を押すとそのノードを選ぶ。
  *
- * @param props - 現在のグラフと、そのグラフに含まれるノード
+ * @param props - 現在のグラフ、そのグラフに含まれるノード、押したときの処理
  * @returns 入る関係と出る関係
  */
-export function NodeNeighbors({ graph, id }: { readonly graph: RelataGraph; readonly id: NodeId }) {
+export function NodeNeighbors({
+  graph,
+  id,
+  onPick,
+}: {
+  readonly graph: RelataGraph;
+  readonly id: NodeId;
+  readonly onPick?: (id: NodeId) => void;
+}) {
   const t = useT();
+  const item = (neighbor: string) => {
+    const label = graph.getNodeAttribute(neighbor, 'label');
+    return (
+      <li key={neighbor}>
+        {onPick === undefined ? (
+          <bdi>{label}</bdi>
+        ) : (
+          <button
+            type="button"
+            className="detail-neighbor"
+            title={t('graph.neighbor.pick', { label })}
+            onClick={() => {
+              onPick(toNodeId(neighbor));
+            }}
+          >
+            <bdi>{label}</bdi>
+          </button>
+        )}
+      </li>
+    );
+  };
+  const ins = graph.inNeighbors(id);
+  const outs = graph.outNeighbors(id);
   return (
-    <>
-      <h4>{t('graph.in')}</h4>
-      <ul>
-        {graph.inNeighbors(id).map((neighbor) => (
-          <li key={neighbor}>
-            <bdi>{graph.getNodeAttribute(neighbor, 'label')}</bdi>
-          </li>
-        ))}
-      </ul>
-      <h4>{t('graph.out')}</h4>
-      <ul>
-        {graph.outNeighbors(id).map((neighbor) => (
-          <li key={neighbor}>
-            <bdi>{graph.getNodeAttribute(neighbor, 'label')}</bdi>
-          </li>
-        ))}
-      </ul>
-    </>
+    <div className="detail-neighbors">
+      <h4>
+        {t('graph.in')} <span className="detail-count">{ins.length}</span>
+      </h4>
+      <ul>{ins.map(item)}</ul>
+      <h4>
+        {t('graph.out')} <span className="detail-count">{outs.length}</span>
+      </h4>
+      <ul>{outs.map(item)}</ul>
+    </div>
   );
 }

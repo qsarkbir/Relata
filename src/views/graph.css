@@ -1,13 +1,20 @@
+/*
+ * グラフ図（フェーズ 3.5 で全面の図に。D-62）。値は src/app/tokens.css の --rl-… から取る。
+ * 浮いた操作部（ズーム、左下の要約）は views/shell/shell.css。設定と詳細は左パネル（panel.css）。
+ */
+.graph-view {
+  /* 【なぜ】図は主な領域の全面（パネルは上に重ねる。開閉で枠の大きさを変えない。方針 Q1）。 */
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
 .graph-canvas {
-  border: 1px solid #777;
+  position: relative;
+  flex: 1 1 auto;
+  min-block-size: 0;
   overflow: hidden;
   touch-action: none;
-  /* 【なぜ】D-49: 図の高さは、中央の列で下の段と分け合った残り（flex: 1）。利用者のつまみ
-     （resize）は、flex で決まる高さとぶつかるので外した。高さは下の段の分割バーで変える。
-     地図（T3-03）も同じ「高さの確定した枠」に入れる。 */
-  flex: 1 0 240px;
-  min-block-size: 240px;
-  box-sizing: border-box;
 }
 .graph-canvas svg {
   display: block;
@@ -15,249 +22,39 @@
   height: 100%;
   user-select: none;
 }
+.graph-canvas svg:focus-visible {
+  outline: 3px solid var(--rl-focus);
+  outline-offset: -3px;
+}
 .graph-canvas [data-id] {
   cursor: pointer;
 }
-.graph-view label {
-  display: inline-block;
-  margin: 0.3rem;
-}
-.graph-view input,
-.graph-view select {
-  max-width: 100%;
-}
-
-/* ---- フェーズ 2 の土台（T2-11）: ツールバー、表示の設定の引き出し、選択中のカード ---- */
-/* 【なぜ】引き出しを図の横に出すか、図に重ねるかは、窓ではなく中央の列の幅で決める。左右のパネルを
-   開閉すると、中央の列の幅が変わるため（コンテナクエリ）。 */
-.graph-view {
-  container-type: inline-size;
-  /* 【なぜ】中央の列の残りの高さを使い、図の枠に確定した高さを渡す（D-49）。
-     コンテナクエリの container-type は inline-size だけなので、高さには影響しない。 */
-  display: flex;
-  flex-direction: column;
-  /* 【なぜ】flex-basis は 0 ではなく auto（中身の高さ）にする。0 にすると、中身の最小の高さ
-     （図の下限 240 px）が親から見えず、図が下の段に重なった。 */
-  flex: 1 1 auto;
-}
-.graph-view h2 {
-  margin-block: 0 var(--rl-space-2);
-  font-size: var(--rl-font-lg);
-}
-.graph-view .rl-toolbar {
-  margin-block-end: var(--rl-space-2);
-}
-.graph-view .rl-field {
-  display: flex;
+.graph-card-hidden {
   margin: 0;
-}
-.graph-view .rl-field-inline {
-  flex-direction: row;
-}
-.graph-body {
-  position: relative;
-  display: flex;
-  align-items: stretch;
-  flex: 1 1 auto;
-  gap: var(--rl-space-3);
-}
-.graph-main {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 0;
-  min-inline-size: 0;
-}
-.graph-stage {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-}
-.graph-search {
-  position: relative;
-  /* 【なぜ】「束ねる」の切り替えを足しても、ツールバーが 1 行に収まるよう、狭いときは検索欄を縮める（最大 14rem）。 */
-  flex: 1 1 8rem;
-  inline-size: 14rem;
-  min-inline-size: 8rem;
-  max-inline-size: min(14rem, 100%);
-}
-.graph-search input {
-  inline-size: 100%;
-}
-.graph-search-popup {
-  position: absolute;
-  inset-inline: 0;
-  inset-block-start: 100%;
-  z-index: 3;
-  background: var(--rl-surface);
-  border: var(--rl-border-width) solid var(--rl-border);
-  border-radius: var(--rl-radius);
-  box-shadow: var(--rl-shadow);
-}
-.graph-search-results {
-  max-block-size: 14rem;
-  overflow: auto;
-  margin: 0;
-  padding: var(--rl-space-1);
-  list-style: none;
-}
-.graph-settings-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--rl-space-1);
-  min-block-size: var(--rl-control-size);
-}
-/* 押されている（開いている）ことを、色だけでなく枠の太さでも示す。 */
-.graph-settings-toggle[aria-expanded='true'] {
-  background: var(--rl-selected);
-  border-color: var(--rl-accent);
-  border-width: 2px;
-}
-.graph-drawer {
-  flex: 0 0 20rem;
-  box-sizing: border-box;
-  max-block-size: 85vh;
-  overflow: auto;
-  background: var(--rl-surface);
-  border: var(--rl-border-width) solid var(--rl-border);
-  border-radius: var(--rl-radius);
-}
-.graph-drawer[hidden] {
-  display: none;
-}
-.graph-drawer:focus-visible {
-  outline: var(--rl-focus-ring);
-}
-.graph-drawer-title {
-  margin: 0;
-  padding: var(--rl-space-2);
-  font-size: var(--rl-font-md);
-  border-block-end: var(--rl-border-width) solid var(--rl-border);
-}
-.graph-drawer .graph-encoding label {
-  display: flex;
-  flex-direction: column;
-  margin: 0 0 var(--rl-space-2);
-  font-size: var(--rl-font-md);
-}
-.graph-drawer .graph-encoding select,
-.graph-drawer .graph-encoding input {
-  inline-size: 100%;
-  box-sizing: border-box;
-  min-block-size: var(--rl-control-size);
-}
-@container (max-width: 46rem) {
-  .graph-drawer {
-    position: absolute;
-    inset-block: 0;
-    inset-inline-end: 0;
-    z-index: 4;
-    flex: none;
-    inline-size: min(20rem, 100%);
-    max-block-size: none;
-    box-shadow: var(--rl-shadow);
-  }
-}
-.graph-card {
-  position: absolute;
-  inset-block-start: var(--rl-space-2);
-  inset-inline-start: var(--rl-space-2);
-  z-index: 1;
-  box-sizing: border-box;
-  inline-size: 16rem;
-  max-inline-size: calc(100% - var(--rl-space-4));
-  max-block-size: calc(100% - var(--rl-space-4));
-  overflow: auto;
-  padding: var(--rl-space-2);
-  background: var(--rl-surface);
-  border: var(--rl-border-width) solid var(--rl-border);
-  border-radius: var(--rl-radius);
-  box-shadow: var(--rl-shadow);
-  font-size: var(--rl-font-md);
-  line-height: var(--rl-leading);
-}
-.graph-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--rl-space-2);
-}
-.graph-card-head h3 {
-  margin: 0;
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--rl-font-md);
-}
-.graph-card-body[hidden] {
-  display: none;
-}
-.graph-card-body p {
-  margin-block: 0 var(--rl-space-2);
-  color: var(--rl-text-muted);
-  overflow-wrap: anywhere;
-}
-.graph-card-body h4 {
-  margin-block: var(--rl-space-2) 0;
+  color: var(--rl-warn-text);
   font-size: var(--rl-font-sm);
-  color: var(--rl-text-muted);
 }
-.graph-card-body ul {
-  margin: 0;
-  padding-inline-start: 1.25rem;
-}
-.graph-card-body .graph-card-hidden {
-  color: var(--rl-text);
-}
-
-/* 検索の結果の行（選択肢）。 */
-.graph-search-results li {
-  display: flex;
-  align-items: center;
-  gap: var(--rl-space-2);
-  min-block-size: var(--rl-control-size);
-  padding-inline: var(--rl-space-2);
-  border-radius: var(--rl-radius);
-  cursor: pointer;
-}
-.graph-search-results li:hover,
-.graph-search-results li[aria-selected='true'] {
-  background: var(--rl-selected);
-}
-/* 色だけに頼らず、選択中の行は枠でも示す。 */
-.graph-search-results li[aria-selected='true'] {
-  outline: 2px solid var(--rl-accent);
-  outline-offset: -2px;
+.graph-card-hidden::before {
+  /* 色だけで伝えない: 記号も付ける。 */
+  content: '! ';
 }
 .graph-search-id {
   color: var(--rl-text-muted);
-  font-size: var(--rl-font-sm);
-}
-.graph-search-more {
-  margin: 0;
-  padding: var(--rl-space-1) var(--rl-space-2);
-  border-block-start: var(--rl-border-width) solid var(--rl-border);
-  color: var(--rl-text-muted);
-  font-size: var(--rl-font-sm);
-}
-.graph-drawer-note {
-  padding-inline: var(--rl-space-2);
-}
-/* クリックの領域は 32px 以上（新しい画面の範囲）。 */
-.graph-view button:not(.info-tip) {
-  min-block-size: var(--rl-control-size);
-}
-.graph-view .info-tip {
-  min-inline-size: var(--rl-control-size);
-  min-block-size: var(--rl-control-size);
-  justify-content: center;
-}
-.graph-card-head h3:focus-visible {
-  outline: var(--rl-focus-ring);
+  font-family: var(--rl-font-mono);
+  font-size: 11.5px;
+  margin-inline-start: auto;
 }
 
-/* ---- 射影の根拠の一覧（T2-02）。選択中のカードの中 ---- */
+/* 設定（左パネルの「表示」）の中の欄 */
+.view-settings {
+  display: flex;
+  flex-direction: column;
+}
+.view-settings .graph-encoding label,
+.view-settings .rl-field {
+  margin: 0;
+}
+
 .evidence h4 {
   margin-block: var(--rl-space-2) var(--rl-space-1);
 }
@@ -334,10 +131,11 @@
   padding-inline-start: 1.2em;
 }
 .graph-time-note {
-  /* 【なぜ】図の上の行を増やさず、窓の角に小さく重ねる。操作（パン、ドラッグ、クリック）は通す。 */
+  /* 【なぜ】図の上端の中央に小さく重ねる（方針 §3.5）。操作（パン、ドラッグ、クリック）は通す。 */
   position: absolute;
-  inset-block-end: var(--rl-space-1);
-  inset-inline-start: var(--rl-space-2);
+  inset-block-start: var(--rl-space-3);
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
   z-index: 1;
   max-inline-size: calc(100% - 4rem);
   margin: 0;

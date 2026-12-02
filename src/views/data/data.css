@@ -1,0 +1,46 @@
+/* データ表示（D-48 改訂、方針 §7）。値は src/app/tokens.css の --rl-… から取る。 */
+.data-view {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--rl-surface);
+}
+.data-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-block-size: 68px;
+  /* 右上の「グラフ｜地図｜データ」と重ならないよう、右に余白を取る。 */
+  padding: 10px 140px 10px 24px;
+  border-block-end: 1px solid #e6e9ed;
+}
+.shell-segmented {
+  padding: 3px;
+  border: var(--rl-border-width) solid var(--rl-border-float);
+  border-radius: var(--rl-radius-float);
+}
+.data-count {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.data-note {
+  margin: 0;
+  font-size: 12px;
+}
+.data-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+.data-body[hidden] {
+  display: none;
+}
+.data-body > .table-view,
+.data-body > .missing-view {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  padding: 8px 16px 0;
+}

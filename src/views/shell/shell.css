@@ -1,0 +1,626 @@
+/*
+ * 画面の骨格（D-62。Design のキャンバス「Relata UI 刷新案」に合わせる）。値は tokens.css の --rl-… から取る。
+ *
+ * 配置の約束:
+ *   左上: メニュー＋検索 / 検索の下: 件数・元に戻す・条件のチップ / 左: 唯一のパネル（重ねる）
+ *   右上: グラフ｜地図｜データ、凡例 / 右下: 拡大・縮小・全体表示 / 左下: 表示・レイアウト＋要約
+ *   下: 時間の帯 / 上端の中央: 知らせ / 帯の上の中央: 進行表示
+ * 左右は論理プロパティで書く（D-25）。
+ */
+.app {
+  /* 【なぜ】D-49: アプリ全体を窓の高さに収め、ページ全体のスクロールを無くす。 */
+  position: relative;
+  block-size: 100vh;
+  block-size: 100dvh;
+  overflow: hidden;
+  background: var(--rl-canvas);
+  --shell-left: var(--rl-panel-width);
+}
+.app[data-panel='closed'],
+.app[data-narrow='true'] {
+  --shell-left: 0px;
+}
+
+/* ---- 主な領域（図・データ）と時間の帯 ---- */
+/* 【なぜ】図は全面。時間の帯は図の下に置き、帯を広げると図の高さが減る（D-49）。帯の高さを
+   「骨格の高さの 40%」（cqb）で決めるため、骨格を寸法のコンテナにする。 */
+.shell-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  container-type: size;
+}
+.shell-main {
+  position: relative;
+  flex: 1 1 auto;
+  min-block-size: 240px;
+}
+/* データ表示のときだけ、パネルは表を押し縮める（表を隠さない。方針 Q1）。 */
+.app[data-view='data'] .shell-main {
+  margin-inline-start: var(--shell-left);
+  background: var(--rl-surface);
+}
+.time-band {
+  margin-inline-start: var(--shell-left);
+}
+
+/* ---- 浮いた操作部の共通の形 ---- */
+.shell-float {
+  background: var(--rl-surface);
+  border: var(--rl-border-width) solid var(--rl-border-float);
+  border-radius: var(--rl-radius-float);
+  box-shadow: var(--rl-shadow);
+}
+.shell-icon-button {
+  inline-size: var(--rl-control-size-lg);
+  min-inline-size: var(--rl-control-size-lg);
+  block-size: var(--rl-control-size-lg);
+  padding: 0;
+  border: 0;
+  border-radius: var(--rl-radius);
+  background: transparent;
+  color: #3b434c;
+}
+.shell-icon-button:hover:not(:disabled) {
+  background: var(--rl-surface-hover);
+}
+.shell-icon-button-sm {
+  inline-size: 28px;
+  min-inline-size: 28px;
+  block-size: 28px;
+  min-block-size: 28px;
+}
+.shell-icon-button .icon {
+  inline-size: 20px;
+  block-size: 20px;
+}
+.shell-icon-button-sm .icon {
+  inline-size: 17px;
+  block-size: 17px;
+}
+.shell-kbd {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid var(--rl-border);
+  border-radius: 4px;
+  font-family: var(--rl-font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--rl-text-muted);
+  background: var(--rl-surface);
+}
+
+/* ---- 左上: メニューと検索の箱 ---- */
+.shell-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  block-size: 44px;
+  padding-inline: 4px 8px;
+}
+.shell-search-field {
+  position: relative;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  align-self: stretch;
+  display: flex;
+}
+.shell-search-field input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  border: 0;
+  padding-inline: 4px;
+  background: transparent;
+  font-size: 14px;
+}
+.shell-search-field input:focus-visible {
+  outline: 2px solid var(--rl-focus);
+  outline-offset: -2px;
+}
+.shell-search-field input::-webkit-search-cancel-button {
+  display: none;
+}
+/* 選択中の名前（入力が空で、フォーカスが無いとき。Google マップと同じ形）。 */
+.shell-search-selection {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding-inline: 4px;
+  pointer-events: none;
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.shell-search-selection bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shell-search-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--rl-text-muted);
+}
+.shell-search-results {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline: 0;
+  z-index: 30;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  background: var(--rl-surface);
+  border: var(--rl-border-width) solid var(--rl-border-float);
+  border-radius: var(--rl-radius-float);
+  box-shadow: var(--rl-shadow-menu);
+  max-block-size: 60vh;
+  overflow-y: auto;
+}
+.shell-search-results li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 34px;
+  padding: 4px 14px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.shell-search-results li .icon {
+  flex: none;
+  color: var(--rl-text-muted);
+}
+.shell-search-results li[aria-selected='true'],
+.shell-search-results li[role='option']:hover {
+  background: var(--rl-selected);
+}
+.shell-search-results li[aria-selected='true'] {
+  /* 色だけで伝えない: 左の印も付ける。 */
+  box-shadow: inset 3px 0 0 var(--rl-accent);
+}
+.shell-search-more {
+  color: var(--rl-text-muted);
+  font-size: var(--rl-font-xs);
+  cursor: default;
+}
+.shell-search-filter {
+  border-block-start: 1px solid var(--rl-divider);
+  color: var(--rl-accent);
+}
+
+/* ---- メニュー ---- */
+.shell-menu {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-start: 0;
+  z-index: 40;
+  inline-size: 300px;
+  padding: 4px 0;
+  box-shadow: var(--rl-shadow-menu);
+  font-size: 13px;
+}
+.shell-menu-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 14px 6px;
+}
+.shell-menu-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+.shell-menu-tagline,
+.shell-menu-project {
+  color: var(--rl-text-muted);
+  font-size: var(--rl-font-xs);
+}
+.shell-menu-item {
+  display: flex;
+  justify-content: space-between;
+  inline-size: 100%;
+  min-block-size: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: start;
+  font-weight: 400;
+}
+.shell-menu-item:hover:not(:disabled),
+.shell-menu-item:focus-visible {
+  background: var(--rl-selected);
+  outline: none;
+}
+.shell-menu-item[aria-checked='true'] {
+  font-weight: 600;
+}
+.shell-menu-sep {
+  block-size: 1px;
+  margin: 4px 0;
+  background: var(--rl-divider);
+}
+.shell-menu-group-label {
+  display: block;
+  padding: 4px 14px 0;
+  color: var(--rl-text-muted);
+  font-size: var(--rl-font-xs);
+  font-weight: 600;
+}
+
+/* ---- 右上: 切り替えと凡例 ---- */
+.shell-top-right {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-end: 16px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+.shell-top-right > * {
+  pointer-events: auto;
+}
+.shell-view-switch {
+  padding: 3px;
+}
+.rl-tabs-icon {
+  gap: 2px;
+}
+.rl-tabs-icon .rl-tab {
+  inline-size: 36px;
+  min-block-size: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  color: #3b434c;
+}
+.rl-tabs-icon .rl-tab[aria-selected='true'] {
+  background: var(--rl-selected);
+  color: var(--rl-selected-text);
+  /* 色だけで伝えない: 下の線も付ける。 */
+  box-shadow: inset 0 -2px 0 var(--rl-accent);
+}
+.rl-tabs-icon .rl-tab .icon {
+  inline-size: 18px;
+  block-size: 18px;
+}
+.shell-legend {
+  inline-size: 212px;
+  padding: 8px 12px 10px;
+  font-size: var(--rl-font-sm);
+  max-block-size: 50vh;
+  overflow-y: auto;
+}
+.shell-legend-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.shell-legend-head h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.shell-legend-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.shell-legend-body[hidden] {
+  display: none;
+}
+.shell-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.shell-legend-item svg {
+  flex: none;
+}
+.shell-legend-heading {
+  margin-block-start: 2px;
+  color: var(--rl-text-muted);
+  font-size: var(--rl-font-xs);
+  font-weight: 500;
+}
+
+/* ---- 右下: ズーム（グラフと地図で同じ位置・見た目） ---- */
+.shell-zoom {
+  position: absolute;
+  inset-block-end: 20px;
+  inset-inline-end: 16px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  padding: 2px;
+}
+.shell-zoom-sep {
+  block-size: 1px;
+  margin: 0 6px;
+  background: var(--rl-divider);
+}
+/* 地図では、右下の帰属表示と縮尺の上に置く（帰属表示を隠さない。D-51）。 */
+.map-view .shell-zoom {
+  inset-block-end: 44px;
+}
+
+/* ---- 左下: 表示・レイアウトと要約 ---- */
+.shell-summary {
+  position: absolute;
+  inset-block-end: 16px;
+  inset-inline-start: calc(var(--shell-left) + 20px);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-inline-size: min(560px, calc(100% - var(--shell-left) - 100px));
+}
+.shell-summary-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-inline-size: 100%;
+  padding: 3px 12px 3px 3px;
+}
+.shell-summary-button {
+  flex: none;
+  border: 0;
+  background: var(--rl-surface-hover);
+}
+.shell-summary-button[aria-expanded='true'] {
+  background: var(--rl-selected);
+  color: var(--rl-selected-text);
+}
+.shell-summary-text {
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--rl-text-muted);
+  font-size: var(--rl-font-sm);
+}
+.shell-summary-card .rl-status,
+.shell-summary-card .graph-bundle-status {
+  flex: none;
+  padding: 2px 8px;
+  border: 0;
+  font-size: var(--rl-font-xs);
+}
+.shell-summary-card .graph-bundle-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.shell-summary-card .graph-bundle-status .rl-status {
+  padding: 0;
+}
+.map-view .shell-summary {
+  inset-block-end: 40px;
+}
+
+/* ---- 図の中央・上端の案内 ---- */
+.view-center-note {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: calc(50% + var(--shell-left) / 2);
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  max-inline-size: min(28rem, calc(100% - var(--shell-left) - 32px));
+  background: var(--rl-surface);
+  border-radius: var(--rl-radius-float);
+  box-shadow: var(--rl-shadow);
+}
+.view-status {
+  position: absolute;
+  inset-block-start: 64px;
+  inset-inline-start: calc(50% + var(--shell-left) / 2);
+  transform: translateX(-50%);
+  z-index: 6;
+}
+.view-status:empty {
+  display: none;
+}
+.view-status .rl-status {
+  background: var(--rl-surface);
+  box-shadow: var(--rl-shadow);
+}
+.view-status-alert {
+  inset-block-start: 112px;
+}
+
+/* ---- 上端の中央: 知らせ（読み込み、自動保存の警告） ---- */
+.shell-notices {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-start: calc(50% + var(--shell-left) / 2);
+  transform: translateX(-50%);
+  z-index: 20;
+  inline-size: min(640px, calc(100% - var(--shell-left) - 300px));
+  min-inline-size: min(360px, 90vw);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.shell-notices > * {
+  pointer-events: auto;
+}
+.shell-notices:empty {
+  display: none;
+}
+.project-notice {
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--rl-surface);
+  border: var(--rl-border-width) solid var(--rl-border-float);
+  border-radius: var(--rl-radius-float);
+  box-shadow: var(--rl-shadow);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: var(--rl-font-sm);
+}
+.project-notice > p {
+  margin: 0;
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+.project-notice-slot {
+  max-block-size: 40dvh;
+  overflow-y: auto;
+}
+.project-notice-failed,
+.project-notice-read-error,
+.project-notice-error {
+  /* 色だけで伝えない: 太い枠線と見出しの文言も使う。 */
+  border-inline-start: 6px solid var(--rl-danger);
+}
+.project-warnings {
+  flex-basis: 100%;
+  max-block-size: 10rem;
+  overflow-y: auto;
+  margin-block: 4px;
+}
+.project-report-reopen {
+  margin-inline: 0;
+  margin-block: 4px;
+}
+.import-report {
+  position: absolute;
+  inset-block-start: 64px;
+  inset-inline-start: calc(50% + var(--shell-left) / 2);
+  transform: translateX(-50%);
+  z-index: 19;
+  max-inline-size: min(560px, 90vw);
+  padding: 8px 12px;
+  background: var(--rl-surface);
+  border: var(--rl-border-width) solid var(--rl-border-float);
+  border-radius: var(--rl-radius-float);
+  box-shadow: var(--rl-shadow);
+  font-size: var(--rl-font-sm);
+}
+
+/* ---- 帯の上の中央: 進行表示と取り消し（FR-UI-03） ---- */
+.task-panel {
+  position: absolute;
+  inset-block-end: 72px;
+  inset-inline-start: calc(50% + var(--shell-left) / 2);
+  transform: translateX(-50%);
+  z-index: 25;
+  padding: 8px 12px;
+  background: var(--rl-surface);
+  border: var(--rl-border-width) solid var(--rl-border-float);
+  border-radius: var(--rl-radius-float);
+  box-shadow: var(--rl-shadow);
+  font-size: var(--rl-font-sm);
+}
+.task-panel[hidden] {
+  display: none;
+}
+.task-panel ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.task progress {
+  inline-size: 120px;
+  accent-color: var(--rl-accent);
+}
+.task button {
+  min-block-size: 26px;
+  font-size: 12px;
+}
+
+/* ---- データが無いときの中央の案内 ---- */
+.shell-empty {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: calc(50% + var(--shell-left) / 2);
+  transform: translate(-50%, -50%);
+  inline-size: min(40rem, calc(100% - var(--shell-left) - 32px));
+  max-block-size: calc(100% - 32px);
+  overflow-y: auto;
+  padding: 24px 28px;
+  background: var(--rl-surface);
+  border: var(--rl-border-width) solid var(--rl-border-float);
+  border-radius: 12px;
+  box-shadow: var(--rl-shadow);
+  text-align: center;
+}
+.shell-empty h2 {
+  margin: 0 0 8px;
+  font-size: var(--rl-font-lg);
+}
+.shell-empty p {
+  margin: 0 0 12px;
+  color: var(--rl-text-muted);
+}
+.shell-empty-actions {
+  display: flex;
+  justify-content: center;
+  margin-block-end: 12px;
+}
+
+/* ---- キーボード操作の一覧 ---- */
+.keys-table {
+  border-collapse: collapse;
+  margin-block: 8px 12px;
+}
+.keys-table th,
+.keys-table td {
+  padding: 6px 12px 6px 0;
+  border-block-end: 1px solid var(--rl-divider);
+  text-align: start;
+  font-weight: 400;
+}
+
+/* ---- 狭い画面（720px 未満）: パネルは下からのシート（NFR-06 補足） ---- */
+@media (max-width: 719.98px) {
+  .shell-top-right {
+    inset-block-start: 62px;
+    inset-inline-start: 10px;
+    inset-inline-end: auto;
+    align-items: flex-start;
+  }
+  .shell-legend {
+    display: none;
+  }
+  .shell-zoom {
+    inset-block-start: 62px;
+    inset-block-end: auto;
+    inset-inline-end: 10px;
+  }
+  .map-view .shell-zoom {
+    inset-block-end: auto;
+  }
+  .shell-summary {
+    display: none;
+  }
+  .shell-notices {
+    inline-size: calc(100% - 20px);
+    inset-block-start: 110px;
+    min-inline-size: 0;
+  }
+  .time-band .time-settings-text,
+  .time-band .time-end {
+    display: none;
+  }
+}

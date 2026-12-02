@@ -40,3 +40,37 @@ export function CollapsibleSection({
     </details>
   );
 }
+
+/** {@link PanelSection} の props。 */
+interface PanelSectionProps {
+  /** 見出し。 */
+  readonly title: string;
+  /** 見出しの下に添える一言。 */
+  readonly note?: string;
+  /** 要素の ID（カテゴリの見出しから移るとき、外からフォーカスを移すときに使う）。 */
+  readonly id?: string;
+  readonly children: ReactNode;
+}
+
+/**
+ * 左パネルの「表示」の節（D-63）。見出しつきで、畳まない。
+ *
+ * 【なぜ】設定はカテゴリ（構築・レイアウト・表示・スタイル・束ね・共通）の見出しで並べ、上のカテゴリの
+ * 一覧から移る（Design の配置図）。畳むと、どこに何があるかが見えなくなるので、畳まない。
+ * `tabIndex={-1}` は、Tab の順には入れず、カテゴリの一覧からフォーカスを移せるようにするため。
+ *
+ * @param props - 見出し、注記、ID、中身
+ * @returns section 要素
+ */
+export function PanelSection({ title, note, id, children }: PanelSectionProps) {
+  const headingId = id === undefined ? undefined : `${id}-title`;
+  return (
+    <section className="rl-panel-section" id={id} tabIndex={-1} aria-labelledby={headingId}>
+      <h3 className="rl-panel-section-title" id={headingId}>
+        {title}
+      </h3>
+      {note !== undefined && <p className="rl-section-note">{note}</p>}
+      {children}
+    </section>
+  );
+}

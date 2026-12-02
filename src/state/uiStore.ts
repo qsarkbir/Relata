@@ -8,8 +8,9 @@ import { DEFAULT_LOCALE } from '../i18n';
  * - `about`: このツールについて
  * - `export`: 書き出し（図、グラフのデータ、CSV）
  * - `save`: 保存（プロジェクトの保存と、自動保存を消す操作）
+ * - `keys`: キーボード操作の一覧（FR-UI-06）
  */
-export type DialogId = 'about' | 'export' | 'save';
+export type DialogId = 'about' | 'export' | 'save' | 'keys';
 
 /**
  * 処理の名前。翻訳キーと差し込みの値で持つ。
@@ -36,8 +37,18 @@ export interface Task {
   readonly cancel: (() => void) | undefined;
 }
 
-/** 折りたためる横のパネル。 */
-export type SidePanelId = 'filters' | 'metrics';
+/**
+ * 左パネルのタブ（D-63）。絞り込み・詳細（選択中の対象）・指標・表示（ビューの設定）。
+ */
+export type PanelTab = 'filter' | 'detail' | 'metrics' | 'display';
+
+/** 左パネルのタブの一覧（並びの順）。 */
+export const PANEL_TABS = [
+  'filter',
+  'detail',
+  'metrics',
+  'display',
+] as const satisfies readonly PanelTab[];
 
 /** uiStore の状態と操作。 */
 export interface UiState {
@@ -48,26 +59,40 @@ export interface UiState {
   /** 開いているダイアログ。無ければ null。 */
   readonly openDialog: DialogId | null;
   /**
-   * 折りたたんでいる横のパネル。
-   * 【なぜ】図を横にも広く使えるよう、左の絞り込みと右の指標のパネルを畳めるようにする（利用者の要望）。
-   * 一時的な見た目の状態なので、プロジェクトには保存しない。
+   * 左パネル（D-62）を開いているか。
+   * 【なぜ】人ごとの画面の好みで、プロジェクトの内容ではないので保存しない（D-44、方針 Q4）。
    */
-  readonly collapsedPanels: Readonly<Record<SidePanelId, boolean>>;
+  readonly panelOpen: boolean;
+  /** 左パネルで開いているタブ。 */
+  readonly panelTab: PanelTab;
   /**
-   * 横のパネルの開閉を切り替える。
-   *
-   * @param panel - 切り替えるパネル
+   * 「戻る」で戻る先のタブ（直前のタブ）。無ければ null。
+   * 【なぜ】ノードを選ぶと「詳細」に、「表示・レイアウト」を押すと「表示」に移る。用が済んだら、
+   *   利用者が見ていたタブへ戻す（D-63）。1 段だけ覚える（深い履歴は迷わせる）。
    */
-  readonly togglePanel: (panel: SidePanelId) => void;
+  readonly panelBack: PanelTab | null;
   /**
-   * 横のパネルを開く、または畳む（切り替えではなく、状態を指定する）。
-   *
-   * 【なぜ】「適用中の条件」の行から左のパネルを開くときは、すでに開いていても閉じてはいけない。
-   *
-   * @param panel - 対象のパネル
-   * @param collapsed - 畳むなら true
+   * 表データの読み込み（ウィザード）を開く要求の通し番号。増えたらウィザードが開く。
+   * 【なぜ】ウィザードは自分の状態（下書き）を持つ部品なので、開く操作だけを外（メニュー、空の画面）から送る。
    */
-  readonly setPanelCollapsed: (panel: SidePanelId, collapsed: boolean) => void;
+  readonly importRequest: number;
+  /**
+   * 左パネルを開く、または畳む。
+   *
+   * @param open - 開くなら true
+   */
+  readonly setPanelOpen: (open: boolean) => void;
+  /**
+   * 左パネルのタブを選ぶ（パネルが畳まれていれば開く）。
+   *
+   * @param tab - 選ぶタブ
+   * @param remember - 今のタブを「戻る」先として覚えるなら true（選択や設定のボタンから移るとき）
+   */
+  readonly showPanelTab: (tab: PanelTab, remember?: boolean) => void;
+  /** 「戻る」: 覚えておいたタブへ戻る。覚えていなければ「絞り込み」へ。 */
+  readonly panelGoBack: () => void;
+  /** 表データの読み込みを開く。 */
+  readonly requestImport: () => void;
   /** 言語を変える。`localStorage` への保存と `<html lang>` の更新は app 側が `subscribe` で行う。 */
   readonly setLocale: (locale: Locale) => void;
   /**
@@ -121,15 +146,29 @@ export function createUiStore(initialLocale: Locale = DEFAULT_LOCALE) {
     locale: initialLocale,
     tasks: [],
     openDialog: null,
-    collapsedPanels: { filters: false, metrics: false },
-    togglePanel: (panel) => {
-      set((s) => ({
-        collapsedPanels: { ...s.collapsedPanels, [panel]: !s.collapsedPanels[panel] },
-      }));
+    panelOpen: true,
+    panelTab: 'filter',
+    panelBack: null,
+    importRequest: 0,
+    setPanelOpen: (open) => {
+      if (get().panelOpen === open) return;
+      set({ panelOpen: open });
     },
-    setPanelCollapsed: (panel, collapsed) => {
-      if (get().collapsedPanels[panel] === collapsed) return;
-      set((s) => ({ collapsedPanels: { ...s.collapsedPanels, [panel]: collapsed } }));
+    showPanelTab: (tab, remember = false) => {
+      const s = get();
+      if (s.panelTab === tab && s.panelOpen) return;
+      set({
+        panelOpen: true,
+        panelTab: tab,
+        // 【なぜ】同じタブを覚えると「戻る」が何もしないので、違うタブのときだけ覚える。
+        panelBack: remember && s.panelTab !== tab ? s.panelTab : remember ? s.panelBack : null,
+      });
+    },
+    panelGoBack: () => {
+      set((s) => ({ panelTab: s.panelBack ?? 'filter', panelBack: null, panelOpen: true }));
+    },
+    requestImport: () => {
+      set((s) => ({ importRequest: s.importRequest + 1 }));
     },
     setLocale: (locale) => {
       set({ locale });

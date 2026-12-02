@@ -1,48 +1,74 @@
 /*
- * デザイントークン（フェーズ 2 の方針 §6）。
+ * デザイントークン（D-65。フェーズ 3.5 で全 CSS に広げた）。
  *
- * 【なぜ】色・余白・文字の大きさを 1 か所に集め、新しい画面（適用中の条件の行、図のツールバー、
- * 表示の設定の引き出し、選択中のカード）だけが使う。既存の CSS には適用しない（全体の置き換えは
- * UI 刷新の課題。方針 §9）。
+ * 【なぜ】色・余白・文字・操作部の大きさを 1 か所に集める。値は Design のキャンバス（UI 刷新案）に合わせる。
  * 色は 2 系統に分ける。操作の色（--rl-accent, --rl-focus, --rl-selected）は選択・フォーカス・押された
  * ボタンだけに使い、データの色（core/encode の配色と、入／出の強調色）には使わない。
+ * 長さは px で書く（画面の配置を窓の大きさで決めるので、文字の大きさの設定で配置を崩さない）。
  */
 :root {
   /* 文字と面 */
   --rl-text: #1f2328;
   --rl-text-muted: #59636e;
+  /* 入力欄の見本の文字（4.5:1 を満たす濃さ） */
+  --rl-text-placeholder: #6b737c;
   --rl-surface: #ffffff;
   --rl-surface-subtle: #f6f8fa;
+  --rl-surface-hover: #f3f5f7;
+  /* 図の背景（紙に近い、わずかに暖かい灰色） */
+  --rl-canvas: #f4f5f2;
   --rl-border: #d1d9e0;
+  --rl-border-float: #d9dee4;
+  --rl-border-panel: #e1e5e9;
+  --rl-divider: #eef0f2;
   --rl-border-strong: #8c959f;
 
   /* 操作の色（データの色とは別系統） */
   --rl-accent: #0b57d0;
+  --rl-accent-hover: #0842a0;
   --rl-accent-text: #ffffff;
-  --rl-selected: #e8f0fe;
+  --rl-selected: #eef3fd;
+  --rl-selected-text: #0b3d91;
   --rl-focus: #0b57d0;
   --rl-danger: #b3261e;
+  /* 注意（射影の問題、未適用の値など）。色だけで伝えず、記号と文言を添える */
+  --rl-warn-surface: #fff4e5;
+  --rl-warn-text: #7a4a00;
+  --rl-warn-icon: #a15c00;
+  --rl-warn-border: #e8862a;
 
   /* 余白（4px 基準） */
-  --rl-space-1: 0.25rem;
-  --rl-space-2: 0.5rem;
-  --rl-space-3: 0.75rem;
-  --rl-space-4: 1rem;
+  --rl-space-1: 4px;
+  --rl-space-2: 8px;
+  --rl-space-3: 12px;
+  --rl-space-4: 16px;
 
-  /* 文字（本文 14〜15px 相当、行間 1.5 前後。アラビア文字の記号が切れないよう詰めすぎない） */
-  --rl-font-sm: 0.8125rem;
-  --rl-font-md: 0.9375rem;
-  --rl-font-lg: 1.0625rem;
+  /* 文字（本文 13.5px、行間 1.5。アラビア文字の記号が切れないよう詰めすぎない） */
+  --rl-font-family: Inter, 'Noto Sans JP', system-ui, sans-serif;
+  --rl-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --rl-font-arabic: 'Noto Naskh Arabic', 'Geeza Pro', 'Arial', serif;
+  --rl-font-xs: 11.5px;
+  --rl-font-sm: 12.5px;
+  --rl-font-md: 13.5px;
+  --rl-font-lg: 16px;
   --rl-leading: 1.5;
 
   /* 形 */
   --rl-radius: 6px;
+  --rl-radius-float: 8px;
   --rl-border-width: 1px;
-  --rl-shadow: 0 4px 16px rgb(31 35 40 / 0.16);
+  /* 影は浮いた操作部とメニューだけに使う */
+  --rl-shadow: 0 1px 2px rgb(31 35 40 / 0.06), 0 4px 12px rgb(31 35 40 / 0.08);
+  --rl-shadow-menu: 0 4px 16px rgb(31 35 40 / 0.16);
 
-  /* 操作の大きさ（クリックの領域は 32px 以上） */
-  --rl-control-size: 2rem;
+  /* 操作の大きさ（クリックの領域は 32px 以上。D-65） */
+  --rl-control-size: 32px;
+  --rl-control-size-lg: 36px;
 
-  /* フォーカスの線（既存の :focus-visible と同じ太さ） */
+  /* フォーカスの線 */
   --rl-focus-ring: 3px solid var(--rl-focus);
+
+  /* 画面の骨格（D-62） */
+  --rl-panel-width: 360px;
+  --rl-band-collapsed: 52px;
 }

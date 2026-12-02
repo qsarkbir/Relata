@@ -48,6 +48,7 @@ import {
   viewportToCamera,
   WORLD_BBOX,
 } from './viewport';
+import type { FitOptions } from './viewport';
 import {
   buildMapScene,
   mapLabels,
@@ -142,6 +143,8 @@ export interface FitBoundsOptions {
   readonly padding?: number;
   /** ズームの上限（既定 12。点が 1 つのときに寄りすぎないため）。 */
   readonly maxZoom?: number;
+  /** 枠のうち、浮いた操作部に隠れる幅（px）。範囲はその内側に収める（D-62）。 */
+  readonly insets?: FitOptions['insets'];
 }
 
 /** 凡例だけの書き出しで渡す、画面の背景の情報（出典表記の行を決める）。 */

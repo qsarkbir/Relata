@@ -1,8 +1,7 @@
 /* 地図の画面（T3-03）。見た目の刷新はフェーズ 3 の後（phase3-plan §1.2）。今は表示できればよい。 */
 .map-canvas {
   position: relative;
-  /* 地図の部品は、大きさの決まった枠を要る。枠の高さは .graph-canvas の flex で確定する。 */
-  min-block-size: 240px;
+  /* 地図の部品は、大きさの決まった枠を要る。枠は主な領域の全面（.graph-view）。 */
   touch-action: auto;
 }
 /* 【なぜ】MapLibre は枠の要素に maplibregl-map（position: relative）を足す。同じ詳しさでは負けるので、
@@ -10,11 +9,6 @@
 .map-canvas > .map-engine.map-engine {
   position: absolute;
   inset: 0;
-}
-.map-view .graph-card {
-  z-index: 3;
-  max-inline-size: min(45%, calc(100% - var(--rl-space-4)));
-  max-block-size: calc(100% - 5rem);
 }
 .map-edge-records li {
   overflow-wrap: anywhere;
@@ -52,23 +46,18 @@
   inset-inline-end: var(--rl-space-2);
   inline-size: 20rem;
 }
-/* 左下の「地図に載らないノード」。下端を帰属表示（右下。地図の部品が出す）の行より上に上げ、重ならないようにする。 */
+/* 左下の要約の上の「地図に載らない n 件」（方針 §3.5。FR-MP-05）。開くと上へ一覧が伸びる。 */
 .map-unplaced {
-  position: absolute;
-  z-index: 2;
-  /* 下端を、右下の帰属表示の行より上に上げる（帰属表示が折り返しても覆われない高さ）。 */
-  inset-block-end: calc(var(--rl-space-2) + 3rem);
-  inset-inline-start: var(--rl-space-2);
+  position: relative;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  max-inline-size: min(22rem, calc(100% - var(--rl-space-4)));
-  max-block-size: calc(100% - 3rem - var(--rl-space-4));
+  max-inline-size: min(22rem, 100%);
   background: var(--rl-surface);
-  border: var(--rl-border-width) solid var(--rl-border);
-  border-radius: var(--rl-radius);
+  border: var(--rl-border-width) solid var(--rl-border-float);
+  border-radius: var(--rl-radius-float);
   box-shadow: var(--rl-shadow);
-  font-size: var(--rl-font-md);
+  font-size: var(--rl-font-sm);
 }
 .map-unplaced-toggle {
   flex: none;
@@ -134,47 +123,10 @@
 .map-privacy-title {
   margin-block: var(--rl-space-2) var(--rl-space-1);
 }
-/* 【なぜ】地図のビューでは、右の引き出しを地図に重ねず、横に並べる（地図の枠を縮める。統括役の決定）。
-   帰属表示（地図の部品が z-index 10 で出す）を UI の下に隠さない（OSM の利用規約。D-51 補足）ためと、
-   帰属表示が UI の部品（引き出しの末尾など）を覆わないため。
-   【なぜ】引き出しは絶対配置にして、中身の高さを枠の高さに足さない。流れの中に置くと、中身が長いとき
-   （座標の出どころの部品など）に地図の枠が窓より高く伸び、帰属表示が窓の外へ切れる（off-screen は規約違反）。
-   高さは地図の枠（.graph-body の高さ）に収め、中身は引き出しの中だけでスクロールさせる。
-   幅は枠の 45% までで、開いている間は地図の側の右に同じ幅の余白を空ける。 */
-.map-view .graph-body {
-  --map-drawer-width: min(20rem, 45%);
-}
-.map-view .graph-drawer {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0;
-  flex: none;
-  inline-size: var(--map-drawer-width);
-  max-block-size: 100%;
-  min-block-size: 0;
-  overflow: auto;
-  box-shadow: none;
-  z-index: auto;
-}
-.map-view .graph-body[data-drawer='open'] .graph-main {
-  margin-inline-end: calc(min(20rem, 45%) + var(--rl-space-3));
-}
-@container (max-width: 46rem) {
-  .map-view .graph-drawer {
-    position: absolute;
-    inline-size: var(--map-drawer-width);
-    max-block-size: 100%;
-    box-shadow: none;
-    z-index: auto;
-  }
-}
-
-/* 「グラフ｜地図」の 2 つのビューの入れ物（D-48）。隠れているほうは描いたまま display: none。 */
+/* 「グラフ｜地図｜データ」の 3 つのビューの入れ物（D-48 改訂）。隠れているほうは描いたまま display: none。 */
 .main-view {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  /* 【なぜ】min-block-size は auto のまま。0 にすると、中身（図の下限 240 px）より小さく縮み、図が下の段に重なる。 */
+  position: absolute;
+  inset: 0;
 }
 .main-view[hidden] {
   display: none;

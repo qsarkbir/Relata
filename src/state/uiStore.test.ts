@@ -72,29 +72,53 @@ describe('uiStore', () => {
     expect(s.getState().openDialog).toBeNull();
   });
 
-  it('FR-UI-02: 左右のパネルをそれぞれ畳んで開ける', () => {
+  it('FR-UI-02 / D-63: 左パネルは開いた状態で「絞り込み」から始まり、畳んで開ける', () => {
     const s = createUiStore();
-    expect(s.getState().collapsedPanels).toEqual({ filters: false, metrics: false });
-    s.getState().togglePanel('filters');
-    expect(s.getState().collapsedPanels).toEqual({ filters: true, metrics: false });
-    s.getState().togglePanel('metrics');
-    s.getState().togglePanel('filters');
-    expect(s.getState().collapsedPanels).toEqual({ filters: false, metrics: true });
+    expect(s.getState().panelOpen).toBe(true);
+    expect(s.getState().panelTab).toBe('filter');
+    s.getState().setPanelOpen(false);
+    expect(s.getState().panelOpen).toBe(false);
+    // タブを選ぶと、畳んでいても開く。
+    s.getState().showPanelTab('metrics');
+    expect(s.getState().panelOpen).toBe(true);
+    expect(s.getState().panelTab).toBe('metrics');
   });
 
-  it('FR-UI-02: setPanelCollapsed は状態を指定して開閉し、同じ値なら購読を呼ばない', () => {
+  it('D-63: 選択や設定から移ったタブは「戻る」で直前のタブへ戻る', () => {
+    const s = createUiStore();
+    s.getState().showPanelTab('metrics');
+    s.getState().showPanelTab('detail', true);
+    expect(s.getState().panelBack).toBe('metrics');
+    // 同じタブへもう一度移っても、戻る先は変えない。
+    s.getState().showPanelTab('detail', true);
+    expect(s.getState().panelBack).toBe('metrics');
+    s.getState().panelGoBack();
+    expect(s.getState().panelTab).toBe('metrics');
+    expect(s.getState().panelBack).toBeNull();
+    // 覚えていなければ「絞り込み」へ。
+    s.getState().panelGoBack();
+    expect(s.getState().panelTab).toBe('filter');
+  });
+
+  it('D-63: 利用者がタブを選んだときは戻る先を消す。同じ値なら購読を呼ばない', () => {
     const s = createUiStore();
     let calls = 0;
     s.subscribe(() => {
       calls += 1;
     });
-    s.getState().setPanelCollapsed('filters', false);
+    s.getState().setPanelOpen(true);
+    s.getState().showPanelTab('filter');
     expect(calls).toBe(0);
-    s.getState().setPanelCollapsed('filters', true);
-    expect(s.getState().collapsedPanels.filters).toBe(true);
-    s.getState().setPanelCollapsed('filters', false);
-    expect(s.getState().collapsedPanels).toEqual({ filters: false, metrics: false });
-    expect(calls).toBe(2);
+    s.getState().showPanelTab('display', true);
+    s.getState().showPanelTab('metrics');
+    expect(s.getState().panelBack).toBeNull();
+  });
+
+  it('FR-IN-02: 読み込みの要求は通し番号を進める', () => {
+    const s = createUiStore();
+    s.getState().requestImport();
+    s.getState().requestImport();
+    expect(s.getState().importRequest).toBe(2);
   });
 });
 
