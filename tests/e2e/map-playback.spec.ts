@@ -147,7 +147,7 @@ test('FR-MP-03・FR-TM-03: 年表を動かすと地図で関係が現れ、粒�
   await expect(page.locator('#deckgl-overlay')).toBeVisible();
   const slider = page.getByRole('slider', { name: 'Time', exact: true });
   await expect(slider).toHaveAttribute('max', '5');
-  const note = page.getByTestId('map-time-note');
+  const note = page.getByTestId('time-state');
   const state = page.getByTestId('time-state');
   await slider.fill('0');
   await expect(note).toContainText('1500');
@@ -191,7 +191,7 @@ test('FR-MP-03: 半径が変わるコマでも無関係な点と線の濃さが�
   await expect(page.locator('#deckgl-overlay')).toBeVisible();
   const slider = page.getByRole('slider', { name: 'Time', exact: true });
   await slider.fill('0');
-  await expect(page.getByTestId('map-time-note')).toContainText('1500');
+  await expect(page.getByTestId('time-state')).toContainText('1500');
   await expect.poll(async () => (await mapMarks(page)).line).toBe(0);
   const before = await mapMarks(page);
   expect(before.enlarged).toBe(false);
@@ -206,7 +206,7 @@ test('FR-MP-03: 半径が変わるコマでも無関係な点と線の濃さが�
   expect(after.contextNode).toBeGreaterThan(before.contextNode + 10);
 
   await slider.fill('2');
-  await expect(page.getByTestId('map-time-note')).toContainText('1502');
+  await expect(page.getByTestId('time-state')).toContainText('1502');
   await settleMap(page);
   const steady = await mapMarks(page);
   expect(steady.contextLine).toBeCloseTo(after.contextLine, 0);
@@ -258,7 +258,7 @@ test('FR-MP-03・FR-VG-14: 時刻で束の帯を変え、粒子が束を通っ�
   await slider.fill('2');
   await expect.poll(async () => (await mapMarks(page, true)).travel.length).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Clear time', exact: true }).click();
-  await expect(page.getByTestId('map-time-note')).toHaveCount(0);
+  await expect(page.getByTestId('time-state')).toHaveText(/^No time/);
   await expect.poll(async () => (await mapMarks(page, true)).travel).toEqual([]);
   expect(workers).toHaveLength(1);
 });

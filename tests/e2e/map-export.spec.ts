@@ -344,7 +344,7 @@ test.describe('FR-OUT-06: 再生中の地図の書き出し', () => {
     await openProject(page, timedProject());
     await expect(page.locator('.map-engine canvas')).toHaveCount(2);
     const slider = page.getByRole('slider', { name: 'Time', exact: true });
-    const note = page.getByTestId('map-time-note');
+    const note = page.getByTestId('time-state');
     const exportSvg = async (): Promise<string> => {
       const dialog = page.getByRole('dialog', { name: 'Export', exact: true });
       if (!(await dialog.isVisible())) await (await menuItem(page, 'Export…')).click();

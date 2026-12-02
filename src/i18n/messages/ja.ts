@@ -67,7 +67,7 @@ export const ja = {
   'graph.bundle.directionNote':
     '束ねた経路の向きは、先細りで示すのがおすすめです（濃淡を選んでいても、帯は先細りで描きます）。矢印を選ぶと、経路の終端に付きます。',
   'graph.bundle.toggleHint':
-    'ツールバーの「束ねる」をオンにすると、エッジを束ねて図の見通しをよくします。フィルタや配置が変わると計算し直します（強さの変更は「束ね直す」で反映します）。',
+    '「束ねる」をオンにすると、エッジを束ねて図の見通しをよくします。フィルタや配置が変わると計算し直します（強さの変更は「束ね直す」で反映します）。',
   'graph.section.bundling': '束ねる（edge bundling）',
   'graph.bundle.strength': '束ねる強さ',
   'graph.bundle.iterations': '最初の段階の反復回数',
@@ -156,6 +156,16 @@ export const ja = {
   'app.documentTitle': 'Relata',
   'app.tagline': '歴史研究のためのネットワーク可視化ツール',
   'app.empty.title': 'データがまだ読み込まれていません',
+  'sample.openShort': '読み込む',
+  'sample.badges': '見本の種類',
+  'sample.badge.real': '実在の史料',
+  'sample.badge.map': '地図あり',
+  'sample.badge.tutorial': 'チュートリアル',
+  'sample.badge.fictional': '架空のデータ',
+  'sample.dialog.title': 'サンプルを開く',
+  'menu.samples': 'サンプルを開く…',
+  'import.sampleHint': '手元に表が無いときは、見本のデータで試せます。',
+  'import.openSamples': 'サンプルを開く…',
   'sample.title': 'サンプルデータ',
   'sample.open': 'サンプル「{name}」を読み込む',
   'sample.maghrib.name': 'マグリブの学者とスーフィー',
@@ -427,6 +437,22 @@ export const ja = {
   'panel.collapse': '{panel}を畳む',
   'panel.expand': '{panel}を開く',
   'about.open': 'このツールについて',
+  'about.tabs': 'このツールについての項目',
+  'about.tab.overview': '概要',
+  'about.tab.tutorial': 'チュートリアル',
+  'about.tab.privacy': 'データと通信',
+  'about.tab.license': 'ライセンス',
+  'about.tab.libraries': 'ライブラリ・フォント',
+  'about.tutorial.intro':
+    '見本「架空の書簡網（チュートリアル用）」で、Relata の主な操作を順に試せます。人物と書簡は創作で、都市と時代の背景だけが実在のものです。',
+  'about.tutorial.step1': '見本を読み込み、グラフで人物どうしの書簡のやり取りを見る。',
+  'about.tutorial.step2': '左のパネルの「絞り込み」で、職業や都市を選んで絞り込む。',
+  'about.tutorial.step3': '右上の切り替えで地図に移り、都市の位置と書簡の行き来を見る。',
+  'about.tutorial.step4': '下の時間の帯で再生し、書簡が送られた時期の移り変わりを見る。',
+  'about.tutorial.step5': '「データ」で表を開き、欠損（日付の欠落など）を確かめる。',
+  'about.tutorial.step6':
+    '練習用の 2 表（CSV）を保存し、メニューの「表データを読み込む」から自分で読み込んでみる。',
+  'about.tutorial.open': 'チュートリアルの見本を開く…',
   'about.title': 'このツールについて',
   'about.close': '閉じる',
   'about.origin':
@@ -464,7 +490,7 @@ export const ja = {
   'export.map.svg': '地図の SVG',
   'export.map.png': '地図の PNG',
   'export.map.svg.note':
-    'SVG の背景は簡易背景（Natural Earth の陸地）です。画面がタイルの背景でも、タイルは含まれません。',
+    'SVG の背景は簡易地図（Natural Earth の陸地）です。画面がタイルの背景でも、タイルは含まれません。',
   'export.map.png.simple': 'PNG は、背景も選んだ倍率で描き直します。',
   'export.map.png.tiles':
     'PNG は、今画面にあるタイルを拡大して使い、タイルを新しく取りに行きません（細かいタイルを取り直すと、タイルのサーバーに余計な負荷をかけるため）。点・線・文字は倍率に合わせて描き直すので、2 倍・4 倍ではタイルの部分が粗く見えます。',
@@ -704,8 +730,6 @@ export const ja = {
   'build.projection.enable': '射影する',
   'build.projection.hint':
     'たとえば「人物 ← 組織」なら、同じ組織に属した人物どうしを線で結びます。射影先でも仲介でもない型のノードは、図から除かれます。',
-  'build.projection.unavailable':
-    '射影は、ノードの型が 2 つ以上あるデータで使えます。このデータの型は {count} つです。',
   'build.projection.target': '射影先の型（残すノード）',
   'build.projection.via': '仲介する型（根拠になるノード）',
   'build.projection.method': '重み付けの方式',
@@ -974,8 +998,7 @@ export const ja = {
   'filter.time.matchWrap': '（{match}）',
   'filter.time.missing': '日付が欠損の要素',
   'filter.time.apply': '適用',
-  'filter.time.noSource':
-    'この対象には、時間で絞り込める日付がありません（期間も日付の属性もありません）。',
+  'filter.time.noSource': 'この対象には、絞り込める日付がありません。',
   'filter.time.inputHint':
     '例: 1500、1500-03、1500-03-15、c.1500、905 AH。印のない年は{calendar}として読みます。空の側は開いたまま（以前・以後すべて）です。',
   'filter.time.extent': 'データの日付の範囲: {range}',
@@ -1053,11 +1076,21 @@ export const ja = {
   'map.drawer.title': '地図だけの設定',
   'map.settingsScope': 'ここの設定は地図だけに効きます。グラフの表示は変わりません。',
   'map.background': '背景地図',
-  'map.background.osm': 'OpenStreetMap（標準の地図）',
-  'map.background.simple': '簡易背景（陸地だけ。外部へ通信しません）',
-  'map.background.custom': '自分の地図タイル（XYZ の URL）',
-  'map.background.simpleNote':
-    '陸地だけの簡易な背景です。Natural Earth（パブリックドメイン）の陸地を、このサイトから読みます。',
+  'map.background.info.osm':
+    'OpenStreetMap: 標準の地図のタイルを、OpenStreetMap のサーバーから読みます。',
+  'map.background.info.simple':
+    '簡易地図: 陸地だけの簡易な背景です。Natural Earth（パブリックドメイン）の陸地を、このサイトから読みます。外部へは通信しません。',
+  'map.background.info.custom':
+    '地図タイル: 古地図などの XYZ 形式のタイルの URL を指定して、背景に使います。',
+  'map.geo.info.geo':
+    '読み込み時の緯度・経度: 読み込みのウィザードで緯度・経度（geo）として指定した列を使います。',
+  'map.geo.info.attrs': '属性の組: 緯度の列と経度の列を、ここで選びます。',
+  'build.projection.info.needs': '射影は、ノードの型が 2 つ以上あるデータで使えます。',
+  'build.projection.unavailableShort': 'このデータは型が {count} つのため使えません。',
+  'layout.info.title': '配置の方式',
+  'map.background.osm': 'OpenStreetMap',
+  'map.background.simple': '簡易地図',
+  'map.background.custom': '地図タイル',
   'map.tileUrl': 'タイルの URL',
   'map.tileUrl.hint':
     '例: https://example.org/tiles/{z}/{x}/{y}.png（https で始め、{z}、{x}、{y} を含めます）',
@@ -1076,7 +1109,7 @@ export const ja = {
   'map.tileTerms': '自分のタイルを使うときは、そのタイルの提供元の利用条件に従ってください。',
   'map.privacy.title': '通信について',
   'map.privacy.body':
-    '背景に OpenStreetMap か自分の地図タイルを使うと、表示中の範囲とズームがタイルのサーバーに伝わります。読み込んだデータ（ノード、属性、ファイル）は送りません。OpenStreetMap 財団は、タイルの利用の集計（利用しているサイトを含む）を公開しています。通信したくないときは「簡易背景」を選んでください。',
+    '背景に OpenStreetMap か自分の地図タイルを使うと、表示中の範囲とズームがタイルのサーバーに伝わります。読み込んだデータ（ノード、属性、ファイル）は送りません。OpenStreetMap 財団は、タイルの利用の集計（利用しているサイトを含む）を公開しています。通信したくないときは「簡易地図」を選んでください。',
   'map.geo.title': '座標の出どころ',
   'map.bundleTask': '地図のエッジを束ねる計算中',
   'map.appearance': 'ノードとエッジ',
@@ -1090,13 +1123,12 @@ export const ja = {
   'map.playback.title': '再生中の表示',
   'map.playback.particles': '移動する粒子を表示',
   'map.playback.degree': '累積次数でノードの大きさを変える',
-  'map.playback.time': '地図の時刻: {time}',
   'map.playback.outside': '選んだものは現在の再生時刻の外にあります。',
   'map.geo.note':
     'グラフの「地理座標」の配置と共通の設定です。ここを変えると、グラフの配置も同じ出どころで計算し直します。',
   'map.geo.kind': '出どころ',
-  'map.geo.kind.geo': '読み込みで指定した緯度・経度（geo）',
-  'map.geo.kind.attrs': '属性の組（緯度の列と経度の列を選ぶ）',
+  'map.geo.kind.geo': '読み込み時の緯度・経度',
+  'map.geo.kind.attrs': '属性の組',
   'map.geo.pending': '緯度と経度の両方を選ぶと反映されます。',
   'map.unplaced.summary': '地図に載らないノード {count} 件',
   'map.unplaced.region': '地図に載らないノードの一覧',
@@ -1124,7 +1156,7 @@ export const ja = {
   'project.tileUrlDropped':
     '地図のタイルの URL が使えない形だったため、保存したファイルには含めていません。',
   'about.mapPrivacy':
-    '地図のタブを開くと、背景のタイルを取得するために外部（OpenStreetMap など、選んだタイルのサーバー）へ通信します。このとき、表示中の範囲とズームがサーバーに伝わります。読み込んだデータは送りません。OpenStreetMap 財団は、タイルの利用の集計（利用しているサイトを含む）を公開しています。「簡易背景」を選ぶと、外部へ通信しません。',
+    '地図のタブを開くと、背景のタイルを取得するために外部（OpenStreetMap など、選んだタイルのサーバー）へ通信します。このとき、表示中の範囲とズームがサーバーに伝わります。読み込んだデータは送りません。OpenStreetMap 財団は、タイルの利用の集計（利用しているサイトを含む）を公開しています。「簡易地図」を選ぶと、外部へ通信しません。',
   'about.mapSources':
     '背景地図の出典: © OpenStreetMap contributors（ODbL）、Natural Earth（パブリックドメイン）。',
   'map.unplaced.more': '他 {count} 件（一覧には先頭の一部だけを出しています）',

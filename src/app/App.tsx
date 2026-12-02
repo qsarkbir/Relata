@@ -1,7 +1,7 @@
 import { MainViews } from '../views/MainViews';
 import { AboutDialog } from '../views/AboutDialog';
 import { ExportMenu } from '../views/export/ExportMenu';
-import { SampleCard } from '../views/SampleCard';
+import { SampleCard, SamplesDialog } from '../views/SampleCard';
 import { ProjectMenu } from '../views/ProjectMenu';
 import { ImportWizard } from '../views/ImportWizard';
 import { ProjectNotice } from '../views/ProjectNoticePanel';
@@ -103,6 +103,7 @@ export function App() {
       <ExportMenu />
       <AboutDialog />
       <KeysDialog />
+      <SamplesDialog />
     </div>
   );
 }

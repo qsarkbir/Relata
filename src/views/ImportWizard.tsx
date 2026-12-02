@@ -4,7 +4,7 @@ import type { Dataset, GraphMode } from '../core/model';
 import { MISSING_REASONS, isMissingReason } from '../core/model';
 import type { MissingToken } from '../io/project';
 import { inferColumnType } from '../io/table';
-import { applySnapshot, dataStore, filterStore } from '../state';
+import { applySnapshot, dataStore, filterStore, uiStore } from '../state';
 import { useData, useT, useUi } from './hooks';
 import { ConfirmOpenDialog } from './ConfirmOpenDialog';
 import { projectNoticeStore } from './projectNotice';
@@ -203,6 +203,20 @@ export function ImportWizard() {
         {open && (
           <>
             <div hidden={step !== 'files'}>
+              {/* 【なぜ】表を持っていない人も、ここから見本を開けるようにする（2026-12 の利用者の確認）。 */}
+              <p className="hint import-sample-hint">
+                {t('import.sampleHint')}{' '}
+                <button
+                  type="button"
+                  className="rl-link"
+                  onClick={() => {
+                    close();
+                    uiStore.getState().setOpenDialog('samples');
+                  }}
+                >
+                  {t('import.openSamples')}
+                </button>
+              </p>
               <label>
                 {t('import.mode')}
                 <select

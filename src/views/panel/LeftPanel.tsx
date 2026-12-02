@@ -107,6 +107,23 @@ export function LeftPanel() {
       el.removeEventListener('keydown', onKeyDown);
     };
   }, []);
+  // 検索と件数・チップの箱の高さを、CSS の変数 `--rl-panel-top-height` に写す。
+  // 【なぜ】パネルを畳んだデータ表示では、この箱が表の上に浮いて残る。データ表示の見出しをその高さまで
+  //   下げないと、小タブや表の操作部が隠れる（2026-12 の利用者の確認）。チップの数で高さが変わるので測る。
+  const topRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = topRef.current;
+    if (el === null || typeof ResizeObserver === 'undefined') return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => {
+      root.style.setProperty('--rl-panel-top-height', `${String(el.offsetHeight)}px`);
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--rl-panel-top-height');
+    };
+  }, []);
   // 【なぜ】データ表示のときは、直前に見ていた図（グラフか地図）の詳細と設定を出す（選択は共有）。
   const lastFigure = useShell((s) => s.lastFigure);
   const figure = mainView === 'data' ? lastFigure : mainView;
@@ -120,7 +137,7 @@ export function LeftPanel() {
       data-open={open ? 'true' : 'false'}
       id="left-panel"
     >
-      <div className="panel-top">
+      <div className="panel-top" ref={topRef}>
         <SearchBox />
         {dataset !== null && (
           <div className="panel-summary">
@@ -202,12 +219,25 @@ export function LeftPanel() {
           ) : (
             <>
               <DisplayCategories figure={figure} />
-              <PanelSection title={t('build.title')} id={BUILD_SECTION_ID}>
+              <PanelSection
+                title={t('build.title')}
+                id={BUILD_SECTION_ID}
+                info={
+                  <>
+                    <p>{t('build.scope')}</p>
+                    <p>{t('build.noteShortcut')}</p>
+                  </>
+                }
+              >
                 <BuildSettings />
               </PanelSection>
               <Slot id="display-graph" hidden={figure !== 'graph'} />
               <Slot id="display-map" hidden={figure !== 'map'} />
-              <PanelSection title={t('panel.display.common')} id={COMMON_SECTION_ID}>
+              <PanelSection
+                title={t('panel.display.common')}
+                id={COMMON_SECTION_ID}
+                info={<p>{t('conditions.calendar.hint')}</p>}
+              >
                 {/* 表示する暦（R-24）。軽い表示の変更なので、選んだらすぐ反映する。 */}
                 <Field label={t('conditions.calendar')}>
                   <select
@@ -226,7 +256,6 @@ export function LeftPanel() {
                     ))}
                   </select>
                 </Field>
-                <p className="rl-section-note">{t('conditions.calendar.hint')}</p>
               </PanelSection>
             </>
           )}

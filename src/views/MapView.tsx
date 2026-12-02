@@ -59,7 +59,6 @@ import { useBundling } from './useBundling';
 import { useNetwork } from './useNetwork';
 import { StatusMessage } from './ui/StatusMessage';
 import { tRich } from './richText';
-import { useTimeStateText } from './timeFade';
 import { SettingsSummary, ZoomControls } from './shell/FloatingControls';
 import { useVisibleInsets } from './shell/insets';
 import { useShell } from './shell/shellStore';
@@ -83,17 +82,6 @@ interface AreaSelection {
   readonly source: GeoSource;
   readonly nodes: ReadonlySet<NodeId>;
   readonly edges: ReadonlySet<EdgeId>;
-}
-
-// この小さな注記だけが表示上の時刻を購読し、地図の画面全体を毎コマ描き直さない。
-function MapTimeNote() {
-  const t = useT();
-  const time = useTimeStateText();
-  return time === '' ? null : (
-    <p className="graph-time-note" data-testid="map-time-note" dir="auto">
-      <bdi>{t('map.playback.time', { time })}</bdi>
-    </p>
-  );
 }
 
 /**
@@ -730,7 +718,6 @@ export function MapView({ active }: Props) {
             {tRich(t, 'map.tileKeysRemoved', {}, { names: removed.join(', ') })}
           </div>
         )}
-        {active && status === 'ready' && <MapTimeNote />}
       </div>
       <ZoomControls
         labels={{ in: t('map.zoomIn'), out: t('map.zoomOut'), fit: t('map.fit') }}

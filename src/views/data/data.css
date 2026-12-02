@@ -1,5 +1,8 @@
 /* データ表示（D-48 改訂、方針 §7）。値は src/app/tokens.css の --rl-… から取る。 */
 .data-view {
+  /* 【なぜ】左端にはパネルの開閉のつまみ（幅 24px）が重なる。文字や表の枠がつまみの下に入らないよう、
+     左の余白をつまみの幅より広く取る（2026-12 の利用者の確認）。 */
+  --data-gutter: 36px;
   position: absolute;
   inset: 0;
   display: flex;
@@ -13,8 +16,15 @@
   gap: 8px 12px;
   min-block-size: 68px;
   /* 右上の「グラフ｜地図｜データ」と重ならないよう、右に余白を取る。 */
-  padding: 10px 140px 10px 24px;
+  padding-block: 10px;
+  padding-inline: var(--data-gutter) 140px;
   border-block-end: 1px solid #e6e9ed;
+}
+/* 【なぜ】パネルを畳むと、左上の検索と件数・チップの箱が表の上に浮いて残る。見出しをその右に寄せ、
+   高さを箱に合わせて、小タブと表の操作部が隠れないようにする（箱の高さは LeftPanel が測って変数に書く）。 */
+.app[data-panel='closed']:not([data-narrow='true']) .data-head {
+  padding-inline-start: calc(var(--rl-panel-width) + 16px);
+  min-block-size: calc(var(--rl-panel-top-height, 108px) + 12px);
 }
 .shell-segmented {
   padding: 3px;
@@ -42,5 +52,10 @@
 .data-body > .missing-view {
   flex: 1 1 auto;
   min-block-size: 0;
-  padding: 8px 16px 0;
+  padding-block: 8px 0;
+  padding-inline: var(--data-gutter) 16px;
+}
+/* 「図で表示」は行の高さを決めないよう、上下の余白を詰める。 */
+.table-show .rl-link {
+  min-block-size: 24px;
 }

@@ -198,9 +198,13 @@ test.describe('日本語の画面', () => {
     await method.selectOption('newman');
     // Newman: 0.5 + 1 + 0.5 = 2。
     await expect(metricRow(page, 'Bob')).not.toContainText(/(^|\s)4(\s|$)/);
-    await expect(panel.getByText(/Newman 2001/)).toBeVisible();
     await method.selectOption('jaccard');
-    await expect(panel.getByText(/0 から 1/)).toBeVisible();
+    // 方式の説明は、「射影」の ⓘ のダイアログにまとめてある（D-63 補足。節ごとの説明）。
+    await panel.getByRole('button', { name: '説明: 射影' }).click();
+    const info = page.getByRole('dialog', { name: '射影' });
+    await expect(info.getByText(/Newman 2001/)).toBeVisible();
+    await expect(info.getByText(/0 から 1/)).toBeVisible();
+    await page.keyboard.press('Escape');
   });
 
   test('FR-GR-04: 射影後のノードを選ぶと隣接ノードごとの根拠の件数が出て、エッジを選ぶと仲介ノードが出る', async ({
@@ -320,9 +324,7 @@ test.describe('日本語の画面（特別なデータ）', () => {
     await openProject(page, projectFile({ types: ['person'] }));
     const panel = await openBuildPanel(page);
     await expect(panel.getByRole('checkbox', { name: '射影する' })).toBeDisabled();
-    await expect(
-      panel.getByText(/ノードの型が 2 つ以上あるデータで使えます。このデータの型は 1 つ/),
-    ).toBeVisible();
+    await expect(panel.getByText('このデータは型が 1 つのため使えません。')).toBeVisible();
   });
 
   test('FR-GR-03: 設定が今のデータで無効（型が無い）なら、射影せず理由を画面に出す', async ({

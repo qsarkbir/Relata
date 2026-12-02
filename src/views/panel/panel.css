@@ -504,3 +504,25 @@
     display: none;
   }
 }
+
+/* 狭い画面で、まだデータが無いとき: 下からのシートを出さない（中身は「読み込むと出ます」だけで、
+   空の画面の「読み込む」や見本のボタンを覆ってしまうため。2026-12 の確認）。検索の箱だけを残す。 */
+@media (max-width: 719.98px) {
+  .app[data-empty='true'] .left-panel {
+    background: none;
+    border: 0;
+    box-shadow: none;
+    pointer-events: none;
+  }
+  .app[data-empty='true'] .left-panel .panel-body,
+  .app[data-empty='true'] .left-panel .panel-handle {
+    display: none;
+  }
+}
+
+/* 節の見出しと、その節の説明を開く ⓘ を横に並べる（D-63 補足）。 */
+.rl-panel-section-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}

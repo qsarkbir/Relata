@@ -10,6 +10,7 @@ import { useNetwork } from './useNetwork';
 import { useCurrentMetrics } from './metrics/useCurrentMetrics';
 import { Field } from './ui/Field';
 import { IconButton } from './ui/icons';
+import { InfoTip } from './ui/InfoTip';
 import { ProjectionIssues } from './ProjectionNotice';
 
 // 【TS】`Record<ProjectionMethod, MessageKey>` は、方式の全部をキーに持つ表。方式を足して書き忘れると型エラーになる。
@@ -89,7 +90,6 @@ function BuildPanelBody({ dataset, options, titleId }: BodyProps) {
   // 【なぜ】射影が実際に効いているとき（applied）だけ、重みと自己ループを無効にする。射影の設定があっても
   // 無効（型が無いなど）なら、これらの設定は使われているので触れるようにする。
   const projectionApplied = network?.projection.kind === 'applied';
-  const methodHelpId = useId();
 
   // 【TS】`GraphOptions['projection']` は「射影の設定」の型（任意項目なので undefined を含む）。`NonNullable` で
   //       undefined を除き、`Partial` で「変えたい項目だけ」を渡せるようにする。
@@ -154,8 +154,6 @@ function BuildPanelBody({ dataset, options, titleId }: BodyProps) {
           }}
         />
       </div>
-      <p className="rl-section-note">{t('build.scope')}</p>
-      <p className="rl-section-note">{t('build.noteShortcut')}</p>
       <div role="status" className="build-progress">
         {busy && (
           <>
@@ -208,7 +206,22 @@ function BuildPanelBody({ dataset, options, titleId }: BodyProps) {
       </fieldset>
 
       <fieldset className="build-group">
-        <legend>{t('build.section.projection')}</legend>
+        <legend>
+          {t('build.section.projection')}
+          {/* 【なぜ】射影と各方式の説明は、常に出さず ⓘ のダイアログにまとめる（D-63 補足、2026-12 の確認）。 */}
+          <InfoTip topic={t('build.section.projection')}>
+            <p>{t('build.projection.info.needs')}</p>
+            <p>{t('build.projection.hint')}</p>
+            <dl>
+              {PROJECTION_METHODS.map((method) => (
+                <div key={method}>
+                  <dt>{t(METHOD_NAMES[method])}</dt>
+                  <dd>{t(METHOD_HELP[method])}</dd>
+                </div>
+              ))}
+            </dl>
+          </InfoTip>
+        </legend>
         <Field label={t('build.projection.enable')} inline>
           <input
             type="checkbox"
@@ -222,10 +235,9 @@ function BuildPanelBody({ dataset, options, titleId }: BodyProps) {
         </Field>
         {!canProject && (
           <p className="rl-section-note">
-            {t('build.projection.unavailable', { count: String(types.length) })}
+            {t('build.projection.unavailableShort', { count: String(types.length) })}
           </p>
         )}
-        {canProject && <p className="rl-section-note">{t('build.projection.hint')}</p>}
         {projection !== undefined && (
           <>
             <Field label={t('build.projection.target')}>
@@ -255,7 +267,6 @@ function BuildPanelBody({ dataset, options, titleId }: BodyProps) {
             <Field label={t('build.projection.method')}>
               <select
                 aria-label={t('build.projection.method')}
-                aria-describedby={methodHelpId}
                 value={projection.method}
                 onChange={(e) => {
                   const method = PROJECTION_METHODS.find((m) => m === e.currentTarget.value);
@@ -269,9 +280,6 @@ function BuildPanelBody({ dataset, options, titleId }: BodyProps) {
                 ))}
               </select>
             </Field>
-            <p id={methodHelpId} className="rl-section-note">
-              {t(METHOD_HELP[projection.method])}
-            </p>
           </>
         )}
         {network !== null && <ProjectionIssues status={network.projection} />}

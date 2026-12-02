@@ -138,6 +138,9 @@ export function AppMenu() {
           {item(t('menu.import'), () => {
             uiStore.getState().requestImport();
           })}
+          {item(t('menu.samples'), () => {
+            uiStore.getState().setOpenDialog('samples');
+          })}
           {item(
             t('menu.openProject'),
             () => {

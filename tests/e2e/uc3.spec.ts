@@ -103,7 +103,7 @@ test('UC-3 / FR-MP-01〜05 / FR-VG-13 / FR-OUT-06 / FR-PJ-01: 書簡の表を読
   await expect(page.getByText('地図に載らないノード 1 件')).toBeVisible();
   await page.getByRole('button', { name: '表示の設定', exact: true }).click();
   await drawer(page)
-    .getByRole('radio', { name: /簡易背景/u })
+    .getByRole('radio', { name: /簡易地図/u })
     .check();
   await page.getByRole('button', { name: '表示の設定', exact: true }).click();
   await expect(drawer(page)).toBeHidden();
@@ -115,7 +115,7 @@ test('UC-3 / FR-MP-01〜05 / FR-VG-13 / FR-OUT-06 / FR-PJ-01: 書簡の表を読
   await expect(bottom.getByText('年代なし 10 件')).toBeVisible();
   const slider = page.getByRole('slider', { name: '時刻', exact: true });
   await expect(slider).toBeEnabled();
-  const note = page.getByTestId('map-time-note');
+  const note = page.getByTestId('time-state');
   await slider.fill('0');
   await expect(note).toContainText('（累積）');
   const early = await exportMapSvg(page);

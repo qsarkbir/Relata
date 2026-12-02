@@ -1,5 +1,14 @@
 import { expect, test } from './fixtures';
-import { startApp, counts, loadedNotice, openProject, exportMenuItem, closeMenu } from './support';
+import {
+  startApp,
+  counts,
+  loadedNotice,
+  openProject,
+  exportMenuItem,
+  closeMenu,
+  menuItem,
+  openImportWizard,
+} from './support';
 test.use({ locale: 'ja-JP' });
 
 test('FR-IN-09: 日本語の説明と承認済み英題を表示し1クリックで全サンプルを読む', async ({
@@ -102,4 +111,35 @@ test('FR-IN-09 / UC-3: 架空の書簡網のサンプルを 1 クリックで開
   await expect(loadedNotice(page)).toContainText('A Fictional Correspondence Network');
   await expect(counts(page)).toContainText('/ 38');
   await expect(counts(page)).toContainText('/ 320');
+});
+
+test('FR-IN-09: データを開いた後も、メニューと読み込みのウィザードから見本を開け、置き換えの前に確かめる', async ({
+  page,
+}) => {
+  await startApp(page);
+  await page
+    .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を読み込む' })
+    .click();
+  await expect(counts(page)).toContainText('/ 219');
+  // 操作: 読み込みのウィザードの案内から、見本のダイアログへ。
+  await openImportWizard(page);
+  await page.getByRole('button', { name: 'サンプルを開く…' }).click();
+  const samples = page.getByRole('dialog', { name: 'サンプルを開く' });
+  await expect(samples).toBeVisible();
+  await samples
+    .getByRole('button', { name: 'サンプル「架空の書簡網（チュートリアル用）」を読み込む' })
+    .click();
+  // 期待: 今のデータを置き換えるかを確かめる。「やめる」なら何も変わらない。
+  const confirm = page.getByRole('dialog', { name: /置き換え/ });
+  await confirm.getByRole('button', { name: 'やめる' }).click();
+  await expect(counts(page)).toContainText('/ 219');
+  await samples
+    .getByRole('button', { name: 'サンプル「架空の書簡網（チュートリアル用）」を読み込む' })
+    .click();
+  await confirm.getByRole('button', { name: '開く' }).click();
+  await expect(samples).toBeHidden();
+  await expect(counts(page)).toContainText('/ 38');
+  // 操作: メニューからも開ける。
+  await (await menuItem(page, 'サンプルを開く…')).click();
+  await expect(samples).toBeVisible();
 });

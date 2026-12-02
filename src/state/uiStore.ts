@@ -10,7 +10,7 @@ import { DEFAULT_LOCALE } from '../i18n';
  * - `save`: 保存（プロジェクトの保存と、自動保存を消す操作）
  * - `keys`: キーボード操作の一覧（FR-UI-06）
  */
-export type DialogId = 'about' | 'export' | 'save' | 'keys';
+export type DialogId = 'about' | 'export' | 'save' | 'keys' | 'samples';
 
 /**
  * 処理の名前。翻訳キーと差し込みの値で持つ。

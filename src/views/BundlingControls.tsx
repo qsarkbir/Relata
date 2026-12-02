@@ -151,7 +151,6 @@ export function BundlingControls({ settings, view, onChange, controller }: Contr
           }}
         />
       </Field>
-      <p className="rl-section-note">{t('graph.bundle.toggleHint')}</p>
       <Field label={t('graph.bundle.strength')}>
         <input
           type="range"
@@ -220,8 +219,22 @@ export function BundlingControls({ settings, view, onChange, controller }: Contr
         {t('graph.bundle.rebundle')}
       </button>
       {stale && <p className="rl-status">{t('graph.bundle.stale')}</p>}
-      <p className="rl-section-note">{t('graph.bundle.directionNote')}</p>
       <BundlingStatus view={view} enabled={settings.enabled} controller={controller} />
     </div>
+  );
+}
+
+/**
+ * 「束ねる」の節の説明（節の ⓘ のダイアログの本文。D-63 補足）。グラフと地図で共通。
+ *
+ * @returns 説明の段落
+ */
+export function BundlingInfo() {
+  const t = useT();
+  return (
+    <>
+      <p>{t('graph.bundle.toggleHint')}</p>
+      <p>{t('graph.bundle.directionNote')}</p>
+    </>
   );
 }

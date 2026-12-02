@@ -565,6 +565,12 @@
   box-shadow: var(--rl-shadow);
   text-align: center;
 }
+/* 狭い画面では、上に浮いた検索の箱（高さ約 44px）の下から始める。中央寄せのままだと題が箱に隠れる。 */
+.app[data-narrow='true'] .shell-empty {
+  inset-block: 64px 12px;
+  transform: translateX(-50%);
+  max-block-size: none;
+}
 .shell-empty h2 {
   margin: 0 0 8px;
   font-size: var(--rl-font-lg);

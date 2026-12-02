@@ -153,7 +153,9 @@
 .table-scroll th,
 .table-scroll td {
   /* 行の高さを詰めすぎない。アラビア文字の上下の記号（ダイアクリティカルマーク）が切れないため。 */
-  padding: 0.35rem var(--rl-space-3);
+  /* 【なぜ】上下 4px。行の高さはおよそ 32px（文字 24px ＋ 余白）。以前の 0.35rem と 32px の選択ボタンでは
+     約 43px になり、表として間延びして見えた（2026-12 の利用者の確認）。 */
+  padding: 4px var(--rl-space-3);
   line-height: 1.8;
   text-align: start;
   vertical-align: middle;
@@ -204,8 +206,12 @@
   border-inline-start: 4px solid var(--rl-accent);
 }
 .table-select {
-  inline-size: var(--rl-control-size);
-  block-size: var(--rl-control-size);
+  /* 【なぜ】チェックボックスほどの大きさにする（行の高さを決めないように）。押せる範囲は 20px を保つ。 */
+  inline-size: 20px;
+  min-inline-size: 20px;
+  block-size: 20px;
+  min-block-size: 20px;
+  font-size: 12px;
   padding: 0;
   display: inline-flex;
   align-items: center;

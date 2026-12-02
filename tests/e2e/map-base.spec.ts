@@ -396,7 +396,7 @@ test.describe('FR-MP-01・FR-MP-06・NFR-02: 背景の切り替えと利用者�
     await expectColor(page, OSM_TILE_RGB);
     expect(rec.hosted().some((r) => r.url().includes('/geo/'))).toBe(false);
     const drawer = await openMapSettings(page);
-    await drawer.getByRole('radio', { name: /簡易背景/ }).check();
+    await drawer.getByRole('radio', { name: /簡易地図/ }).check();
     await expect(page.locator('[data-map-attribution]')).toHaveText('Natural Earth');
     await expect.poll(() => rec.hosted().filter((r) => r.url().includes('/geo/')).length).toBe(1);
     await savedView(page, (v) => v.map?.background === 'simple');
@@ -412,7 +412,7 @@ test.describe('FR-MP-01・FR-MP-06・NFR-02: 背景の切り替えと利用者�
     await openProject(page, projectWithCoords({ coords: 'geo' }));
     await openMapTab(page);
     const drawer = await openMapSettings(page);
-    await drawer.getByRole('radio', { name: /自分の地図タイル/ }).check();
+    await drawer.getByRole('radio', { name: /地図タイル/ }).check();
     await expect(drawer.getByRole('alert').filter({ hasText: '入力するまで' })).toBeVisible();
     rec.requests.length = 0;
     await setCustomUrl(drawer, 'http://tiles.example.test/{z}/{x}/{y}.png');
@@ -443,8 +443,10 @@ test.describe('FR-MP-01・FR-MP-06・NFR-02: 背景の切り替えと利用者�
     expect(rec.external().every((r) => r.url().startsWith('https://tiles.example.test/old/'))).toBe(
       true,
     );
-    // 通信の注意が引き出しにある。
-    await expect(drawer.getByTestId('map-privacy')).toContainText('タイルのサーバーに伝わります');
+    // 通信の注意は、「背景地図」の節の ⓘ のダイアログにある（D-63 補足。節ごとの説明）。
+    await drawer.getByRole('button', { name: '説明: 背景地図' }).click();
+    await expect(page.getByTestId('map-privacy')).toContainText('タイルのサーバーに伝わります');
+    await page.keyboard.press('Escape');
   });
 
   test('NFR-02・FR-MP-06: 「このツールについて」に、タイルの通信の注意と背景の出典がある', async ({
@@ -836,7 +838,7 @@ test.describe('FR-MP-01・NFR-02: 保存と鍵', () => {
     await page.getByTestId('map-gate').getByRole('button', { name: '地図を表示する' }).click();
     await expect(page.locator('.map-overlay-key')).toContainText('access_token');
     const drawer = await openMapSettings(page);
-    await expect(drawer.getByRole('radio', { name: /自分の地図タイル/ })).toBeChecked();
+    await expect(drawer.getByRole('radio', { name: /地図タイル/ })).toBeChecked();
     await expect(drawer.getByLabel('タイルの URL')).toHaveValue(`${CUSTOM_URL}?style=old`);
     await expect(drawer.getByTestId('map-removed-params')).toContainText('access_token');
     // URL を編集すると、入れ直しの促しは消える。
@@ -857,7 +859,7 @@ test.describe('FR-MP-01・NFR-02: 保存と鍵', () => {
     await openProject(page, projectWithCoords({ coords: 'geo' }));
     await openMapTab(page);
     const drawer = await openMapSettings(page);
-    await drawer.getByRole('radio', { name: /簡易背景/ }).check();
+    await drawer.getByRole('radio', { name: /簡易地図/ }).check();
     await savedView(page, (v) => v.map?.background === 'simple' && v.workspace?.mainView === 'map');
     await page.reload();
     await expect(mapTab(page)).toHaveAttribute('aria-selected', 'true');

@@ -244,8 +244,12 @@ function MetricResults({ result }: { readonly result: MetricsResult }) {
         </dl>
       </section>
       <section aria-labelledby="metrics-nodes-title">
-        <h3 id="metrics-nodes-title">{t('metrics.nodes')}</h3>
-        <p className="hint">{t('metrics.nodesHint')}</p>
+        <h3 id="metrics-nodes-title">
+          {t('metrics.nodes')}
+          <InfoTip topic={t('metrics.nodes')}>
+            <p>{t('metrics.nodesHint')}</p>
+          </InfoTip>
+        </h3>
         <button type="button" onClick={openTable}>
           <Icon name="viewData" />
           {t('metrics.openTable')}

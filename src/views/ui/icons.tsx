@@ -44,7 +44,8 @@ export type IconName =
   | 'locate'
   | 'pin'
   | 'filter'
-  | 'help';
+  | 'help'
+  | 'download';
 
 // 【TS】`Record<IconName, ReactNode>` は、IconName のすべての値をキーに持つことを型で強制する。
 //       種類を足して図を書き忘れると、型検査で分かる。
@@ -168,6 +169,14 @@ const PATHS: Record<IconName, ReactNode> = {
     <>
       <circle cx="12" cy="12" r="8.5" />
       <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.2" />
+    </>
+  ),
+  // 下向きの矢印と受け皿。ファイルの保存（見本の CSV など）。
+  download: (
+    <>
+      <path d="M12 4v11" />
+      <path d="M7 10.5l5 5 5-5" />
+      <path d="M5 19.5h14" />
     </>
   ),
 };

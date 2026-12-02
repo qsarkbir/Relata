@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { menuButton, menuItem, startApp } from './support';
+import { loadedNotice, menuButton, menuItem, startApp } from './support';
 
 // 【なぜ】ブラウザの言語は test.use({ locale }) で明示する。Chromium の既定は en-US で、
 //       言語の自動判定（D-16）が入ったので、指定しないと lang が環境しだいになってしまう。
@@ -111,10 +111,36 @@ test.describe('FR-UI-05: このツールについて', () => {
     await expect(dialog).toContainText('Palladio');
     await expect(dialog).toContainText('BSD-3-Clause');
     // 期待: ライブラリの表に 3 つ（名前の完全一致。react が react-dom に部分一致しないように）。
-    const table = dialog.getByRole('table');
+    // 表は「ライブラリ・フォント」のタブにある（内容ごとにタブに分けた。2026-12 の利用者の確認）。
+    await dialog.getByRole('tab', { name: 'Libraries & fonts' }).click();
+    const table = dialog.getByRole('table').first();
     for (const name of ['react', 'react-dom', 'zustand']) {
       await expect(table.getByRole('cell', { name, exact: true })).toBeVisible();
     }
+  });
+
+  test('FR-UI-05: タブで内容を分け、閉じるボタンが中身を下まで送らなくても見え、チュートリアルから見本を開ける', async ({
+    page,
+  }) => {
+    await startApp(page);
+    await (await menuItem(page, 'About this tool')).click();
+    const dialog = page.getByRole('dialog', { name: 'About this tool' });
+    for (const name of ['Overview', 'Tutorial', 'Data & network', 'Licence', 'Libraries & fonts'])
+      await expect(dialog.getByRole('tab', { name })).toBeVisible();
+    // 期待: 長いタブ（ライブラリ）でも、閉じるボタンは画面の中に見えている。
+    await dialog.getByRole('tab', { name: 'Libraries & fonts' }).click();
+    await expect(dialog.getByRole('button', { name: 'Close' }).first()).toBeInViewport();
+    await expect(dialog.getByRole('button', { name: 'Close' }).last()).toBeInViewport();
+    // 操作: チュートリアルから見本のダイアログへ。
+    await dialog.getByRole('tab', { name: 'Tutorial' }).click();
+    await dialog.getByRole('button', { name: 'Open the tutorial sample…' }).click();
+    await expect(dialog).toBeHidden();
+    const samples = page.getByRole('dialog', { name: 'Open a sample' });
+    await samples
+      .getByRole('button', { name: 'Load sample: Fictional correspondence network (tutorial)' })
+      .click();
+    await expect(samples).toBeHidden();
+    await expect(loadedNotice(page)).toContainText('A Fictional Correspondence Network');
   });
 });
 

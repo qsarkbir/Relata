@@ -1,4 +1,5 @@
 import { EncodingControls } from './EncodingControls';
+import { GeoSourceInfo } from './GeoSourceControls';
 import { MissingDisplayControls } from './MissingDisplayControls';
 import { graphEncodingWithLegends } from './graphEncoding';
 import { createGraphMeasure } from './graphMeasure';
@@ -39,7 +40,7 @@ import { LayoutMethodControls, NoCoordinatesNote } from './LayoutMethodControls'
 import { effectiveGeoAttrs, geoInputsFor, geoLayoutState } from './geoInputs';
 import { getNumberFormat } from './intl';
 import { StatusMessage } from './ui/StatusMessage';
-import { BundlingControls, BundlingStatus } from './BundlingControls';
+import { BundlingControls, BundlingInfo, BundlingStatus } from './BundlingControls';
 import { useBundling } from './useBundling';
 import {
   bundlingController,
@@ -945,7 +946,20 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
 
   const settings = (
     <aside id="graph-settings-drawer" className="view-settings" aria-label={t('graph.drawer')}>
-      <PanelSection title={t('display.category.layout')} id="display-graph-layout">
+      <PanelSection
+        title={t('display.category.layout')}
+        id="display-graph-layout"
+        info={
+          <>
+            <p>{t('graph.relayout.note')}</p>
+            <h3>{t('graph.layered')}</h3>
+            <p>{t('graph.layered.note')}</p>
+            <h3>{t('graph.geo')}</h3>
+            <p>{t('graph.geo.note')}</p>
+            <GeoSourceInfo />
+          </>
+        }
+      >
         <Field label={t('graph.layout')}>
           <select
             aria-label={t('graph.layout')}
@@ -999,7 +1013,6 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
           />
         </Field>
         <div className="panel-action-row">
-          <span className="rl-section-note">{t('graph.relayout.note')}</span>
           <button
             type="button"
             className="rl-primary"
@@ -1013,7 +1026,17 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
           </button>
         </div>
       </PanelSection>
-      <PanelSection title={t('display.category.display')} id="display-graph-labels">
+      <PanelSection
+        title={t('display.category.display')}
+        id="display-graph-labels"
+        info={
+          <>
+            <h3>{t('graph.section.missing')}</h3>
+            <p>{t('missing.display.note')}</p>
+            <p>{t('missing.display.legend')}</p>
+          </>
+        }
+      >
         <Field label={t('graph.labels')}>
           <select
             aria-label={t('graph.labels')}
@@ -1045,7 +1068,6 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
           </select>
         </Field>
         <h4 className="rl-panel-subtitle">{t('graph.section.missing')}</h4>
-        <p className="rl-section-note">{t('missing.display.note')}</p>
         <MissingDisplayControls
           dataset={dataset}
           settings={view.missingDisplay}
@@ -1063,7 +1085,11 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
           }}
         />
       </PanelSection>
-      <PanelSection title={t('graph.section.bundling')} id="display-graph-bundling">
+      <PanelSection
+        title={t('graph.section.bundling')}
+        id="display-graph-bundling"
+        info={<BundlingInfo />}
+      >
         <BundlingControls
           settings={bundlingSettings}
           view={bundlingView}

@@ -35,7 +35,7 @@ export function FilterPanel() {
   useFilterShortcuts(dataset !== null);
 
   if (dataset === null) {
-    return <p className="placeholder">{t('app.region.filters.placeholder')}</p>;
+    return <p className="panel-placeholder">{t('app.region.filters.placeholder')}</p>;
   }
   return (
     <div className="filter-panel">

@@ -372,7 +372,7 @@ test.describe('FR-MP-06: 引き出しを開いても、地図の枠は窓の高�
       expect(inside(closed.attr, closed.w, closed.h)).toBe(true);
       expect(inside(closed.tab, closed.w, closed.h)).toBe(true);
       const drawer = await openMapSettings(page);
-      await drawer.getByRole('radio', { name: /簡易背景/ }).check();
+      await drawer.getByRole('radio', { name: /簡易地図/ }).check();
       for (const step of ['drawer', 'list'] as const) {
         if (step === 'list') {
           await page.getByRole('button', { name: /地図に載らないノード/ }).click();

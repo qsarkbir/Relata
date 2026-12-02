@@ -173,6 +173,52 @@ bdi,
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* 「このツールについて」: 見出し・タブ・閉じるボタンは固定し、中身だけをスクロールする（2026-12 の確認）。 */
+.about-dialog {
+  inline-size: min(44rem, calc(100vw - 32px));
+  max-inline-size: none;
+  block-size: min(36rem, calc(100dvh - 48px));
+  padding: 0;
+}
+.about-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.about-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px 16px 4px 24px;
+}
+.about-head h2 {
+  margin: 0;
+}
+.about-dialog .rl-tabs,
+.about-dialog [role='tablist'] {
+  padding-inline: 16px;
+  flex: none;
+}
+.about-body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  padding: 8px 24px 16px;
+}
+.about-panel > :first-child {
+  margin-block-start: 0.5rem;
+}
+.about-steps {
+  padding-inline-start: 1.5rem;
+  line-height: 1.7;
+}
+.about-foot {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 24px;
+  border-block-start: var(--rl-border-width) solid var(--rl-border);
+}
 .license-text {
   white-space: pre-wrap;
   font-size: 0.8rem;

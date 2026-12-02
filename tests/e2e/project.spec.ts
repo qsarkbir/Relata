@@ -411,11 +411,12 @@ test.describe('NFR-07: 保存と開くのキーボード操作', () => {
     await openProject(page, 'maghrib.relata.json');
     await page.locator('body').click({ position: { x: 1, y: 1 } });
 
-    // 操作: Tab でメニューのボタンへ進み、Enter で開いて、↓ で「保存…」へ。
+    // 操作: Tab でメニューのボタンへ進み、Enter で開いて、↓ で「保存…」へ（読み込む・サンプル・開く・保存の順）。
     await page.keyboard.press('Tab');
     await expect(menuButton(page)).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('menuitem', { name: '表データを読み込む…' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await expect(page.getByRole('menuitem', { name: /^保存…/ })).toBeFocused();

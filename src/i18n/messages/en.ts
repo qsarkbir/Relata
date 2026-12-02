@@ -70,7 +70,7 @@ export const en = {
   'graph.bundle.directionNote':
     'Tapering is recommended for showing the direction of bundled paths (bands are drawn tapered even if gradient is selected). Arrows are placed at the end of each path.',
   'graph.bundle.toggleHint':
-    'Turn on "Bundle edges" in the toolbar to bundle edges and make the figure easier to read. It is recomputed when filters or the layout change (a strength change is applied with "Bundle again").',
+    'Turn on "Bundle edges" to bundle edges and make the figure easier to read. It is recomputed when filters or the layout change (a strength change is applied with "Bundle again").',
   'graph.section.bundling': 'Edge bundling',
   'graph.bundle.strength': 'Bundling strength',
   'graph.bundle.iterations': 'Initial iterations',
@@ -160,6 +160,16 @@ export const en = {
   'app.documentTitle': 'Relata',
   'app.tagline': 'A network visualization tool for historical research',
   'app.empty.title': 'No data has been loaded yet',
+  'sample.openShort': 'Load',
+  'sample.badges': 'Kind of sample',
+  'sample.badge.real': 'Real sources',
+  'sample.badge.map': 'With map',
+  'sample.badge.tutorial': 'Tutorial',
+  'sample.badge.fictional': 'Fictional data',
+  'sample.dialog.title': 'Open a sample',
+  'menu.samples': 'Open a sample…',
+  'import.sampleHint': 'No table at hand? You can try the sample data.',
+  'import.openSamples': 'Open a sample…',
   'sample.title': 'Sample dataset',
   'sample.open': 'Load sample: {name}',
   'sample.maghrib.name': 'Scholars and Sufis of the Maghrib',
@@ -439,6 +449,26 @@ export const en = {
   'panel.collapse': 'Collapse {panel}',
   'panel.expand': 'Expand {panel}',
   'about.open': 'About this tool',
+  'about.tabs': 'About sections',
+  'about.tab.overview': 'Overview',
+  'about.tab.tutorial': 'Tutorial',
+  'about.tab.privacy': 'Data & network',
+  'about.tab.license': 'Licence',
+  'about.tab.libraries': 'Libraries & fonts',
+  'about.tutorial.intro':
+    'The sample “Fictional correspondence network (tutorial)” lets you try the main features of Relata step by step. The people and letters are invented; only the cities and the historical background are real.',
+  'about.tutorial.step1':
+    'Load the sample and look at the letters exchanged between people in the graph.',
+  'about.tutorial.step2':
+    'Use the Filter tab in the left panel to narrow down by occupation or city.',
+  'about.tutorial.step3':
+    'Switch to the map (top right) to see where the cities are and how letters travelled.',
+  'about.tutorial.step4':
+    'Play the time band at the bottom to follow how the correspondence changed over time.',
+  'about.tutorial.step5': 'Open the Data view to check missing values, such as lost dates.',
+  'about.tutorial.step6':
+    'Save the two practice tables (CSV) and import them yourself with “Import table data” in the menu.',
+  'about.tutorial.open': 'Open the tutorial sample…',
   'about.title': 'About this tool',
   'about.close': 'Close',
   'about.origin':
@@ -725,8 +755,6 @@ export const en = {
   'build.projection.enable': 'Project',
   'build.projection.hint':
     'For example, "person ← organization" links people who belonged to the same organization. Nodes of any other type are left out of the figure.',
-  'build.projection.unavailable':
-    'Projection needs data with two or more node types. This data has {count}.',
   'build.projection.target': 'Target type (nodes to keep)',
   'build.projection.via': 'Via type (nodes that give the evidence)',
   'build.projection.method': 'Weighting method',
@@ -1001,8 +1029,7 @@ export const en = {
   'filter.time.matchWrap': ' ({match})',
   'filter.time.missing': 'Elements with a missing date',
   'filter.time.apply': 'Apply',
-  'filter.time.noSource':
-    'This target has no dates to filter by (no period and no date attribute).',
+  'filter.time.noSource': 'This target has no dates to filter by.',
   'filter.time.inputHint':
     'Examples: 1500, 1500-03, 1500-03-15, c.1500, 905 AH. A year without a mark is read as {calendar}. An empty side stays open (no limit on that side).',
   'filter.time.extent': 'Dates in the data: {range}',
@@ -1080,11 +1107,21 @@ export const en = {
   'map.drawer.title': 'Map-only settings',
   'map.settingsScope': 'These settings affect the map only. The graph view does not change.',
   'map.background': 'Background map',
-  'map.background.osm': 'OpenStreetMap (standard map)',
-  'map.background.simple': 'Simple background (land only; no external requests)',
-  'map.background.custom': 'My own map tiles (XYZ URL)',
-  'map.background.simpleNote':
-    'A plain land-only background. The Natural Earth (public domain) land data is loaded from this site.',
+  'map.background.info.osm':
+    'OpenStreetMap: standard map tiles loaded from the OpenStreetMap servers.',
+  'map.background.info.simple':
+    'Simple map: a land-only background. The land of Natural Earth (public domain) is loaded from this site, with no external requests.',
+  'map.background.info.custom':
+    'Map tiles: give the URL of XYZ tiles (an old map, for example) to use as the background.',
+  'map.geo.info.geo':
+    'Coordinates from import: the columns chosen as latitude and longitude (geo) in the import wizard.',
+  'map.geo.info.attrs': 'Attribute pair: choose the latitude column and the longitude column here.',
+  'build.projection.info.needs': 'Projection needs data with two or more node types.',
+  'build.projection.unavailableShort': 'Not available: this data has {count} node type(s).',
+  'layout.info.title': 'Layout method',
+  'map.background.osm': 'OpenStreetMap',
+  'map.background.simple': 'Simple map',
+  'map.background.custom': 'Map tiles',
   'map.tileUrl': 'Tile URL',
   'map.tileUrl.hint':
     'Example: https://example.org/tiles/{z}/{x}/{y}.png (start with https and include {z}, {x} and {y})',
@@ -1105,7 +1142,7 @@ export const en = {
   'map.tileTerms': 'When you use your own tiles, follow the terms of the provider of those tiles.',
   'map.privacy.title': 'About network requests',
   'map.privacy.body':
-    'With OpenStreetMap or your own map tiles as the background, the visible area and zoom level are sent to the tile server. Your data (nodes, attributes, files) is never sent. The OpenStreetMap Foundation publishes usage statistics for its tiles, including which sites use them. Choose "Simple background" to avoid any request.',
+    'With OpenStreetMap or your own map tiles as the background, the visible area and zoom level are sent to the tile server. Your data (nodes, attributes, files) is never sent. The OpenStreetMap Foundation publishes usage statistics for its tiles, including which sites use them. Choose "Simple map" to avoid any request.',
   'map.geo.title': 'Coordinate source',
   'map.bundleTask': 'Bundling map edges',
   'map.appearance': 'Nodes and edges',
@@ -1119,13 +1156,12 @@ export const en = {
   'map.playback.title': 'During playback',
   'map.playback.particles': 'Show moving particles',
   'map.playback.degree': 'Size nodes by cumulative degree',
-  'map.playback.time': 'Map time: {time}',
   'map.playback.outside': 'This selection is outside the current playback time.',
   'map.geo.note':
     'This setting is shared with the "Geographic" layout of the graph. Changing it recomputes the graph layout with the same source.',
   'map.geo.kind': 'Source',
-  'map.geo.kind.geo': 'Latitude and longitude chosen at import (geo)',
-  'map.geo.kind.attrs': 'A pair of attributes (choose the latitude and longitude columns)',
+  'map.geo.kind.geo': 'Coordinates from import',
+  'map.geo.kind.attrs': 'Attribute pair',
   'map.geo.pending': 'It takes effect once both latitude and longitude are chosen.',
   'map.unplaced.summary': 'Nodes not on the map: {count}',
   'map.unplaced.region': 'Nodes that are not on the map',
@@ -1153,7 +1189,7 @@ export const en = {
   'project.tileUrlDropped':
     'The map tile URL was not in a usable form, so it is not included in the saved file.',
   'about.mapPrivacy':
-    'Opening the map tab makes requests to external tile servers (such as OpenStreetMap, whichever you choose) to fetch background tiles. The visible area and zoom level are sent to the server. Your data is never sent. The OpenStreetMap Foundation publishes usage statistics for its tiles, including which sites use them. Choose "Simple background" to avoid any external request.',
+    'Opening the map tab makes requests to external tile servers (such as OpenStreetMap, whichever you choose) to fetch background tiles. The visible area and zoom level are sent to the server. Your data is never sent. The OpenStreetMap Foundation publishes usage statistics for its tiles, including which sites use them. Choose "Simple map" to avoid any external request.',
   'about.mapSources':
     'Background map sources: © OpenStreetMap contributors (ODbL), Natural Earth (public domain).',
   'map.unplaced.more': '{count} more (only the first ones are listed)',
