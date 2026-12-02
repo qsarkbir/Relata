@@ -60,6 +60,12 @@
   font-variant-numeric: tabular-nums;
   color: var(--rl-text-muted);
 }
+.panel-counts-note {
+  margin: -4px 0 0;
+  padding-inline: 4px;
+  color: var(--rl-text-muted);
+  font-size: var(--rl-font-xs);
+}
 .panel-chips {
   padding-inline: 4px;
 }

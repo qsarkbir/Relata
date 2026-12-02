@@ -95,6 +95,14 @@ describe('uiStore', () => {
     s.getState().panelGoBack();
     expect(s.getState().panelTab).toBe('metrics');
     expect(s.getState().panelBack).toBeNull();
+    // 数段覚える（指標 → 詳細 → 表示 と移り、表示を閉じると詳細へ、さらに戻ると指標へ）。
+    s.getState().showPanelTab('detail', true);
+    s.getState().showPanelTab('display', true);
+    s.getState().panelGoBack();
+    expect(s.getState().panelTab).toBe('detail');
+    expect(s.getState().panelBack).toBe('metrics');
+    s.getState().panelGoBack();
+    expect(s.getState().panelTab).toBe('metrics');
     // 覚えていなければ「絞り込み」へ。
     s.getState().panelGoBack();
     expect(s.getState().panelTab).toBe('filter');

@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { startApp, counts, loadedNotice, openProject, exportButton } from './support';
+import { startApp, counts, loadedNotice, openProject, exportMenuItem, closeMenu } from './support';
 test.use({ locale: 'ja-JP' });
 
 test('FR-IN-09: 日本語の説明と承認済み英題を表示し1クリックで全サンプルを読む', async ({
@@ -17,7 +17,8 @@ test('FR-IN-09: 日本語の説明と承認済み英題を表示し1クリック
   await expect(loadedNotice(page)).toContainText('Scholars and Sufis');
   await expect(counts(page)).toContainText('/ 219');
   await expect(counts(page)).toContainText('/ 204');
-  await expect(exportButton(page)).toBeEnabled();
+  await expect(await exportMenuItem(page)).toBeEnabled();
+  await closeMenu(page);
   await expect(
     page.getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を読み込む' }),
   ).toHaveCount(0);

@@ -14,12 +14,17 @@
  */
 import { expect, test, type Page } from './fixtures';
 import {
-  buildToggle,
   counts,
   openBuildPanel,
   openProject,
   saveProjectFile,
   startApp,
+  openTable,
+  workArea,
+  conditionsArea,
+  conditionChips,
+  openMetricsTab,
+  openPanelTab,
 } from './support';
 import { downloadText, importPair, selectNodeByLabel, stripBom } from './uc-support';
 import { readFileSync } from 'node:fs';
@@ -51,13 +56,20 @@ const EDGES = [
 ].join('\n');
 
 function conditions(page: Page) {
-  return page.getByRole('region', { name: /適用中の条件/ });
+  return conditionsArea(page);
 }
+/** データ表示のノードの表（指標の列つき。決定 Q2）の、指定したノードの行。 */
 function metricRow(page: Page, label: string) {
   return page
-    .getByRole('table', { name: 'ノードごとの指標' })
+    .getByRole('region', { name: /の表（横にスクロール/ })
     .locator('tbody tr')
-    .filter({ has: page.getByRole('rowheader', { name: label, exact: true }) });
+    .filter({ has: page.locator('bdi', { hasText: new RegExp(`^${label.replace(/[()]/g, '\\$&')}$`) }) });
+}
+/** 構築のチップ（既定と違うときだけ出る）。 */
+function buildToggle(page: Page) {
+  return conditionChips(page)
+    .locator('.cond-chip-body')
+    .filter({ hasText: /^射影/ });
 }
 
 test('UC-2 / FR-GR-03 / FR-GR-04 / FR-OUT-05 / FR-OUT-02 / FR-PJ-01: 所属の表を人物のネットワークに射影し、根拠・指標・書き出し・保存まで通す', async ({
@@ -69,13 +81,14 @@ test('UC-2 / FR-GR-03 / FR-GR-04 / FR-OUT-05 / FR-OUT-02 / FR-PJ-01: 所属の�
   // --- 1. 読み込み（FR-IN-03）: 2 表（ノード表とエッジ表）。型の列は見出し type から自動で対応する ---
   await importPair(page, NODES, EDGES);
   // 【歴史の事情】所属のない人物 Solo は孤立ノード。既定では図と指標に入れない（FR-FL-05）ので 8 / 9。
-  await expect(counts(page)).toContainText('ノード 8 / 9');
-  await expect(counts(page)).toContainText('エッジ 8 / 8');
+  await expect(counts(page)).toContainText('8 / 9 ノード');
+  await expect(counts(page)).toContainText('8 / 8 エッジ');
+  await openMetricsTab(page);
   await expect(page.getByTestId('metric-global-nodeCount')).toHaveText('8');
 
   // --- 2. ノードの型を確かめる（表ビューの型の列と、射影の欄の選択肢）---
-  await page.getByRole('tab', { name: '表', exact: true }).click();
-  const bottom = page.getByRole('region', { name: '下の段' });
+  await openTable(page);
+  const bottom = workArea(page);
   await expect(bottom.getByRole('cell', { name: 'person', exact: true }).first()).toBeVisible();
   await expect(bottom.getByRole('cell', { name: 'org', exact: true }).first()).toBeVisible();
   // カンマや括弧を含む名前、アラビア文字の名前が、欠けずに表に出る。
@@ -93,7 +106,7 @@ test('UC-2 / FR-GR-03 / FR-GR-04 / FR-OUT-05 / FR-OUT-02 / FR-PJ-01: 所属の�
   await panel.getByLabel('射影先の型（残すノード）').selectOption('person');
   await panel.getByLabel('仲介する型（根拠になるノード）').selectOption('org');
   await expect(conditions(page)).toContainText('射影後: ノード 5 · エッジ 6');
-  await expect(buildToggle(page)).toHaveText('構築: 射影 person ← org');
+  await expect(buildToggle(page)).toHaveText('射影 person ← org');
   await page.keyboard.press('Escape');
   // 図のノードは人物 5（孤立の Solo は既定で出さない）。組織は図から消える。
   const nodes = page.locator('.graph-canvas #graph-view-nodes > [data-id]');
@@ -118,19 +131,22 @@ test('UC-2 / FR-GR-03 / FR-GR-04 / FR-OUT-05 / FR-OUT-02 / FR-PJ-01: 所属の�
   await expect(card.getByTestId('evidence-neighbor').first()).toContainText('根拠 1 件');
 
   // --- 5. 指標と表が射影後のグラフに従う（FR-MT-04、FR-MT-05）---
+  await openMetricsTab(page);
   await expect(page.getByTestId('metric-global-nodeCount')).toHaveText('5');
   await expect(page.getByTestId('metric-global-edgeCount')).toHaveText('6');
   await expect(page.getByText('射影後のグラフで計算', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'ノードごとの指標を表で見る' }).click();
   // Carol: p1,p2 と共有(1 + 2)、p4 と 1 = 重み付き次数 4。孤立の Solo は指標の表に出ない。
   await expect(metricRow(page, 'Carol')).toContainText('4');
   await expect(metricRow(page, 'Solo')).toHaveCount(0);
+  await openMetricsTab(page);
   await expect(
     page.getByRole('button', { name: '説明: 指標の意味と計算上の注意', exact: true }),
   ).toBeVisible();
   // 【なぜ】設計書 D-39: 表ビューは射影前の元のデータ（絞り込みだけに従う）を表示する。射影後の 6 本ではなく
   //   元の所属 8 本が並び、根拠をたどる元データとして読める。
-  await page.getByRole('tab', { name: '表', exact: true }).click();
-  await bottom.getByRole('button', { name: 'エッジ表' }).click();
+  await openTable(page);
+  await openTable(page, 'edge');
   await expect(bottom.getByRole('table').locator('tbody tr')).toHaveCount(8);
 
   // --- 6. GraphML と GEXF に射影の結果が反映される（FR-OUT-05）---
@@ -167,16 +183,17 @@ test('UC-2 / FR-GR-03 / FR-GR-04 / FR-OUT-05 / FR-OUT-02 / FR-PJ-01: 所属の�
   // 射影を外してから開き直し、保存した状態に戻ることを確かめる。
   const reopen = await openBuildPanel(page);
   await reopen.getByRole('checkbox', { name: '射影する' }).uncheck();
+  await openMetricsTab(page);
   await expect(page.getByTestId('metric-global-nodeCount')).toHaveText('8');
-  await page.keyboard.press('Escape');
   await openProject(page, {
     name: 'uc2.relata.json',
     mimeType: 'application/json',
     buffer: Buffer.from(saved),
   });
   await expect(conditions(page)).toContainText('射影後: ノード 5 · エッジ 6');
+  await openMetricsTab(page);
   await expect(page.getByTestId('metric-global-nodeCount')).toHaveText('5');
-  await expect(buildToggle(page)).toHaveText('構築: 射影 person ← org');
+  await expect(buildToggle(page)).toHaveText('射影 person ← org');
   await expect(nodes).toHaveCount(5);
 });
 
@@ -190,6 +207,10 @@ test('UC-2 / FR-GR-03: 方式を替えると重みが変わり、書き出しの
   await panel.getByRole('checkbox', { name: '射影する' }).check();
   await panel.getByLabel('射影先の型（残すノード）').selectOption('person');
   await panel.getByLabel('仲介する型（根拠になるノード）').selectOption('org');
+  // 指標の列つきのノードの表を出し、左は「表示」（構築の節）に戻す。
+  await openMetricsTab(page);
+  await page.getByRole('button', { name: 'ノードごとの指標を表で見る' }).click();
+  await openPanelTab(page, '表示');
   // 共通の相手の数: Carol(p3) の重み付き次数は 1 + 2 + 1 = 4。Jaccard では値が小さくなる。
   await expect(metricRow(page, 'Carol')).toContainText('4');
   await panel.getByLabel('重み付けの方式').selectOption('jaccard');

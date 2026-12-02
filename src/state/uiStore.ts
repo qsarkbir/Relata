@@ -66,11 +66,16 @@ export interface UiState {
   /** 左パネルで開いているタブ。 */
   readonly panelTab: PanelTab;
   /**
-   * 「戻る」で戻る先のタブ（直前のタブ）。無ければ null。
-   * 【なぜ】ノードを選ぶと「詳細」に、「表示・レイアウト」を押すと「表示」に移る。用が済んだら、
-   *   利用者が見ていたタブへ戻す（D-63）。1 段だけ覚える（深い履歴は迷わせる）。
+   * 「戻る」で戻る先のタブ（直前のタブ）。無ければ null（`panelHistory` の末尾）。
    */
   readonly panelBack: PanelTab | null;
+  /**
+   * 「戻る」の履歴（古い順）。
+   * 【なぜ】ノードを選ぶと「詳細」に、「表示・レイアウト」を押すと「表示」に移る。用が済んだら、
+   *   利用者が見ていたタブへ戻す（D-63）。「指標 → 詳細 → 表示」と移ったときに、表示を閉じると詳細へ、
+   *   詳細の「戻る」で指標へ戻れるよう、数段だけ覚える。利用者がタブを選んだら消す。
+   */
+  readonly panelHistory: readonly PanelTab[];
   /**
    * 表データの読み込み（ウィザード）を開く要求の通し番号。増えたらウィザードが開く。
    * 【なぜ】ウィザードは自分の状態（下書き）を持つ部品なので、開く操作だけを外（メニュー、空の画面）から送る。
@@ -149,6 +154,7 @@ export function createUiStore(initialLocale: Locale = DEFAULT_LOCALE) {
     panelOpen: true,
     panelTab: 'filter',
     panelBack: null,
+    panelHistory: [],
     importRequest: 0,
     setPanelOpen: (open) => {
       if (get().panelOpen === open) return;
@@ -157,15 +163,29 @@ export function createUiStore(initialLocale: Locale = DEFAULT_LOCALE) {
     showPanelTab: (tab, remember = false) => {
       const s = get();
       if (s.panelTab === tab && s.panelOpen) return;
+      // 【なぜ】同じタブを覚えると「戻る」が何もしないので、違うタブのときだけ覚える。履歴は 4 段まで。
+      const history = !remember
+        ? []
+        : s.panelTab === tab
+          ? s.panelHistory
+          : [...s.panelHistory.filter((x) => x !== s.panelTab && x !== tab), s.panelTab].slice(-4);
       set({
         panelOpen: true,
         panelTab: tab,
-        // 【なぜ】同じタブを覚えると「戻る」が何もしないので、違うタブのときだけ覚える。
-        panelBack: remember && s.panelTab !== tab ? s.panelTab : remember ? s.panelBack : null,
+        panelHistory: history,
+        panelBack: history.at(-1) ?? null,
       });
     },
     panelGoBack: () => {
-      set((s) => ({ panelTab: s.panelBack ?? 'filter', panelBack: null, panelOpen: true }));
+      set((s) => {
+        const history = s.panelHistory.slice(0, -1);
+        return {
+          panelTab: s.panelHistory.at(-1) ?? 'filter',
+          panelHistory: history,
+          panelBack: history.at(-1) ?? null,
+          panelOpen: true,
+        };
+      });
     },
     requestImport: () => {
       set((s) => ({ importRequest: s.importRequest + 1 }));

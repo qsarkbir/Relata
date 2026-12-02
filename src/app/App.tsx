@@ -57,6 +57,14 @@ export function App() {
       {/* 【なぜ】常設のアプリバーは置かない（図を広く使う。方針 §3.1）。題はメニューの上端に出し、
           見出しの構造のために、ここには見えない h1 を置く。 */}
       <h1 className="visually-hidden">{t('app.title')}</h1>
+      {/* 【なぜ】Tab の順は、左のパネル（検索から）→ 右上の切り替え → 図、にする（見た目は重ね順で決める）。 */}
+      <LeftPanel />
+      {dataset !== null && (
+        <div className="shell-top-right">
+          <ViewSwitch />
+          {mainView !== 'data' && <Legend />}
+        </div>
+      )}
       <div className="shell-stage" data-bottom-column>
         <main className="shell-main" aria-label={t('app.region.main')}>
           <MainViews />
@@ -81,13 +89,6 @@ export function App() {
         </main>
         <TimeBand />
       </div>
-      <LeftPanel />
-      {dataset !== null && (
-        <div className="shell-top-right">
-          <ViewSwitch />
-          {mainView !== 'data' && <Legend />}
-        </div>
-      )}
       <div className="shell-notices">
         <ProjectNotice />
       </div>

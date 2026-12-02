@@ -1,5 +1,6 @@
 /**
- * 射影（T2-02）の E2E: 「ネットワークの構築」のパネル、射影後のグラフと指標、根拠の一覧。
+ * 射影（T2-02）の E2E: 「表示」の「ネットワークの構築」の節（D-63）、射影後のグラフと指標、根拠の一覧、
+ * 射影のチップ（方針 §3.2。既定と違うときだけ出て、押すと構築の節へ、×で射影を外す）。
  *
  * 見本は、このファイルの中で作る小さな二部グラフ（人物 5、組織 3、場所 1。エッジ 9）。
  * 人物 → 組織: o1 に p1,p2,p3、o2 に p2,p3,p4、o3 に p4,p5。場所 l1 は p1 だけがつながる（第 3 の型）。
@@ -9,7 +10,6 @@ import { expect, test, type Page } from './fixtures';
 import { readFileSync } from 'node:fs';
 import {
   buildPanel,
-  buildToggle,
   counts,
   facetValue,
   openAttr,
@@ -18,6 +18,11 @@ import {
   saveProjectFile,
   selectNode,
   startApp,
+  conditionsArea,
+  expectFilterChips,
+  conditionChips,
+  openMetricsTab,
+  openPanelTab,
 } from './support';
 
 interface Options {
@@ -115,15 +120,45 @@ async function project(page: Page) {
 }
 
 function conditions(page: Page) {
-  return page.getByRole('region', { name: /適用中の条件/ });
+  return conditionsArea(page);
 }
 
-/** ノード指標の表の、指定したノードの行。 */
+/** 構築のチップ（既定と違うときだけ出る。射影・重み・自己ループ）。 */
+function buildToggle(page: Page) {
+  return conditionChips(page)
+    .locator('.cond-chip-body')
+    .filter({ hasText: /^(射影|重み|自己ループ)/ });
+}
+
+/**
+ * データ表示のノードの表（指標の列つき。決定 Q2）を出す。左パネルは「表示」に戻す（構築の節を使い続けるため）。
+ *
+ * @param page - ページ
+ */
+async function showMetricTable(page: Page): Promise<void> {
+  await openMetricsTab(page);
+  await page.getByRole('button', { name: 'ノードごとの指標を表で見る' }).click();
+  await openPanelTab(page, '表示');
+}
+
+/** データ表示のノードの表の、指定したノードの行。 */
 function metricRow(page: Page, label: string) {
   return page
-    .getByRole('table', { name: 'ノードごとの指標' })
+    .getByRole('region', { name: /の表（横にスクロール/ })
     .locator('tbody tr')
-    .filter({ has: page.getByRole('rowheader', { name: label, exact: true }) });
+    .filter({ has: page.locator('bdi', { hasText: new RegExp(`^${label}$`) }) });
+}
+
+/**
+ * 全体の指標の値（「指標」のタブを開いて読む）。
+ *
+ * @param page - ページ
+ * @param id - 指標の ID
+ * @returns 値の欄
+ */
+async function globalMetric(page: Page, id: 'nodeCount' | 'edgeCount') {
+  await openMetricsTab(page);
+  return page.getByTestId(`metric-global-${id}`);
 }
 
 test.describe('日本語の画面', () => {
@@ -132,30 +167,31 @@ test.describe('日本語の画面', () => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await startApp(page);
     await openProject(page, projectFile());
-    await expect(page.getByTestId('metric-global-nodeCount')).toHaveText('9');
+    await expect(await globalMetric(page, 'nodeCount')).toHaveText('9');
   });
 
-  test('FR-GR-03: パネルは既定で閉じ、射影すると件数と指標が射影後のグラフに変わる', async ({
+  test('FR-GR-03: 既定ではチップを出さず、射影すると件数と指標が射影後のグラフに変わる', async ({
     page,
   }) => {
-    await expect(buildPanel(page)).toHaveCount(0);
-    await expect(buildToggle(page)).toHaveText('ネットワークの構築');
+    await expect(buildPanel(page)).toBeHidden();
+    await expect(buildToggle(page)).toHaveCount(0);
     await project(page);
     await expect(conditions(page)).toContainText('射影後: ノード 5 · エッジ 6');
-    await expect(buildToggle(page)).toHaveText('構築: 射影 人物 ← 組織');
-    await expect(page.getByTestId('metric-global-nodeCount')).toHaveText('5');
+    await expect(buildToggle(page)).toHaveText('射影 人物 ← 組織');
+    await expect(await globalMetric(page, 'nodeCount')).toHaveText('5');
     await expect(page.getByTestId('metric-global-edgeCount')).toHaveText('6');
     await expect(page.getByText('射影後のグラフで計算', { exact: true })).toBeVisible();
     // 図のノードも射影先の 5 つだけ。
     await expect(page.locator('.graph-canvas #graph-view-nodes > [data-id]')).toHaveCount(5);
     // 元の件数（フィルタの結果）は射影の影響を受けない。
-    await expect(conditions(page)).toContainText('ノード 9 / 9');
+    await expect(counts(page)).toContainText('9 / 9 ノード');
   });
 
   test('FR-GR-03: 方式を変えると重みが変わる（共通の相手の数 → Newman → Jaccard）', async ({
     page,
   }) => {
     const panel = await project(page);
+    await showMetricTable(page);
     // p2 の重み付き次数: 共通の相手の数なら 1 + 2 + 1 = 4。
     await expect(metricRow(page, 'Bob')).toContainText('4');
     const method = panel.getByLabel('重み付けの方式');
@@ -193,7 +229,7 @@ test.describe('日本語の画面', () => {
       page.getByRole('button', { name: '説明: 指標の意味と計算上の注意（注意 1 件）' }),
     ).toBeVisible();
     await project(page);
-    await expect(page.getByTestId('metric-global-nodeCount')).toHaveText('5');
+    await expect(await globalMetric(page, 'nodeCount')).toHaveText('5');
     await expect(
       page.getByRole('button', { name: '説明: 指標の意味と計算上の注意', exact: true }),
     ).toBeVisible();
@@ -227,9 +263,10 @@ test.describe('日本語の画面', () => {
     await expect(panel.getByLabel('重み付けの方式')).toHaveValue('shared');
     await undo.click();
     await expect(undo).toBeDisabled();
-    await expect(buildToggle(page)).toHaveText('ネットワークの構築');
-    await expect(page.getByTestId('metric-global-nodeCount')).toHaveText('9');
+    await expect(buildToggle(page)).toHaveCount(0);
     await expect(panel.getByRole('checkbox', { name: '射影する' })).not.toBeChecked();
+    await expect(await globalMetric(page, 'nodeCount')).toHaveText('9');
+    await openPanelTab(page, '表示');
     await panel.getByRole('button', { name: '構築の設定をやり直す' }).click();
     await expect(panel.getByRole('checkbox', { name: '射影する' })).toBeChecked();
   });
@@ -247,27 +284,31 @@ test.describe('日本語の画面', () => {
       buffer: Buffer.from(saved),
     });
     await expect(conditions(page)).toContainText('射影後: ノード 5 · エッジ 6');
-    await expect(page.getByTestId('metric-global-nodeCount')).toHaveText('5');
-    await expect(buildToggle(page)).toHaveText('構築: 射影 人物 ← 組織');
+    await expect(await globalMetric(page, 'nodeCount')).toHaveText('5');
+    await expect(buildToggle(page)).toHaveText('射影 人物 ← 組織');
   });
 
-  test('FR-GR-03: キーボードで操作でき、Esc で閉じて項目へフォーカスが戻る。開閉で選択と viewport は変わらない', async ({
+  test('FR-GR-03: 射影のチップを押すと構築の節へ移り、Esc で開く前のタブへ戻る。×で射影を外せる。選択と viewport は変わらない', async ({
     page,
   }) => {
+    await project(page);
+    await page.keyboard.press('Escape');
     await selectNode(page, 'p2');
     const svg = page.locator('.graph-canvas svg');
     const zoom = await svg.getAttribute('data-zoom');
-    const filters = await conditions(page).textContent();
-    await buildToggle(page).focus();
-    await page.keyboard.press('Enter');
+    await buildToggle(page).click();
+    await expect(buildPanel(page)).toBeVisible();
     await expect(buildPanel(page)).toBeFocused();
     await page.keyboard.press('Escape');
-    await expect(buildPanel(page)).toHaveCount(0);
-    await expect(buildToggle(page)).toBeFocused();
-    await expect(buildToggle(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(buildPanel(page)).toBeHidden();
     await expect(page.getByRole('region', { name: '選択したノードの詳細' })).toContainText('p2');
     await expect(svg).toHaveAttribute('data-zoom', zoom ?? '');
-    expect(await conditions(page).textContent()).toBe(filters);
+    // ×で射影を外す（構築の取り消しの履歴に入る）。
+    await conditionChips(page)
+      .getByRole('button', { name: '射影 人物 ← 組織 を解除' })
+      .click();
+    await expect(buildToggle(page)).toHaveCount(0);
+    await expect(conditions(page)).not.toContainText('射影後');
   });
 });
 
@@ -294,8 +335,11 @@ test.describe('日本語の画面（特別なデータ）', () => {
       page,
       projectFile({ projection: { target: 'person', via: 'ghost', method: 'shared' } }),
     );
-    await expect(page.getByTestId('metric-global-nodeCount')).toHaveText('9');
-    await expect(buildToggle(page)).toHaveText('構築: 射影（適用できません）');
+    await expect(await globalMetric(page, 'nodeCount')).toHaveText('9');
+    await expect(buildToggle(page)).toHaveText('射影（適用できません）');
+    // 注意の印（色だけでなく記号）がチップに付く。
+    await expect(conditionChips(page).getByRole('img', { name: '注意があります' })).toBeVisible();
+    await buildToggle(page).click();
     await expect(
       page.getByText('仲介する型「ghost」がこのデータにありません。射影は適用していません。'),
     ).toBeVisible();
@@ -308,11 +352,13 @@ test.describe('日本語の画面（特別なデータ）', () => {
     await startApp(page);
     await openProject(page, projectFile());
     const panel = await project(page);
-    await expect(page.getByTestId('metric-global-nodeCount')).toHaveText('5');
+    await expect(await globalMetric(page, 'nodeCount')).toHaveText('5');
     // 仲介を「場所」に替える: 場所につながる人物は p1 だけなので、エッジは 0。
+    await openPanelTab(page, '表示');
     await panel.getByLabel('仲介する型（根拠になるノード）').selectOption('place');
-    await expect(page.getByTestId('metric-global-edgeCount')).toHaveText('0');
+    await expect(await globalMetric(page, 'edgeCount')).toHaveText('0');
     // 射影先と仲介を同じ型にすると、もう一方が入れ替わる（無効な組にならない）。
+    await openPanelTab(page, '表示');
     await panel.getByLabel('射影先の型（残すノード）').selectOption('place');
     await expect(panel.getByLabel('仲介する型（根拠になるノード）')).toHaveValue('person');
   });
@@ -333,20 +379,20 @@ test.describe('日本語の画面（構築の追加の確認）', () => {
     const box = await openAttr(page, 'Tag');
     await facetValue(box, 'P').check();
     await facetValue(box, 'A').check();
-    await expect(conditions(page)).toContainText('フィルタ 1');
+    await expectFilterChips(page, 1);
     const panel = await project(page);
     const method = panel.getByLabel('重み付けの方式');
     await method.selectOption('newman');
     await method.focus();
     await page.keyboard.press('Control+z');
     await expect(method).toHaveValue('shared');
-    await expect(conditions(page)).toContainText('フィルタ 1');
+    await expectFilterChips(page, 1);
     await page.keyboard.press('Control+Shift+z');
     await expect(method).toHaveValue('newman');
     await page.keyboard.press('Control+z');
     await page.keyboard.press('Control+z');
     await expect(panel.getByRole('checkbox', { name: '射影する' })).not.toBeChecked();
-    await expect(conditions(page)).toContainText('フィルタ 1');
+    await expectFilterChips(page, 1);
   });
 
   test('FR-GR-03: 型が 1 つのデータで射影の設定を持つファイルでも、射影を外せる', async ({
@@ -366,7 +412,7 @@ test.describe('日本語の画面（構築の追加の確認）', () => {
     await expect(panel.getByLabel('重みの集計')).toBeEnabled();
     await checkbox.uncheck();
     await expect(checkbox).toBeDisabled();
-    await expect(buildToggle(page)).toHaveText('ネットワークの構築');
+    await expect(buildToggle(page)).toHaveCount(0);
   });
 
   test('FR-GR-04: 選んだエッジが今のグラフに無くなったら、表示されていないと示して解除できる', async ({
@@ -381,9 +427,9 @@ test.describe('日本語の画面（構築の追加の確認）', () => {
     await expect(card.getByTestId('evidence-edge')).toHaveCount(1);
     await buildToggle(page).click();
     await panel.getByLabel('仲介する型（根拠になるノード）').selectOption('place');
-    await expect(card).toContainText('選んだエッジは、今のグラフに表示されていません。');
-    // パネルは図の上に重なるので、閉じてからカードを操作する。
+    // Esc で「表示」を閉じると、詳細へ戻る。
     await page.keyboard.press('Escape');
+    await expect(card).toContainText('選んだエッジは、今のグラフに表示されていません。');
     await card.getByRole('button', { name: 'エッジの選択を解除' }).click();
     await expect(card).not.toContainText('選んだエッジは、今のグラフに表示されていません。');
   });
@@ -396,8 +442,8 @@ test.describe('日本語の画面（構築の追加の確認）', () => {
     ).toBeVisible();
     await expect(panel.getByText(/大きな仲介ノード:/)).toContainText('Org One');
     await expect(panel.getByText(/絞り込みで除くと/)).toBeVisible();
-    await expect(buildToggle(page)).toHaveText('構築: 射影（適用できません）');
-    // パネルが開いている間は、図の上に同じ文を重ねて出さない。
+    await expect(buildToggle(page)).toHaveText('射影（適用できません）');
+    // 同じ文は構築の節の 1 か所だけに出す（図の上に重ねて出さない）。
     await expect(page.getByText(/射影は適用していません/)).toHaveCount(1);
   });
 
@@ -430,21 +476,23 @@ test.describe('English UI', () => {
       projectFile(),
       page.getByRole('status').filter({ hasText: /Loaded project|Restored/ }),
     );
-    const toggle = page
-      .getByRole('region', { name: /Applied conditions/ })
-      .getByRole('button', { name: /^(Network construction|Construction:)/ });
-    await toggle.click();
-    const panel = page.getByRole('dialog', { name: 'Network construction', exact: true });
+    await page.getByRole('tab', { name: 'Display', exact: true }).click();
+    const panel = page.getByRole('region', { name: 'Network construction', exact: true });
     await panel.getByRole('checkbox', { name: 'Project', exact: true }).check();
     await expect(panel.getByLabel('Target type (nodes to keep)')).toBeVisible();
     await panel.getByLabel('Weighting method').selectOption('newman');
-    await expect(toggle).toContainText('Construction: Projection');
+    const chip = page
+      .getByRole('region', { name: /Applied conditions/ })
+      .locator('.cond-chip-body')
+      .filter({ hasText: /^Projection/ });
+    await expect(chip).toContainText('Projection');
     const overflow = await panel.evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
-    const bar = page.getByRole('region', { name: /Applied conditions/ });
+    const bar = page.locator('.panel-summary');
     expect(await bar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-    await expect(page.getByText('Computed on the projected graph', { exact: true })).toBeVisible();
     // 日本語の文字が残っていない。
     await expect(panel).not.toContainText(/[ぁ-んァ-ン]/);
+    await page.getByRole('tab', { name: 'Metrics', exact: true }).click();
+    await expect(page.getByText('Computed on the projected graph', { exact: true })).toBeVisible();
   });
 });

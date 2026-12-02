@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { startApp } from './support';
+import { menuButton, menuItem, startApp } from './support';
 
 // 【なぜ】ブラウザの言語は test.use({ locale }) で明示する。Chromium の既定は en-US で、
 //       言語の自動判定（D-16）が入ったので、指定しないと lang が環境しだいになってしまう。
@@ -48,48 +48,47 @@ test.describe('FR-UI-01 / D-16: 言語の自動判定', () => {
 test.describe('FR-UI-01: 言語の切り替え', () => {
   test.use({ locale: 'ja-JP' });
 
-  test('FR-UI-01: 言語のボタンで lang、title、案内文、aria-pressed が変わり、再読み込みしても残る', async ({
+  test('FR-UI-01: メニューの言語で lang、title、案内文、aria-checked が変わり、再読み込みしても残る', async ({
     page,
   }) => {
-    await page.goto('./');
-    const group = page.getByRole('group', { name: '言語' });
-    const jaBtn = group.getByRole('button', { name: '日本語' });
-    const enBtn = group.getByRole('button', { name: 'English' });
-
-    // 初期（日本語）: 案内文、title、押下状態。
-    await expect(page.getByText('歴史研究のためのネットワーク可視化ツール')).toBeVisible();
-    await expect(jaBtn).toHaveAttribute('aria-pressed', 'true');
-    await expect(enBtn).toHaveAttribute('aria-pressed', 'false');
-
-    // 操作: English を押す。
-    await enBtn.click();
-
-    // 期待: lang、title、案内文、aria-pressed が英語側に変わる。
-    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(page).toHaveTitle('Relata');
-    await expect(
-      page.getByText('A network visualization tool for historical research'),
-    ).toBeVisible();
-    // 【なぜ】グループ名も英語（Language）に変わるので、取り直す。
-    const enGroup = page.getByRole('group', { name: 'Language' });
-    await expect(enGroup.getByRole('button', { name: 'English' })).toHaveAttribute(
-      'aria-pressed',
+    await startApp(page);
+    // 初期（日本語）: 案内文とメニューの選択状態。
+    await expect(page.getByText('データがまだ読み込まれていません')).toBeVisible();
+    await menuButton(page).click();
+    const group = page.getByRole('menu').getByRole('group', { name: '言語' });
+    await expect(group.getByRole('menuitemradio', { name: '日本語' })).toHaveAttribute(
+      'aria-checked',
       'true',
     );
-    await expect(enGroup.getByRole('button', { name: '日本語' })).toHaveAttribute(
-      'aria-pressed',
+    await expect(group.getByRole('menuitemradio', { name: 'English' })).toHaveAttribute(
+      'aria-checked',
       'false',
     );
+
+    // 操作: English を選ぶ。メニューは閉じ、フォーカスはメニューのボタンへ戻る。
+    await group.getByRole('menuitemradio', { name: 'English' }).click();
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(menuButton(page)).toBeFocused();
+
+    // 期待: lang、title、案内文が英語に変わる。
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page).toHaveTitle('Relata');
+    await expect(page.getByText('No data has been loaded yet')).toBeVisible();
+    await menuButton(page).click();
+    const enGroup = page.getByRole('menu').getByRole('group', { name: 'Language' });
+    await expect(enGroup.getByRole('menuitemradio', { name: 'English' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await page.keyboard.press('Escape');
 
     // 操作: 再読み込み。ブラウザ側は ja-JP のままなので、残るなら保存された選択が効いている。
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(
-      page.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'English' }),
-    ).toHaveAttribute('aria-pressed', 'true');
 
     // 操作: 日本語に戻して、また再読み込み。
-    await page.getByRole('button', { name: '日本語' }).click();
+    await menuButton(page).click();
+    await page.getByRole('menuitemradio', { name: '日本語' }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
@@ -102,9 +101,9 @@ test.describe('FR-UI-05: このツールについて', () => {
   test('FR-UI-05: ダイアログに Palladio、BSD-3-Clause、ライブラリ（react、react-dom、zustand）が出る', async ({
     page,
   }) => {
-    await page.goto('./');
-    // 操作: 「About this tool」を押す。
-    await page.getByRole('button', { name: 'About this tool' }).click();
+    await startApp(page);
+    // 操作: メニューの「About this tool」を選ぶ。
+    await (await menuItem(page, 'About this tool')).click();
 
     const dialog = page.getByRole('dialog', { name: 'About this tool' });
     await expect(dialog).toBeVisible();
@@ -122,33 +121,20 @@ test.describe('FR-UI-05: このツールについて', () => {
 test.describe('NFR-07: キーボード操作', () => {
   test.use({ locale: 'en-US' });
 
-  test('NFR-07: Tab と Enter だけでダイアログを開け、Esc で閉じ、フォーカスが元のボタンに戻る', async ({
+  test('NFR-07: キーボードだけでメニューからダイアログを開け、Esc で閉じ、フォーカスがメニューのボタンに戻る', async ({
     page,
   }) => {
-    // 【なぜ】`startApp` で、最初の描画（見出しとヘッダのボタン）が済むまで待つ。`goto` の完了は描画の完了を
-    //   保証しない。描画の前に Tab を押すと、キー入力が空振りして、その後の `toBeFocused` が待っても満たされない
-    //   （初回の起動が遅いときだけ落ちる、不安定さの疑われる原因）。
     await startApp(page);
-    const opener = page.getByRole('button', { name: 'About this tool' });
-    await expect(opener).toBeVisible();
     // 【なぜ】開始位置を明示する。ページにフォーカスが無い状態の最初の Tab は、環境によって取りこぼされうる。
-    //   ページの端（見出しの外）をクリックして、文書にフォーカスを置いてから、先頭へ戻す。
     await page.locator('body').click({ position: { x: 1, y: 1 } });
-
-    // 操作: Tab だけで「About this tool」へ進む。順序はヘッダの左から:
-    //   「Import tables」「Save」「Open project」（データが無いので「Export CSV」は無効で飛ばされる）、日本語、English、About。
-    const order = [
-      page.getByRole('button', { name: 'Import tables' }),
-      page.getByRole('button', { name: 'Save', exact: true }),
-      page.getByRole('button', { name: 'Open project' }),
-      page.getByRole('button', { name: '日本語' }),
-      page.getByRole('button', { name: 'English' }),
-      opener,
-    ];
-    for (const button of order) {
-      await page.keyboard.press('Tab');
-      await expect(button).toBeFocused();
-    }
+    // 操作: Tab でメニューのボタンへ（画面の最初の操作部）。
+    await page.keyboard.press('Tab');
+    await expect(menuButton(page)).toBeFocused();
+    // 操作: Enter で開くと、最初の項目へフォーカスが移る。↑ で最後の項目（About）へ。
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menuitem', { name: 'Import table data…' })).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(page.getByRole('menuitem', { name: 'About this tool' })).toBeFocused();
 
     // 操作: Enter で開く。
     await page.keyboard.press('Enter');
@@ -159,8 +145,19 @@ test.describe('NFR-07: キーボード操作', () => {
 
     // 操作: Esc で閉じる。
     await page.keyboard.press('Escape');
-    // 期待: 閉じて、フォーカスは開いたボタンに戻る。
+    // 期待: 閉じて、フォーカスはメニューのボタンに戻る。
     await expect(dialog).toBeHidden();
-    await expect(opener).toBeFocused();
+    await expect(menuButton(page)).toBeFocused();
+  });
+
+  test('FR-UI-06: メニューの「キーボード操作」で近道の一覧が出る', async ({ page }) => {
+    await startApp(page);
+    await (await menuItem(page, 'Keyboard shortcuts')).click();
+    const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    await expect(dialog).toBeVisible();
+    for (const key of ['/', '+', '-', '0', 'Ctrl/⌘ + S', 'Ctrl/⌘ + O'])
+      await expect(dialog.getByRole('rowheader', { name: key, exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
   });
 });

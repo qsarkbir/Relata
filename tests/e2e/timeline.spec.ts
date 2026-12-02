@@ -7,16 +7,29 @@
  */
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from './fixtures';
-import { openProject, readAutosave, saveProjectFile, startApp, waitForAutosave } from './support';
+import {
+  openProject,
+  readAutosave,
+  saveProjectFile,
+  startApp,
+  waitForAutosave,
+  openBand,
+  workArea,
+  conditionsArea,
+  setCalendar,
+  closeBand,
+  expectFilterChips,
+  timeBand,
+} from './support';
 
 test.use({ locale: 'ja-JP' });
 
 function conditions(page: Page) {
-  return page.getByRole('region', { name: '適用中の条件' });
+  return conditionsArea(page);
 }
 /** 下の段（左のパネルにも同じ名前の欄があるので、年表の欄はここから探す）。 */
 function bottom(page: Page) {
-  return page.getByRole('region', { name: '下の段' });
+  return workArea(page);
 }
 function chart(page: Page) {
   return page.getByRole('application', { name: '年表の棒グラフ' });
@@ -34,7 +47,7 @@ function status(page: Page) {
 
 async function shownNodes(page: Page): Promise<number> {
   const text = (await conditions(page).textContent()) ?? '';
-  const m = /ノード\s*([\d,]+)\s*\/\s*219/u.exec(text);
+  const m = /([\d,]+)\s*\/\s*219\s*ノード/u.exec(text);
   if (m?.[1] === undefined) throw new Error(`件数を読めない: ${text}`);
   return Number(m[1].replace(/,/gu, ''));
 }
@@ -51,7 +64,7 @@ async function loadSample(page: Page): Promise<void> {
 }
 
 async function openTimeline(page: Page): Promise<void> {
-  await page.getByRole('tab', { name: '年表' }).click();
+  await openBand(page, '年表');
   await expect(chart(page)).toBeVisible();
   await expect(plot(page)).toBeVisible();
 }
@@ -148,7 +161,7 @@ test.describe('年表', () => {
     await loadSample(page);
   });
 
-  test('FR-TM-01: 下の段の「年表」タブで棒グラフが開き、閉じても中身は残る', async ({ page }) => {
+  test('FR-TM-01: 時間の帯の「年表」で棒グラフが開き、畳んでも中身は残る', async ({ page }) => {
     await openTimeline(page);
     // 日付の出どころの既定は、最初の日付の属性（サンプルは要素の期間を持たない）。
     await expect(bottom(page).getByLabel('日付の出どころ')).toHaveValue('attr:Year');
@@ -158,8 +171,8 @@ test.describe('年表', () => {
     ).toBeGreaterThan(0);
     // 凡例は色だけでなく、模様と文字でも区別する。
     await expect(page.locator('.timeline-legend')).toContainText('幅のある年代');
-    // 閉じても描いたまま（隠すだけ）。
-    await page.getByRole('button', { name: '下の段を閉じる' }).click();
+    // 帯を畳んでも描いたまま（隠すだけ）。
+    await closeBand(page);
     await expect(chart(page)).toBeHidden();
     await expect(page.locator('[aria-label="年表の棒グラフ"]')).toBeAttached();
   });
@@ -181,7 +194,7 @@ test.describe('年表', () => {
     await openTimeline(page);
     await expect(page.getByText('区切りは西暦の年の境界で数えます。')).toBeVisible();
     await expect(chart(page).locator('.tl-tick').first()).toContainText('年');
-    await conditions(page).getByLabel('暦').selectOption('hijri');
+    await setCalendar(page, 'hijri');
     await expect(page.getByText('区切りはヒジュラ暦の年の境界で数えます。')).toBeVisible();
     await expect(chart(page).locator('.tl-tick').first()).toContainText('AH');
   });
@@ -200,7 +213,7 @@ test.describe('年表', () => {
     await expect(status(page)).toContainText('適用中の範囲');
     // もう一度ドラッグすると、同じ時間フィルタを置き換える（フィルタは 1 件のまま）。
     await drag(page, 0.7, 0.9);
-    await expect(conditions(page)).toContainText('フィルタ 1');
+    await expectFilterChips(page, 1);
     const second = await shownNodes(page);
     expect(second).not.toBe(total);
     // Undo で 1 回目の状態に戻る。
@@ -297,7 +310,7 @@ test.describe('年表', () => {
     const section = page.locator('details#filter-time');
     await expect(section.getByLabel('開始')).not.toHaveValue('');
     await expect(section.getByLabel('終了')).not.toHaveValue('');
-    await expect(conditions(page)).toContainText('フィルタ 1');
+    await expectFilterChips(page, 1);
   });
 
   test('FR-TM-01: エッジに日付が無いとき、年表は描けない理由を文で示す', async ({ page }) => {
@@ -313,14 +326,14 @@ test.describe('年表', () => {
 });
 
 test.describe('年代なしの件数と保存', () => {
-  test('FR-TM-05: データが無いときは「日付が無い」ではなくデータなしの文を出し、年代なしの欄を出さない', async ({
+  test('FR-TM-05: データが無いときは時間の帯を出さず、「日付が無い」とも言わず、年代なしの欄を出さない', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await startApp(page);
-    await page.getByRole('tab', { name: '年表', exact: true }).click();
-    await expect(bottom(page)).toContainText('データがありません');
-    await expect(bottom(page)).not.toContainText('年表を描けません');
+    // 時間の帯は、時間の情報があるときだけ出す（D-49 改訂）。データが無いときは帯も年代なしの欄も無い。
+    await expect(timeBand(page)).toHaveCount(0);
+    await expect(page.getByText('年表を描けません')).toHaveCount(0);
     await expect(noDate(page)).toHaveCount(0);
   });
 
@@ -361,7 +374,7 @@ test.describe('年代なしの件数と保存', () => {
     // 再読み込みで自動保存から復元される。
     await page.reload();
     await expect(conditions(page)).toContainText('/ 219');
-    await page.getByRole('tab', { name: '年表' }).click();
+    await openBand(page, '年表');
     await expect(bottom(page).getByLabel('区切り')).toHaveValue('25');
     // 保存したファイルにも入り、読み込むと戻る。
     await bottom(page).getByLabel('区切り').selectOption('100');
@@ -376,7 +389,7 @@ test.describe('年代なしの件数と保存', () => {
       mimeType: 'application/json',
       buffer: Buffer.from(text),
     });
-    await page.getByRole('tab', { name: '年表' }).click();
+    await openBand(page, '年表');
     await expect(bottom(page).getByLabel('区切り')).toHaveValue('100');
   });
 });
@@ -388,7 +401,7 @@ test.describe('出どころの違う時間フィルタと、指している区�
     await page.setViewportSize({ width: 1280, height: 900 });
     await startApp(page);
     await openProject(page, twoTimeFiltersProject());
-    await expect(conditions(page)).toContainText('フィルタ 2');
+    await expectFilterChips(page, 2);
     await openTimeline(page);
     await bottom(page).getByLabel('日付の出どころ').selectOption({ label: '属性: Year (AH)' });
     // 2 件目（同じ出どころ）のフィルタが年表の帯と状態の文に出る。
@@ -396,7 +409,7 @@ test.describe('出どころの違う時間フィルタと、指している区�
     await expect(status(page)).toContainText('適用中の範囲');
     await drag(page, 0.3, 0.6);
     // 置き換えたのは Year のフィルタだけで、Year2 のフィルタは元のまま残る（件数は 2 件のまま）。
-    await expect(conditions(page)).toContainText('フィルタ 2');
+    await expectFilterChips(page, 2);
     await waitForAutosave(page);
     // 【なぜ】自動保存の JSON から、各フィルタの ID・出どころ・終わりを読む（型は必要な項目だけ）。
     const readFilters = async () => {

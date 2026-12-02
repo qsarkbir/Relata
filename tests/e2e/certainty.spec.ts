@@ -18,6 +18,7 @@ import {
   saveProjectFile,
   startApp,
   type SavedProject,
+  menuItem,
 } from './support';
 
 const CSV = fixturePath('certainty-edges.csv');
@@ -37,7 +38,7 @@ interface Words {
   readonly certainty: string;
 }
 const JA: Words = {
-  open: '表データを読み込む',
+  open: '表データを読み込む…',
   dialog: '表データの読み込み',
   read: '表を解析してプレビュー',
   next: '列の対応へ',
@@ -51,7 +52,7 @@ const JA: Words = {
   certainty: '確からしさ',
 };
 const EN: Words = {
-  open: 'Import tables',
+  open: 'Import table data…',
   dialog: 'Import tabular data',
   read: 'Read and preview table',
   next: 'Set up columns',
@@ -68,7 +69,7 @@ const EN: Words = {
 /** CSV を読み込み、列の対応の段階まで進む。 */
 async function toColumns(page: Page, w: Words) {
   await startApp(page);
-  await page.getByRole('button', { name: w.open, exact: true }).click();
+  await (await menuItem(page, w.open)).click();
   const dialog = page.getByRole('dialog', { name: w.dialog, exact: true });
   await dialog.getByLabel(w.file, { exact: true }).setInputFiles(CSV);
   await dialog.getByRole('button', { name: w.read }).click();
@@ -116,7 +117,9 @@ test.describe('FR-DM-06: 確からしさ（日本語）', () => {
     await facetValue(box, '可能性あり').check();
     await expectCounts(page, [2, 3], [1, 4]);
     await expect(appliedRegion(page)).toContainText('確からしさ: 可能性あり');
-    await expect(page.getByRole('region', { name: '適用中の条件' })).toContainText('フィルタ 1');
+    await expect(page.getByRole('region', { name: /適用中の条件/ })).toContainText(
+      '確からしさ: 可能性あり',
+    );
     // 自分自身のフィルタは件数から除かれ、他の項目は 0 にならない。
     await expect(facetValue(box, '確実')).toHaveAccessibleName(/他の条件に合う件数 1、全体 1/);
     await facetValue(box, '指定なし').check();
@@ -151,7 +154,7 @@ test.describe('FR-DM-06: 確からしさ（日本語）', () => {
     page,
   }) => {
     await startApp(page);
-    await page.getByRole('button', { name: JA.open, exact: true }).click();
+    await (await menuItem(page, JA.open)).click();
     const dialog = page.getByRole('dialog', { name: JA.dialog, exact: true });
     await dialog
       .getByLabel('表の貼り付け', { exact: true })
@@ -168,7 +171,7 @@ test.describe('FR-DM-06: 確からしさ（日本語）', () => {
 
   test('FR-DM-06: 読めない確からしさは、行・列と値つきの警告になる', async ({ page }) => {
     await startApp(page);
-    await page.getByRole('button', { name: JA.open, exact: true }).click();
+    await (await menuItem(page, JA.open)).click();
     const dialog = page.getByRole('dialog', { name: JA.dialog, exact: true });
     await dialog
       .getByLabel('表の貼り付け', { exact: true })
@@ -196,10 +199,10 @@ test.describe('FR-DM-06: 確からしさ（English）', () => {
     await dialog.getByRole('button', { name: EN.validate, exact: true }).click();
     await dialog.getByRole('button', { name: EN.commit, exact: true }).click();
     await expect(dialog).toBeHidden();
-    await expect(counts(page)).toContainText('Edges 4 / 4');
+    await expect(counts(page)).toContainText('4 / 4 edges');
     const box = await openAttr(page, EN.certainty);
     await facetValue(box, 'Possible').check();
-    await expect(counts(page)).toContainText('Edges 1 / 4');
+    await expect(counts(page)).toContainText('1 / 4 edges');
     await expect(box.getByRole('checkbox', { name: /^Certain/ }).first()).toHaveAccessibleName(
       /1 matching the other filters, 1 in total/,
     );

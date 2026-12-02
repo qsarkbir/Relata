@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from './fixtures';
 import { gregorianToJdn } from '../../src/core/time';
-import { openProject, selectNode, startApp } from './support';
+import { openProject, selectNode, startApp, openBand } from './support';
 
 test.use({ locale: 'ja-JP' });
 
@@ -147,9 +147,9 @@ test.describe('FR-MT-07: 時点ごとの指標', () => {
     const p = panel(page);
     await p.getByRole('button', { name: '計算', exact: true }).click();
     await expect(p.getByRole('button', { name: '計算し直す' })).toBeVisible();
-    await page.getByRole('tab', { name: '年表' }).click();
+    await openBand(page, '年表');
     await page.getByLabel('表示方式').selectOption('window');
-    await page.getByRole('tab', { name: '時点ごとの指標' }).click();
+    await openBand(page, '時点ごとの指標');
     await expect(
       p.getByText(/条件（データ、絞り込み、年表、再生の方式、指標）が変わりました/u),
     ).toBeVisible();

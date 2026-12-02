@@ -43,14 +43,134 @@ export function alerts(page: Page, text?: string | RegExp): Locator {
   return text === undefined ? all : all.filter({ hasText: text });
 }
 
-/** 「保存」ボタン（データがあるときだけ押せる）。 */
-export function saveButton(page: Page): Locator {
-  return page.getByRole('button', { name: /^(保存|Save)$/ });
+/** 左上のメニューのボタン（≡。方針 §3.1）。 */
+export function menuButton(page: Page): Locator {
+  return page.getByRole('button', { name: /^(メニュー|Menu)$/ });
 }
 
-/** 上部の「書き出し」ボタン（T2-08）。データが無いときは押せない。 */
-export function exportButton(page: Page): Locator {
-  return page.getByRole('button', { name: /^(書き出し|Export)$/ });
+/**
+ * メニューを開き、その中の項目を返す（既に開いていれば、そのまま）。
+ *
+ * @param page - ページ
+ * @param name - 項目の名前
+ * @returns メニューの項目
+ */
+export async function menuItem(page: Page, name: string | RegExp): Promise<Locator> {
+  const button = menuButton(page);
+  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+  const item = page.getByRole('menu').getByRole('menuitem', { name });
+  await expect(item).toBeVisible();
+  return item;
+}
+
+/** メニューを閉じる（Esc。フォーカスはメニューのボタンへ戻る）。 */
+export async function closeMenu(page: Page): Promise<void> {
+  if ((await menuButton(page).getAttribute('aria-expanded')) === 'true') {
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+  }
+}
+
+/** メニューの「保存…」（データが無くても押せる。自動保存を消すため）。 */
+export function saveMenuItem(page: Page): Promise<Locator> {
+  return menuItem(page, /^(保存…|Save…)/);
+}
+
+/** メニューの「書き出し…」（T2-08）。データが無いときは押せない。 */
+export function exportMenuItem(page: Page): Promise<Locator> {
+  return menuItem(page, /^(書き出し…|Export…)/);
+}
+
+/** 左上の検索欄（FR-UI-08。データが無いときは使えない）。 */
+export function searchBox(page: Page): Locator {
+  return page.getByRole('combobox', { name: /^(ノードを検索|Find a node)$/ });
+}
+
+/**
+ * 左パネルのタブを開く（D-63。絞り込み｜詳細｜指標｜表示）。
+ *
+ * @param page - ページ
+ * @param name - タブの名前
+ */
+export async function openPanelTab(
+  page: Page,
+  name: '絞り込み' | '詳細' | '指標' | '表示' | 'Filter' | 'Details' | 'Metrics' | 'Display',
+): Promise<void> {
+  const tab = page.getByRole('tablist', { name: /パネルのタブ|Panel tabs/ }).getByRole('tab', {
+    name,
+    exact: true,
+  });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
+/**
+ * 右上の「グラフ｜地図｜データ」を切り替える（D-48 改訂。アイコンだけのタブ）。
+ *
+ * @param page - ページ
+ * @param name - ビューの名前
+ */
+export async function openMainView(
+  page: Page,
+  name: 'グラフ' | '地図' | 'データ' | 'Graph' | 'Map' | 'Data',
+): Promise<void> {
+  const tab = page.getByRole('tab', { name, exact: true });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
+/**
+ * データ表示の表を開く（ノード表かエッジ表）。
+ *
+ * @param page - ページ
+ * @param target - ノード表かエッジ表
+ */
+export async function openTable(page: Page, target: 'node' | 'edge' = 'node'): Promise<void> {
+  await openMainView(page, 'データ');
+  const tab = page.getByRole('tab', { name: target === 'node' ? 'ノード表' : 'エッジ表' });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
+/** データ表示の「欠損」を開く。 */
+export async function openMissing(page: Page): Promise<void> {
+  await openMainView(page, 'データ');
+  const tab = page.getByRole('tab', { name: '欠損', exact: true });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
+/** 時間の帯の領域（D-49 改訂）。 */
+export function timeBand(page: Page): Locator {
+  return page.getByRole('region', { name: /^(時間の帯|Time band)$/ });
+}
+
+/**
+ * 時間の帯を広げ、中身（年表か時点ごとの指標）を選ぶ。グラフか地図が出ていなければグラフへ移る。
+ *
+ * @param page - ページ
+ * @param name - 中身の名前
+ */
+export async function openBand(
+  page: Page,
+  name: '年表' | '時点ごとの指標' | 'Timeline' | 'Metrics over time' = '年表',
+): Promise<void> {
+  if ((await timeBand(page).count()) === 0) await openMainView(page, 'グラフ');
+  const toggle = timeBand(page).getByRole('button', {
+    name: /^(年表を広げる|年表を畳む|Expand the timeline|Collapse the timeline)$/,
+  });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  const tab = timeBand(page).getByRole('tab', { name, exact: true });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
+/** 時間の帯を畳む（1 行に）。 */
+export async function closeBand(page: Page): Promise<void> {
+  const toggle = timeBand(page).getByRole('button', {
+    name: /^(年表を畳む|Collapse the timeline)$/,
+  });
+  if ((await toggle.count()) > 0) await toggle.click();
 }
 
 /** 「保存」を押して開くダイアログ。 */
@@ -64,7 +184,7 @@ export function saveDialog(page: Page): Locator {
  * @param page - ページ
  */
 export async function saveProjectFile(page: Page): Promise<void> {
-  await saveButton(page).click();
+  await (await saveMenuItem(page)).click();
   await saveDialog(page)
     .getByRole('button', { name: /^(プロジェクトを保存|Save project)/ })
     .click();
@@ -122,8 +242,8 @@ export async function openProject(
   file: string | { name: string; mimeType: string; buffer: Buffer },
   expectNotice: Locator = loadedNotice(page),
 ): Promise<void> {
-  // 【なぜ】「保存」はデータが無くても押せる（自動保存を消すため）。データの有無は「書き出し」で判断する。
-  const hasData = await exportButton(page).isEnabled();
+  // 【なぜ】データの有無は、検索欄が使えるかで判断する（データが無いときは使えない）。
+  const hasData = await searchBox(page).isEnabled();
   await page
     .getByTestId('project-file-input')
     .setInputFiles(typeof file === 'string' ? fixturePath(file) : file);
@@ -148,13 +268,15 @@ export async function expectCounts(
   edges: [shown: number, total: number],
 ): Promise<void> {
   await expect(counts(page)).toHaveText(
-    `ノード ${String(nodes[0])} / ${String(nodes[1])}エッジ ${String(edges[0])} / ${String(edges[1])}`,
+    `${String(nodes[0])} / ${String(nodes[1])} ノード · ${String(edges[0])} / ${String(edges[1])} エッジ`,
   );
 }
 
 /** 適用中のフィルタの一覧の領域。 */
 export function appliedRegion(page: Page): Locator {
-  return page.getByRole('region', { name: '適用中のフィルタ' });
+  // 【なぜ】一覧は左パネルの「絞り込み」のタブにある（D-63）。ほかのタブを開いている間も中身を確かめられる
+  //   よう、役割ではなく ID で選ぶ（役割で選ぶと、隠れた要素は除かれる）。
+  return page.locator('#applied-filters');
 }
 
 /**
@@ -170,6 +292,11 @@ export function attrBox(page: Page, label: string): Locator {
 /** 属性の部品を開く（既に開いていれば何もしない）。 */
 export async function openAttr(page: Page, label: string): Promise<Locator> {
   const box = attrBox(page, label);
+  // 【なぜ】属性の部品は左パネルの「絞り込み」にある（D-63）。ほかのタブなら切り替える。
+  const filterTab = page
+    .getByRole('tablist', { name: /パネルのタブ|Panel tabs/ })
+    .getByRole('tab', { name: /^(絞り込み|Filter)$/ });
+  if ((await filterTab.getAttribute('aria-selected')) !== 'true') await filterTab.click();
   // 【なぜ】読み込み直しの直後は、パネルが作り直されて、開いた部品が閉じた新しい部品に置き換わることがある
   //   （公開サイトに対して並列で実行したときに起きた。T3-08）。開いた状態が続くまで、開く操作をやり直す。
   await expect(async () => {
@@ -328,8 +455,7 @@ export async function advanceClockUntilLoaded(page: Page): Promise<void> {
 export async function openExportDialog(page: Page): Promise<Locator> {
   const dialog = page.getByRole('dialog', { name: '書き出し', exact: true });
   // 【なぜ】既に開いていれば、そのまま使う（続けて別の形式を書き出せる）。
-  if (!(await dialog.isVisible()))
-    await page.getByRole('button', { name: '書き出し', exact: true }).click();
+  if (!(await dialog.isVisible())) await (await exportMenuItem(page)).click();
   await expect(dialog).toBeVisible();
   return dialog;
 }
@@ -337,23 +463,46 @@ export async function openExportDialog(page: Page): Promise<Locator> {
 /** 「書き出し」のダイアログを開く（CSV の操作もここにある。FR-OUT-02）。 */
 export const openCsvDialog = openExportDialog;
 
-/** グラフの「表示の設定」の引き出しを開く（既に開いていれば何もしない）。既定では閉じている。 */
+/**
+ * 見えているビュー（グラフか地図）の「表示の設定」を開く（左パネルの「表示」。D-63）。既に開いていれば何もしない。
+ *
+ * @param page - ページ
+ * @returns そのビューの設定の領域
+ */
 export async function openGraphSettings(page: Page): Promise<Locator> {
   const toggle = page.getByRole('button', { name: /^(表示の設定|Display settings)$/ });
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  // 【なぜ】データ表示のときは左下のボタンが無い。「表示」のタブから開く（直前の図の設定が出る）。
+  if ((await toggle.count()) === 0) {
+    const tab = page
+      .getByRole('tablist', { name: /パネルのタブ|Panel tabs/ })
+      .getByRole('tab', { name: /^(表示|Display)$/ });
+    await tab.click();
+  } else if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
   const drawer = page.getByRole('complementary', { name: /表示の設定|Display settings/ });
   await expect(drawer).toBeVisible();
   return drawer;
 }
 
-/** 引き出しの節（見出しは `<summary>`）を開く。引き出しも開く。 */
+/** 旧版の引き出しの節の名前から、新しい「表示」の節の名前へ。 */
+const SECTION_NAMES: Readonly<Record<string, string>> = {
+  配置: 'レイアウト',
+  見た目: 'スタイル',
+  ラベルと向き: '表示',
+  欠損の表示: '表示',
+};
+
+/**
+ * 「表示」の節へ移る（節は畳まないので、見える位置まで送るだけ）。
+ *
+ * @param page - ページ
+ * @param title - 節の名前（旧版の名前でもよい）
+ */
 export async function openGraphSection(page: Page, title: string | RegExp): Promise<void> {
   const drawer = await openGraphSettings(page);
-  const section = drawer.locator('details.rl-section').filter({
-    has: page.locator('summary', { hasText: title }),
-  });
-  if ((await section.getAttribute('open')) === null) await section.locator('summary').click();
-  await expect(section).toHaveAttribute('open', '');
+  const name = typeof title === 'string' ? (SECTION_NAMES[title] ?? title) : title;
+  const section = drawer.getByRole('region', { name, exact: typeof name === 'string' });
+  await section.scrollIntoViewIfNeeded();
+  await expect(section).toBeVisible();
 }
 
 /**
@@ -369,22 +518,119 @@ export async function selectNode(page: Page, id: string): Promise<void> {
     .click();
 }
 
-/** 適用中の条件の行の「ネットワークの構築」の項目（既定のときは名前だけ、適用中の値があれば「構築: …」）。 */
-export function buildToggle(page: Page): Locator {
-  return page.getByRole('region', { name: /適用中の条件|Applied conditions/ }).getByRole('button', {
-    name: /^(ネットワークの構築|構築:|Network construction|Construction:)/,
-  });
+/** 条件のチップの領域（適用中の条件。FR-FL-08）。 */
+export function conditionChips(page: Page): Locator {
+  return page.getByRole('region', { name: /適用中の条件|Applied conditions/ });
 }
 
-/** 「ネットワークの構築」のパネル（小さなダイアログ。非モーダル）。 */
+/** 「表示」の「ネットワークの構築」の節。 */
 export function buildPanel(page: Page): Locator {
-  return page.getByRole('dialog', { name: /^(ネットワークの構築|Network construction)$/ });
+  return page.getByRole('region', { name: /^(ネットワークの構築|Network construction)$/ });
 }
 
-/** 「ネットワークの構築」のパネルを開く（既に開いていれば何もしない）。 */
+/** 「表示」のタブを開き、「ネットワークの構築」の節を返す。 */
 export async function openBuildPanel(page: Page): Promise<Locator> {
-  const toggle = buildToggle(page);
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await openPanelTab(page, '表示');
   await expect(buildPanel(page)).toBeVisible();
   return buildPanel(page);
+}
+
+/**
+ * 表データの読み込み（ウィザード）を、メニューの「表データを読み込む…」から開く（FR-IN-02）。
+ *
+ * @param page - ページ
+ */
+export async function openImportWizard(page: Page): Promise<void> {
+  await (await menuItem(page, /^(表データを読み込む…|Import table data…)$/)).click();
+  await expect(
+    page.getByRole('dialog', { name: /^(表データの読み込み|Import tabular data)$/ }),
+  ).toBeVisible();
+}
+
+/**
+ * メニューの「言語」で表示言語を切り替える（FR-UI-01）。メニューは閉じる。
+ *
+ * @param page - ページ
+ * @param name - 言語の名前（その言語の表記）
+ */
+export async function switchLocale(page: Page, name: '日本語' | 'English'): Promise<void> {
+  const button = menuButton(page);
+  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+  await page.getByRole('menuitemradio', { name }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', name === 'English' ? 'en' : 'ja');
+}
+
+/** 左パネルの「指標」を開く（言語によらず）。 */
+export async function openMetricsTab(page: Page): Promise<void> {
+  const tab = page
+    .getByRole('tablist', { name: /パネルのタブ|Panel tabs/ })
+    .getByRole('tab', { name: /^(指標|Metrics)$/ });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
+/**
+ * 旧版の「下の段」に当たる領域: データ表示（表・欠損）か、時間の帯（年表・時点ごとの指標）。
+ *
+ * 【なぜ】データ表示のときは時間の帯を出さず、図のときはデータ表示を隠す。隠れた要素は役割で選ぶときに
+ * 除かれるので、見えているほう 1 つだけが選ばれる。
+ */
+export function workArea(page: Page): Locator {
+  return page
+    .getByRole('region', { name: /^(データ|Data)$/ })
+    .or(page.getByRole('region', { name: /^(時間の帯|Time band)$/ }));
+}
+
+/**
+ * 件数の行と条件のチップを合わせた領域（旧版の「適用中の条件」の行に当たる）。
+ *
+ * 【なぜ】旧版の条件の行は、件数・フィルタ・規則・時間・構築を 1 行に並べていた。新しい画面では、件数の行と
+ * 条件ごとのチップに分かれた（方針 §3.2）。文字の確認は、この 2 つを合わせた中で行う。
+ */
+export function conditionsArea(page: Page): Locator {
+  return page.locator('.panel-summary');
+}
+
+/**
+ * 表示する暦を切り替える（「表示」の「共通」。D-45）。終わったら、開いていたタブへ戻す。
+ *
+ * @param page - ページ
+ * @param value - 暦（gregorian、hijri、both）
+ */
+export async function setCalendar(
+  page: Page,
+  value: 'gregorian' | 'hijri' | 'both',
+): Promise<void> {
+  const tabs = page.getByRole('tablist', { name: /パネルのタブ|Panel tabs/ });
+  const before = tabs.getByRole('tab', { selected: true });
+  const name = (await before.count()) > 0 ? await before.textContent() : null;
+  await tabs.getByRole('tab', { name: /^(表示|Display)$/ }).click();
+  await page.getByRole('combobox', { name: /^(暦|Calendar)$/ }).selectOption(value);
+  if (name !== null) await tabs.getByRole('tab', { name, exact: true }).click();
+}
+
+/**
+ * 今の表示の暦（「表示」の「共通」の選択）。読んだら、開いていたタブへ戻す。
+ *
+ * @param page - ページ
+ * @returns 暦の値
+ */
+export async function calendarValue(page: Page): Promise<string> {
+  const tabs = page.getByRole('tablist', { name: /パネルのタブ|Panel tabs/ });
+  const before = tabs.getByRole('tab', { selected: true });
+  const name = (await before.count()) > 0 ? await before.textContent() : null;
+  await tabs.getByRole('tab', { name: /^(表示|Display)$/ }).click();
+  const value = await page.getByRole('combobox', { name: /^(暦|Calendar)$/ }).inputValue();
+  if (name !== null) await tabs.getByRole('tab', { name, exact: true }).click();
+  return value;
+}
+
+/**
+ * 適用中のフィルタのチップの数を確かめる（旧版の条件の行の「フィルタ n」に当たる。FR-FL-08）。
+ *
+ * @param page - ページ
+ * @param n - フィルタの数
+ */
+export async function expectFilterChips(page: Page, n: number): Promise<void> {
+  await expect(page.locator('.panel-chip-list .cond-chip[data-kind="filter"]')).toHaveCount(n);
 }

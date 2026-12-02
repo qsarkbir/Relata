@@ -14,6 +14,7 @@ import {
   openAttr,
   openProject,
   startApp,
+  menuItem,
 } from './support';
 
 test.use({ locale: 'ja-JP' });
@@ -346,7 +347,7 @@ test.describe('FR-FL-10: Undo / Redo', () => {
     const box = await openAttr(page, '地名');
     await facetValue(box, 'مكناس').check();
     await expectCounts(page, [2, 15], [1, 17]);
-    await page.getByRole('button', { name: 'このツールについて' }).click();
+    await (await menuItem(page, 'このツールについて')).click();
     const dialog = page.getByRole('dialog', { name: 'このツールについて' });
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Control+z');

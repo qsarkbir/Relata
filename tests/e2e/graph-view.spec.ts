@@ -10,6 +10,7 @@ import {
   openGraphSettings,
   openGraphSection,
   selectNode,
+  openPanelTab,
 } from './support';
 
 test.use({ locale: 'ja-JP' });
@@ -210,7 +211,9 @@ test('FR-VG-11 / NFR-08: ドラッグした位置を固定し、ファイルと�
   ).toBeGreaterThan(0);
   await openGraphSettings(page);
   await page.getByRole('button', { name: '再配置する', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'ノードを表示' })).toBeVisible();
+  await expect(page.locator('.graph-view .view-status[role="status"]')).toContainText(
+    'ノードを表示',
+  );
   const after = await saveGraph();
   // 【なぜ】画面のスクロール量ではなく、保存されるworld座標と固定フラグを比較する。
   expect(after.position).toEqual(before.position);
@@ -292,13 +295,15 @@ test('FR-VG-11: 再配置の応答待ち中でも固定・解除を失わず、�
   await openProject(page, 'maghrib.relata.json');
   await expect(page.locator('.graph-canvas #graph-view-nodes > [data-id]')).toHaveCount(14);
   await selectNode(page, 'p6');
-  await openGraphSettings(page);
   for (const fixed of [true, false]) {
+    await openGraphSettings(page);
     await page.evaluate(() => window.dispatchEvent(new Event('relata-test-hold-layout')));
     await page.getByRole('button', { name: '再配置する', exact: true }).click();
     await expect(
       page.getByRole('status').filter({ hasText: '配置を計算しています' }),
     ).toBeVisible();
+    // 固定の操作は「詳細」にある（D-63）。
+    await openPanelTab(page, '詳細');
     await page
       .getByRole('button', {
         name: fixed ? '位置を固定' : '固定を解除',
@@ -426,7 +431,7 @@ test('FR-VG-11: 位置の欠けたノードの計算中に固定を切り替え�
   await expect(page.locator('.task-panel')).toBeHidden();
 });
 
-test('FR-UI-02 / FR-VG-11: 左右のパネルを畳むと図が横に広がり、開き直すと絞り込みの状態が残る', async ({
+test('FR-UI-02 / FR-VG-11 / D-62: 左パネルを畳むと図の見える範囲が広がり（枠は全面のまま）、開き直すと絞り込みの下書きが残る', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -434,22 +439,23 @@ test('FR-UI-02 / FR-VG-11: 左右のパネルを畳むと図が横に広がり�
   await openProject(page, 'maghrib.relata.json');
   const figure = page.getByRole('img', { name: 'ネットワーク図' });
   await expect(page.locator('.graph-canvas #graph-view-nodes > [data-id]')).toHaveCount(14);
-  const before = (await figure.boundingBox())?.width ?? 0;
-  await page.getByLabel('ノードの検索語', { exact: true }).fill('下書き');
-  await page.getByRole('button', { name: '絞り込みを畳む', exact: true }).click();
-  await page.getByRole('button', { name: '指標を畳む', exact: true }).click();
-  await expect(page.getByLabel('ノードの検索語', { exact: true })).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'ネットワーク指標' })).toBeHidden();
-  await expect
-    .poll(async () => (await figure.boundingBox())?.width ?? 0)
-    .toBeGreaterThan(before + 300);
-  // 期待: viewBox も枠の実寸に追従する。
+  // 期待: 図の枠は窓の全幅（パネルは上に重ねる）。viewBox も枠の実寸に追従する。
   const width = Math.round((await figure.boundingBox())?.width ?? 0);
+  expect(width).toBeGreaterThanOrEqual(1279);
   await expect(figure).toHaveAttribute(
     'viewBox',
     new RegExp(`^0 0 (${String(width - 1)}|${String(width)}|${String(width + 1)}) `),
   );
+  await page.getByLabel('ノードの検索語', { exact: true }).fill('下書き');
+  await page.getByRole('button', { name: 'パネルを畳む', exact: true }).click();
+  await expect(page.getByLabel('ノードの検索語', { exact: true })).toBeHidden();
+  // 期待: パネルの下に隠れていた部分が見える（パネルの右端より左の図の上の点が、パネルに覆われない）。
+  const covered = await page.evaluate(() => {
+    const el = document.elementFromPoint(200, 400);
+    return el === null ? false : el.closest('.left-panel .panel-body') !== null;
+  });
+  expect(covered).toBe(false);
   // 操作: 開き直すと、畳む前の入力が残っている（中身を外さずに隠しているため）。
-  await page.getByRole('button', { name: '絞り込みを開く', exact: true }).click();
+  await page.getByRole('button', { name: 'パネルを開く', exact: true }).click();
   await expect(page.getByLabel('ノードの検索語', { exact: true })).toHaveValue('下書き');
 });

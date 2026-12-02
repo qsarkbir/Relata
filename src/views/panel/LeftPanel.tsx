@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { CALENDAR_DISPLAYS, isCalendarDisplay } from '../../core/time';
 import { displayStore, PANEL_TABS, selectionStore, uiStore } from '../../state';
 import type { PanelTab } from '../../state';
@@ -90,6 +90,23 @@ export function LeftPanel() {
   const hasSelection = useSelection((s) => s.nodes.size > 0 || s.edges.size > 0);
   const calendar = useDisplay((s) => s.calendar);
   useDetailFollowsSelection();
+  // 【なぜ】Esc で「表示」を閉じ、開く前のタブへ戻す（引き出しのときと同じ操作。方針 §4）。
+  //   ビューの設定はポータルで描くので、React のイベントは React の木（ビューの部品）を伝わり、
+  //   このパネルには届かない。DOM の上で伝わるキーを、DOM に直接登録して受ける。
+  const displayPanel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = displayPanel.current;
+    if (el === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.stopPropagation();
+      closeDisplay();
+    };
+    el.addEventListener('keydown', onKeyDown);
+    return () => {
+      el.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
   // 【なぜ】データ表示のときは、直前に見ていた図（グラフか地図）の詳細と設定を出す（選択は共有）。
   const lastFigure = useShell((s) => s.lastFigure);
   const figure = mainView === 'data' ? lastFigure : mainView;
@@ -169,13 +186,7 @@ export function LeftPanel() {
           aria-labelledby={tabElementId(PANEL_PREFIX, 'display')}
           className="panel-tabpanel"
           hidden={tab !== 'display'}
-          onKeyDown={(e) => {
-            // 【なぜ】Esc で閉じ、開く前のタブへ戻す（引き出しのときと同じ操作。方針 §4）。
-            if (e.key === 'Escape' && !e.defaultPrevented) {
-              e.stopPropagation();
-              closeDisplay();
-            }
-          }}
+          ref={displayPanel}
         >
           <div className="panel-back-row">
             <button type="button" className="rl-link" onClick={closeDisplay}>

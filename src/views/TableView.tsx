@@ -210,10 +210,16 @@ export function TableView({ embedded = false }: { readonly embedded?: boolean })
     [dataset, target, metricCols],
   );
   const shown = visibleColumns(columns, settings.columns);
-  const rows =
-    dataset === null || result === null
-      ? EMPTY_ROWS
-      : getTableRows(dataset, result, target, settings.sort, locale, metricCols);
+  // 【なぜ】行の配列は同じ入力なら同じものを使う。下の「行の集合が変わったら先頭ページへ」の比較が、
+  //   指標の列で並べたとき（state 側で使い回さない）にも、描画のたびに空振りしないようにする。
+  const sort = settings.sort;
+  const rows = useMemo(
+    () =>
+      dataset === null || result === null
+        ? EMPTY_ROWS
+        : getTableRows(dataset, result, target, sort, locale, metricCols),
+    [dataset, result, target, sort, locale, metricCols],
+  );
   const pages = pageCount(rows.length);
   const current = Math.min(page, pages - 1);
   const selection = { nodes: selectedNodes, edges: selectedEdges };
@@ -273,7 +279,6 @@ export function TableView({ embedded = false }: { readonly embedded?: boolean })
   const headerText = (c: TableColumn): string =>
     c.header.kind === 'message' ? t(c.header.key) : c.header.title;
 
-  const sort = settings.sort;
   const cycleSort = (key: string) => {
     // 昇順 → 降順 → 並べ替えなし の順に切り替える。
     const next =

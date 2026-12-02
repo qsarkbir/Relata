@@ -8,7 +8,7 @@ import type { PanelTab } from '../../state';
  * @param targetId - フォーカスを移す要素の ID
  */
 export function revealInPanel(tab: PanelTab, targetId: string): void {
-  uiStore.getState().showPanelTab(tab);
+  uiStore.getState().showPanelTab(tab, true);
   // 【なぜ】タブを開いた後の描画を待ってから移る。折りたたんだ節（details）なら開き、見出しへ移る。
   requestAnimationFrame(() => {
     const el = document.getElementById(targetId);

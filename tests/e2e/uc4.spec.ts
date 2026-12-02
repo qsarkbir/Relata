@@ -11,7 +11,16 @@
  * - Rank（序列。数値）: n2、n4、n7 が欠損。
  */
 import { expect, test, type Page } from './fixtures';
-import { appliedRegion, counts, openAttr, openGraphSection, startApp } from './support';
+import {
+  appliedRegion,
+  counts,
+  openAttr,
+  openGraphSection,
+  startApp,
+  openBand,
+  openMissing,
+  workArea,
+} from './support';
 import { downloadText, importPair } from './uc-support';
 
 test.use({ locale: 'ja-JP' });
@@ -44,7 +53,7 @@ const EDGES = [
 ].join('\n');
 
 function bottom(page: Page) {
-  return page.getByRole('region', { name: '下の段' });
+  return workArea(page);
 }
 function dashed(page: Page) {
   return page.locator('.graph-canvas svg [stroke-dasharray]');
@@ -63,10 +72,10 @@ test('UC-4 / FR-VG-12: 欠損率の一覧で、属性ごと・時期ごとの偏
     {},
     [{ symbol: '□', reason: 'illegible' }],
   );
-  await expect(counts(page)).toContainText('ノード 10 / 10');
+  await expect(counts(page)).toContainText('10 / 10 ノード');
 
   // --- 属性ごとの欠損率（FR-VG-12）---
-  await page.getByRole('tab', { name: '欠損' }).click();
+  await openMissing(page);
   const table = page.getByTestId('missing-table');
   await expect(table).toBeVisible();
   const row = (attr: string, scope: 'filtered' | 'whole') =>
@@ -80,9 +89,9 @@ test('UC-4 / FR-VG-12: 欠損率の一覧で、属性ごと・時期ごとの偏
 
   // --- 時期ごとの欠損率（偏りの確認）---
   // 年表のタブで区切りを 100 年にすると、欠損の時期ごとの行も 100 年で数え直される。
-  await page.getByRole('tab', { name: '年表' }).click();
+  await openBand(page, '年表');
   await bottom(page).getByLabel('区切り').selectOption('100');
-  await page.getByRole('tab', { name: '欠損' }).click();
+  await openMissing(page);
   const periods = page.getByTestId('missing-period-table');
   await expect(page.getByTestId('missing-period-basis')).toContainText('区切り: 100 年');
   const periodRows = periods.locator('tbody tr[data-period]:not([data-period="noDate"])');
@@ -105,19 +114,19 @@ test('UC-4 / FR-VG-12: 欠損率の一覧で、属性ごと・時期ごとの偏
   await expect(nodes).toHaveCount(10);
 
   // --- 欠損を含める／除く（フィルタ）の比較（FR-FL-06）---
-  await expect(counts(page)).toContainText('エッジ 10 / 10');
+  await expect(counts(page)).toContainText('10 / 10 エッジ');
   const rank = await openAttr(page, 'Rank');
   await rank.getByRole('textbox', { name: '最小' }).fill('1');
   await rank.getByRole('button', { name: '適用' }).click();
   // 除く（既定）: 序列が欠損する n2、n4、n7 が消え、エッジは両端が残る 4 本だけになる。
-  await expect(counts(page)).toContainText('ノード 7 / 10');
-  await expect(counts(page)).toContainText('エッジ 4 / 10');
+  await expect(counts(page)).toContainText('7 / 10 ノード');
+  await expect(counts(page)).toContainText('4 / 10 エッジ');
   await expect(appliedRegion(page)).toContainText('欠損で除外: 3 件');
   await expect(nodes).toHaveCount(7);
   // 含める: 欠損のものも残り、ネットワークは元どおりつながる。
   await rank.getByRole('combobox', { name: '欠損の扱い' }).selectOption('include');
-  await expect(counts(page)).toContainText('ノード 10 / 10');
-  await expect(counts(page)).toContainText('エッジ 10 / 10');
+  await expect(counts(page)).toContainText('10 / 10 ノード');
+  await expect(counts(page)).toContainText('10 / 10 エッジ');
   await expect(appliedRegion(page)).toContainText('欠損を含む');
   await expect(nodes).toHaveCount(10);
   // 破線の表示はフィルタと独立（除いても含めても、選んだ属性の欠損は破線のまま）。

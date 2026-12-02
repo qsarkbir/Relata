@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { useStore } from 'zustand';
 import { DEFAULT_GRAPH_OPTIONS } from '../../core/graph';
-import { DEFAULT_FILTER_STATE } from '../../core/filter';
+import { DEFAULT_FILTER_STATE, describeTimeFilter } from '../../core/filter';
+import type { FilterDef } from '../../core/filter';
+import { timeBoundText } from '../filter/timeText';
 import type { Dataset, NodeTypeId } from '../../core/model';
 import { assertNever } from '../../core/util/assertNever';
 import {
@@ -45,49 +47,62 @@ export function CountsRow() {
   const canRedo = useFilter(selectCanRedo);
   const undo = useFilter((s) => s.undo);
   const redo = useFilter((s) => s.redo);
+  const network = useNetwork();
   if (dataset === null) return null;
   const { counts } = getFilterResult(dataset, state);
   const nf = getNumberFormat(locale);
+  const projected = network?.projection.kind === 'applied' ? network.graph : null;
   return (
-    <div className="panel-counts-row">
-      <p className="panel-counts" role="status" aria-label={t('filter.counts.region')}>
-        <span>
-          {t('counts.nodes', {
-            shown: nf.format(counts.nodes.shown),
-            total: nf.format(counts.nodes.total),
+    <>
+      <div className="panel-counts-row">
+        <p className="panel-counts" role="status" aria-label={t('filter.counts.region')}>
+          <span>
+            {t('counts.nodes', {
+              shown: nf.format(counts.nodes.shown),
+              total: nf.format(counts.nodes.total),
+            })}
+          </span>
+          <span aria-hidden="true"> · </span>
+          <span>
+            {t('counts.edges', {
+              shown: nf.format(counts.edges.shown),
+              total: nf.format(counts.edges.total),
+            })}
+          </span>
+        </p>
+        <button
+          type="button"
+          className="shell-icon-button shell-icon-button-sm"
+          disabled={!canUndo}
+          onClick={undo}
+          aria-label={t('filter.undo')}
+          title={`${t('filter.undo')}（${t('filter.shortcuts')}）`}
+          aria-keyshortcuts="Control+Z Meta+Z"
+        >
+          <Icon name="undo" />
+        </button>
+        <button
+          type="button"
+          className="shell-icon-button shell-icon-button-sm"
+          disabled={!canRedo}
+          onClick={redo}
+          aria-label={t('filter.redo')}
+          title={`${t('filter.redo')}（${t('filter.shortcuts')}）`}
+          aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+        >
+          <Icon name="redo" />
+        </button>
+      </div>
+      {/* 【なぜ】射影したときは、図と指標が使うグラフの大きさが件数と違う。その数を件数の下に添える。 */}
+      {projected !== null && (
+        <p className="panel-counts-note">
+          {t('build.afterProjection', {
+            nodes: nf.format(projected.order),
+            edges: nf.format(projected.size),
           })}
-        </span>
-        <span aria-hidden="true"> · </span>
-        <span>
-          {t('counts.edges', {
-            shown: nf.format(counts.edges.shown),
-            total: nf.format(counts.edges.total),
-          })}
-        </span>
-      </p>
-      <button
-        type="button"
-        className="shell-icon-button shell-icon-button-sm"
-        disabled={!canUndo}
-        onClick={undo}
-        aria-label={t('filter.undo')}
-        title={`${t('filter.undo')}（${t('filter.shortcuts')}）`}
-        aria-keyshortcuts="Control+Z Meta+Z"
-      >
-        <Icon name="undo" />
-      </button>
-      <button
-        type="button"
-        className="shell-icon-button shell-icon-button-sm"
-        disabled={!canRedo}
-        onClick={redo}
-        aria-label={t('filter.redo')}
-        title={`${t('filter.redo')}（${t('filter.shortcuts')}）`}
-        aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
-      >
-        <Icon name="redo" />
-      </button>
-    </div>
+        </p>
+      )}
+    </>
   );
 }
 
@@ -103,6 +118,8 @@ interface ChipSpec {
   readonly remove?: () => void;
   /** 注意の印（射影の問題など）を付けるか。 */
   readonly warn?: boolean;
+  /** 種類（フィルタか、規則・構築か）。 */
+  readonly kind?: 'filter';
 }
 
 /**
@@ -142,10 +159,28 @@ export function ConditionChips() {
   if (dataset === null) return null;
   const nf = getNumberFormat(locale);
 
+  /**
+   * チップの文。時間のフィルタは「時間（ノード）: 1495年（重なる）」の短い形（旧版の条件の行と同じ）。
+   * ほかは一覧と同じ説明（`plainSummary`）。
+   *
+   * @param f - フィルタ
+   * @returns チップの文
+   */
+  const chipText = (f: FilterDef): string => {
+    if (f.kind !== 'time') return plainSummary(t, nf, dataset, f, calendar);
+    const d = describeTimeFilter(f, dataset, calendar);
+    return t('conditions.time', {
+      target: t(f.target === 'node' ? 'filter.target.node' : 'filter.target.edge'),
+      range: `${timeBoundText(t, d)}${t('filter.time.matchWrap', {
+        match: t(`filter.time.match.${d.match}`),
+      })}`,
+    });
+  };
   const chips: ChipSpec[] = state.filters.map((f) => ({
     key: `filter:${String(f.id)}`,
-    text: plainSummary(t, nf, dataset, f, calendar),
-    plain: plainSummary(t, nf, dataset, f, calendar),
+    kind: 'filter',
+    text: chipText(f),
+    plain: chipText(f),
     open: () => {
       revealInPanel('filter', f.kind === 'time' ? TIME_SECTION_ID : APPLIED_LIST_ID);
     },
@@ -279,18 +314,23 @@ export function ConditionChips() {
       <h2 id="conditions-title" className="visually-hidden">
         {t('conditions.region')}
       </h2>
+      {/* 【なぜ】ボタンの名前は見えている文字そのもの（WCAG 2.5.3）。押すと何が起きるかは説明として読む。 */}
+      <span id="cond-chip-desc" className="visually-hidden">
+        {t('conditions.chipOpen')}
+      </span>
       <ul className="panel-chip-list">
         {shown.map((chip) => (
           <li
             key={chip.key}
             className="cond-chip"
+            data-kind={chip.kind}
             data-warn={chip.warn === true ? 'true' : undefined}
           >
             <button
               type="button"
               className="cond-chip-body"
               title={chip.plain}
-              aria-description={t('conditions.chipOpen')}
+              aria-describedby="cond-chip-desc"
               onClick={chip.open}
             >
               {chip.warn === true && (

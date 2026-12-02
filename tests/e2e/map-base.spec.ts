@@ -16,6 +16,8 @@ import {
   openProject,
   startApp,
   waitForAutosave,
+  menuItem,
+  saveMenuItem,
 } from './support';
 import { crc32, deflateSync } from 'node:zlib';
 
@@ -168,7 +170,7 @@ const mapTab = (page: Page) => page.getByRole('tab', { name: '地図', exact: tr
 const graphTab = (page: Page) => page.getByRole('tab', { name: 'グラフ', exact: true });
 const frame = (page: Page) => page.locator('[data-main-frame="map"]');
 
-/** 地図の枠の画面上の色を、中央（横 50%、縦 60%）で読む。 */
+/** 地図の枠の画面上の色を、浮いた操作部とデータを避けた点（横 72%、縦 72%）で読む。 */
 async function centerColor(page: Page): Promise<[number, number, number]> {
   const shot = await page.locator('.map-engine').screenshot();
   return page.evaluate(async (b64) => {
@@ -180,7 +182,10 @@ async function centerColor(page: Page): Promise<[number, number, number]> {
     const ctx = c.getContext('2d');
     if (ctx === null) throw new Error('2D の文脈を作れません');
     ctx.drawImage(bmp, 0, 0);
-    const d = ctx.getImageData(Math.floor(bmp.width / 2), Math.floor(bmp.height * 0.6), 1, 1).data;
+    // 【なぜ】地図は全面で、左にパネル、右上に凡例、左下に要約、右下にズームが重なる（D-62）。データの点と線は
+    //   見える範囲の中央に集まるので、それらを避けた右寄りの下の点（横 72%、縦 72%）で読む。
+    const d = ctx.getImageData(Math.floor(bmp.width * 0.72), Math.floor(bmp.height * 0.72), 1, 1)
+      .data;
     return [d[0] ?? 0, d[1] ?? 0, d[2] ?? 0] as [number, number, number];
   }, shot.toString('base64'));
 }
@@ -397,12 +402,12 @@ test.describe('FR-MP-01・FR-MP-06・NFR-02: 背景の切り替えと利用者�
     await openMapTab(page);
     const drawer = await openMapSettings(page);
     await drawer.getByRole('radio', { name: /自分の地図タイル/ }).check();
-    await expect(drawer.getByRole('alert')).toContainText('入力するまで');
+    await expect(drawer.getByRole('alert').filter({ hasText: '入力するまで' })).toBeVisible();
     rec.requests.length = 0;
     await setCustomUrl(drawer, 'http://tiles.example.test/{z}/{x}/{y}.png');
-    await expect(drawer.getByRole('alert')).toContainText('https で始まる');
+    await expect(drawer.getByRole('alert').filter({ hasText: 'https で始まる' })).toBeVisible();
     await setCustomUrl(drawer, 'https://tiles.example.test/{x}/{y}.png');
-    await expect(drawer.getByRole('alert')).toContainText('{z}、{x}、{y} をすべて含めて');
+    await expect(drawer.getByRole('alert').filter({ hasText: '{z}、{x}、{y} をすべて含めて' })).toBeVisible();
     // 【なぜ】networkidle ではなく、描画を 2 フレーム進めてから数える（要求は描画の更新で出るため）。
     await page.evaluate(
       () =>
@@ -420,7 +425,7 @@ test.describe('FR-MP-01・FR-MP-06・NFR-02: 背景の切り替えと利用者�
     await attr.fill('<b>古地図</b> 1900');
     await attr.press('Enter');
     await expectColor(page, CUSTOM_TILE_RGB);
-    await expect(drawer.getByRole('alert')).toHaveCount(0);
+    await expect(drawer.getByRole('alert').filter({ hasText: /\S/u })).toHaveCount(0);
     await expect(page.locator('[data-map-attribution]')).toHaveText('<b>古地図</b> 1900');
     expect(rec.external().every((r) => r.url().startsWith('https://tiles.example.test/old/'))).toBe(
       true,
@@ -433,7 +438,7 @@ test.describe('FR-MP-01・FR-MP-06・NFR-02: 背景の切り替えと利用者�
     page,
   }) => {
     await startApp(page);
-    await page.getByRole('button', { name: 'このツールについて' }).click();
+    await (await menuItem(page, 'このツールについて')).click();
     await expect(page.getByTestId('about-map-privacy')).toContainText('表示中の範囲とズーム');
     await expect(page.getByRole('dialog')).toContainText('Natural Earth');
     await expect(page.getByRole('dialog')).toContainText('OpenStreetMap contributors');
@@ -713,7 +718,7 @@ test.describe('FR-MP-05: 地図に載らないノード', () => {
       'aria-pressed',
       'true',
     );
-    await expect(page.locator('.map-view .rl-toolbar')).toContainText('عبد الله الغزواني');
+    await expect(page.locator('.shell-search-selection')).toContainText('عبد الله الغزواني');
     await graphTab(page).click();
     await expect(page.getByRole('region', { name: '選択したノードの詳細' })).toContainText(
       'عبد الله الغزواني',
@@ -790,7 +795,7 @@ test.describe('FR-MP-01・NFR-02: 保存と鍵', () => {
     // 鍵つきの URL が（差し替えた）タイルの要求に使われている。
     expect(rec.external().some((r) => r.url().includes('access_token=SECRET123'))).toBe(true);
     const downloading = page.waitForEvent('download');
-    await page.getByRole('button', { name: /^保存$/ }).click();
+    await (await saveMenuItem(page)).click();
     await page
       .getByRole('dialog', { name: /^保存$/ })
       .getByRole('button', { name: /^プロジェクトを保存/ })

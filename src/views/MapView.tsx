@@ -34,6 +34,7 @@ import {
   selectedGraphEdges,
   selectionStore,
   timeStore,
+  uiStore,
 } from '../state';
 import {
   useData,
@@ -317,6 +318,8 @@ export function MapView({ active }: Props) {
               nodes,
               edges,
             });
+            // 【なぜ】点の無い範囲でも、範囲の要約（「この範囲で絞り込む」）を「詳細」に出す（D-63）。
+            uiStore.getState().showPanelTab('detail', true);
           },
         });
         if (!result.ok) {

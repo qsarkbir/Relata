@@ -20,7 +20,6 @@ import {
   openAttr,
   openProject,
   readAutosave,
-  saveButton,
   seedAutosave,
   startApp,
   startAppWithPausedClock,
@@ -28,8 +27,11 @@ import {
   waitForAutosave,
   type SavedProject,
   saveProjectFile,
-  exportButton,
   saveDialog,
+  saveMenuItem,
+  exportMenuItem,
+  closeMenu,
+  menuButton,
 } from './support';
 
 test.use({ locale: 'ja-JP' });
@@ -245,8 +247,9 @@ test.describe('FR-UI-03: 進行表示', () => {
     await page.evaluate(() => {
       (window as unknown as { __releaseRead: () => void }).__releaseRead();
     });
-    // 期待: データは入らず、空の表示のまま（「保存」は押せない）。
-    await expect(exportButton(page)).toBeDisabled();
+    // 期待: データは入らず、空の表示のまま（「書き出し…」は押せない）。
+    await expect(await exportMenuItem(page)).toBeDisabled();
+    await closeMenu(page);
     await expect(
       page.getByRole('heading', { name: 'データがまだ読み込まれていません' }),
     ).toBeVisible();
@@ -262,7 +265,9 @@ test.describe('FR-PJ-02: 自動保存', () => {
     // 読み込みの内部の待ち（描画の合間）を、読み込みが終わるまで少しずつ進める。
     await advanceClockUntilLoaded(page);
     // 【なぜ】初回のWorker結果も保存対象。配置完了まで待ってから保存の基準を作る。
-    await expect(page.getByRole('status').filter({ hasText: 'ノードを表示' })).toBeVisible();
+    await expect(page.locator('.graph-view .view-status[role="status"]')).toContainText(
+      'ノードを表示',
+    );
     await expect(page.locator('.task-panel')).toBeHidden();
     await page.clock.runFor(1100);
     await waitForAutosave(page);
@@ -328,7 +333,7 @@ test.describe('FR-PJ-02: 自動保存', () => {
     await openProject(page, 'maghrib.relata.json');
     await waitForAutosave(page);
     // 操作: 「保存」のダイアログの中の「自動保存を消す」を押す。
-    await saveButton(page).click();
+    await (await saveMenuItem(page)).click();
     await saveDialog(page).getByRole('button', { name: '自動保存を消す' }).click();
     await expect(
       page.getByRole('status').filter({ hasText: '保存してある分を消しました' }),
@@ -340,7 +345,8 @@ test.describe('FR-PJ-02: 自動保存', () => {
     await expect(
       page.getByRole('heading', { name: 'データがまだ読み込まれていません' }),
     ).toBeVisible();
-    await expect(exportButton(page)).toBeDisabled();
+    await expect(await exportMenuItem(page)).toBeDisabled();
+    await closeMenu(page);
     await expect(loadedNotice(page)).toHaveCount(0);
     expect(await readAutosave(page)).toBeNull();
   });
@@ -392,7 +398,7 @@ test.describe('FR-PJ-02: 自動保存', () => {
 });
 
 test.describe('NFR-07: 保存と開くのキーボード操作', () => {
-  test('NFR-07: Tab と Enter で「保存」のダイアログを使い、「プロジェクトを開く」でファイルを選べる', async ({
+  test('NFR-07 / FR-UI-06: キーボードでメニューから「保存」のダイアログを使い、Ctrl+S・Ctrl+O でも保存・開くができる', async ({
     page,
   }) => {
     // 【なぜ】ファイル選択の待ちは、最初に登録する。Playwright は、待ちを登録した時点で、ブラウザの
@@ -404,13 +410,14 @@ test.describe('NFR-07: 保存と開くのキーボード操作', () => {
     await openProject(page, 'maghrib.relata.json');
     await page.locator('body').click({ position: { x: 1, y: 1 } });
 
-    // 操作: Tab で順に「表データを読み込む」「保存」へ。
+    // 操作: Tab でメニューのボタンへ進み、Enter で開いて、↓ で「保存…」へ。
     await page.keyboard.press('Tab');
-    await expect(
-      page.getByRole('button', { name: '表データを読み込む', exact: true }),
-    ).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(saveButton(page)).toBeFocused();
+    await expect(menuButton(page)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menuitem', { name: '表データを読み込む…' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('menuitem', { name: /^保存…/ })).toBeFocused();
     // 操作: Enter で保存のダイアログを開き、最初の選択肢（プロジェクトを保存）を Enter で押す。
     await page.keyboard.press('Enter');
     const dialog = saveDialog(page);
@@ -420,12 +427,12 @@ test.describe('NFR-07: 保存と開くのキーボード操作', () => {
     const downloading = page.waitForEvent('download');
     await page.keyboard.press('Enter');
     expect((await downloading).suggestedFilename()).toMatch(/\.relata\.json$/);
-    // 期待: ダイアログは閉じ、フォーカスは「保存」に戻る。
+    // 期待: ダイアログは閉じ、フォーカスはメニューのボタンに戻る。
     await expect(dialog).toBeHidden();
-    await expect(saveButton(page)).toBeFocused();
+    await expect(menuButton(page)).toBeFocused();
 
-    // 操作: もう一度開き、Tab で「自動保存を消す」まで進んで Enter。
-    await page.keyboard.press('Enter');
+    // 操作: Ctrl+S（FR-UI-06）でもう一度開き、Tab で「自動保存を消す」まで進んで Enter。
+    await page.keyboard.press('Control+s');
     await expect(dialog).toBeVisible();
     // 【なぜ】図の書き出しは「書き出し」に移した（T2-08）ので、保存のダイアログの選択肢は 2 つ。Tab は 1 回。
     await page.keyboard.press('Tab');
@@ -435,11 +442,9 @@ test.describe('NFR-07: 保存と開くのキーボード操作', () => {
       page.getByRole('status').filter({ hasText: '保存してある分を消しました' }),
     ).toBeVisible();
 
-    // 操作: Tab で「プロジェクトを開く」へ進み、Enter でファイル選択を開く。
-    await saveButton(page).focus();
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'プロジェクトを開く' })).toBeFocused();
-    await page.keyboard.press('Enter');
+    // 操作: Ctrl+O（FR-UI-06）でファイル選択を開く。
+    await menuButton(page).focus();
+    await page.keyboard.press('Control+o');
     const chooser = await chooserPromise;
     await chooser.setFiles(fixturePath('other.relata.json'));
     // 期待: 確認のダイアログが出て、既定のフォーカスは「やめる」。Tab で「開く」へ進み Enter で置き換える。
@@ -471,7 +476,7 @@ test.describe('FR-UI-01: 英語の画面', () => {
     await page.keyboard.press('Escape');
     await expect(save).toBeHidden();
     await openProject(page, 'maghrib.relata.json');
-    await expect(counts(page)).toHaveText('Nodes 14 / 15Edges 17 / 17');
+    await expect(counts(page)).toHaveText('14 / 15 nodes · 17 / 17 edges');
     // 操作: 壊れたファイルを開く。確認は英語の「Open」で答える。
     await openProject(
       page,
@@ -479,6 +484,6 @@ test.describe('FR-UI-01: 英語の画面', () => {
       alerts(page, 'Not a Relata project file'),
     );
     await expect(alerts(page, 'Could not open the project')).toBeVisible();
-    await expect(counts(page)).toHaveText('Nodes 14 / 15Edges 17 / 17');
+    await expect(counts(page)).toHaveText('14 / 15 nodes · 17 / 17 edges');
   });
 });

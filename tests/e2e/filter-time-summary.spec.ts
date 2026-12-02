@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 import { readFileSync } from 'node:fs';
-import { fixturePath, openProject, startApp } from './support';
+import { fixturePath, openProject, startApp, switchLocale } from './support';
 
 test.use({ locale: 'ja-JP' });
 test('FR-FL-08 / FR-TM-09: 保存済みの時間フィルタを日英の暦の日付で表示し解除ボタンも同じ説明にする', async ({
@@ -38,9 +38,9 @@ test('FR-FL-08 / FR-TM-09: 保存済みの時間フィルタを日英の暦の�
   });
   const applied = page.getByRole('region', { name: /適用中のフィルタ|Active filters/ });
   await expect(applied).toContainText('期間: 2000年1月〜2000年2月（重なる）');
-  await expect(page.getByRole('button', { name: /期間: 2000年1月〜2000年2月/ })).toBeVisible();
-  await page.getByRole('button', { name: 'English', exact: true }).click();
+  await expect(applied.getByRole('button', { name: /期間: 2000年1月〜2000年2月/ })).toBeVisible();
+  await switchLocale(page, 'English');
   await expect(applied).toContainText('Element period: Jan 2000–Feb 2000 (overlaps)');
-  await page.getByRole('button', { name: /Element period: Jan 2000–Feb 2000/ }).click();
+  await applied.getByRole('button', { name: /Element period: Jan 2000–Feb 2000/ }).click();
   await expect(applied).not.toContainText('Jan 2000');
 });

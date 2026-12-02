@@ -1248,11 +1248,16 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
       )}
       {active && <TimeFadeNote fade={timeFade} />}
       <div className="view-status" role="status">
-        {busy && (
+        {busy ? (
           <StatusMessage
             announce={false}
             state={{ kind: 'loading', message: t('graph.computing') }}
           />
+        ) : (
+          // 【なぜ】件数は件数の行に 1 か所だけ見せる（P5）。計算が済んだことは読み上げにだけ伝える。
+          <span className="visually-hidden">
+            {t('graph.ready', { count: String(scene.nodes.length) })}
+          </span>
         )}
       </div>
       <div className="view-status view-status-alert" role="alert">
