@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CALENDAR_DISPLAYS, isCalendarDisplay } from '../../core/time';
 import { displayStore, PANEL_TABS, selectionStore, uiStore } from '../../state';
 import type { PanelTab } from '../../state';
@@ -47,6 +47,55 @@ function Slot({ id, hidden }: { readonly id: PanelSlotId; readonly hidden: boole
     [id],
   );
   return <div className="panel-slot" data-slot={id} hidden={hidden} ref={ref} />;
+}
+
+/** この量（CSS ピクセル）より下へスクロールしたら、「先頭へ」のボタンを出す。 */
+const TO_TOP_THRESHOLD = 320;
+
+/**
+ * 開いているタブの中身を下へスクロールしたときに出す「先頭へ」のボタン。
+ *
+ * 【なぜ】「表示」のタブは節が多く長い（構築・レイアウト・表示・スタイル・束ね・共通）。下の節を直した後、
+ * 上の節や「閉じる」へ戻るのに長くスクロールし直さずに済むようにする（2026-12-03 の利用者の要望）。
+ * どのタブでも同じ形で出す（絞り込みも長くなるため）。
+ *
+ * @param props - 開いているタブ
+ * @returns ボタン。上の方にいるときは null
+ */
+function ToTopButton({ tab }: { readonly tab: PanelTab }) {
+  const t = useT();
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const el = document.getElementById(tabPanelElementId(PANEL_PREFIX, tab));
+    if (el === null) return;
+    const onScroll = () => {
+      setShown(el.scrollTop > TO_TOP_THRESHOLD);
+    };
+    onScroll();
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      el.removeEventListener('scroll', onScroll);
+    };
+  }, [tab]);
+  if (!shown) return null;
+  return (
+    <button
+      type="button"
+      className="panel-to-top shell-float"
+      onClick={() => {
+        const el = document.getElementById(tabPanelElementId(PANEL_PREFIX, tab));
+        if (el === null) return;
+        // 【なぜ】動きを減らす設定の利用者には、滑らかなスクロールをしない（WCAG 2.3.3）。
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        el.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+        // ボタンは消えるので、フォーカスを開いているタブへ移す（フォーカスを見失わせない）。
+        document.getElementById(tabElementId(PANEL_PREFIX, tab))?.focus();
+      }}
+    >
+      <Icon name="chevronUp" />
+      {t('panel.toTop')}
+    </button>
+  );
 }
 
 /**
@@ -260,6 +309,7 @@ export function LeftPanel() {
             </>
           )}
         </div>
+        {open && <ToTopButton tab={tab} />}
       </div>
       <button
         type="button"

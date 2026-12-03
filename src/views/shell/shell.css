@@ -600,6 +600,28 @@
 
 /* ---- 狭い画面（720px 未満）: パネルは下からのシート（NFR-06 補足） ---- */
 @media (max-width: 719.98px) {
+  /* 図と時間の帯は、下からのシートの上で終わる（シートが帯を覆って押せなくなるため。useSheetInset）。 */
+  .shell-stage {
+    inset-block-end: var(--sheet-h, 0px);
+  }
+  .shell-main {
+    min-block-size: 120px;
+  }
+  /* 広げた年表が残りの高さに入りきらないときは、帯の中だけをスクロールする（図の上にはみ出さない）。 */
+  .time-band {
+    flex: 0 1 auto;
+    min-block-size: 0;
+    max-block-size: calc(100% - 120px);
+    overflow-y: auto;
+  }
+  /* 【なぜ】帯の高さを抑えると、flex の子（再生の行）が縮み、折り返した中身が年表に重なる。縮ませない。
+     広げた中身も、保存した高さではなく中身の高さで描き、帯の中でスクロールする。 */
+  .time-band > * {
+    flex-shrink: 0;
+  }
+  .time-band .bottom-body {
+    block-size: auto !important; /* style 属性の高さ（広い画面の分割バー用）を、狭い画面では使わない */
+  }
   .shell-top-right {
     inset-block-start: 62px;
     inset-inline-start: 10px;
@@ -609,10 +631,17 @@
   .shell-legend {
     display: none;
   }
+  /* 横に並べて背を低くする（縦では、シートと時間の帯で図が低くなったとき帯の上端にかかるため）。 */
   .shell-zoom {
     inset-block-start: 62px;
     inset-block-end: auto;
     inset-inline-end: 10px;
+    flex-direction: row;
+  }
+  .shell-zoom-sep {
+    block-size: auto;
+    inline-size: 1px;
+    margin: 6px 0;
   }
   .map-view .shell-zoom {
     inset-block-end: auto;

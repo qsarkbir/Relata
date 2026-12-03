@@ -1257,6 +1257,7 @@ export const en = {
   'panel.backTo': 'Back to {tab}',
   'panel.detail.empty': 'Select a node or edge in the figure or table to see its details here.',
   'panel.display.close': 'Close',
+  'panel.toTop': 'Back to top',
   'panel.display.common': 'Common',
   'panel.display.scopeGraph': 'Graph display · changes apply at once',
   'panel.display.scopeMap': 'Map display · changes apply at once',
