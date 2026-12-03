@@ -285,6 +285,11 @@ function compile(def: FilterDef, dataset: Dataset): Compiled {
         },
       };
     }
+    case 'ego':
+      // 【なぜ】エゴネットワークは、構築と射影の後のグラフで段数を数える（D-72）。ここ（構築の前の段階）では
+      //   どの要素も通し、後段で絞る（T4-04）。ここで元のデータの隣接から数えると、射影した人物のグラフでの
+      //   「2 段先」と意味が食い違うため。
+      return { id: def.id, target: 'node', test: () => 'pass' };
     default:
       return assertNever(def, 'FilterDef');
   }

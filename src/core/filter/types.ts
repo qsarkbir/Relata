@@ -59,6 +59,29 @@ export type TimeSource =
   { readonly kind: 'span' } | { readonly kind: 'attr'; readonly attr: string };
 
 /**
+ * エゴネットワークの段数（中心から何本のエッジでたどれるノードまでを残すか。D-72）。
+ *
+ * 【なぜ】3 段までに限る。人物のネットワークは 3〜4 段でほぼ全体に広がり（「小さな世界」）、
+ * それより深い段数は絞り込みとして意味を持ちにくいため。
+ */
+export type EgoDepth = 1 | 2 | 3;
+
+/** エゴネットワークの段数の一覧（画面の選択肢の並びの基準にもなる）。 */
+export const EGO_DEPTHS = [1, 2, 3] as const satisfies readonly EgoDepth[];
+
+/**
+ * エゴネットワークで、有向のエッジをどちらの向きにたどるか（D-72）。
+ *
+ * - `both`: 向きを無視してたどる（既定。無向のグラフではこれだけを使う）
+ * - `out`: 中心から出ていく向き（中心が送った書簡の受け手、その受け手が送った相手…）
+ * - `in`: 中心へ入ってくる向き（中心に書簡を送った人、その人に送った人…）
+ */
+export type EgoDirection = 'both' | 'out' | 'in';
+
+/** エゴネットワークの向きの一覧。外から来た値の検査に使う。 */
+export const EGO_DIRECTIONS = ['both', 'out', 'in'] as const satisfies readonly EgoDirection[];
+
+/**
  * 確からしさのフィルタの項目。`certainty` を持たない要素は 'unspecified'（D-37）。
  *
  * 【なぜ】「指定なし」を Certainty の値にせず、フィルタの項目としてだけ持つ。
@@ -90,6 +113,9 @@ export const CERTAINTY_KEYS = [
  * - `certainty`: 確からしさが `include` のどれかに当たれば通す（D-37）。
  * - `geo`: ノードの座標が `bbox` に入れば通す（ノード専用。D-58）。座標は `source`（D-46）から取る。
  *   座標のないノード（理由は問わない）は `missing` に従う。`passTypes` の型のノードは常に通す（D-41）。
+ * - `ego`: 中心のノードから `depth` 段までにあるノードだけを残す（エゴネットワーク。D-72）。
+ *   他のフィルタと違い、ネットワークの構築と二部グラフの射影の**後**のグラフで段数を数える
+ *   （他のフィルタ → 構築 → 射影 → エゴ の順）。`applyFilters` の段階では何も絞らない（T4-04 で後段に足す）。
  */
 export type FilterDef =
   | {
@@ -166,6 +192,18 @@ export type FilterDef =
        * 【なぜ】射影の適用中は、仲介の型（組織など）に座標が無く、全部落ちてエッジが 0 本になるため（`nodeSet` と同じ。D-41）。
        */
       readonly passTypes?: readonly NodeTypeId[];
+    }
+  | {
+      readonly id: FilterId;
+      readonly kind: 'ego';
+      /**
+       * 中心のノードの ID。
+       * 【なぜ】ラベル（名前）ではなく ID で持つ。同名異人（同じ名前の別の学者など）を取り違えないため。
+       */
+      readonly center: NodeId;
+      readonly depth: EgoDepth;
+      /** 有向のエッジをたどる向き。無向のグラフでは `both` だけが意味を持つ。 */
+      readonly direction: EgoDirection;
     };
 
 /** フィルタの種類の一覧。外から来た値の検査に使う。 */
@@ -182,6 +220,7 @@ export const FILTER_KINDS = [
   'nodeSet',
   'certainty',
   'geo',
+  'ego',
 ] as const satisfies readonly FilterDef['kind'][];
 
 /** エッジの表示の規則。'both-ends' は両端が通過（既定）、'either-end' は片端でも通過（FR-FL-04）。 */

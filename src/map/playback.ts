@@ -3,9 +3,9 @@ import { makeScale } from '../core/encode';
 import type { NodeSizeEncoding } from '../core/encode';
 import type { TimeIndex, TimeSpan } from '../core/filter';
 import type { RelataGraph } from '../core/graph';
-import { toNodeId, type CalendarId, type NodeId } from '../core/model';
+import { toNodeId, type NodeId } from '../core/model';
 import type { MapPlaybackSettings } from '../core/project';
-import type { TimeAxis, TimeSettings, TimeWindow } from '../core/time';
+import type { DisplayCalendarId, TimeAxis, TimeSettings, TimeWindow } from '../core/time';
 
 // 【TS】`Pick<ReadonlySet<NodeId>, 'has'>` は「`has` だけを持つ Set」の型。この索引は「座標があるか」を
 //       `has` で尋ねるだけなので、Set でも Map のキー検査でも渡せるように、要求を最小にしている。
@@ -20,7 +20,7 @@ export interface MapPlaybackOptions {
   /** 年表の区切り。累積次数を区切りごとにまとめるのに使う。年表が無ければ null。 */
   readonly axis: TimeAxis | null;
   /** 年表の区切りを数える暦。移動窓を通日に直すときに使う。 */
-  readonly calendar: CalendarId;
+  readonly calendar: DisplayCalendarId;
   /** 粒子と累積次数を使うか。 */
   readonly settings: MapPlaybackSettings;
   /** ノードの大きさの割り当て。累積次数を半径にする目盛りに使う。 */

@@ -32,8 +32,7 @@
 import { dateValues, getAttr, isMissing } from '../model';
 import type { Dataset, GraphEdge, GraphNode } from '../model';
 import { binDayRange, binStartYear } from '../time';
-import type { DayRange, TimeBinWidth } from '../time';
-import type { CalendarId } from '../model';
+import type { DayRange, DisplayCalendarId, TimeBinWidth } from '../time';
 import { assertNever } from '../util/assertNever';
 import { dateAttributes, timeDataExtent } from './timeSource';
 import type { Target, TimeSource } from './types';
@@ -60,7 +59,7 @@ export interface TimelineBin {
 
 /** 年表の集計の結果。 */
 export interface TimelineResult {
-  readonly calendar: CalendarId;
+  readonly calendar: DisplayCalendarId;
   readonly width: TimeBinWidth;
   /** 先頭から末尾まで切れ目なく並べた区切り（空の区切りも含む）。日付が無ければ空。 */
   readonly bins: readonly TimelineBin[];
@@ -150,7 +149,7 @@ export function isInconsistentSpan(item: GraphNode | GraphEdge, source: TimeSour
  */
 export function binStartYearsOf(
   ranges: readonly DayRange[],
-  calendar: CalendarId,
+  calendar: DisplayCalendarId,
   width: TimeBinWidth,
 ): number[] {
   const years = new Set<number>();
@@ -177,7 +176,7 @@ export function aggregateTimeline(
   target: Target,
   ids: ReadonlySet<string> | undefined,
   source: TimeSource,
-  calendar: CalendarId,
+  calendar: DisplayCalendarId,
   width: TimeBinWidth,
 ): TimelineResult {
   const items: readonly (GraphNode | GraphEdge)[] =

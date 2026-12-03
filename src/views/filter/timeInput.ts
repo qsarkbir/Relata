@@ -5,9 +5,8 @@
  * 「適用中の値を欄に戻す」という、入力欄のための取り回しだけを行う。
  */
 import type { TimeSource } from '../../core/filter';
-import type { CalendarId } from '../../core/model';
 import { jdnToParts, parseTimeFilterInput } from '../../core/time';
-import type { TimeFilterInputFailureCode } from '../../core/time';
+import type { DisplayCalendarId, TimeFilterInputFailureCode } from '../../core/time';
 
 /** 入力を読むときの選択肢。 */
 // 【なぜ】ヒジュラ暦の「年月日」は、既定では前後 2 日の幅を持つ（観測による暦のずれを見込む）。
@@ -43,7 +42,7 @@ export type TimeInputOutcome =
 export function resolveTimeInput(
   start: string,
   end: string,
-  calendar: CalendarId,
+  calendar: DisplayCalendarId,
   hasActive: boolean,
 ): TimeInputOutcome {
   const r = parseTimeFilterInput(start, end, calendar, INPUT_OPTIONS);
@@ -78,7 +77,11 @@ export function resolveTimeInput(
  * @param side - 開始か終了か
  * @returns 欄の文字
  */
-export function formatTimeInput(jdn: number, calendar: CalendarId, side: 'start' | 'end'): string {
+export function formatTimeInput(
+  jdn: number,
+  calendar: DisplayCalendarId,
+  side: 'start' | 'end',
+): string {
   const p = jdnToParts(jdn, calendar, 'day');
   const mm = String(p.month ?? 1).padStart(2, '0');
   const dd = String(p.day ?? 1).padStart(2, '0');

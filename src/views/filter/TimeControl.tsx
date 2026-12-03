@@ -2,8 +2,8 @@ import { useId, useMemo, useState } from 'react';
 import { dateAttributes, timeDataExtent } from '../../core/filter';
 import type { FilterDef, Target } from '../../core/filter';
 import type { MissingPolicy, TimeMatch } from '../../core/filter';
-import type { CalendarId, Dataset } from '../../core/model';
-import { describeDayRange, inputCalendarOf } from '../../core/time';
+import type { Dataset } from '../../core/model';
+import { describeDayRange, inputCalendarOf, type DisplayCalendarId } from '../../core/time';
 import { useDisplay, useFilter, useT } from '../hooks';
 import { CollapsibleSection } from '../ui/CollapsibleSection';
 import { Field } from '../ui/Field';
@@ -18,7 +18,7 @@ import type { TimeInputError } from './timeInput';
 export const TIME_SECTION_ID = 'filter-time';
 
 // 適用中の端を欄の文字にする。開いた端（undefined）は空欄。
-function endText(jdn: number | undefined, cal: CalendarId, side: 'start' | 'end'): string {
+function endText(jdn: number | undefined, cal: DisplayCalendarId, side: 'start' | 'end'): string {
   return jdn === undefined ? '' : formatTimeInput(jdn, cal, side);
 }
 

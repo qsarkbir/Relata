@@ -384,6 +384,11 @@ export const en = {
   'filter.issues': 'Needs attention',
   'filter.issue.unknown-attr': 'This attribute is not in the data.',
   'filter.summary.nodeSet': 'Selected nodes ({count})',
+  'filter.summary.ego': 'Ego: {name} (depth {depth})',
+  'filter.summary.egoDirected': 'Ego: {name} (depth {depth}, {direction})',
+  'filter.ego.direction.both': 'both directions',
+  'filter.ego.direction.out': 'outgoing',
+  'filter.ego.direction.in': 'incoming',
   'filter.summary.geo': 'Latitude {south} to {north}°, longitude {west} to {east}°{across}',
   'filter.summary.geoAcross': ' (crosses 180°)',
   'filter.issue.attr-not-number':
@@ -413,6 +418,7 @@ export const en = {
     'Shows only items with the checked certainty. Counts are "matching other conditions / total". "Not specified" means the item has no certainty.',
   'filter.issue.attr-not-date': 'This attribute is not a date.',
   'filter.issue.unknown-node-id': 'This selection includes a node that is not in the data.',
+  'filter.issue.ego-center-missing': 'The center node is not in the data. Nothing will be shown.',
   'filter.issue.reversed-range': 'The range is reversed. Nothing will be shown.',
   'filter.shortcuts':
     'Shortcuts: Ctrl or Cmd + Z to undo; add Shift to redo (Ctrl + Y also redoes)',
@@ -1047,6 +1053,7 @@ export const en = {
   'filter.time.error.open-range-unsupported':
     'Open ranges are not supported. Leave the field empty for an open end.',
   'filter.time.error.range-reversed': 'The left side of the range is later than the right.',
+  'filter.time.error.calendar-unsupported': 'Dates in this calendar cannot be read yet.',
   'filter.time.error.both-empty': 'Enter a start, an end, or both.',
   'filter.time.error.filter-reversed': 'The end is before the start.',
   'filter.time.inputCalendar.gregorian': 'Gregorian',

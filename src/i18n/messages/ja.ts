@@ -373,6 +373,11 @@ export const ja = {
   'filter.issues': '確認が必要な点',
   'filter.issue.unknown-attr': 'この属性はデータにありません。',
   'filter.summary.nodeSet': '選択したノード（{count} 件）',
+  'filter.summary.ego': 'エゴ: {name}（{depth} 段）',
+  'filter.summary.egoDirected': 'エゴ: {name}（{depth} 段、{direction}）',
+  'filter.ego.direction.both': '両方の向き',
+  'filter.ego.direction.out': '出る向き',
+  'filter.ego.direction.in': '入る向き',
   'filter.summary.geo': '緯度 {south}〜{north}°、経度 {west}〜{east}°{across}',
   'filter.summary.geoAcross': '（180°をまたぐ）',
   'filter.issue.attr-not-number': 'この属性は座標として読めません（日付か真偽値です）。',
@@ -401,6 +406,7 @@ export const ja = {
     'チェックした確からしさのものだけを表示します。件数は「他の条件に合う件数 / 全体」です。「指定なし」は確からしさを持たないものです。',
   'filter.issue.attr-not-date': 'この属性は日付ではありません。',
   'filter.issue.unknown-node-id': 'データにないノードが選択に含まれています。',
+  'filter.issue.ego-center-missing': '中心のノードがデータにありません。何も表示されません。',
   'filter.issue.reversed-range': '範囲が逆になっています。何も表示されません。',
   'filter.shortcuts':
     'ショートカット: Ctrl または Cmd + Z で元に戻す、Shift を加えるとやり直す（Ctrl + Y でもやり直せる）',
@@ -1016,6 +1022,7 @@ export const ja = {
   'filter.time.error.open-range-unsupported':
     '開いた範囲は使えません。空にしたい側は欄を空にしてください。',
   'filter.time.error.range-reversed': '範囲の左が右より後です。',
+  'filter.time.error.calendar-unsupported': 'この暦の日付はまだ読めません。',
   'filter.time.error.both-empty': '開始か終了のどちらかを入力してください。',
   'filter.time.error.filter-reversed': '終了が開始より前です。',
   'filter.time.inputCalendar.gregorian': '西暦',

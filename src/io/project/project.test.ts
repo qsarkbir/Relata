@@ -78,7 +78,7 @@ describe('プロジェクトの往復', () => {
     expect(r.value.importSettings).toEqual(sampleSettings);
     expect(r.value.view.filter).toEqual(cleanFilter);
     expect(r.value.savedAt).toBe(AT);
-    expect(r.value.formatVersion).toBe(3);
+    expect(r.value.formatVersion).toBe(4);
     expect(r.warnings).toEqual([]);
     const node = r.value.dataset.nodes[0];
     expect(node && Object.hasOwn(node.attrs, '__proto__')).toBe(true);
@@ -243,11 +243,11 @@ describe('プロジェクトの読み込みの失敗', () => {
     expect(failed('{"app":"Relata"}')).toEqual({ kind: 'broken', path: 'formatVersion' });
   });
   it('FR-PJ-03: 新しい版は読まずに断る', () => {
-    const r = parseProject('{"app":"Relata","formatVersion":4,"dataset":{}}');
+    const r = parseProject('{"app":"Relata","formatVersion":5,"dataset":{}}');
     expect(r.ok).toBe(false);
     if (!r.ok) {
       expect(r.kind).toBe('newer-version');
-      expect(r.fileVersion).toBe(4);
+      expect(r.fileVersion).toBe(5);
     }
   });
   it('FR-PJ-01: 壊れた dataset は path を返す', () => {
@@ -440,9 +440,9 @@ describe('版 1 → 2 の移行（D-36）', () => {
       if (!Array.isArray(filters)) throw new Error('filters');
       for (const f of filters) if (isPlainObject(f)) delete f.source;
     });
-  it('FR-PJ-03: 現在の版は 3 で、移行は 1 → 2、2 → 3 を持つ', () => {
-    expect(CURRENT_FORMAT_VERSION).toBe(3);
-    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2']);
+  it('FR-PJ-03: 現在の版は 4 で、移行は 1 → 2、2 → 3、3 → 4 を持つ', () => {
+    expect(CURRENT_FORMAT_VERSION).toBe(4);
+    expect(Object.keys(MIGRATIONS)).toEqual(['1', '2', '3']);
   });
   it('FR-PJ-03: 移行関数は source の無い時間フィルタにだけ span を補う', () => {
     const out = migrateV1ToV2({
@@ -498,7 +498,7 @@ describe('版 1 → 2 の移行（D-36）', () => {
   });
   it('FR-PJ-03: 時間フィルタ付きの版 1 が source: span で読め、同じ絞り込み結果になる', () => {
     const r = ok(asV1());
-    expect(r.value.formatVersion).toBe(3);
+    expect(r.value.formatVersion).toBe(4);
     expect(r.value.view.filter).toEqual(cleanFilter);
     const time = r.value.view.filter.filters.find((f) => f.kind === 'time');
     expect(time?.kind === 'time' && time.source).toEqual({ kind: 'span' });
@@ -507,28 +507,28 @@ describe('版 1 → 2 の移行（D-36）', () => {
     expect([...a.nodeIds]).toEqual([...b.nodeIds]);
     expect([...a.edgeIds]).toEqual([...b.edgeIds]);
   });
-  it('FR-PJ-03: v0.1 の公開サンプル（版 1 の写し）が警告なしで読め、版 3 になる（1 → 2 → 3 の連鎖）', () => {
+  it('FR-PJ-03: v0.1 の公開サンプル（版 1 の写し）が警告なしで読め、版 4 になる（1 → 2 → 3 → 4 の連鎖）', () => {
     expect(obj(sampleV1).formatVersion).toBe(1);
     const r = ok(sampleV1);
-    expect(r.value.formatVersion).toBe(3);
+    expect(r.value.formatVersion).toBe(4);
     expect(r.value.dataset.nodes).toHaveLength(219);
     expect(r.warnings).toEqual([]);
   });
-  it('FR-PJ-03: 版 3 で保存し、版 3 として読み直せる。版 4 以上は新しい版として拒む', () => {
+  it('FR-PJ-03: 版 4 で保存し、版 4 として読み直せる。版 5 以上は新しい版として拒む', () => {
     const saved = serializeProject(parts, AT);
-    expect(obj(saved).formatVersion).toBe(3);
+    expect(obj(saved).formatVersion).toBe(4);
     expect(ok(saved).value.view.filter).toEqual(cleanFilter);
-    for (const v of [4, 5, 999]) {
+    for (const v of [5, 6, 999]) {
       const r = parseProject(JSON.stringify({ ...obj(saved), formatVersion: v }));
       expect(!r.ok && r.kind).toBe('newer-version');
     }
   });
-  it('FR-PJ-03: 版 1 を読んで保存し直すと版 3 になり、内容は変わらない', () => {
+  it('FR-PJ-03: 版 1 を読んで保存し直すと版 4 になり、内容は変わらない', () => {
     const r = ok(sampleV1);
     const again = ok(serializeProject(r.value, AT));
     expect(again.value.dataset).toEqual(r.value.dataset);
     expect(again.value.view).toEqual(r.value.view);
-    expect(again.value.formatVersion).toBe(3);
+    expect(again.value.formatVersion).toBe(4);
   });
 });
 

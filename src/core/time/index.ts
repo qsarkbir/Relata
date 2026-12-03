@@ -14,7 +14,13 @@ export type {
   TimeSpanParseSuccess,
   TimeSpanParseResult,
 } from './parse';
-export type { CalendarDisplay, DatePrecision, DateParts, CalendarRendering } from './display';
+export type {
+  CalendarDisplay,
+  DatePrecision,
+  DateParts,
+  CalendarRendering,
+  DisplayCalendarId,
+} from './display';
 export {
   CALENDAR_DISPLAYS,
   DEFAULT_CALENDAR_DISPLAY,

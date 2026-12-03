@@ -47,10 +47,14 @@ it('FR-IN-09 / D-28: 公開ファイルは承認した題名と説明を使い�
     serializeProject(buildMaghribSample(source), '2026-11-21T00:00:00.000Z'),
   );
   const published: unknown = JSON.parse(sampleText);
-  // 公開ファイルは v0.3 の公開で版 3 に作り直した（T3-08）。今の版で再生成した結果と同じ。
-  // v0.2 の公開ファイル（版 2）の写しは tests/fixtures/io/project/v2/ にあり、移行の検査に使う。
-  expect(isPlainObject(published) && published.formatVersion).toBe(CURRENT_FORMAT_VERSION);
-  expect(published).toEqual(expected);
+  // 公開ファイルは v0.3 の公開で版 3 に作り直した（T3-08）。版 4 はフェーズ 4 の間は開発中なので、
+  // 公開ファイルは v0.4.0 の公開（T4-06）で版 4 に作り直す（D-67）。それまでは版の番号だけが違い、
+  // 中身は今の版で再生成した結果と同じ（版 3 → 4 の移行は中身を変えないため）。
+  // T4-06 より前に `npm run sample:generate` を実行すると版 4 で書き出され、このテストが落ちる（実行しない）。
+  // v0.2 の公開ファイル（版 2）の写しは tests/fixtures/io/project/v2/、v0.3（版 3）の写しは v3/ にあり、移行の検査に使う。
+  expect(CURRENT_FORMAT_VERSION).toBe(4);
+  expect(isPlainObject(published) && published.formatVersion).toBe(3);
+  expect(isPlainObject(expected) && { ...expected, formatVersion: 3 }).toEqual(published);
   expect(approvedText).toContain(MAGHRIB_SAMPLE.title);
   expect(approvedText.replaceAll('_', '')).toContain(MAGHRIB_SAMPLE.description);
 });

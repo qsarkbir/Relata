@@ -27,7 +27,11 @@ export type NumberFormatter = Pick<Intl.NumberFormat, 'format'>;
  */
 export function targetText(t: Translate, f: FilterDef): string {
   return t(
-    f.kind === 'nodeType' || f.kind === 'nodeSet' || f.kind === 'geo' || f.target === 'node'
+    f.kind === 'nodeType' ||
+      f.kind === 'nodeSet' ||
+      f.kind === 'geo' ||
+      f.kind === 'ego' ||
+      f.target === 'node'
       ? 'filter.target.node'
       : 'filter.target.edge',
   );
@@ -61,6 +65,47 @@ export function rangeText(t: Translate, nf: NumberFormatter, min?: number, max?:
   if (min !== undefined) return t('filter.summary.rangeMin', { min: nf.format(min) });
   if (max !== undefined) return t('filter.summary.rangeMax', { max: nf.format(max) });
   return '';
+}
+
+// 【TS】`Extract<FilterDef, { kind: 'ego' }>` は、判別共用体から `ego` の要素だけを取り出した型。
+type EgoDef = Extract<FilterDef, { kind: 'ego' }>;
+
+/**
+ * エゴネットワークの中心の名前。データに無ければ ID をそのまま出す。
+ *
+ * 【なぜ】フィルタは中心を ID で持つ（同名異人を取り違えないため）。見せるときだけラベルを引く。
+ *
+ * @param dataset - データセット
+ * @param f - エゴネットワークのフィルタ
+ * @returns 中心のノードのラベル（無ければ ID）
+ */
+export function egoCenterLabel(dataset: Dataset, f: EgoDef): string {
+  return dataset.nodes.find((n) => n.id === f.center)?.label ?? f.center;
+}
+
+/**
+ * エゴネットワークのフィルタの説明の、翻訳キーと差し込む値（条件のチップ「エゴ: 名前（2 段）」。D-72）。
+ *
+ * 【なぜ】文字だけの説明（`plainSummary`）と、名前を `<bdi>` で隔離する一覧（AppliedList）で、同じ文を使うため。
+ *
+ * @param t - 翻訳の関数
+ * @param f - エゴネットワークのフィルタ
+ * @returns 翻訳キーと、そのまま差し込む値（段数と向き）
+ */
+export function egoSummaryParts(
+  t: Translate,
+  f: EgoDef,
+): {
+  readonly key: 'filter.summary.ego' | 'filter.summary.egoDirected';
+  readonly params: { readonly depth: number; readonly direction?: string };
+} {
+  // 【なぜ】向きは、向きを無視する（both。既定）ときは書かない。チップを短く保つため。
+  return f.direction === 'both'
+    ? { key: 'filter.summary.ego', params: { depth: f.depth } }
+    : {
+        key: 'filter.summary.egoDirected',
+        params: { depth: f.depth, direction: t(`filter.ego.direction.${f.direction}`) },
+      };
 }
 
 /**
@@ -154,6 +199,11 @@ export function plainSummary(
           : []),
       ];
       return `${targetText(t, f)} ${parts.join(t('filter.summary.geoJoin'))}`;
+    }
+    case 'ego': {
+      // 【なぜ】チップの文は「エゴ: 名前（2 段）」（D-72）。中心が対象を決めるので、対象の語（ノード）は前に付けない。
+      const { key, params } = egoSummaryParts(t, f);
+      return t(key, { ...params, name: egoCenterLabel(dataset, f) });
     }
     default:
       return assertNever(f, 'FilterDef');

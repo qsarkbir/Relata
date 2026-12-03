@@ -15,10 +15,21 @@
  *   当たる側）も、解析は受けない（`bc-with-hijri`）が、「頃」の幅が及ぶことはあるので、同じ規則で
  *   表せるようにしてある。
  */
-import type { CalendarId, DayNumber } from '../model';
+import type { DayNumber } from '../model';
 import { assertNever } from '../util';
+import type { CalendarId } from '../model';
 import type { DayRange } from './calendars';
 import { getCalendar } from './calendars';
+
+/**
+ * 表示・年表・再生・時間の絞り込みの入力で使う暦（西暦とヒジュラ暦）。
+ *
+ * 【なぜ】暦の型（`CalendarId`）はフェーズ 4 で増えるが、表示する暦は増やさない（D-68）。表示の側の
+ * `calendar === 'hijri' ? 'AH' : 'CE'` のような二択が、ユリウス暦などを黙って西暦として扱わないよう、
+ * 表示で使う暦は別の型に閉じる。表示する暦を増やすときは、この型を広げ、二択の箇所を型検査で洗い出す。
+ */
+// 【TS】`Extract<U, T>` は共用体 U から T に当てはまる要素だけを取り出す。CalendarId の名前が変われば型エラーになる。
+export type DisplayCalendarId = Extract<CalendarId, 'gregorian' | 'hijri'>;
 
 /**
  * 表示する暦の選択（R-24、D-45）。`view.display.calendar` に保存する値。
@@ -54,7 +65,7 @@ export function isCalendarDisplay(v: unknown): v is CalendarDisplay {
  * @param display - 表示の暦の選択
  * @returns 暦の ID の配列
  */
-export function calendarsOf(display: CalendarDisplay): readonly CalendarId[] {
+export function calendarsOf(display: CalendarDisplay): readonly DisplayCalendarId[] {
   switch (display) {
     case 'gregorian':
       return ['gregorian'];
@@ -76,7 +87,7 @@ export function calendarsOf(display: CalendarDisplay): readonly CalendarId[] {
  * @param display - 表示の暦の選択
  * @returns 入力の既定の暦
  */
-export function inputCalendarOf(display: CalendarDisplay): CalendarId {
+export function inputCalendarOf(display: CalendarDisplay): DisplayCalendarId {
   return display === 'hijri' ? 'hijri' : 'gregorian';
 }
 
@@ -92,7 +103,7 @@ export type DatePrecision = 'year' | 'month' | 'day';
  * - `month`、`day`: 精度が足りるときだけ付く。月は 1〜12（ヒジュラ暦の月名は `HIJRI_MONTH_LABELS`）。
  */
 export interface DateParts {
-  readonly calendar: CalendarId;
+  readonly calendar: DisplayCalendarId;
   readonly era: 'common' | 'before';
   readonly year: number;
   readonly month?: number;
@@ -103,7 +114,7 @@ export interface DateParts {
  * 1 つの暦で表した日付または日付の幅。`to` があれば範囲（`from` 〜 `to`）。
  */
 export interface CalendarRendering {
-  readonly calendar: CalendarId;
+  readonly calendar: DisplayCalendarId;
   readonly from: DateParts;
   /** 範囲のときだけ。始点と同じ部品になるときは付けない。 */
   readonly to?: DateParts;
@@ -126,7 +137,7 @@ export interface CalendarRendering {
  */
 export function jdnToParts(
   jdn: DayNumber,
-  calendar: CalendarId,
+  calendar: DisplayCalendarId,
   precision: DatePrecision = 'day',
 ): DateParts {
   const d = getCalendar(calendar).fromJdn(jdn);
@@ -156,7 +167,7 @@ export function jdnToParts(
  * @param calendar - 暦
  * @returns 精度
  */
-export function inferPrecision(range: DayRange, calendar: CalendarId): DatePrecision {
+export function inferPrecision(range: DayRange, calendar: DisplayCalendarId): DatePrecision {
   const cal = getCalendar(calendar);
   const a = cal.fromJdn(range.earliest);
   const b = cal.fromJdn(range.latest);
@@ -181,7 +192,7 @@ export function inferPrecision(range: DayRange, calendar: CalendarId): DatePreci
  */
 export function inferBoundPrecision(
   jdn: DayNumber,
-  calendar: CalendarId,
+  calendar: DisplayCalendarId,
   side: 'start' | 'end',
 ): DatePrecision {
   const cal = getCalendar(calendar);

@@ -12,9 +12,10 @@
  * 【歴史の事情】速度と窓の幅は「年」で指定する。ヒジュラ暦の 1 年は約 354 日で西暦より約 11 日短いので、
  * 日数への換算は区切りを数える暦の平均の年の長さ（{@link meanYearDays}）で行う。
  */
-import type { CalendarId, DayNumber } from '../model';
+import type { DayNumber } from '../model';
 import { assertNever } from '../util/assertNever';
 import type { DayRange } from './calendars';
+import type { DisplayCalendarId } from './display';
 
 // 【TS】`as const` で配列を読み取り専用のリテラルの組にし、`(typeof X)[number]` で和集合の型にする（bins.ts と同じ書き方）。
 /** 表示の方式の一覧。累積は「時刻より後」を、移動窓は「窓の外」を薄くする（D-38）。 */
@@ -109,7 +110,7 @@ export function isDefaultTimeSettings(s: TimeSettings): boolean {
  */
 export interface TimeAxis {
   /** 区切りを数える暦（年の長さの換算に使う）。 */
-  readonly calendar: CalendarId;
+  readonly calendar: DisplayCalendarId;
   /** 切れ目なく並んだ区切り（先頭が最も古い）。1 つ以上。 */
   readonly bins: readonly DayRange[];
   /** 時刻の最小（先頭の区切りの初日）。 */
@@ -125,7 +126,10 @@ export interface TimeAxis {
  * @param bins - 区切りの日の幅（古い順。年表の `TimelineBin` でも渡せる）
  * @returns 軸。区切りが無ければ null（再生できない）
  */
-export function makeTimeAxis(calendar: CalendarId, bins: readonly DayRange[]): TimeAxis | null {
+export function makeTimeAxis(
+  calendar: DisplayCalendarId,
+  bins: readonly DayRange[],
+): TimeAxis | null {
   const first = bins[0];
   const last = bins[bins.length - 1];
   if (first === undefined || last === undefined) return null;
@@ -147,15 +151,15 @@ export function makeTimeAxis(calendar: CalendarId, bins: readonly DayRange[]): T
  * @param calendar - 暦
  * @returns 平均の年の長さ
  */
-export function meanYearDays(calendar: CalendarId): number {
-  // 【TS】`assertNever` は、暦（CalendarId）を足したのに分岐を書き忘れたとき、コンパイルエラーにする。
+export function meanYearDays(calendar: DisplayCalendarId): number {
+  // 【TS】`assertNever` は、暦（DisplayCalendarId）を足したのに分岐を書き忘れたとき、コンパイルエラーにする。
   switch (calendar) {
     case 'gregorian':
       return 365.2425;
     case 'hijri':
       return 10631 / 30;
     default:
-      return assertNever(calendar, 'CalendarId');
+      return assertNever(calendar, 'DisplayCalendarId');
   }
 }
 
@@ -336,7 +340,7 @@ export interface TimeWindow {
  */
 export function timeWindowOf(
   state: Pick<TimeSettings, 'at' | 'mode' | 'windowYears'>,
-  calendar: CalendarId,
+  calendar: DisplayCalendarId,
 ): TimeWindow | null {
   if (state.at === null) return null;
   switch (state.mode) {
