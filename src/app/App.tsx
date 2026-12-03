@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { MainViews } from '../views/MainViews';
 import { AboutDialog } from '../views/AboutDialog';
 import { ExportMenu } from '../views/export/ExportMenu';
@@ -10,7 +11,7 @@ import { LeftPanel } from '../views/panel/LeftPanel';
 import { ViewSwitch } from '../views/shell/FloatingControls';
 import { Legend } from '../views/shell/Legend';
 import { TimeBand } from '../views/shell/TimeBand';
-import { useNarrow } from '../views/shell/insets';
+import { useNarrow, useSheetInset } from '../views/shell/insets';
 import { KeysDialog } from '../views/shell/shortcuts';
 import { useGlobalShortcuts } from '../views/shell/useGlobalShortcuts';
 import { useData, useT, useUi, useWorkspaceView } from '../views/hooks';
@@ -45,9 +46,12 @@ export function App() {
   const panelOpen = useUi((s) => s.panelOpen);
   const mainView = useWorkspaceView((s) => s.workspace.mainView);
   const narrow = useNarrow();
+  const appRef = useRef<HTMLDivElement>(null);
+  useSheetInset(appRef, narrow && dataset !== null);
 
   return (
     <div
+      ref={appRef}
       className="app"
       data-panel={panelOpen ? 'open' : 'closed'}
       data-view={mainView}
@@ -87,10 +91,12 @@ export function App() {
             </div>
           )}
         </main>
+        {/* 【なぜ】お知らせを骨格の中（図と時間の帯の間）に置く。広い画面では今までどおり図の上に
+            浮かべるが、狭い画面では図と帯の間に並べ、帯の操作を覆わないようにする（shell.css）。 */}
+        <div className="shell-notices">
+          <ProjectNotice />
+        </div>
         <TimeBand />
-      </div>
-      <div className="shell-notices">
-        <ProjectNotice />
       </div>
       <TaskPanel />
       {/* ダイアログ（メニューと近道から開く。中身は今までのまま）。 */}

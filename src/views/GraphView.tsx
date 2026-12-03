@@ -1076,7 +1076,11 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
           }}
         />
       </PanelSection>
-      <PanelSection title={t('display.category.style')} id="display-graph-style">
+      <PanelSection
+        title={t('display.category.style')}
+        id="display-graph-style"
+        info={<p>{t('graph.numericHint')}</p>}
+      >
         <EncodingControls
           dataset={dataset}
           settings={view.encoding}

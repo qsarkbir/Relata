@@ -151,7 +151,11 @@ export function MapSettings({ dataset, geoAttrs, bundlingView }: Props) {
       <PanelSection title={t('map.geo.title')} id="display-map-geo" info={<GeoSourceInfo />}>
         <GeoSourceControls dataset={dataset} geoAttrs={geoAttrs} />
       </PanelSection>
-      <PanelSection title={t('display.category.style')} id="display-map-style">
+      <PanelSection
+        title={t('display.category.style')}
+        id="display-map-style"
+        info={<p>{t('graph.numericHint')}</p>}
+      >
         <Field label={t('map.edgeShape')}>
           <select
             value={map.edgeShape}
@@ -208,7 +212,8 @@ export function MapSettings({ dataset, geoAttrs, bundlingView }: Props) {
         />
       </PanelSection>
       <PanelSection title={t('map.labels')} id="display-map-labels">
-        <Field label={t('map.labels')}>
+        {/* 【なぜ】節の見出し（地図のラベル）と同じ言葉を繰り返さない。グラフの「ラベル」の欄と同じ名前にする。 */}
+        <Field label={t('graph.labels')}>
           <select
             value={map.labels}
             onChange={(e) => {

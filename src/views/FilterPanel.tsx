@@ -169,20 +169,23 @@ function PanelBody({ dataset }: PanelBodyProps) {
             {t('filter.edgeRule.eitherEnd')}
           </label>
         </fieldset>
-        <label>
-          <input
-            type="checkbox"
-            checked={state.showIsolated}
-            onChange={(e) => {
-              setShowIsolated(e.currentTarget.checked);
-            }}
-          />
-          {t('filter.showIsolated')}
-        </label>{' '}
-        {/* 【なぜ】ラベルの外に置く。ラベルの中のボタンを押すと、チェックも切り替わってしまうため。 */}
-        <InfoTip topic={t('filter.showIsolated')}>
-          <p>{t('filter.showIsolated.hint')}</p>
-        </InfoTip>
+        <div className="panel-check-row">
+          <label>
+            <input
+              type="checkbox"
+              checked={state.showIsolated}
+              onChange={(e) => {
+                setShowIsolated(e.currentTarget.checked);
+              }}
+            />
+            {t('filter.showIsolated')}
+          </label>
+          {/* 【なぜ】ラベルの外に置く。ラベルの中のボタンを押すと、チェックも切り替わってしまうため。
+              同じ行に並べて、ⓘ だけの行を作らない（2026-12-03 の利用者の指摘）。 */}
+          <InfoTip topic={t('filter.showIsolated')}>
+            <p>{t('filter.showIsolated.hint')}</p>
+          </InfoTip>
+        </div>
       </fieldset>
     </>
   );

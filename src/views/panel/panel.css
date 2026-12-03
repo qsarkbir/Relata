@@ -526,3 +526,278 @@
   align-items: center;
   gap: 4px;
 }
+
+/*
+ * ==== パネルの部品の型をそろえる（2026-12-03 の利用者の指摘: 余白が不自然で、節ごとに作りがばらばら） ====
+ *
+ * どの節も、次の 5 つの部品だけで組む。値はここでだけ決める（各部品の CSS で個別に変えない）。
+ *   1. 節: 余白 14px 16px、上下の区切り線。中の欄・まとまりの間隔はどこでも 10px（--pn-gap）。見出しは 12.5px の太字（＋ ⓘ）。
+ *   2. 小見出し（legend、h4、.rl-panel-subtitle）: 11.5px の太字、薄い色。まとまりの最初に置く。
+ *   3. 欄: 上にラベル（12.5px、薄い色）、下に入力（全幅、高さ 32px）。ラベルと入力の間は 4px。
+ *   4. チェック・ラジオ: 1 行 28px、文字は 13px の濃い色。並べるときは間を空けない。
+ *   5. ボタン: 中身の幅で左寄せ（全幅にしない）。主な操作でも色を変えない。
+ * まとまり（fieldset）の中も同じ 10px。字下げはしない。
+ * 【なぜ】古い共通の規則（app.css の `fieldset { margin-block: .75rem; padding: .5rem }`）が入れ子の枠に
+ * 字下げと余白を足し、欄のラベルも部品ごとに色と大きさが違っていた。
+ */
+.left-panel .panel-tabpanel {
+  --pn-gap: 10px;
+}
+/* 1. 節 */
+.left-panel
+  :is(
+    .rl-panel-section,
+    .filter-panel > section,
+    .filter-panel > .applied,
+    .filter-panel > fieldset,
+    .filter-panel > details,
+    .metrics-panel > section
+  ) {
+  gap: var(--pn-gap);
+  padding: 14px 16px;
+}
+.left-panel .rl-panel-section {
+  position: relative;
+}
+/* 節を兼ねる fieldset（表示の規則）と details（時間）の見出しは、節の見出しと同じ形にする。 */
+.left-panel .filter-panel > fieldset > legend,
+.left-panel .filter-panel > details > summary {
+  float: inline-start; /* 【なぜ】legend を枠の線の位置から外し、中身と同じ流れに置く（余白をそろえる） */
+  inline-size: 100%;
+  margin: 0 0 var(--pn-gap);
+  padding: 0;
+  color: var(--rl-text);
+  font-size: var(--rl-font-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.left-panel .filter-panel > details > summary {
+  float: none;
+  margin: 0;
+  cursor: pointer;
+}
+.left-panel .filter-panel > details .rl-section-body,
+.left-panel .filter-panel > details form {
+  margin: 0;
+  padding: 0;
+}
+/* 2. まとまりと小見出し */
+.left-panel .panel-tabpanel fieldset:where(:not(.filter-panel > fieldset)) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-gap);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+/* 欄を並べる容器（部品ごとに gap が 4〜12px とばらばらだった）を、同じ間隔にそろえる。 */
+.left-panel
+  .panel-tabpanel
+  :is(
+    .build-settings,
+    .graph-bundle-controls,
+    .graph-encoding,
+    .time-control,
+    .text-search,
+    .missing-display,
+    .detail-neighbors,
+    .view-settings > .rl-panel-section
+  ) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pn-gap);
+}
+.left-panel
+  .panel-tabpanel
+  :is(legend, h4, .rl-panel-subtitle):not(.filter-panel > fieldset > legend, .visually-hidden) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 6px;
+  padding: 0;
+  color: var(--rl-text-muted);
+  font-size: var(--rl-font-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.left-panel .panel-tabpanel :is(h4, .rl-panel-subtitle):not(.visually-hidden) {
+  margin: 4px 0 -4px; /* 次の欄との間（10px）を、legend と同じ 6px に詰める */
+}
+/* 3. 欄（ラベルが上、入力が下） */
+.left-panel
+  .panel-tabpanel
+  :is(label, .rl-field):not(:has(> input[type='checkbox'], > input[type='radio'])) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  color: var(--rl-text-muted);
+  font-size: var(--rl-font-sm);
+}
+.left-panel .panel-tabpanel .rl-field-label {
+  color: inherit;
+  font-size: inherit;
+}
+.left-panel
+  .panel-tabpanel
+  :is(select, input:not([type='checkbox'], [type='radio'], [type='range'])) {
+  inline-size: 100%;
+  min-block-size: var(--rl-control-size);
+  box-sizing: border-box;
+  color: var(--rl-text);
+  font-size: 13px;
+}
+/* 横に並べる欄（関係の強調など。チェックでないもの）: ラベルを先に、入力は中身の幅で。 */
+.left-panel
+  .panel-tabpanel
+  .rl-field-inline:not(:has(> input[type='checkbox'], > input[type='radio'])) {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+.left-panel .panel-tabpanel .rl-field-inline select {
+  inline-size: auto;
+}
+/* 欄のラベルの横に ⓘ を置く行（検索語など） */
+.left-panel .panel-tabpanel .label-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-block-end: -6px; /* 下の入力との間を、欄の中と同じ 4px にする */
+}
+.left-panel .panel-tabpanel .label-row > label {
+  display: inline;
+}
+/* 最小・最大などの 2 つの数は横に並べる（時間の開始・終了と同じ形） */
+.left-panel .panel-tabpanel .graph-encoding fieldset {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.left-panel .graph-encoding fieldset > label:first-of-type {
+  grid-column: 1 / -1;
+}
+/* 4. チェック・ラジオ */
+.left-panel
+  .panel-tabpanel
+  :is(label, .rl-field):has(> input[type='checkbox'], > input[type='radio']) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 28px;
+  color: var(--rl-text);
+  font-size: 13px;
+}
+/* 並んだチェック・ラジオは間を空けない（容器の gap を打ち消す。gap の無い ul の中は対象外）。 */
+.left-panel
+  .panel-tabpanel
+  :not(ul)
+  > :is(label, .rl-field):has(> input[type='checkbox'], > input[type='radio'])
+  + :is(label, .rl-field):has(> input[type='checkbox'], > input[type='radio']) {
+  margin-block-start: calc(-1 * var(--pn-gap));
+}
+.left-panel .panel-tabpanel .facet-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.left-panel .panel-tabpanel .map-radio {
+  margin: 0;
+}
+.left-panel .panel-check-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+/* 5. ボタン（パネルの中の操作。アイコンだけのもの、リンク、チップ、タブ、ⓘ は除く） */
+.left-panel
+  .panel-tabpanel
+  button:not(
+    .icon-button,
+    .info-tip,
+    .rl-link,
+    .panel-category,
+    .shell-icon-button,
+    [role='tab'],
+    .cond-chip-body,
+    .cond-chip-x,
+    .detail-neighbor,
+    .applied-head button
+  ) {
+  align-self: flex-start;
+  inline-size: auto;
+  min-block-size: var(--rl-control-size);
+  padding: 0 14px;
+  border: var(--rl-border-width) solid var(--rl-border);
+  border-radius: var(--rl-radius);
+  background: var(--rl-surface);
+  color: var(--rl-text);
+  font-size: 13px;
+}
+.left-panel .panel-tabpanel .panel-action-row {
+  justify-content: flex-start;
+}
+/* 空の知らせの欄（読み上げのために置いてある）が、間隔の分の空白を作らないようにする。
+   【なぜ】display: none にすると、中身が入ったときに読み上げられないことがあるので、流れから外すだけにする。 */
+.left-panel [role='status']:empty,
+.left-panel [role='alert']:empty {
+  position: absolute;
+}
+/* ネットワークの構築: 元に戻す・やり直しは、節の見出しの行の右端に置く（ボタンだけの行を作らない）。 */
+.left-panel .build-panel-head {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 12px;
+}
+
+/* 計算上の注意（指標）: ⚠ と文を 1 行に並べる。 */
+.metrics-note-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--rl-warn-text);
+  font-size: var(--rl-font-sm);
+}
+.metrics-note-lines li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.metrics-note-lines .icon {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  margin-block-start: 1px;
+  color: var(--rl-warn-icon);
+}
+
+/* 「先頭へ」（長いタブを下へスクロールしたとき。2026-12-03 の利用者の要望） */
+.panel-body {
+  position: relative;
+}
+/* 最後の節がボタンの下に隠れないよう、下に余白を取る。 */
+.panel-tabpanel {
+  padding-block-end: 56px;
+}
+.panel-to-top {
+  position: absolute;
+  inset-block-end: 14px;
+  inset-inline-end: 14px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-block-size: var(--rl-control-size);
+  padding: 0 12px 0 8px;
+  color: var(--rl-text);
+  font-size: 13px;
+}
+.panel-to-top .icon {
+  inline-size: 16px;
+  block-size: 16px;
+}

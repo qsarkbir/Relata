@@ -5,7 +5,15 @@
  * 見本は「サンプルを読み込む」のデータ（public/samples/maghrib.relata.json。219 ノード、年表に年代がある）。座標は使わず、要素の大きさとスクロールの量だけを調べる。
  */
 import { expect, test, type Page } from './fixtures';
-import { counts, loadedNotice, openBand, openTable, startApp, timeBand } from './support';
+import {
+  counts,
+  loadedNotice,
+  openBand,
+  openPanelTab,
+  openTable,
+  startApp,
+  timeBand,
+} from './support';
 
 test.use({ locale: 'ja-JP' });
 
@@ -160,4 +168,67 @@ test('FR-UI-02: D-49 窓が低くても、時間の帯の操作は窓の中に�
   const toggle = timeBand(page).getByRole('button', { name: '年表を広げる', exact: true });
   await expect(toggle).toBeInViewport();
   expect(await pageHeight(page)).toBeLessThanOrEqual(420);
+});
+
+/**
+ * 狭い画面（スマートフォン）で、下からのシートと時間の帯が重ならないこと（2026-12-03 の利用者の指摘）。
+ * 以前はシートが帯を覆い、再生や年表の操作が押せなかった。
+ */
+test('NFR-06: 狭い画面で、下からのシートもお知らせも時間の帯を覆わず、帯の再生と年表を操作できる', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await loadSample(page);
+  const sheet = page.locator('#left-panel');
+  const band = timeBand(page);
+  await expect(band).toBeVisible();
+  const sheetBox = await sheet.boundingBox();
+  const bandBox = await band.boundingBox();
+  if (sheetBox === null || bandBox === null) throw new Error('シートか帯の位置が取れません');
+  // 帯の下端は、シートの上端より上にある（重ならない）。
+  expect(bandBox.y + bandBox.height).toBeLessThanOrEqual(sheetBox.y + 1);
+  // 【なぜ】お知らせ（「読み込みました」や自動保存の警告）が出ているかは、環境と時機で変わる。
+  //       CI では出ていて、帯の年表のタブを覆った（2026-12-03）。最悪の場合を必ず試すため、
+  //       長いお知らせを 1 つ足しておく（中身は描画に関係しないので、DOM に直接足す）。
+  await page.locator('.shell-notices').evaluate((el) => {
+    const notice = document.createElement('section');
+    notice.className = 'project-notice';
+    notice.setAttribute('data-test-notice', '');
+    const text = document.createElement('p');
+    text.textContent = '試験用のお知らせ。'.repeat(8);
+    notice.append(text);
+    el.append(notice);
+  });
+  // 年表を広げられる（シートにもお知らせにも覆われない）。広げた後も帯の再生の行がシートより上にある。
+  await openTimeline(page);
+  const noticeBox = await page.locator('[data-test-notice]').boundingBox();
+  const bandAfter = await band.boundingBox();
+  if (noticeBox === null || bandAfter === null) throw new Error('お知らせか帯の位置が取れません');
+  expect(noticeBox.y + noticeBox.height).toBeLessThanOrEqual(bandAfter.y + 1);
+  const play = band.getByRole('button', { name: /^(再生|一時停止)$/ });
+  await expect(play).toBeVisible();
+  const playBox = await play.boundingBox();
+  if (playBox === null) throw new Error('再生のボタンの位置が取れません');
+  expect(playBox.y + playBox.height).toBeLessThanOrEqual(sheetBox.y + 1);
+  expect(await pageHeight(page)).toBeLessThanOrEqual(664);
+});
+
+test('FR-UI-02: 長いタブを下へスクロールすると「先頭へ」が出て、押すと先頭に戻る', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await loadSample(page);
+  await openPanelTab(page, '表示');
+  const panel = page.getByRole('tabpanel', { name: '表示' });
+  const toTop = page.getByRole('button', { name: '先頭へ' });
+  await expect(toTop).toHaveCount(0);
+  await panel.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(toTop).toBeVisible();
+  await toTop.click();
+  await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBe(0);
+  await expect(toTop).toHaveCount(0);
+  // フォーカスは開いているタブへ移る（消えたボタンに残らない）。
+  await expect(page.getByRole('tab', { name: '表示', exact: true })).toBeFocused();
 });

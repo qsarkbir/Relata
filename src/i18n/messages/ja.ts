@@ -68,7 +68,7 @@ export const ja = {
     '束ねた経路の向きは、先細りで示すのがおすすめです（濃淡を選んでいても、帯は先細りで描きます）。矢印を選ぶと、経路の終端に付きます。',
   'graph.bundle.toggleHint':
     '「束ねる」をオンにすると、エッジを束ねて図の見通しをよくします。フィルタや配置が変わると計算し直します（強さの変更は「束ね直す」で反映します）。',
-  'graph.section.bundling': '束ねる（edge bundling）',
+  'graph.section.bundling': '束ねる',
   'graph.bundle.strength': '束ねる強さ',
   'graph.bundle.iterations': '最初の段階の反復回数',
   'graph.bundle.epsilon': '束の距離 ε（端点間距離の平均に対する %）',
@@ -1224,6 +1224,7 @@ export const ja = {
   'panel.backTo': '{tab}に戻る',
   'panel.detail.empty': '図や表でノードかエッジを選ぶと、ここに詳細が出ます。',
   'panel.display.close': '閉じる',
+  'panel.toTop': '先頭へ',
   'panel.display.common': '共通',
   'panel.display.scopeGraph': 'グラフの表示 · 変更は図にすぐ反映',
   'panel.display.scopeMap': '地図の表示 · 変更は地図にすぐ反映',
