@@ -91,10 +91,12 @@ export function App() {
             </div>
           )}
         </main>
+        {/* 【なぜ】お知らせを骨格の中（図と時間の帯の間）に置く。広い画面では今までどおり図の上に
+            浮かべるが、狭い画面では図と帯の間に並べ、帯の操作を覆わないようにする（shell.css）。 */}
+        <div className="shell-notices">
+          <ProjectNotice />
+        </div>
         <TimeBand />
-      </div>
-      <div className="shell-notices">
-        <ProjectNotice />
       </div>
       <TaskPanel />
       {/* ダイアログ（メニューと近道から開く。中身は今までのまま）。 */}
