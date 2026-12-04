@@ -178,7 +178,7 @@ test('UC-3 / FR-MP-01〜05 / FR-VG-13 / FR-OUT-06 / FR-PJ-01: 書簡の表を読
   const download = await downloading;
   const saved = readFileSync(await download.path());
   expect(JSON.parse(saved.toString('utf8'))).toMatchObject({
-    formatVersion: 3,
+    formatVersion: 4,
     view: {
       workspace: { mainView: 'map' },
       map: { background: 'simple' },
