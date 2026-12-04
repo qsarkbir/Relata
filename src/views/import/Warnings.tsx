@@ -38,16 +38,27 @@ export function Warnings({ warnings }: { readonly warnings: readonly WizardWarni
               </>
             )}
             : {t(WARNING_NAMES[warning.code] ?? 'import.warning.unknown')}
+            {/* 【なぜ】日付の失敗は、理由（「西暦の 1700 年 2 月に 29 日はありません」など）を畳まずに出す。
+                暦の選び間違いに気づけるように（T4-01 の利用者の指摘）。 */}
+            {warning.code === 'invalid-date' && (
+              <>
+                {' '}
+                <bdi>{warning.message}</bdi>
+              </>
+            )}
             {unreadableValue(warning) !== undefined && (
               <>
                 {' '}
                 <bdi>「{unreadableValue(warning)}」</bdi>
               </>
             )}
-            <details>
-              <summary>{t('import.details')}</summary>
-              <bdi>{warning.message}</bdi>
-            </details>
+            {/* 日付の失敗は理由を上の行に出したので、同じ文を畳んで重ねない。 */}
+            {warning.code !== 'invalid-date' && (
+              <details>
+                <summary>{t('import.details')}</summary>
+                <bdi>{warning.message}</bdi>
+              </details>
+            )}
           </li>
         ))}
       </ul>

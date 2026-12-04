@@ -5,15 +5,26 @@ import type { CalendarId, DayNumber } from '../../model';
 import { assertNever } from '../../util';
 import { GREGORIAN } from './gregorian';
 import { HIJRI } from './hijri';
+import { JULIAN } from './julian';
+import { SOLAR_HIJRI } from './solarHijri';
 import type { CalendarSystem } from './types';
 
 export { GREGORIAN, gregorianToJdn, jdnToGregorian, isGregorianLeapYear } from './gregorian';
 export { HIJRI, HIJRI_EPOCH_JDN, hijriToJdn, jdnToHijri, isHijriLeapYear } from './hijri';
+export { JULIAN, julianToJdn, jdnToJulian, isJulianLeapYear } from './julian';
+export {
+  SOLAR_HIJRI,
+  SOLAR_HIJRI_MAX_YEAR,
+  SOLAR_HIJRI_MIN_YEAR,
+  solarHijriToJdn,
+  jdnToSolarHijri,
+  isSolarHijriLeapYear,
+} from './solarHijri';
 export type { CalendarDate, CalendarSystem } from './types';
-export { isValidDate } from './types';
+export { isSupportedYear, isValidDate } from './types';
 
 /**
- * 換算を実装済みの暦の一覧（T4-00 の時点ではグレゴリオ暦とヒジュラ暦）。
+ * 換算を実装済みの暦の一覧（T4-01 の時点では、ルーミー暦のほかすべて）。
  *
  * 【なぜ】フェーズ 4 の暦（ユリウス暦、太陽ヒジュラ暦、ルーミー暦）は、型（`CalendarId`）だけを
  * T4-00 で先に足し、換算は T4-01・T4-02 で書く（D-67、D-68）。その間、換算の無い暦を
@@ -22,10 +33,12 @@ export { isValidDate } from './types';
 export const IMPLEMENTED_CALENDAR_IDS = [
   'gregorian',
   'hijri',
+  'julian',
+  'solar-hijri',
 ] as const satisfies readonly CalendarId[];
 
 // 【TS】`(typeof X)[number]` は「配列 X の要素の型」。`as const` で固めた配列から、
-//       `'gregorian' | 'hijri'` という文字列リテラルの合併型を取り出す。一覧と型が 1 か所で決まる。
+//       `'gregorian' | 'hijri' | …` という文字列リテラルの合併型を取り出す。一覧と型が 1 か所で決まる。
 /** 換算を実装済みの暦の ID。 */
 export type ImplementedCalendarId = (typeof IMPLEMENTED_CALENDAR_IDS)[number];
 
@@ -38,7 +51,7 @@ export type ImplementedCalendarId = (typeof IMPLEMENTED_CALENDAR_IDS)[number];
  * @example
  * ```ts
  * isImplementedCalendar('hijri'); // true
- * isImplementedCalendar('julian'); // false（T4-01 で実装する）
+ * isImplementedCalendar('rumi'); // false（T4-02 で実装する）
  * ```
  */
 // 【TS】`id is ImplementedCalendarId` は型ガード。true の分岐では、`id` を `getCalendar` に渡せる。
@@ -49,7 +62,7 @@ export function isImplementedCalendar(id: CalendarId): id is ImplementedCalendar
 /**
  * 暦の ID から暦の換算を引く。
  *
- * 換算の無い暦（T4-00 の時点のユリウス暦、太陽ヒジュラ暦、ルーミー暦）は受け付けない。
+ * 換算の無い暦（T4-01 の時点のルーミー暦）は受け付けない。
  * `CalendarId` を持っているときは、先に `isImplementedCalendar` で確かめる。
  *
  * @param id - 換算を実装済みの暦の ID
@@ -62,6 +75,10 @@ export function getCalendar(id: ImplementedCalendarId): CalendarSystem {
       return GREGORIAN;
     case 'hijri':
       return HIJRI;
+    case 'julian':
+      return JULIAN;
+    case 'solar-hijri':
+      return SOLAR_HIJRI;
     default:
       return assertNever(id, 'ImplementedCalendarId');
   }

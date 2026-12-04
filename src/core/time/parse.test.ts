@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { gregorianToJdn as g, hijriToJdn as h } from './calendars';
-import { hijriMonthFromName, HIJRI_MONTH_LABELS, replaceHijriMonthNames } from './months';
+import { hijriMonthFromName, HIJRI_MONTH_LABELS, replaceMonthNames } from './months';
 import { matchKey } from '../text';
 import { parseDate, parseTimeSpan } from './index';
 import type { DateParseResult } from './index';
@@ -577,7 +577,7 @@ describe('月名と年の書き方（D-29 補足 9）', () => {
     for (const tail of ['ß', 'ø', 'œ', 'ł', 'ж', 'ψ']) {
       // 単語の途中を境界とみなして、月名の印に置き換えたりしない（文字列はそのまま）
       for (const word of [`Ramazan${tail}`, `${tail}Ramazan`]) {
-        expect(replaceHijriMonthNames(matchKey(word)), word).toBe(matchKey(word));
+        expect(replaceMonthNames(matchKey(word)), word).toBe(matchKey(word));
       }
       expect(hijriMonthFromName(`Ramazan${tail}`), tail).toBeUndefined();
       expect(hijriMonthFromName(`${tail}Ramazan`), tail).toBeUndefined();

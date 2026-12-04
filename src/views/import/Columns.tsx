@@ -1,10 +1,27 @@
 import { VALUE_TYPES } from '../../core/model';
 import type { ValueType } from '../../core/model';
+import { IMPLEMENTED_CALENDAR_IDS, type ImplementedCalendarId } from '../../core/time';
+import type { MessageKey } from '../../i18n';
 import { useT } from '../hooks';
 import type { ColumnDraft, ImportDraft, TableTarget } from './model';
 import { canUsePossibleSuffix, columnRoles, columnType } from './model';
 import { ROLE_NAMES } from './messages';
 import { InfoTip } from '../ui/InfoTip';
+
+/**
+ * 暦の選択肢の表示名の翻訳キー。
+ *
+ * 【なぜ】選択肢は、換算を実装済みの暦（`IMPLEMENTED_CALENDAR_IDS`）から作る。ルーミー暦（T4-02）を
+ * 実装して一覧に足すと、ここに名前を書くまで型検査が通らないので、選択肢の出し忘れが起きない。
+ */
+// 【TS】`Record<K, V>` は「キーが K の型、値が V の型のオブジェクト」。K のすべてのキーを書かないとエラーになる。
+const CALENDAR_LABELS: Record<ImplementedCalendarId, MessageKey> = {
+  gregorian: 'import.gregorian',
+  hijri: 'import.hijri',
+  julian: 'import.julian',
+  'solar-hijri': 'import.solarHijri',
+};
+
 /** 列の型・暦・区切り・用途の編集。 */
 interface ColumnsProps {
   readonly draft: ImportDraft;
@@ -57,6 +74,20 @@ export function Columns({ draft, target, label, onChange }: ColumnsProps) {
                                 : key === 'separator'
                                   ? t('import.separator')
                                   : t('import.possibleSuffix')}
+                    {key === 'calendar' && (
+                      <>
+                        {' '}
+                        <InfoTip topic={t('import.calendar')}>
+                          <p>{t('import.calendar.hint')}</p>
+                          <ul>
+                            <li>{t('import.calendar.hint.gregorian')}</li>
+                            <li>{t('import.calendar.hint.hijri')}</li>
+                            <li>{t('import.calendar.hint.julian')}</li>
+                            <li>{t('import.calendar.hint.solarHijri')}</li>
+                          </ul>
+                        </InfoTip>
+                      </>
+                    )}
                     {key === 'suffix' && (
                       <>
                         {' '}
@@ -158,13 +189,17 @@ export function Columns({ draft, target, label, onChange }: ColumnsProps) {
                         column.type !== 'date' && !['date', 'start', 'end'].includes(column.role)
                       }
                       onChange={(event) => {
-                        const value = event.currentTarget.value;
-                        if (value === 'gregorian' || value === 'hijri')
-                          change(index, { calendar: value });
+                        const value = IMPLEMENTED_CALENDAR_IDS.find(
+                          (id) => id === event.currentTarget.value,
+                        );
+                        if (value !== undefined) change(index, { calendar: value });
                       }}
                     >
-                      <option value="gregorian">{t('import.gregorian')}</option>
-                      <option value="hijri">{t('import.hijri')}</option>
+                      {IMPLEMENTED_CALENDAR_IDS.map((id) => (
+                        <option key={id} value={id}>
+                          {t(CALENDAR_LABELS[id])}
+                        </option>
+                      ))}
                     </select>
                   </td>
                   <td>
