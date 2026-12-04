@@ -239,10 +239,31 @@ describe('ルーミー暦の月名（FR-TM-08、D-70）', () => {
 });
 
 describe('ルーミー暦の併記と期間（FR-TM-08、D-29）', () => {
-  it('FR-TM-08: 印は文字列の全体で探すので、印の無い側の月名もルーミー暦として読む（今の仕様）', () => {
-    // 【なぜ】印を併記の側ごとに見るかは、月名の扱いの利用者の決定（列か印があるときだけ）を受けて、必要になれば決める。今は範囲として読み、
-    //   ルーミー暦 1917 年が 1333 年より後になるので range-reversed で失敗する（黙って誤った日付は入らない）。
-    expect(ng('Nisan 1917 / 1333 R').code).toBe('range-reversed');
+  it('FR-TM-08: 印の無い側のルーミー暦の月名は、もう片側の印では読まない（PR #68 のレビュー H-01）', () => {
+    // 【なぜ】印の無い側の Nisan は西暦の換算である見込みが高い。ルーミー暦 1917 年（西暦 2501 年）と読むと、
+    //   順序によっては数百年の範囲として黙って入るので、どちらの順でも失敗にする。
+    for (const text of ['Nisan 1917 / 1333 R', '1333 R / Nisan 1917', '1333 R (Nisan 1917)']) {
+      expect(ng(text).code, text).toBe('unrecognized');
+      expect(ng(text).message, text).toContain('ルーミー暦の印がありません');
+    }
+    // 同じ側に印があれば読む
+    expect(ok('15 Mart 1332 R').value).toMatchObject({
+      earliest: julianToJdn(1916, 3, 15),
+      calendar: 'rumi',
+    });
+    // 両側に印のある範囲は正当な範囲
+    expect(ok('1332 R / 1334 R').value).toMatchObject({
+      earliest: julianToJdn(1916, 3, 1),
+      latest: gregorianToJdn(1918, 12, 31),
+      calendar: 'rumi',
+    });
+    // 範囲（`–`）は印を両端で共有する（`1050–1060 AH` と同じ）
+    expect(ok('1 Mart 1330 – 15 Şubat 1332 R').value).toMatchObject({
+      earliest: julianToJdn(1914, 3, 1),
+      latest: gregorianToJdn(1917, 2, 28),
+    });
+    // ルーミー暦の列では、印が無くても両側をルーミー暦で読む
+    expect(ok('1 Mart 1330 / 1 Nisan 1330', RUMI_COLUMN).value.calendar).toBe('rumi');
   });
 
   it('FR-TM-08: ルーミー暦の列の印の無い括弧の併記は、西暦との併記として読み、ルーミー暦の値を採る', () => {

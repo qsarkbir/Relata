@@ -138,6 +138,10 @@ interface Scan {
   readonly calendarMark: CalendarId | undefined;
   /** 'bh' は「ヒジュラ以前」（Before Hijra）。ヒジュラ暦の 0 年以前（先発ヒジュラ暦）。 */
   readonly era: 'bc' | 'ce' | 'bh' | undefined;
+  /** この日付にルーミー暦の印（R、Rumi など）があるか。 */
+  readonly rumiMark: boolean;
+  /** この日付の月名がルーミー暦の月名か。 */
+  readonly rumiMonth: boolean;
 }
 
 type ScanResult = { readonly ok: true; readonly scan: Scan } | DateParseFailure;
@@ -560,6 +564,8 @@ function scanSingle(part: string, column: CalendarId, label: string): ScanResult
       possible,
       calendarMark,
       era,
+      rumiMark: mark === 'rumi',
+      rumiMonth: monthCalendar === 'rumi',
     },
   };
 }
@@ -872,6 +878,8 @@ export function parseDate(text: string, options: ParseDateOptions = {}): DatePar
     }
     groups.push(scans);
   }
+  const rumiCheck = checkRumiMonthScope(groups, kind, column, label);
+  if (rumiCheck !== undefined) return rumiCheck;
   const [sideA, sideB] = groups;
   if (sideA === undefined) return fail('unrecognized', '日付として読めません');
 
@@ -937,6 +945,48 @@ export function parseDate(text: string, options: ParseDateOptions = {}): DatePar
   }
   const r = resolveSide([...sideA, ...sideB], a ?? b ?? column, circaYears, margin);
   return r.ok ? success(r.resolved, label, []) : r;
+}
+
+/**
+ * ルーミー暦の月名が、その月名の日付の側にあるルーミー暦の印に支えられているかを確かめる。
+ *
+ * 月名の置き換え（`replaceMonthNames`）は、併記や範囲に分ける前に文字列の全体で行うので、印の判定
+ * （`hasRumiMark`）も全体で行う。そのため、片側だけに印がある併記（`1333 R / Nisan 1917`）では、
+ * 印の無い側の月名もルーミー暦の月名に置き換わる。ここで、印が月名と同じ側にあるかを分けた後に確かめる。
+ *
+ * 【歴史の事情】Nisan、Mart、تشرين الأول などは、現代トルコ語やレバントのアラビア語ではグレゴリオ暦の
+ *   月名でもある（D-70）。`1333 R / Nisan 1917` の右側は西暦の換算である見込みが高く、ルーミー暦の
+ *   1917 年（西暦 2501 年）と読むと、584 年ずれた日付や数百年の範囲が黙って入る（PR #68 のレビュー H-01）。
+ *
+ * 【なぜ】月名の置き換えを分けた後に行う案は採らない。月名の中のハイフン（Teşrin-i Evvel）を範囲の
+ *   記号と取り違えないために、置き換えは分ける前に行う必要があるため。どちらの暦かを推測せず、
+ *   失敗にして書き方の見直しを促す。
+ *
+ * @param groups - 併記の側ごとの読み（範囲だけのときは、範囲の端ごと）
+ * @param kind - 分け方（併記の括弧・スラッシュか、範囲か、1 つか）
+ * @param column - 列の暦
+ * @param label - 利用者の入力（説明の文に出す）
+ * @returns 支えの無いルーミー暦の月名があれば失敗。無ければ undefined
+ */
+function checkRumiMonthScope(
+  groups: readonly (readonly Scan[])[],
+  kind: 'single' | 'dash' | 'slash' | 'paren',
+  column: CalendarId,
+  label: string,
+): DateParseFailure | undefined {
+  // ルーミー暦の列では、印が無くても月名をルーミー暦として読む。
+  if (column === 'rumi') return undefined;
+  // 範囲だけ（`-`、`–`）なら印は範囲の両端で共有する（`1050-1060 AH` と同じ）。併記の括弧と `/` では側ごと。
+  const sides = kind === 'slash' || kind === 'paren' ? groups : [groups.flat()];
+  for (const side of sides) {
+    if (side.some((s) => s.rumiMonth) && !side.some((s) => s.rumiMark)) {
+      return fail(
+        'unrecognized',
+        `「${label}」のルーミー暦の月名の側に、ルーミー暦の印がありません（ルーミー暦の月名は、ルーミー暦の列か、同じ側に R などの印があるときだけ読みます）`,
+      );
+    }
+  }
+  return undefined;
 }
 
 /**

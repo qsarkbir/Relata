@@ -175,6 +175,8 @@ export function inferPrecision(range: DayRange, calendar: DisplayCalendarId): Da
   const endsMonth = b.day === cal.monthLength(b.year, b.month);
   if (!endsMonth) return 'day';
   // 年全体: 1 月 1 日から 12 月の末日まで（複数年でもよい）。
+  // 【なぜ】年の最初の月を 1、最後の月を monthsPerYear とみなせるのは、表示の暦（西暦とヒジュラ暦）だけ。
+  //   ルーミー暦（年がマルト月に始まり、1333 年は 10 か月）は表示の暦に入れない（R-47）ので、ここに来ない。
   if (a.month === 1 && b.month === cal.monthsPerYear) return 'year';
   return 'month';
 }
