@@ -7,7 +7,7 @@
  * 手順（入力の長さを n、月名の綴りの数を P として、1 回の解析は O(P·n)。P は定数なので実質 O(n)）:
  * 1. 照合キー（D-20）で、数字（アラビア・インド数字、ペルシア数字）、大文字小文字、
  *    アラビア文字の揺れ、転写の補助記号をそろえる。
- * 2. ヒジュラ暦の月名を、私用領域の文字で挟んだ印に置き換える（月名の中のハイフンを範囲と
+ * 2. ヒジュラ暦と太陽ヒジュラ暦の月名を、私用領域の文字で挟んだ印に置き換える（月名の中のハイフンを範囲と
  *    取り違えないため。O(P·n)）。
  * 3. 併記・範囲の記号（括弧、`/`、`-`、`–`、`—`、`〜`、`～`）で分ける。
  * 4. 1 つずつ、「頃」「?」「紀元前」「AH」などの印を外し、年・年月・年月日に読む。
@@ -24,12 +24,19 @@ import type { CalendarSystem } from './calendars';
 import {
   getCalendar,
   isImplementedCalendar,
+  isSupportedYear,
   isValidDate,
   monthRange,
   shiftYears,
   yearRange,
 } from './calendars';
-import { MONTH_CLOSE, MONTH_OPEN, replaceHijriMonthNames } from './months';
+import {
+  MONTH_CLOSE,
+  MONTH_CODE_CLASS,
+  MONTH_OPEN,
+  monthCalendarFromCode,
+  replaceMonthNames,
+} from './months';
 
 /** 「頃」の既定の幅（前後の年数）。要件 §6.4。 */
 export const DEFAULT_CIRCA_YEARS = 5;
@@ -53,13 +60,13 @@ export type DateFailureCode =
   | 'invalid-year' // 年が 0 以下、または大きすぎる
   | 'invalid-month' // 月が 1〜12 の外
   | 'invalid-day' // その月に存在しない日
-  | 'bc-with-hijri' // 紀元前の印とヒジュラ暦が同時にある
+  | 'bc-with-hijri' // 紀元前の印とヒジュラ暦（または太陽ヒジュラ暦）が同時にある
   | 'calendar-conflict' // 月名や印が示す暦が食い違う（ヒジュラ暦の月名に CE など）
   | 'too-many-ranges' // 範囲の記号が 2 つ以上ある
   | 'ambiguous-slash' // `/` の片側が 1〜2 桁、もう片側が 3 桁以上（月/年か範囲か決められない）
   | 'open-range-unsupported' // 「〜1650」のような開いた範囲（今は未対応）
   | 'range-reversed' // 範囲の左が右より後
-  | 'calendar-unsupported'; // 列の暦の換算がまだ無い（ユリウス暦、太陽ヒジュラ暦、ルーミー暦。T4-01・T4-02 で実装）
+  | 'calendar-unsupported'; // 列の暦の換算がまだ無い（ルーミー暦。T4-02 で実装）
 
 /** 解析が失敗した理由。 */
 export interface DateFailure {
@@ -72,7 +79,7 @@ export interface DateFailure {
 
 /** 警告の種類。 */
 export type DateWarningCode =
-  | 'parallel-mismatch' // 併記のヒジュラ暦と西暦が重ならない
+  | 'parallel-mismatch' // 併記の両側の暦の日付が重ならない
   | 'parallel-inferred' // 片側だけの印から併記と推測した（確認してほしい）
   | 'span-reversed'; // 期間の終点が始点より前（parseTimeSpan）
 
@@ -173,21 +180,64 @@ function fail(code: DateFailureCode, message: string): DateParseFailure {
 /**
  * 併記の相手の暦を決める。併記の推測と、括弧の中の暦に使う。
  *
- * ヒジュラ暦の相手は列の暦（列がヒジュラ暦ならグレゴリオ暦）、それ以外の暦の相手はヒジュラ暦。
+ * 印のある側の暦が列の暦と違えば、相手は列の暦。同じなら、列が西暦（グレゴリオ暦）ならヒジュラ暦、
+ * それ以外（ヒジュラ暦、ユリウス暦、太陽ヒジュラ暦など）なら西暦（グレゴリオ暦）。
  * 列がグレゴリオ暦かヒジュラ暦なら、従来どおり「ヒジュラ暦 ⇔ グレゴリオ暦」の入れ替えになる。
  *
- * 【なぜ】ヒジュラ暦の相手を常にグレゴリオ暦にすると、ユリウス暦などの列の `1050 AH / 1640` で、印の無い
- * `1640` が列の暦ではなく西暦として黙って読まれる。列の暦に換算が無ければ、ここで列の暦を返すことで
+ * 【なぜ】印の無い側は、まず列の暦で読むのが自然（`1304 SH / 1925` の `1925` は西暦の列なら西暦、
+ * `1050 AH / 1640` の `1640` はユリウス暦の列ならユリウス暦）。列の暦に換算が無ければ、
  * `resolveSingle` が `calendar-unsupported` で失敗にする（設計書 §5.1 の T4-00 の補足）。
  *
- * @param c - 暦
+ * @param c - 印のある側の暦
  * @param column - 列の暦（印の無い日付を読む暦）
  * @returns 相手の暦
  */
 function otherCalendar(c: CalendarId, column: CalendarId): CalendarId {
-  if (c !== 'hijri') return 'hijri';
-  return column === 'hijri' ? 'gregorian' : column;
+  if (c !== column) return column;
+  // 【歴史の事情】ユリウス暦の列の印の無い併記（`1700-02-11 (1700-02-21)`）は、旧暦と新暦の併記が多い。
+  //   ユリウス暦の列では CE・AD もユリウス暦を示すので、新暦（グレゴリオ暦）には印を付けられない。
+  //   そのため、ユリウス暦の相手はヒジュラ暦ではなくグレゴリオ暦にする。
+  return column === 'gregorian' ? 'hijri' : 'gregorian';
 }
+
+/**
+ * 暦の短い名前（利用者に見せる説明の文に入れる）。
+ *
+ * @param c - 暦
+ * @returns 日本語の名前
+ */
+function calendarName(c: CalendarId): string {
+  switch (c) {
+    case 'gregorian':
+      return '西暦';
+    case 'hijri':
+      return 'ヒジュラ暦';
+    case 'julian':
+      return 'ユリウス暦';
+    case 'solar-hijri':
+      return '太陽ヒジュラ暦';
+    case 'rumi':
+      return 'ルーミー暦';
+    default:
+      return assertNever(c, 'CalendarId');
+  }
+}
+
+/**
+ * 併記で値を採る暦の順位（小さいほど優先）。
+ *
+ * 【歴史の事情】併記では、史料の元の暦の値を採り、西暦は校訂者などが添えた換算とみなす（D-29）。
+ * ヒジュラ暦は観測による幅（前後 2 日）を持つので、ヒジュラ暦と太陽ヒジュラ暦の併記ではヒジュラ暦を採る。
+ * ユリウス暦と西暦（グレゴリオ暦）の併記（旧暦と新暦の併記）では、ユリウス暦を採る。
+ */
+// 【TS】`Record<CalendarId, number>` なので、暦を足して順位を書き忘れると型エラーになる。
+const PARALLEL_RANK: Readonly<Record<CalendarId, number>> = {
+  hijri: 0,
+  'solar-hijri': 1,
+  rumi: 2,
+  julian: 3,
+  gregorian: 4,
+};
 
 // ---------------------------------------------------------------------------
 // 1〜2. 入力の正規化
@@ -322,10 +372,16 @@ function splitDash(s: string): SplitResult {
 /**
  * 前後の印（頃、?、紀元前、AH など）を外して、年・年月・年月日に読む。
  *
+ * 暦の印: ヒジュラ暦（AH、H、هـ、ه.ق、BH）、太陽ヒジュラ暦（SH、HS、AHS、ه‍.ش、هـ ش、太陽ヒジュラ暦）、
+ * ユリウス暦（O.S.、OS、Julian、ユリウス暦）。紀元の印（BC、CE、AD など）は、列がユリウス暦なら
+ * ユリウス暦、それ以外なら西暦（グレゴリオ暦）を示す（T4-01 の決定。設計書 §5.1）。
+ *
  * @param part - 範囲で分けた 1 つの日付（正規化済み）
+ * @param column - 列の暦（紀元の印をどの暦として読むかに使う）
+ * @param label - 利用者の入力（説明の文に出す。part には月名の内部の印が入っているため）
  * @returns 読み、または失敗
  */
-function scanSingle(part: string): ScanResult {
+function scanSingle(part: string, column: CalendarId, label: string): ScanResult {
   let s = part.trim();
   if (s === '') {
     return fail(
@@ -336,7 +392,8 @@ function scanSingle(part: string): ScanResult {
   let circa = false;
   let possible = false;
   let era: 'bc' | 'ce' | 'bh' | undefined;
-  let hijriMark = false;
+  // 暦の印（AH、SH、O.S. など）が示す暦。紀元の印（BC、CE）とは別に持つ。
+  let mark: CalendarId | undefined;
 
   // 末尾の「頃」と「?」（「1050 AH 頃」「1650?」）
   for (;;) {
@@ -353,51 +410,60 @@ function scanSingle(part: string): ScanResult {
     s = s.slice(circaPrefix[0].length).trim();
   }
 
-  // 先頭の紀元前・紀元後・ヒジュラ暦の印
+  // 先頭の紀元前・紀元後・暦の印
+  // 【なぜ】太陽ヒジュラ暦（ahs、sh、ه.ش）とユリウス暦の印を、ヒジュラ暦の印（ah、h、ه）より先に試す。
+  //   「ahs」の「ah」や「ه.ش」の「ه」を、ヒジュラ暦の印と取り違えないため。
   const lead =
-    /^(?:(紀元前|前|bce|bc|b\.c\.)|(紀元後|西暦|ce|ad|a\.d\.|c\.e\.)|(ah|a\.h\.|h|ه)(?=\s*\d)|(bh|b\.h\.)(?=\s*\d))\s*/u.exec(
+    /^(?:(紀元前|前|bce|bc|b\.c\.)|(紀元後|西暦|ce|ad|a\.d\.|c\.e\.)|(太陽ヒジュラ暦|a\.?h\.?s\.?|s\.?h\.?|h\.?s\.?|ه\.?\s?ش\.?)(?=\s*\d)|(ユリウス暦|julian|o\.?s\.?)(?=\s*\d)|(ah|a\.h\.|h|ه)(?=\s*\d)|(bh|b\.h\.)(?=\s*\d))\s*/u.exec(
       s,
     );
   if (lead) {
     if (lead[1] !== undefined) era = 'bc';
     else if (lead[2] !== undefined) era = 'ce';
-    else if (lead[4] !== undefined) {
+    else if (lead[3] !== undefined) mark = 'solar-hijri';
+    else if (lead[4] !== undefined) mark = 'julian';
+    else if (lead[6] !== undefined) {
       era = 'bh';
-      hijriMark = true;
-    } else hijriMark = true;
+      mark = 'hijri';
+    } else mark = 'hijri';
     s = s.slice(lead[0].length).trim();
   }
 
-  // 末尾の「年」と、紀元前・紀元後・ヒジュラ暦の印（H.、ه.ق も）
+  // 末尾の「年」と、紀元前・紀元後・暦の印（H.、ه.ق、SH、O.S. なども）
+  // 【なぜ】日本語の印は「1700年ユリウス暦」のように「年」の後ろに来るので、先に印の後ろの「年」を外さず、
+  //   印の正規表現の側で「年」を読み飛ばす。
   s = s.replace(/(\d)\s*年$/u, '$1');
   // 【なぜ】印の後ろの終止符は、0 個か 1 個だけ受け付ける（`A.H.`、`a.h`、`AH.`、`CE.`、`B.C.` は同じ）。
   //       印ごとに終止符の扱いが違うと、`A.H.` は読めて `CE.` は読めない、のような食い違いが出るため。
   //       2 個以上（`H..`）は書き間違いとして失敗。印の前の数字（`(\d)`）は残すので、年の桁は欠けない。
   const tail =
-    /(\d)\s*(?:(bce|bc|b\.c\.e|b\.c)|(ce|ad|a\.d|c\.e)|(bh|b\.h)|(ah|a\.h|h|ه(?:\.?ق)?))\.?$/u.exec(
+    /(\d)\s*年?\s*(?:(bce|bc|b\.c\.e|b\.c)|(ce|ad|a\.d|c\.e)|(bh|b\.h)|(太陽ヒジュラ暦|a\.?h\.?s|s\.?h|h\.?s|ه\.?\s?ش)|(ユリウス暦|julian|o\.?s)|(ah|a\.h|h|ه(?:\.?ق)?))\.?$/u.exec(
       s,
     );
   if (tail) {
-    if (era !== undefined || hijriMark) {
+    if (era !== undefined || mark !== undefined) {
       return fail('unrecognized', '紀元や暦の印が重なっています');
     }
     if (tail[2] !== undefined) era = 'bc';
     else if (tail[3] !== undefined) era = 'ce';
     else if (tail[4] !== undefined) {
       era = 'bh';
-      hijriMark = true;
-    } else hijriMark = true;
+      mark = 'hijri';
+    } else if (tail[5] !== undefined) mark = 'solar-hijri';
+    else if (tail[6] !== undefined) mark = 'julian';
+    else mark = 'hijri';
     s = s.slice(0, s.length - tail[0].length + 1).trim();
   }
 
   // 本体: 年、年-月、年-月-日、月名 年、日 月名 年、月名 日 年
-  const M = `${MONTH_OPEN}(\\d+)${MONTH_CLOSE}`;
+  // 月名の印は、暦の記号（h か s）と月の番号を挟む（months.ts）。暦の記号は monthCode に取る。
+  const M = `${MONTH_OPEN}(${MONTH_CODE_CLASS})(\\d+)${MONTH_CLOSE}`;
   const sep = `[-${JOIN}]`;
   let yearStr = '';
   let month = 1;
   let day = 1;
   let precision: Precision = 'year';
-  let monthName = false;
+  let monthCode: string | undefined;
   let m: RegExpExecArray | null;
   if ((m = /^(\d+)$/u.exec(s))) {
     yearStr = m[1] ?? '';
@@ -411,42 +477,57 @@ function scanSingle(part: string): ScanResult {
     day = Number(m[3]);
     precision = 'day';
   } else if ((m = new RegExp(`^${M}\\s*,?\\s*(\\d+)$`, 'u').exec(s))) {
-    month = Number(m[1]);
-    yearStr = m[2] ?? '';
+    monthCode = m[1];
+    month = Number(m[2]);
+    yearStr = m[3] ?? '';
     precision = 'month';
-    monthName = true;
   } else if (
     (m = new RegExp(`^(\\d{1,2})(?:st|nd|rd|th)?\\s+${M}\\s*,?\\s*(\\d+)$`, 'u').exec(s))
   ) {
     day = Number(m[1]);
-    month = Number(m[2]);
-    yearStr = m[3] ?? '';
+    monthCode = m[2];
+    month = Number(m[3]);
+    yearStr = m[4] ?? '';
     precision = 'day';
-    monthName = true;
   } else if ((m = new RegExp(`^${M}\\s+(\\d{1,2})\\s*,?\\s*(\\d+)$`, 'u').exec(s))) {
-    month = Number(m[1]);
-    day = Number(m[2]);
-    yearStr = m[3] ?? '';
+    monthCode = m[1];
+    month = Number(m[2]);
+    day = Number(m[3]);
+    yearStr = m[4] ?? '';
     precision = 'day';
-    monthName = true;
   }
   if (yearStr === '') {
-    return fail('unrecognized', `日付として読めません: 「${part.trim()}」`);
+    return fail('unrecognized', `日付として読めません: 「${label}」`);
   }
   if (yearStr.length > MAX_YEAR_DIGITS) {
     return fail('invalid-year', `年が大きすぎます: ${yearStr}`);
   }
 
   // 暦の印の食い違い
-  let calendarMark: CalendarId | undefined;
-  if (hijriMark || monthName) calendarMark = 'hijri';
+  const monthCalendar: CalendarId | undefined =
+    monthCode === undefined ? undefined : monthCalendarFromCode(monthCode);
+  if (mark !== undefined && monthCalendar !== undefined && mark !== monthCalendar) {
+    return fail(
+      'calendar-conflict',
+      `${calendarName(monthCalendar)}の月名に、${calendarName(mark)}の印が付いています`,
+    );
+  }
+  let calendarMark: CalendarId | undefined = mark ?? monthCalendar;
   if (era === 'bc' || era === 'ce') {
-    if (calendarMark === 'hijri') {
+    // 【なぜ】紀元の印（BC、CE、AD）は西暦の紀元を表す。ユリウス暦の列では、古代やビザンツの史料のように
+    //   ユリウス暦の紀年として書かれるので、列の暦（ユリウス暦）で読む（T4-01 の決定）。
+    const western: CalendarId = column === 'julian' ? 'julian' : 'gregorian';
+    if (calendarMark === 'hijri' || calendarMark === 'solar-hijri') {
       return era === 'bc'
-        ? fail('bc-with-hijri', 'ヒジュラ暦に紀元前の印は付けられません')
-        : fail('calendar-conflict', 'ヒジュラ暦の印と西暦の印が同じ日付にあります');
+        ? fail('bc-with-hijri', `${calendarName(calendarMark)}に紀元前の印は付けられません`)
+        : fail(
+            'calendar-conflict',
+            `${calendarName(calendarMark)}の印と西暦の紀元の印が同じ日付にあります`,
+          );
     }
-    calendarMark = 'gregorian';
+    // 【なぜ】ここに来る calendarMark は undefined だけ（暦の印と紀元の印は、上の lead と tail で
+    //   重ねられないので、`44 BC O.S.` は「印が重なっています」で失敗する）。紀元の印の暦にする。
+    calendarMark = western;
   }
   return {
     ok: true,
@@ -492,15 +573,15 @@ function resolveSingle(
   circaYears: number,
   hijriDayMargin: number,
 ): ResolveResult {
-  // 【なぜ】換算の無い暦（T4-00 の時点のユリウス暦、太陽ヒジュラ暦、ルーミー暦）は、推測で別の暦に
+  // 【なぜ】換算の無い暦（T4-01 の時点のルーミー暦）は、推測で別の暦に
   //   読み替えず、解析できない日付として失敗にする（D-67、D-68）。読み込みでは、ほかの解析できない日付と
   //   同じく警告として一覧に出る。グレゴリオ暦で読み替えると、10 日以上ずれた日付が黙って入るため。
   if (!isImplementedCalendar(calendarId)) {
     return fail('calendar-unsupported', `この暦（${calendarId}）の日付はまだ読めません`);
   }
   const cal: CalendarSystem = getCalendar(calendarId);
-  if (bc && calendarId === 'hijri') {
-    return fail('bc-with-hijri', 'ヒジュラ暦に紀元前の印は付けられません');
+  if (bc && (calendarId === 'hijri' || calendarId === 'solar-hijri')) {
+    return fail('bc-with-hijri', `${calendarName(calendarId)}に紀元前の印は付けられません`);
   }
   if (scan.year < 1) {
     // 【歴史の事情】歴史学の年号に 0 年は無い（紀元前 1 年の次が紀元 1 年）。内部の 0 年
@@ -520,13 +601,25 @@ function resolveSingle(
       `月は 1〜${String(cal.monthsPerYear)} で書きます: ${String(scan.month)}`,
     );
   }
+  // 【なぜ】「頃」を JDN の日数（n × 365 日）ではなく、暦の年数でずらす。ヒジュラ暦の 1 年は
+  // 約 354 日で、西暦の日数でずらすと「5 年」の意味がずれるため。
+  const n = scan.circa ? circaYears : 0;
+  // 【なぜ】換算できる年に限りのある暦（太陽ヒジュラ暦は 3177 年まで）では、換算が例外を投げる前に、
+  //   「頃」でずらした両端も含めて範囲を確かめ、解析できない日付として返す。
+  const supported = cal.supportedYears;
+  if (
+    supported !== undefined &&
+    !(isSupportedYear(cal, year - n) && isSupportedYear(cal, year + n))
+  ) {
+    return fail(
+      'invalid-year',
+      `${calendarName(calendarId)}の年は ${String(Math.max(supported.min, 1))}〜${String(supported.max)} で読めます（「頃」の幅を含む）`,
+    );
+  }
   if (scan.precision === 'day' && !isValidDate(cal, year, scan.month, scan.day)) {
     return fail('invalid-day', `その月に ${String(scan.day)} 日はありません`);
   }
 
-  // 【なぜ】「頃」を JDN の日数（n × 365 日）ではなく、暦の年数でずらす。ヒジュラ暦の 1 年は
-  // 約 354 日で、西暦の日数でずらすと「5 年」の意味がずれるため。
-  const n = scan.circa ? circaYears : 0;
   let earliest: DayNumber;
   let latest: DayNumber;
   switch (scan.precision) {
@@ -620,7 +713,9 @@ function resolveSide(
   const list: Resolved[] = [];
   for (const s of scans) {
     // 範囲の片方にだけ「BC」があれば、もう片方も紀元前（`44/40 BC`）。
-    const bc = s.era === 'bc' || (s.era === undefined && anyBc && calendarId === 'gregorian');
+    const bc =
+      s.era === 'bc' ||
+      (s.era === undefined && anyBc && (calendarId === 'gregorian' || calendarId === 'julian'));
     const bh = s.era === 'bh' || (s.era === undefined && anyBh && calendarId === 'hijri');
     const r = resolveSingle(s, calendarId, bc, bh, circaYears, margin);
     if (!r.ok) return r;
@@ -663,18 +758,22 @@ function overlaps(a: Resolved, b: Resolved, tolerance: number): boolean {
  * 日付の文字列を、幅のある日付に解析する（要件 §6.4 の書式すべて）。
  *
  * 例外は投げない。失敗は `ok: false` と理由で返す。`label` には入力（前後の空白を除く）を、
- * `calendar` には元の暦を入れる。範囲では左の暦、併記ではヒジュラ暦になる。
+ * `calendar` には元の暦を入れる。範囲では左の暦、併記では値を採った側の暦になる。
  *
- * 暦の決め方: 印（AH、H、هـ、ه.ق、ヒジュラ暦の月名）があればヒジュラ暦、CE・AD・BC などがあれば
- * グレゴリオ暦、なければ列の暦（`options.calendar`、既定はグレゴリオ暦）。
+ * 暦の決め方: 暦の印か月名があればその暦（ヒジュラ暦は AH、H、هـ、ه.ق とヒジュラ暦の月名、
+ * 太陽ヒジュラ暦は SH、HS、AHS、ه‍.ش、هـ ش、太陽ヒジュラ暦とペルシア・アフガニスタンの月名、
+ * ユリウス暦は O.S.、OS、Julian、ユリウス暦）。紀元の印（CE・AD・BC・西暦・紀元前など）があれば、
+ * 列がユリウス暦ならユリウス暦、それ以外ならグレゴリオ暦。どれも無ければ列の暦
+ * （`options.calendar`、既定はグレゴリオ暦）。
  *
  * 併記と範囲（D-29 の補足）:
  * - 括弧（`1050 AH (1640 CE)`）は常に併記。
  * - `/` や `-` で、両側に違う暦の印があれば併記（`1050 AH / 1640 CE`）。
- * - 片側だけに印があるとき、印の無い側を「相手と違う暦」で読んで相手と重なれば（前後 1 年まで）
+ * - 片側だけに印があるとき、印の無い側を「相手と違う暦」（まず列の暦。otherCalendar）で読んで相手と重なれば（前後 1 年まで）
  *   併記とみなし、警告 `parallel-inferred` を付ける（`1050 AH / 1640`）。重ならなければ、
  *   印を共有する同じ暦の範囲（`1050/1060 AH`、`44/40 BC`）。
- * - 併記はヒジュラ暦の値を採り、確からしさは両側の弱い方。西暦と重ならなければ警告する。
+ * - 併記は元の暦の値（ヒジュラ暦、太陽ヒジュラ暦、ルーミー暦、ユリウス暦、西暦の順に優先）を採り、
+ *   確からしさは両側の弱い方。両側が重ならなければ警告する。
  *
  * 「頃」の幅は、紀元前やヒジュラ暦の紀元（1 年）より前に及んでもよい（表示側で扱う）。
  * 「〜1650」のような開いた範囲、「17th century」「1650s」「1650年代」は失敗にする。
@@ -703,7 +802,7 @@ export function parseDate(text: string, options: ParseDateOptions = {}): DatePar
   const margin = boundedInt(options.hijriDayMargin, MAX_HIJRI_DAY_MARGIN, DEFAULT_HIJRI_DAY_MARGIN);
   const column: CalendarId = options.calendar ?? 'gregorian';
 
-  const normalized = replaceHijriMonthNames(normalizeInput(label));
+  const normalized = replaceMonthNames(normalizeInput(label));
 
   // 併記・範囲の分け方: 括弧、スラッシュ、（なければ）ダッシュ。
   let kind: 'single' | 'dash' | 'slash' | 'paren';
@@ -732,7 +831,7 @@ export function parseDate(text: string, options: ParseDateOptions = {}): DatePar
   for (const g of groupTexts) {
     const scans: Scan[] = [];
     for (const p of g) {
-      const r = scanSingle(p);
+      const r = scanSingle(p, column, label);
       if (!r.ok) return r;
       scans.push(r.scan);
     }
@@ -809,7 +908,8 @@ export function parseDate(text: string, options: ParseDateOptions = {}): DatePar
 }
 
 /**
- * 併記の処理。ヒジュラ暦の値を採り、確からしさは両側の弱い方。
+ * 併記の処理。元の暦の値（PARALLEL_RANK の順位が小さい方の暦。ヒジュラ暦と西暦ならヒジュラ暦）を採り、
+ * 確からしさは両側の弱い方。
  *
  * @param sideA - 左側の読み
  * @param sideB - 右側の読み
@@ -834,22 +934,24 @@ function parallel(
   if (!ra.ok) return ra;
   const rb = resolveSide(sideB, cals.b, circaYears, margin);
   if (!rb.ok) return rb;
-  const hijri = ra.resolved.calendar === 'hijri' ? ra.resolved : rb.resolved;
-  const other = ra.resolved.calendar === 'hijri' ? rb.resolved : ra.resolved;
+  const aFirst = PARALLEL_RANK[ra.resolved.calendar] <= PARALLEL_RANK[rb.resolved.calendar];
+  const primary = aFirst ? ra.resolved : rb.resolved;
+  const other = aFirst ? rb.resolved : ra.resolved;
+  const primaryName = calendarName(primary.calendar);
   const warnings: DateWarning[] = [];
   if (cals.inferred) {
     warnings.push({
       code: 'parallel-inferred',
-      message: `「${label}」は、片側の印から併記と読みました。ヒジュラ暦の値を採りました（範囲なら両側に印を付けてください）`,
+      message: `「${label}」は、片側の印から併記と読みました。${primaryName}の値を採りました（範囲なら両側に印を付けてください）`,
     });
-  } else if (!overlaps(hijri, other, 0)) {
+  } else if (!overlaps(primary, other, 0)) {
     warnings.push({
       code: 'parallel-mismatch',
-      message: `併記のヒジュラ暦と西暦が重なりません（「${label}」）。ヒジュラ暦の値を採りました`,
+      message: `併記の${primaryName}と${calendarName(other.calendar)}が重なりません（「${label}」）。${primaryName}の値を採りました`,
     });
   }
   return success(
-    { ...hijri, certainty: weaker(hijri.certainty, other.certainty) },
+    { ...primary, certainty: weaker(primary.certainty, other.certainty) },
     label,
     warnings,
   );

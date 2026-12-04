@@ -250,7 +250,7 @@ export const en = {
   'import.addToken': 'Add missing token',
   'import.reinfer': 'Infer types again using missing tokens',
   'import.columnsHint':
-    'The type of every column (text, number, date, etc.) is inferred from its contents. You can change the role (source, label, attribute, etc.), the attribute key and name, the type, the calendar of date columns (Gregorian, Hijri) and the separator for multiple values. Special columns such as source, target and date are chosen by role, not by column name.',
+    'The type of every column (text, number, date, etc.) is inferred from its contents. You can change the role (source, label, attribute, etc.), the attribute key and name, the type, the calendar of date columns (Gregorian, Hijri, Julian, Solar Hijri) and the separator for multiple values. Special columns such as source, target and date are chosen by role, not by column name.',
   'import.column': 'Original column',
   'import.use': 'Role',
   'import.key': 'Attribute key',
@@ -265,6 +265,20 @@ export const en = {
   'import.type.category': 'Category',
   'import.gregorian': 'Gregorian',
   'import.hijri': 'Hijri',
+  'import.julian': 'Julian',
+  'import.solarHijri': 'Solar Hijri',
+  'import.calendar.hint':
+    'Choose the calendar used to read dates that carry no calendar mark. A mark in the date (AH, SH, O.S., etc.) or a month name takes precedence over the column calendar.',
+  'import.calendar.hint.gregorian':
+    'Gregorian: applied before 1582 as well (proleptic). Marks: CE, AD, BC, etc.',
+  // 【なぜ】アラビア文字の印や月名を \u2068…\u2069（FSI…PDI。双方向の文字の分離）で囲む。囲まないと、
+  //   「هـ、ه.ق」のように並べた右書きの語の順が、表示で入れ替わる（NFR-09）。
+  'import.calendar.hint.hijri':
+    'Hijri: the arithmetical calendar with a 30-year cycle. A full date gets a margin of 2 days on each side for differences in moon sighting. Marks: AH, H, \u2068هـ\u2069, \u2068ه.ق\u2069, etc.',
+  'import.calendar.hint.julian':
+    'Julian: the year begins on 1 January (years beginning on 25 March are not supported; write a double year as "1649–50" or "1649/1650" to read it as the range 1649–1650; "1649/50" cannot be read). Marks: O.S., OS, Julian. In a Julian column, CE, AD and BC are also read as Julian years. An unmarked parallel date ("1700-02-11 (1700-02-21)") is read as Old Style with New Style, and the Julian value is used.',
+  'import.calendar.hint.solarHijri':
+    'Solar Hijri: the calendar of Iran and Afghanistan, converted with the arithmetical method of Borkowski (1996). New Year agrees with the astronomical calculation of the March equinox (the rule of the official calendar) in every year from 1277 to 1502 (1898–2124 CE), and with a table of the official calendar for 1354–1419; outside 1277–1502 some years differ by one day. Dates before its adoption (1304 = 1925) are read in the same calendar extended backwards. Marks: SH, HS, AHS, \u2068ه‍.ش\u2069, \u2068هـ ش\u2069. Month names: Persian (Farvardīn, \u2068فروردین\u2069, etc.) and the Afghan zodiac names (Ḥamal, \u2068حمل\u2069, etc.).',
   'import.back': 'Back',
   'import.validate': 'Convert and review',
   'import.validating': 'Converting tables',

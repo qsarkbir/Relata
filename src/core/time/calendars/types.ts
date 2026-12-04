@@ -25,6 +25,14 @@ export interface CalendarSystem {
   readonly id: CalendarId;
   /** 1 年の月数（グレゴリオ暦もヒジュラ暦も 12） */
   readonly monthsPerYear: number;
+  /**
+   * 換算できる年の範囲（両端を含む）。無ければ、どの整数の年も換算できる。
+   *
+   * 【なぜ】太陽ヒジュラ暦（Borkowski の算法）は、閏年の表がある −61〜3177 年だけを換算できる。
+   * 解析（parse.ts）は、範囲の外の年を例外ではなく解析できない日付にするため、先にこれを見る。
+   */
+  // 【TS】`?` は省略できる項目。グレゴリオ暦などは書かずに済む。
+  readonly supportedYears?: { readonly min: number; readonly max: number };
   /** 閏年か。年が整数でなければ RangeError。 */
   isLeapYear(year: number): boolean;
   /** その月の日数。年が整数でないか、月が 1〜monthsPerYear の外なら RangeError。 */
@@ -81,7 +89,20 @@ export function isValidDate(
 ): boolean {
   if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
   if (month < 1 || month > cal.monthsPerYear) return false;
+  if (!isSupportedYear(cal, year)) return false;
   return day >= 1 && day <= cal.monthLength(year, month);
+}
+
+/**
+ * 年が、その暦で換算できる範囲にあるかを判定する。
+ *
+ * @param cal - 暦
+ * @param year - 年（天文学的な数え方）
+ * @returns 範囲の指定が無いか、範囲の中なら true
+ */
+export function isSupportedYear(cal: CalendarSystem, year: number): boolean {
+  const r = cal.supportedYears;
+  return r === undefined || (year >= r.min && year <= r.max);
 }
 
 /**
