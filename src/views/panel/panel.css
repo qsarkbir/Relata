@@ -400,6 +400,26 @@
   align-items: center;
   gap: 6px;
 }
+/* エゴネットワークの操作（FR-GR-06）。段数と向きを横に並べ、狭いときは折り返す。 */
+.detail-ego {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.detail-ego-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.detail-body .detail-ego-head h4 {
+  margin: 0;
+}
+.detail-ego-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .detail-neighbors ul {
   display: flex;
   flex-direction: column;

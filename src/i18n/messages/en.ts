@@ -407,6 +407,23 @@ export const en = {
   'filter.ego.direction.both': 'both directions',
   'filter.ego.direction.out': 'outgoing',
   'filter.ego.direction.in': 'incoming',
+  'filter.ego.nameWithId': '{name} ({id})',
+  'ego.title': 'Ego network',
+  'ego.info':
+    'Shows only the nodes connected to this node within the chosen depth, and the relationships among them. Depth is counted on the graph after network construction (including projection). If people and organizations are projected onto people, people in the same organization are one step apart. The condition appears under "Active filters" and can be undone, removed and saved.',
+  'ego.depth': 'Depth',
+  'ego.depthOption': 'Depth {depth}',
+  'ego.direction': 'Direction to follow',
+  'ego.apply': 'Show the ego network of this node',
+  'ego.applied': 'Showing the ego network of this node',
+  'ego.note.center-absent.filtered':
+    'Nothing is shown: the center node of the ego network is hidden by another filter, or because "Show isolated nodes" is off.',
+  'ego.note.center-absent.projected':
+    'Nothing is shown: the center node of the ego network does not remain after projection (for example, it is not of the projected type).',
+  'ego.note.center-absent.not-in-data':
+    'Nothing is shown: the center node of the ego network is not in the data.',
+  'ego.note.direction-ignored':
+    'The graph has no directed relationships, so the ego network follows relationships in both directions.',
   'filter.summary.geo': 'Latitude {south} to {north}°, longitude {west} to {east}°{across}',
   'filter.summary.geoAcross': ' (crosses 180°)',
   'filter.issue.attr-not-number':

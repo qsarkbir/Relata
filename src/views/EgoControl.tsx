@@ -1,0 +1,127 @@
+import { useState } from 'react';
+import {
+  EGO_DEPTHS,
+  EGO_DIRECTIONS,
+  type EgoDepth,
+  type EgoDirection,
+  type FilterDef,
+} from '../core/filter';
+import type { NodeId } from '../core/model';
+import { filterStore, selectFilterState } from '../state';
+import { EGO_FILTER_ID } from './filter/filterIds';
+import { InfoTip } from './ui/InfoTip';
+import { useFilter, useT } from './hooks';
+import { Field } from './ui/Field';
+
+// 【TS】`Extract` で判別共用体から `ego` の要素の型だけを取り出す。
+type EgoDef = Extract<FilterDef, { kind: 'ego' }>;
+
+/**
+ * 段数の値（select の文字列）を、型の上の段数に直す。
+ *
+ * @param v - select の値
+ * @returns 段数。1〜3 でなければ undefined
+ */
+// 【TS】`find` の結果は `EgoDepth | undefined`。`Number(v)` を直接 `as EgoDepth` にせず、
+//       一覧から探すことで、型アサーションを使わずに絞り込める。
+function toDepth(v: string): EgoDepth | undefined {
+  return EGO_DEPTHS.find((d) => String(d) === v);
+}
+
+function toDirection(v: string): EgoDirection | undefined {
+  return EGO_DIRECTIONS.find((d) => d === v);
+}
+
+/**
+ * 「詳細」タブの、選んだノードを中心にエゴネットワークを抜き出す操作（FR-GR-06、D-72）。
+ *
+ * 段数（1〜3）と、有向のエッジがあるときは向きを選び、ボタンで `ego` のフィルタを足す。
+ * フィルタの ID は 1 つに決めているので、別のノードで押すと中心が置き換わる（範囲選択の `nodeSet` と同じ。D-41）。
+ * 適用中の条件と同じ内容なら、履歴を積まないようボタンを押せなくする。
+ *
+ * @param props - 次の項目
+ *  - center: 中心にするノードの ID
+ *  - directed: 今のグラフ（構築・射影の後）で向きが意味を持つか。false なら向きの欄を出さない
+ * @returns 操作の節
+ */
+export function EgoControl({
+  center,
+  directed,
+}: {
+  readonly center: NodeId;
+  readonly directed: boolean;
+}) {
+  const t = useT();
+  const current = useFilter((s) => selectFilterState(s).filters.find(isUiEgo));
+  // 【なぜ】適用中のエゴがあれば、その段数と向きを初めの値にする（中心を移すとき、同じ段数で続けて見られる）。
+  const [depth, setDepth] = useState<EgoDepth>(current?.depth ?? 1);
+  const [direction, setDirection] = useState<EgoDirection>(current?.direction ?? 'both');
+  // 【なぜ】向きの欄を出さないときは両方の向きにする。無向のグラフに `out` が残ると、効かない条件がチップに出るため。
+  const dir: EgoDirection = directed ? direction : 'both';
+  const applied =
+    current?.center === center && current.depth === depth && current.direction === dir;
+  return (
+    <section className="detail-ego" aria-labelledby="detail-ego-title">
+      <div className="detail-ego-head">
+        <h4 id="detail-ego-title">{t('ego.title')}</h4>
+        <InfoTip topic={t('ego.title')}>
+          <p>{t('ego.info')}</p>
+        </InfoTip>
+      </div>
+      <div className="detail-ego-fields">
+        <Field label={t('ego.depth')}>
+          <select
+            value={String(depth)}
+            onChange={(e) => {
+              const v = toDepth(e.currentTarget.value);
+              if (v !== undefined) setDepth(v);
+            }}
+          >
+            {EGO_DEPTHS.map((d) => (
+              <option key={d} value={String(d)}>
+                {t('ego.depthOption', { depth: d })}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {directed && (
+          <Field label={t('ego.direction')}>
+            <select
+              value={direction}
+              onChange={(e) => {
+                const v = toDirection(e.currentTarget.value);
+                if (v !== undefined) setDirection(v);
+              }}
+            >
+              {EGO_DIRECTIONS.map((d) => (
+                <option key={d} value={d}>
+                  {t(`filter.ego.direction.${d}`)}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+      </div>
+      <button
+        type="button"
+        disabled={applied}
+        onClick={() => {
+          filterStore.getState().add({
+            id: EGO_FILTER_ID,
+            kind: 'ego',
+            center,
+            depth,
+            direction: dir,
+          });
+        }}
+      >
+        {t(applied ? 'ego.applied' : 'ego.apply')}
+      </button>
+    </section>
+  );
+}
+
+// 画面の操作が作るエゴのフィルタか（ID で見分ける）。
+function isUiEgo(f: FilterDef): f is EgoDef {
+  return f.kind === 'ego' && f.id === EGO_FILTER_ID;
+}

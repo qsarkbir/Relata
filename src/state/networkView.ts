@@ -1,20 +1,29 @@
 /**
  * 指標・配置・描画が共有する「射影後のグラフ」の計算（FR-GR-03〜05、設計書 D-39）。
  *
- * 処理の順: `applyFilters`（`getFilterResult`）→ `buildGraph`（重みの集約）→ 射影（設定があり有効なとき）。
+ * 処理の順: `applyFilters`（`getFilterResult`）→ `buildGraph`（重みの集約）→ 射影（設定があり有効なとき）
+ * → エゴネットワーク（`ego` のフィルタがあるとき。D-72）。
  * 指標の controller、配置、描画がそれぞれ別々に作ると、設定の食い違いや二重の計算が起きるので、
  * ここ 1 か所にまとめ、同じ入力（同じ参照）なら同じ結果を返す（`filterView.ts` と同じ考え方）。
  * 結果はストアに入れない（`Dataset`、`FilterState`、`GraphOptions` から導き出せるため）。
  */
-import { buildGraph, checkProjectionSize, projectGraph, validateProjection } from '../core/graph';
+import {
+  applyEgo,
+  buildGraph,
+  egoFilterResult,
+  checkProjectionSize,
+  projectGraph,
+  validateProjection,
+} from '../core/graph';
 import type {
+  EgoNote,
   GraphOptions,
   ProjectionIssue,
   ProjectionOptions,
   ProjectionWarning,
   RelataGraph,
 } from '../core/graph';
-import type { FilterState } from '../core/filter';
+import type { FilterResult, FilterState } from '../core/filter';
 import type { Dataset, EdgeId } from '../core/model';
 import { getFilterResult } from './filterView';
 
@@ -41,9 +50,14 @@ export type ProjectionStatus =
 
 /** 指標・配置・描画の入力になるグラフと、射影の状態。 */
 export interface Network {
-  /** 射影後（射影しないときは集約後）のグラフ。 */
+  /** エゴネットワークの適用後（無ければ射影後、射影しないときは集約後）のグラフ。 */
   readonly graph: RelataGraph;
   readonly projection: ProjectionStatus;
+  /**
+   * エゴネットワークの適用の注意（中心が無いので 0 件にした、など。D-72）。エゴが無ければ空。
+   * 【なぜ】フィルタの問題（`getFilterIssues`）はデータだけで決まるが、こちらは構築・射影の後で決まるので分ける。
+   */
+  readonly egoNotes: readonly EgoNote[];
 }
 
 // 【TS】WeakMap はキーの参照で引く Map。キーが使われなくなれば自動で捨てられる。
@@ -85,9 +99,26 @@ export function getNetwork(
 }
 
 function computeNetwork(dataset: Dataset, filter: FilterState, options: GraphOptions): Network {
+  const { base, graph, projection } = computeProjected(dataset, filter, options);
+  // 【なぜ】エゴネットワークは、構築と射影の後のグラフで段数を数える（D-72）。
+  //   中心が無いときの理由を分けるため、データのノードと、射影の前のグラフを手がかりに渡す。
+  const ego = applyEgo(graph, filter.filters, {
+    inData: (id) => dataset.nodes.some((n) => n.id === id),
+    ...(projection.kind === 'applied' ? { inBaseGraph: (id) => base.hasNode(id) } : {}),
+  });
+  return { graph: ego.graph, projection, egoNotes: ego.notes };
+}
+
+// 構築と射影（設定があり有効なとき）まで。`base` は射影の前（構築の後）のグラフ。
+// 【TS】`Pick<T, K>` は、型 T から K の項目だけを取り出した型を作るユーティリティ型。
+function computeProjected(
+  dataset: Dataset,
+  filter: FilterState,
+  options: GraphOptions,
+): Pick<Network, 'graph' | 'projection'> & { readonly base: RelataGraph } {
   const base = buildGraph(dataset, getFilterResult(dataset, filter), options);
   const projection = options.projection;
-  if (projection === undefined) return { graph: base, projection: { kind: 'none' } };
+  if (projection === undefined) return { base, graph: base, projection: { kind: 'none' } };
   const issues: ProjectionIssue[] = [...validateProjection(projection, dataset)];
   // 【なぜ】型の問題が無いときだけ大きさを調べる（型が無いと数えられない）。重い射影は画面を固めるので、
   // 計算する前に止めて理由を示す（NFR-03）。
@@ -96,15 +127,48 @@ function computeNetwork(dataset: Dataset, filter: FilterState, options: GraphOpt
     if (tooLarge !== null) issues.push(tooLarge);
   }
   if (issues.length > 0) {
-    return { graph: base, projection: { kind: 'invalid', options: projection, issues } };
+    return { base, graph: base, projection: { kind: 'invalid', options: projection, issues } };
   }
   // 【なぜ】「孤立ノードを表示しない」は射影後のグラフにも当てる。射影で新たに孤立した射影先ノードも除く
   // （統括役の決定。FR-FL-05）。
   const projected = projectGraph(base, projection, { dropIsolated: !filter.showIsolated });
   return {
+    base,
     graph: projected.graph,
     projection: { kind: 'applied', options: projection, warnings: projected.warnings },
   };
+}
+
+const visibleCache = new WeakMap<Network, FilterResult>();
+
+/**
+ * 表・年表・件数・欠損率が使う「表示中の要素」の集合を返す（FR-FL-09、D-72 の補足）。
+ *
+ * エゴネットワークのフィルタが無ければ `getFilterResult` と同じもの（同じ参照）を返す。
+ * あれば、エゴのグラフ（構築・射影の後）に合わせて狭めた結果を返す（`egoFilterResult`）。
+ *
+ * 【なぜ】エゴは構築・射影の後で決まるので、`applyFilters` だけでは表や件数に効かない。
+ *   図と表・件数で別々に計算すると食い違うので、ここ 1 か所で `getNetwork` の結果から導く。
+ *
+ * @param dataset - データセット
+ * @param filter - フィルタの状態
+ * @param graphOptions - 構築の設定
+ * @returns 表示中の要素の集合と件数
+ */
+export function getVisibleResult(
+  dataset: Dataset,
+  filter: FilterState,
+  graphOptions: GraphOptions,
+): FilterResult {
+  const base = getFilterResult(dataset, filter);
+  if (!filter.filters.some((f) => f.kind === 'ego')) return base;
+  const network = getNetwork(dataset, filter, graphOptions);
+  let result = visibleCache.get(network);
+  if (result === undefined) {
+    result = egoFilterResult(dataset, base, network.graph);
+    visibleCache.set(network, result);
+  }
+  return result;
 }
 
 /**

@@ -20,6 +20,7 @@ import { TimeControl } from './filter/TimeControl';
 import { useFilterShortcuts } from './filter/useFilterShortcuts';
 import { useData, useFilter, useT } from './hooks';
 import { InfoTip } from './ui/InfoTip';
+import { useNetwork } from './useNetwork';
 
 /**
  * フィルタパネル全体（FR-FL-01〜10、FR-FL-12）。データが無いときは案内だけを出す。
@@ -70,6 +71,7 @@ function PanelBody({ dataset }: PanelBodyProps) {
 
   const result = getFilterResult(dataset, state);
   const issues = getFilterIssues(dataset, state);
+  const network = useNetwork();
   return (
     <>
       <AppliedList
@@ -77,6 +79,7 @@ function PanelBody({ dataset }: PanelBodyProps) {
         filters={state.filters}
         issues={issues}
         missingExcluded={result.missingExcluded}
+        egoNotes={network?.egoNotes ?? []}
       />
 
       {/* 【TS】`as const satisfies readonly Target[]` は、配列を 'node' | 'edge' のリテラルの並びとして固定し

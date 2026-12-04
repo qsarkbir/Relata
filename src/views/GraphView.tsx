@@ -59,6 +59,9 @@ import { useTimeFade } from './timeFade';
 import { useNetwork } from './useNetwork';
 import { clientToSvg, useRangeSelect } from './useRangeSelect';
 import { RangeSelectSummary } from './RangeSelectSummary';
+import { EgoControl } from './EgoControl';
+import { egoDirectionAvailable } from './egoDirection';
+import { egoNoteText } from './filter/egoNotes';
 import { NeighborEvidence, SelectedEdges } from './ProjectionEvidence';
 import { NodeNeighbors, SelectionCard } from './SelectionCard';
 import { SettingsSummary, ZoomControls } from './shell/FloatingControls';
@@ -842,6 +845,7 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
     bundlingSummaryPart(t, bundlingSettings.enabled),
   ].join(' · ');
   const zoomOff = hasNodes ? null : t('graph.zoomDisabled');
+  const egoAbsent = network?.egoNotes.find((n) => n.code === 'center-absent');
 
   const detail =
     selectedId !== undefined || selectedEdges.size > 0 ? (
@@ -928,6 +932,12 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
                 <p>{t('graph.highlightLegend')}</p>
               </InfoTip>
             </div>
+            {network !== null && (
+              <EgoControl
+                center={selectedId}
+                directed={egoDirectionAvailable(dataset, network.projection.kind === 'applied')}
+              />
+            )}
             {network?.projection.kind === 'applied' && (
               <NeighborEvidence graph={graph} nodeId={selectedId} />
             )}
@@ -1274,7 +1284,9 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
                 : {
                     kind: 'no-results',
                     message: t('graph.noNodes'),
-                    hint: t('graph.noNodesHint'),
+                    // 【なぜ】エゴの中心が消えて 0 件なら、その理由を示す（一般の案内では原因が分からない。D-72）。
+                    hint:
+                      egoAbsent === undefined ? t('graph.noNodesHint') : egoNoteText(t, egoAbsent),
                   }
             }
           />

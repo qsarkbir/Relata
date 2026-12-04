@@ -11,6 +11,7 @@ import type { CalendarDisplay } from '../../core/time';
 import type { Dataset } from '../../core/model';
 import { categoryKeyText } from './labels';
 import type { Translate } from './labels';
+import { matchKey } from '../../core/text';
 import { timeBoundText } from './timeText';
 import { geoBoundsText } from './geoText';
 
@@ -72,15 +73,24 @@ type EgoDef = Extract<FilterDef, { kind: 'ego' }>;
 
 /**
  * エゴネットワークの中心の名前。データに無ければ ID をそのまま出す。
+ * 同じラベルのノードが他にもあれば、ID を添える（例: 「ابن عسكر（n12）」）。
  *
  * 【なぜ】フィルタは中心を ID で持つ（同名異人を取り違えないため）。見せるときだけラベルを引く。
+ *   史料の人名は同名が多い（同じ「ابن عسكر」の別人など）ので、名前だけではどの人物の周りか分からないときに ID を添える。
  *
+ * @param t - 翻訳の関数
  * @param dataset - データセット
  * @param f - エゴネットワークのフィルタ
- * @returns 中心のノードのラベル（無ければ ID）
+ * @returns 中心のノードのラベル（同名があれば ID 付き。無ければ ID）
  */
-export function egoCenterLabel(dataset: Dataset, f: EgoDef): string {
-  return dataset.nodes.find((n) => n.id === f.center)?.label ?? f.center;
+export function egoCenterLabel(t: Translate, dataset: Dataset, f: EgoDef): string {
+  const node = dataset.nodes.find((n) => n.id === f.center);
+  if (node === undefined) return f.center;
+  // 【なぜ】同名の判定は照合キー（ゆるい照合）で行う。アラビア文字の表記の揺れ（ハムザの有無など）だけが違う
+  //   ラベルも、読み手には同じ名前に見えるため（設計書 §5.2）。
+  const key = matchKey(node.label);
+  const same = dataset.nodes.some((n) => n.id !== node.id && matchKey(n.label) === key);
+  return same ? t('filter.ego.nameWithId', { name: node.label, id: node.id }) : node.label;
 }
 
 /**
@@ -203,7 +213,7 @@ export function plainSummary(
     case 'ego': {
       // 【なぜ】チップの文は「エゴ: 名前（2 段）」（D-72）。中心が対象を決めるので、対象の語（ノード）は前に付けない。
       const { key, params } = egoSummaryParts(t, f);
-      return t(key, { ...params, name: egoCenterLabel(dataset, f) });
+      return t(key, { ...params, name: egoCenterLabel(t, dataset, f) });
     }
     default:
       return assertNever(f, 'FilterDef');

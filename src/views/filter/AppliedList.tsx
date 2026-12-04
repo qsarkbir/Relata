@@ -4,6 +4,8 @@ import { describeGeoFilter, describeTimeFilter } from '../../core/filter';
 import type { FilterDef, FilterId, FilterIssue } from '../../core/filter';
 import type { CalendarDisplay } from '../../core/time';
 import type { Dataset } from '../../core/model';
+import type { EgoNote } from '../../core/graph';
+import { egoNoteText } from './egoNotes';
 import { useDisplay, useFilter, useT, useUi } from '../hooks';
 import { getNumberFormat } from '../intl';
 import { tRich } from '../richText';
@@ -35,6 +37,11 @@ interface AppliedListProps {
   readonly issues: readonly FilterIssue[];
   /** フィルタごとの、欠損のために除いた件数（`FilterResult.missingExcluded`。FR-FL-06）。 */
   readonly missingExcluded: ReadonlyMap<FilterId, number>;
+  /**
+   * エゴネットワークの適用の注意（`Network.egoNotes`。D-72）。該当するエゴの行に添える。
+   * 【なぜ】フィルタの問題（データだけで決まる）と違い、構築・射影の後で決まるので別に受け取る。
+   */
+  readonly egoNotes?: readonly EgoNote[];
 }
 
 /**
@@ -47,7 +54,13 @@ interface AppliedListProps {
  * @param props - データセット、フィルタ、問題、欠損で除いた件数
  * @returns 一覧の要素
  */
-export function AppliedList({ dataset, filters, issues, missingExcluded }: AppliedListProps) {
+export function AppliedList({
+  dataset,
+  filters,
+  issues,
+  missingExcluded,
+  egoNotes = [],
+}: AppliedListProps) {
   const t = useT();
   const locale = useUi((s) => s.locale);
   const remove = useFilter((s) => s.remove);
@@ -76,11 +89,17 @@ export function AppliedList({ dataset, filters, issues, missingExcluded }: Appli
         <ul className="applied-list">
           {filters.map((f) => {
             const mine = issues.filter((i) => i.filterId === f.id);
+            // 【なぜ】中心がデータに無いことは、フィルタの問題（ego-center-missing）が既に示すので重ねない。
+            const notes = egoNotes.filter(
+              (n) =>
+                n.filterId === f.id && !(n.code === 'center-absent' && n.cause === 'not-in-data'),
+            );
             const label = plainSummary(t, nf, dataset, f, calendar);
             return (
               <li key={f.id}>
                 <span className="applied-summary">
-                  <span className="applied-target">{targetText(t, f)} </span>
+                  {/* 【なぜ】エゴは中心が対象を決めるので、対象の語（ノード）を前に付けない（チップと同じ。D-72）。 */}
+                  {f.kind !== 'ego' && <span className="applied-target">{targetText(t, f)} </span>}
                   {summary(t, nf, dataset, f, calendar)}
                   {(f.kind === 'range' || f.kind === 'time' || f.kind === 'geo') && (
                     <span className="applied-missing">
@@ -103,10 +122,13 @@ export function AppliedList({ dataset, filters, issues, missingExcluded }: Appli
                 >
                   {t('filter.remove')}
                 </button>
-                {mine.length > 0 && (
+                {mine.length + notes.length > 0 && (
                   <ul className="issues" aria-label={t('filter.issues')}>
                     {mine.map((i, n) => (
                       <li key={n}>{issueText(t, i)}</li>
+                    ))}
+                    {notes.map((note) => (
+                      <li key={note.code}>{egoNoteText(t, note)}</li>
                     ))}
                   </ul>
                 )}
@@ -256,7 +278,7 @@ function summary(
     case 'ego': {
       // 【なぜ】中心の名前は利用者の語（アラビア文字のこともある）なので <bdi> で隔離する（NFR-09）。
       const { key, params } = egoSummaryParts(t, f);
-      return tRich(t, key, params, { name: egoCenterLabel(dataset, f) });
+      return tRich(t, key, params, { name: egoCenterLabel(t, dataset, f) });
     }
     default:
       return assertNever(f, 'FilterDef');

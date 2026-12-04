@@ -6,30 +6,31 @@
  */
 import { countMissingByAttribute } from '../core/missing';
 import type { AttrMissingRow } from '../core/missing';
-import type { FilterState } from '../core/filter';
+import type { FilterResult } from '../core/filter';
 import type { Dataset } from '../core/model';
-import { getFilterResult } from './filterView';
 
-const cache = new WeakMap<Dataset, WeakMap<FilterState, readonly AttrMissingRow[]>>();
+const cache = new WeakMap<Dataset, WeakMap<FilterResult, readonly AttrMissingRow[]>>();
 
 /**
  * 属性ごとの欠損率の一覧（絞り込み後と全体）。
  *
+ * 【なぜ】絞り込みの結果（`FilterResult`）を受け取る。エゴネットワーク（構築・射影の後で決まる）を反映した
+ *   `getVisibleResult` の結果を渡せるようにするため（D-72）。同じ結果の参照なら前の行を返す。
+ *
  * @param dataset - データセット
- * @param state - フィルタの状態
+ * @param result - 表示中の要素（`getVisibleResult` の結果）
  * @returns 属性ごとの行
  */
-export function getMissingRows(dataset: Dataset, state: FilterState): readonly AttrMissingRow[] {
+export function getMissingRows(dataset: Dataset, result: FilterResult): readonly AttrMissingRow[] {
   let inner = cache.get(dataset);
   if (inner === undefined) {
     inner = new WeakMap();
     cache.set(dataset, inner);
   }
-  let rows = inner.get(state);
+  let rows = inner.get(result);
   if (rows === undefined) {
-    const result = getFilterResult(dataset, state);
     rows = countMissingByAttribute(dataset, { nodeIds: result.nodeIds, edgeIds: result.edgeIds });
-    inner.set(state, rows);
+    inner.set(result, rows);
   }
   return rows;
 }

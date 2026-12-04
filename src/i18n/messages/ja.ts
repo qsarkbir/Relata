@@ -396,6 +396,23 @@ export const ja = {
   'filter.ego.direction.both': '両方の向き',
   'filter.ego.direction.out': '出る向き',
   'filter.ego.direction.in': '入る向き',
+  'filter.ego.nameWithId': '{name}（{id}）',
+  'ego.title': 'エゴネットワーク',
+  'ego.info':
+    'このノードから指定した段数までにつながるノードと、その間の関係だけを表示します。段数は、ネットワークの構築（射影を含む）の後のグラフで数えます。人物と組織のデータを人物に射影していれば、同じ組織の人物どうしが 1 段です。表示の条件として「適用中のフィルタ」に並び、元に戻す・解除・保存ができます。',
+  'ego.depth': '段数',
+  'ego.depthOption': '{depth} 段',
+  'ego.direction': 'たどる向き',
+  'ego.apply': 'このノードを中心に抜き出す',
+  'ego.applied': 'このノードを中心に抜き出し中',
+  'ego.note.center-absent.filtered':
+    'エゴネットワークの中心のノードが、他のフィルタか、「孤立ノードを表示する」がオフのために表示から外れているため、何も表示されません。',
+  'ego.note.center-absent.projected':
+    'エゴネットワークの中心のノードが、射影の後のグラフに残らない（射影先の型でない、など）ため、何も表示されません。',
+  'ego.note.center-absent.not-in-data':
+    'エゴネットワークの中心のノードがデータにないため、何も表示されません。',
+  'ego.note.direction-ignored':
+    'グラフに向きのある関係がないので、エゴネットワークは向きを無視して両方の向きでたどっています。',
   'filter.summary.geo': '緯度 {south}〜{north}°、経度 {west}〜{east}°{across}',
   'filter.summary.geoAcross': '（180°をまたぐ）',
   'filter.issue.attr-not-number': 'この属性は座標として読めません（日付か真偽値です）。',

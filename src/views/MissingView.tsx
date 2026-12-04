@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
+import { useGraphOptions } from './useNetwork';
 import { MISSING_REASONS } from '../core/model';
 import type { MissingReason } from '../core/model';
 import type { MessageKey } from '../i18n';
 import type { AttrMissingRow, MissingCounts } from '../core/missing';
-import { getFilterResult, getMissingRows, selectFilterState } from '../state';
+import { getVisibleResult, getMissingRows, selectFilterState } from '../state';
 import { MissingByPeriod } from './MissingByPeriod';
 import { getNumberFormat } from './intl';
 import { formatPercent } from './percent';
@@ -34,13 +35,14 @@ export function MissingView() {
   const locale = useUi((s) => s.locale);
   const dataset = useData((s) => s.dataset);
   const filters = useFilter(selectFilterState);
+  const graphOptions = useGraphOptions();
   if (dataset === null)
     return (
       <div className="missing-view">
         <StatusMessage state={{ kind: 'empty', message: t('missing.noData') }} />
       </div>
     );
-  const rows = getMissingRows(dataset, filters);
+  const rows = getMissingRows(dataset, getVisibleResult(dataset, filters, graphOptions));
   if (rows.length === 0)
     return (
       <div className="missing-view">
@@ -104,7 +106,7 @@ export function MissingView() {
       </tbody>
     );
   };
-  const result = getFilterResult(dataset, filters);
+  const result = getVisibleResult(dataset, filters, graphOptions);
   const filteredOut = result.nodeIds.size === 0 && result.edgeIds.size === 0;
   return (
     <div className="missing-view">

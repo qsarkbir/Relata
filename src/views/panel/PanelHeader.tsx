@@ -8,7 +8,7 @@ import type { Dataset, NodeTypeId } from '../../core/model';
 import { assertNever } from '../../core/util/assertNever';
 import {
   buildOptions,
-  getFilterResult,
+  getVisibleResult,
   graphViewStore,
   selectCanRedo,
   selectCanUndo,
@@ -33,7 +33,7 @@ const MAX_CHIPS = 4;
 /**
  * 件数（表示 / 全体）と、絞り込みの元に戻す・やり直す（方針 §3.2、§3.3）。
  *
- * 件数は FR-FL-09 と同じ `getFilterResult` から読む（表示用の別の状態を作らない。filter-audit #2、#3）。
+ * 件数は FR-FL-09 と同じ `getVisibleResult` から読む（表示用の別の状態を作らない。filter-audit #2、#3）。
  * 変わったら読み上げる（`role="status"`）。図の下と左のパネルにあった件数は、ここ 1 か所にまとめた（P5）。
  *
  * @returns 件数の行。データが無いときは null
@@ -48,8 +48,10 @@ export function CountsRow() {
   const undo = useFilter((s) => s.undo);
   const redo = useFilter((s) => s.redo);
   const network = useNetwork();
+  const graphOptions = useStore(graphViewStore, selectGraphOptions);
   if (dataset === null) return null;
-  const { counts } = getFilterResult(dataset, state);
+  // 【なぜ】件数はエゴネットワークも反映した表示中の要素で数える（表・年表と同じ集合。D-72）。
+  const { counts } = getVisibleResult(dataset, state, graphOptions);
   const nf = getNumberFormat(locale);
   const projected = network?.projection.kind === 'applied' ? network.graph : null;
   return (

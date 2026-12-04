@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useGraphOptions } from './useNetwork';
 import type { MapEngine } from '../map';
 import type { RelataGraph } from '../core/graph';
 import type { GeoBBox, GeoSource } from '../core/geo';
 import { toNodeId, type Dataset, type EdgeId, type NodeId, type NodeTypeId } from '../core/model';
-import { getFilterResult, selectFilterState } from '../state';
+import { getVisibleResult, selectFilterState } from '../state';
 import { useFilter, useT } from './hooks';
 import { NeighborEvidence, OriginalEdgeRecords, SelectedEdges } from './ProjectionEvidence';
 import { NodeNeighbors, SelectionCard } from './SelectionCard';
 import { RangeSelectSummary } from './RangeSelectSummary';
+import { EgoControl } from './EgoControl';
+import { egoDirectionAvailable } from './egoDirection';
 import { MapAreaSummary } from './MapAreaSummary';
 
 /** {@link MapSelectionCard} の props。地図と表で同じ元の ID の選択を読む。 */
@@ -71,7 +74,8 @@ export function MapSelectionCard({
     [selected, edgeKeys, subscribePlaybackVisibility],
   );
   const filters = useFilter(selectFilterState);
-  const filtered = getFilterResult(dataset, filters);
+  const graphOptions = useGraphOptions();
+  const filtered = getVisibleResult(dataset, filters, graphOptions);
   const labels = useMemo(
     () => new Map(dataset.nodes.map((node) => [node.id, node.label])),
     [dataset],
@@ -156,6 +160,10 @@ export function MapSelectionCard({
       )}
       {nodeId !== undefined && graph.hasNode(nodeId) && (
         <>
+          <EgoControl
+            center={nodeId}
+            directed={egoDirectionAvailable(dataset, viaType !== undefined)}
+          />
           {viaType !== undefined && <NeighborEvidence graph={graph} nodeId={nodeId} />}
           <NodeNeighbors graph={graph} id={nodeId} />
         </>
