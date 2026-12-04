@@ -41,6 +41,42 @@ export interface MetricsController {
 }
 
 /**
+ * 計算し直したコミュニティの番号を、前の結果のノードの順に並べる。
+ *
+ * 【なぜ】同じデータ・絞り込み・グラフの設定なら、グラフはキャッシュ（`getNetwork`）から同じものが返り、
+ * ノードの順も同じになる。それでも順が食い違えば、別のノードの番号が付いて表・図・CSV を誤らせる。
+ * 並びが同じならそのまま使い、違えばノード ID で対応させる（計算量 O(V)）。
+ *
+ * @param nodeIds - 前の結果のノードの順
+ * @param community - コミュニティだけを計算し直した結果
+ * @returns 前の結果の順に並んだ、コミュニティの指標
+ */
+function alignToNodes(
+  nodeIds: readonly string[],
+  community: MetricsResult,
+): MetricsResult['node']['community'] {
+  const outcome = community.node.community;
+  const same =
+    nodeIds.length === community.nodeIds.length &&
+    nodeIds.every((id, i) => id === community.nodeIds[i]);
+  if (outcome === undefined || !outcome.ok || same) return outcome;
+  const byId = new Map(community.nodeIds.map((id, i) => [id, outcome.value[i]]));
+  const value: number[] = [];
+  for (const id of nodeIds) {
+    const n = byId.get(id);
+    // 【なぜ】前の結果にあって新しい結果に無いノードは、同じグラフならありえない。重ねずに失敗とする。
+    if (n === undefined)
+      return {
+        ok: false,
+        code: 'unexpected',
+        message: `ノード ${id} のコミュニティの番号がありません`,
+      };
+    value.push(n);
+  }
+  return { ok: true, value };
+}
+
+/**
  * 前の結果に、計算し直したコミュニティの値だけを重ねる。
  *
  * 【なぜ】注意（notes）は前の結果のものを使う。すべての指標を計算したときの注意に、コミュニティの分も
@@ -53,13 +89,24 @@ export interface MetricsController {
 function mergeCommunity(base: MetricsResult, community: MetricsResult): MetricsResult {
   return {
     ...base,
-    node: { ...base.node, community: community.node.community },
+    node: { ...base.node, community: alignToNodes(base.nodeIds, community) },
     global: {
       ...base.global,
       modularity: community.global.modularity,
       communityCount: community.global.communityCount,
     },
   };
+}
+
+/**
+ * コミュニティの設定（解像度と種）が同じかを、値で比べる。
+ *
+ * @param a - 一方の設定
+ * @param b - もう一方の設定
+ * @returns 解像度と種がどちらも等しければ true
+ */
+function sameCommunityOptions(a: CommunityOptions, b: CommunityOptions): boolean {
+  return a.resolution === b.resolution && a.seed === b.seed;
 }
 
 /**
@@ -102,13 +149,19 @@ export function createMetricsController(
   ) => {
     // 【なぜ】コミュニティの設定（解像度・種）だけが変わったときは、Louvain 法だけを計算し直して前の結果に
     // 重ねる。媒介中心性などは同じグラフなら同じ値なので、5,000 ノード規模で数秒かかる計算を繰り返さない。
+    // 【なぜ】コミュニティの設定が前と同じなら、利用者が「再計算」や「再試行」を押したということなので、
+    // すべての指標を計算し直す（前に失敗した指標の結果を残し続けない）。設定が変わったときだけ重ねる。
     const base =
       lastReady !== null &&
       lastReady.input.dataset === dataset &&
       lastReady.input.filter === filter &&
-      lastReady.input.graphOptions === graphOptions
+      lastReady.input.graphOptions === graphOptions &&
+      !sameCommunityOptions(lastReady.input.community, community)
         ? lastReady.result
         : null;
+    // 【なぜ】重ねる元にならない結果は手放す。データを閉じたり別のデータに替えたりした後まで、前の
+    // データセットをメモリに残さないため。
+    if (base === null) lastReady = null;
     stop();
     if (dataset === null) {
       publish({ phase: 'empty', input: null, result: null, error: null });

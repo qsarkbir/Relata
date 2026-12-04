@@ -80,6 +80,30 @@ test.describe('FR-MT-06: Louvain 法のコミュニティ', () => {
     await expect(nodes.locator('[fill="#56b4e9"]')).toHaveCount(3);
   });
 
+  test('FR-MT-06: 指標タブを一度も開かずに色をコミュニティにしても塗られ、保存したファイルを開き直しても塗られる', async ({
+    page,
+  }) => {
+    // 【なぜ】指標の計算は指標パネルが始める。パネルは隠しても描いたまま（`hidden`）なので、タブを開かなくても
+    // 計算が進むことを確かめる（レビュー C-01）。
+    await startApp(page);
+    await openProject(page, projectFile());
+    await openGraphSection(page, '見た目');
+    await page.getByLabel('ノード色の元', { exact: true }).selectOption('community');
+    const nodes = page.locator('.graph-canvas #graph-view-nodes');
+    await expect(nodes.locator('[fill="#e69f00"]')).toHaveCount(3);
+    await expect(nodes.locator('[fill="#56b4e9"]')).toHaveCount(3);
+    const download = page.waitForEvent('download');
+    await saveProjectFile(page);
+    const saved = readFileSync(await (await download).path(), 'utf8');
+
+    await startApp(page);
+    await openProject(page, { ...projectFile(), buffer: Buffer.from(saved) });
+    await expect(nodes.locator('[fill="#e69f00"]')).toHaveCount(3);
+    await expect(nodes.locator('[fill="#56b4e9"]')).toHaveCount(3);
+    const legend = page.getByRole('region', { name: '凡例' });
+    await expect(legend.getByText('コミュニティ 2', { exact: true })).toBeVisible();
+  });
+
   test('FR-MT-06 / NFR-08: 解像度と種を変えると計算し直し、プロジェクトに保存して開き直すと戻る', async ({
     page,
   }) => {

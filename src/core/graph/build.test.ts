@@ -302,6 +302,22 @@ describe('buildGraph の追加の確認', () => {
     expect(a.missingWeightCount).toBe(1);
   });
 
+  it('NFR-08: まとめるエッジの重みは、行の順によらず末尾の桁まで同じ和になる', () => {
+    // 【なぜ】(0.1 + 0.2) + 0.3 は 0.6000000000000001、(0.3 + 0.2) + 0.1 は 0.6。小さい順に足して、
+    // 行の順が違うだけのファイルで指標が変わらないようにする（レビュー M-02）。
+    const weightOf = (ws: readonly number[]): number => {
+      const d = ds(
+        'directed',
+        ['A', 'B'],
+        ws.map((w, i) => edge(String(i), 'A', 'B', { weight: w })),
+      );
+      const g = buildGraph(d, all(d));
+      return g.getEdgeAttributes(must(g.edges()[0])).weight;
+    };
+    expect(weightOf([0.1, 0.2, 0.3])).toBe(weightOf([0.3, 0.2, 0.1]));
+    expect(weightOf([0.2, 0.3, 0.1])).toBe(weightOf([0.3, 0.2, 0.1]));
+  });
+
   it('FR-DM-01: ノード ID が重複しても例外を投げず、先に出たものを採る', () => {
     const d = ds('directed', ['A', 'B'], [edge('1', 'A', 'B')]);
     const dup: Dataset = {

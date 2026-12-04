@@ -24,6 +24,7 @@ import Graph from 'graphology';
 import louvain from 'graphology-communities-louvain';
 import type { GraphSnapshot } from '../graph';
 import { mulberry32 } from '../util/random';
+import { orderIndependentSum } from '../util/sum';
 import type { CommunityOptions } from './types';
 
 /** 無向にまとめたエッジ 1 本（端点は添字。`a <= b`）。 */
@@ -48,7 +49,7 @@ export interface CommunityResult {
  *
  * @param snapshot - グラフのスナップショット
  * @param index - ノード ID → 添字
- * @returns まとめたエッジ（重みを足したもの）。負の重みか有限でない重みがあれば null
+ * @returns まとめたエッジ（重みを足したもの）。負の重みか有限でない重み、または足すと有限でなくなる重みがあれば null
  */
 function undirectedEdges(
   snapshot: GraphSnapshot,
@@ -57,7 +58,7 @@ function undirectedEdges(
   const n = index.size;
   // 【なぜ】対のキーは整数（小さい添字 × n + 大きい添字）にする。ID を文字でつなぐと、区切りの文字を含む ID で
   // 別の対と衝突しうる（filter-audit #9）。
-  const merged = new Map<number, { a: number; b: number; w: number }>();
+  const merged = new Map<number, { a: number; b: number; ws: number[] }>();
   for (const e of snapshot.edges) {
     const s = index.get(e.source);
     const t = index.get(e.target);
@@ -70,10 +71,22 @@ function undirectedEdges(
     const b = Math.max(s, t);
     const key = a * n + b;
     const hit = merged.get(key);
-    if (hit === undefined) merged.set(key, { a, b, w });
-    else hit.w += w;
+    if (hit === undefined) merged.set(key, { a, b, ws: [w] });
+    else hit.ws.push(w);
   }
-  return [...merged.values()];
+  // 【なぜ】同じ 2 点の重みは、小さい順に足す。往復と無向のエッジが混ざると、足す順で末尾の桁が変わり
+  // （`(0.1 + 0.2) + 0.3` と `(0.3 + 0.2) + 0.1`）、Louvain 法の判定の境目で分割まで変わりうる（NFR-08）。
+  const edges: UndirectedEdge[] = [];
+  let total = 0;
+  for (const { a, b, ws } of merged.values()) {
+    const w = orderIndependentSum(ws);
+    total += w;
+    // 【なぜ】1 つずつは有限でも、足すと Infinity になりうる（1e308 + 1e308）。次数（和の 2 倍まで）も
+    // 有限に収まらないと、モジュラリティが NaN になる。他の指標の負の重みと同じく、定義できないとする。
+    if (!Number.isFinite(w) || !Number.isFinite(2 * total)) return null;
+    edges.push({ a, b, w });
+  }
+  return edges;
 }
 
 /**

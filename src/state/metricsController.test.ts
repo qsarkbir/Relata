@@ -234,4 +234,55 @@ describe('FR-MT-03: 指標 controller', () => {
       community: { resolution: 1, seed: 3 },
     });
   });
+  it('FR-MT-06: 同じ入力で「再計算」や「再試行」をすると、コミュニティだけでなくすべての指標を計算し直す', async () => {
+    // 【なぜ】前に失敗した指標（固有ベクトル中心性など）の結果を残し続けない（レビュー M-01）。
+    const f = fixture();
+    const community = { resolution: 1, seed: 1 };
+    f.controller.update(dataset, DEFAULT_FILTER_STATE, undefined, community);
+    f.advance(200);
+    f.requests[0]?.resolve(result(2));
+    await Promise.resolve();
+    // 「再計算」のボタンは、同じ入力で update を呼ぶ。設定の参照が別でも、値が同じなら全部を計算し直す。
+    f.controller.update(dataset, DEFAULT_FILTER_STATE, undefined, { ...community });
+    f.advance(200);
+    expect(f.requests[1]?.job.request).toEqual({ community });
+    f.requests[1]?.reject(new Error('worker failed'));
+    await Promise.resolve();
+    await Promise.resolve();
+    f.controller.retry();
+    f.advance(200);
+    expect(f.requests[2]?.job.request).toEqual({ community });
+  });
+  it('FR-MT-06: データを閉じたら前の結果を手放し、同じデータを開き直して設定を変えてもすべてを計算し直す', async () => {
+    // 【なぜ】閉じた後まで前のデータセットをメモリに残さない（レビュー L-01）。
+    const f = fixture();
+    f.controller.update(dataset, DEFAULT_FILTER_STATE);
+    f.advance(200);
+    f.requests[0]?.resolve(result(2));
+    await Promise.resolve();
+    f.controller.update(null, DEFAULT_FILTER_STATE);
+    f.controller.update(dataset, DEFAULT_FILTER_STATE, undefined, { resolution: 2, seed: 1 });
+    f.advance(200);
+    expect(f.requests[1]?.job.request).toEqual({ community: { resolution: 2, seed: 1 } });
+  });
+  it('FR-MT-06: 計算し直したコミュニティの番号は、ノード ID で前の結果の順にそろえて重ねる', async () => {
+    // 【なぜ】ノードの順が食い違っても、別のノードの番号を付けない（レビュー C-06）。
+    const f = fixture();
+    f.controller.update(dataset, DEFAULT_FILTER_STATE);
+    f.advance(200);
+    f.requests[0]?.resolve({ ...result(3), nodeIds: ['a', 'b', 'c'] });
+    await Promise.resolve();
+    f.controller.update(dataset, DEFAULT_FILTER_STATE, undefined, { resolution: 2, seed: 1 });
+    f.advance(200);
+    f.requests[1]?.resolve({
+      ...result(3),
+      nodeIds: ['c', 'a', 'b'],
+      node: { community: { ok: true, value: [2, 1, 1] } },
+    });
+    await Promise.resolve();
+    expect(f.controller.getSnapshot().result?.node.community).toEqual({
+      ok: true,
+      value: [1, 1, 2],
+    });
+  });
 });

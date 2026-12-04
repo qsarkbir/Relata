@@ -243,6 +243,38 @@ describe('NFR-08: 同じグラフと種なら同じ分割になる', () => {
     expect(rb?.modularity).toBe(ra?.modularity);
   });
 
+  it('NFR-08: 同じ 2 点の小数の重み（往復と無向）を、どの順に並べても末尾の桁まで同じモジュラリティになる', () => {
+    // 【なぜ】(0.1 + 0.2) + 0.3 は 0.6000000000000001、(0.3 + 0.2) + 0.1 は 0.6。足す順を決めないと、
+    // 行の順だけで値が変わる（レビュー M-02）。
+    const pair: GoldenEdge[] = [
+      { source: 'a', target: 'b', weight: 0.1, directed: true },
+      { source: 'b', target: 'a', weight: 0.2, directed: true },
+      { source: 'a', target: 'b', weight: 0.3, directed: false },
+    ];
+    const rest: GoldenEdge[] = [{ source: 'c', target: 'd', weight: 0.1, directed: false }];
+    const orders = [
+      [0, 1, 2],
+      [0, 2, 1],
+      [1, 0, 2],
+      [1, 2, 0],
+      [2, 0, 1],
+      [2, 1, 0],
+    ];
+    const results = orders.map((order) => {
+      const edges = [...order.map((i) => pair[i]).filter((e) => e !== undefined), ...rest];
+      const snapshot = snapshotOf('mixed', ['a', 'b', 'c', 'd'], edges);
+      const r = detectCommunities(snapshot, DEFAULT_COMMUNITY_OPTIONS);
+      // 分割は決まった 1 つの分割で、モジュラリティも同じ分割から自前で求めて比べる。
+      const fixed = partitionModularity(snapshot, (id) => (id < 'c' ? 1 : 2), 1);
+      return { community: r?.community, modularity: r?.modularity, fixed };
+    });
+    for (const r of results) {
+      expect(r.community).toEqual(results[0]?.community);
+      expect(Object.is(r.modularity, results[0]?.modularity)).toBe(true);
+      expect(Object.is(r.fixed, results[0]?.fixed)).toBe(true);
+    }
+  });
+
   it('NFR-08: 2 回計算しても同じ結果になる', () => {
     const s = goldenSnapshot('karate');
     expect(detectCommunities(s, { resolution: 1, seed: 7 })).toEqual(
@@ -294,6 +326,32 @@ describe('FR-MT-06: 指標の計算への組み込み', () => {
     const m = computeMetrics(s, { nodeMetrics: ['community'], globalMetrics: ['modularity'] });
     expect(m.node.community?.ok).toBe(false);
     expect(m.global.modularity?.ok).toBe(false);
+  });
+
+  it('FR-MT-06: 1 本ずつは有限でも、足すと有限でなくなる重みなら、コミュニティは定義できない失敗になる', () => {
+    // 【なぜ】1e308 + 1e308 は Infinity になる。そのまま渡すとモジュラリティが NaN になる（レビュー C-03）。
+    const s = snapshotOf(
+      'mixed',
+      ['a', 'b', 'c'],
+      [
+        { source: 'a', target: 'b', weight: 1e308, directed: true },
+        { source: 'b', target: 'a', weight: 1e308, directed: true },
+        { source: 'b', target: 'c', weight: 1, directed: false },
+      ],
+    );
+    const m = computeMetrics(s, { nodeMetrics: ['community'], globalMetrics: ['modularity'] });
+    expect(m.node.community?.ok).toBe(false);
+    expect(m.global.modularity?.ok).toBe(false);
+    // 合計だけが大きすぎる場合（1 組ずつは有限）も同じ。
+    const t = snapshotOf(
+      'undirected',
+      ['a', 'b', 'c'],
+      [
+        { source: 'a', target: 'b', weight: 1e308, directed: false },
+        { source: 'b', target: 'c', weight: 1e308, directed: false },
+      ],
+    );
+    expect(detectCommunities(t, DEFAULT_COMMUNITY_OPTIONS)).toBeNull();
   });
 
   it('FR-MT-07: 要求していなければ Louvain 法を計算しない（時点ごとの指標は community を求めない）', () => {

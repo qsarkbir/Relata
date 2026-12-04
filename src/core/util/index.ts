@@ -3,3 +3,4 @@
 //       （verbatimModuleSyntax が有効なため、型と値を区別して書く必要がある）。
 export { assertNever } from './assertNever';
 export { mulberry32 } from './random';
+export { orderIndependentSum } from './sum';
