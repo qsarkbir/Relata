@@ -411,6 +411,8 @@ export const ja = {
     'エゴネットワークの中心のノードが、射影の後のグラフに残らない（射影先の型でない、など）ため、何も表示されません。',
   'ego.note.center-absent.not-in-data':
     'エゴネットワークの中心のノードがデータにないため、何も表示されません。',
+  'ego.note.no-overlap':
+    'エゴネットワークの条件が複数あり、それぞれの範囲に共通のノードがないため、何も表示されません。',
   'ego.note.direction-ignored':
     'グラフに向きのある関係がないので、エゴネットワークは向きを無視して両方の向きでたどっています。',
   'filter.summary.geo': '緯度 {south}〜{north}°、経度 {west}〜{east}°{across}',

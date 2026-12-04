@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   EGO_DEPTHS,
   EGO_DIRECTIONS,
@@ -52,6 +52,8 @@ export function EgoControl({
   readonly directed: boolean;
 }) {
   const t = useT();
+  // 【なぜ】グラフと地図の詳細の両方に同時に描かれる（隠れたビューも残る）ので、見出しの ID を固定しない（PR #70 の C-05）。
+  const titleId = useId();
   const current = useFilter((s) => selectFilterState(s).filters.find(isUiEgo));
   // 【なぜ】適用中のエゴがあれば、その段数と向きを初めの値にする（中心を移すとき、同じ段数で続けて見られる）。
   const [depth, setDepth] = useState<EgoDepth>(current?.depth ?? 1);
@@ -73,9 +75,9 @@ export function EgoControl({
   const applied =
     current?.center === center && current.depth === depth && current.direction === dir;
   return (
-    <section className="detail-ego" aria-labelledby="detail-ego-title">
+    <section className="detail-ego" aria-labelledby={titleId}>
       <div className="detail-ego-head">
-        <h4 id="detail-ego-title">{t('ego.title')}</h4>
+        <h4 id={titleId}>{t('ego.title')}</h4>
         <InfoTip topic={t('ego.title')}>
           <p>{t('ego.info')}</p>
         </InfoTip>

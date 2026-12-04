@@ -422,6 +422,8 @@ export const en = {
     'Nothing is shown: the center node of the ego network does not remain after projection (for example, it is not of the projected type).',
   'ego.note.center-absent.not-in-data':
     'Nothing is shown: the center node of the ego network is not in the data.',
+  'ego.note.no-overlap':
+    'Nothing is shown: there are several ego network conditions, and their ranges share no node.',
   'ego.note.direction-ignored':
     'The graph has no directed relationships, so the ego network follows relationships in both directions.',
   'filter.summary.geo': 'Latitude {south} to {north}°, longitude {west} to {east}°{across}',

@@ -1,9 +1,11 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from './fixtures';
 import type { Page } from '@playwright/test';
 import {
   appliedRegion,
   conditionChips,
   expectCounts,
+  openCsvDialog,
   openMainView,
   openPanelTab,
   openProject,
@@ -145,6 +147,20 @@ test.describe('FR-GR-06: エゴネットワーク', () => {
       page.getByRole('region', { name: /の表（横にスクロール/ }).locator('tbody tr'),
     ).toHaveCount(3);
     await openMainView(page, 'グラフ');
+    // ノード CSV もエゴの範囲だけを書き出す（PR #70 の C-07）。
+    const dialog = await openCsvDialog(page);
+    const download = page.waitForEvent('download');
+    await dialog.getByRole('button', { name: 'ノードCSV', exact: true }).click();
+    const csv = (await readFile(await (await download).path())).toString('utf8');
+    const ids = csv
+      .replace(/^\uFEFF/u, '')
+      .trim()
+      .split(/\r?\n/u)
+      .slice(1)
+      .map((line) => line.split(',')[0])
+      .sort();
+    expect(ids).toEqual(['a', 'b', 'e']);
+    await dialog.getByRole('button', { name: '閉じる', exact: true }).click();
 
     // 元に戻すと、前のエゴ（出る向き 1 段）に戻る。
     await page.getByRole('button', { name: '元に戻す', exact: true }).click();
@@ -157,6 +173,7 @@ test.describe('FR-GR-06: エゴネットワーク', () => {
     await page.getByRole('button', { name: 'やり直す', exact: true }).click();
     await expect(ego.getByLabel('段数')).toHaveValue('2');
     await expect(ego.getByLabel('たどる向き')).toHaveValue('in');
+    await expect(ego.getByRole('button', { name: 'このノードを中心に抜き出し中' })).toBeDisabled();
     await page.getByRole('button', { name: '元に戻す', exact: true }).click();
     await expect(graphNodes(page)).toHaveCount(2);
     // チップの×で解除すると、全体に戻る。

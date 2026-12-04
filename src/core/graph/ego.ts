@@ -26,6 +26,7 @@ export type EgoFilter = Extract<FilterDef, { kind: 'ego' }>;
  * - `center-absent`: 中心が今のグラフに無いので、0 件にした。
  *   `cause` は、`filtered`（他のフィルタや「孤立ノードを表示しない」で消えた）、
  *   `projected`（射影の結果に残らない型。射影先の型でない、など）、`not-in-data`（データに無い）。
+ * - `no-overlap`: 中心はどれもグラフにあるが、複数のエゴの届く範囲に共通のノードが無いので、0 件になった。
  * - `direction-ignored`: 向き（`out`・`in`）を指定したが、グラフに有向のエッジが無いので、
  *   向きを無視して両方の向きでたどった（無向のデータ、射影の後など）。
  */
@@ -37,6 +38,7 @@ export type EgoNote =
       readonly filterId: EgoFilter['id'];
       readonly cause: 'filtered' | 'projected' | 'not-in-data';
     }
+  | { readonly code: 'no-overlap'; readonly filterId: EgoFilter['id'] }
   | { readonly code: 'direction-ignored'; readonly filterId: EgoFilter['id'] };
 
 /** `applyEgo` の結果。 */
@@ -200,6 +202,10 @@ export function applyEgo(
     }
     keep = keep === undefined ? reached : intersect(keep, reached);
   }
+  // 【なぜ】中心がどれもあるのに共通部分が空なら、その理由を示す（一般の「ノードがありません」では原因が分からない。
+  //   NFR-07。PR #70 の C-04）。どのエゴの行にも出せるよう、エゴごとに 1 件ずつ返す。
+  if (keep !== undefined && keep.size === 0 && !notes.some((n) => n.code === 'center-absent'))
+    for (const f of egos) notes.push({ code: 'no-overlap', filterId: f.id });
   return { graph: induced(graph, keep ?? new Set()), notes };
 }
 

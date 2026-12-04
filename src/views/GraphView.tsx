@@ -845,7 +845,9 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
     bundlingSummaryPart(t, bundlingSettings.enabled),
   ].join(' · ');
   const zoomOff = hasNodes ? null : t('graph.zoomDisabled');
-  const egoAbsent = network?.egoNotes.find((n) => n.code === 'center-absent');
+  const egoAbsent = network?.egoNotes.find(
+    (n) => n.code === 'center-absent' || n.code === 'no-overlap',
+  );
 
   const detail =
     selectedId !== undefined || selectedEdges.size > 0 ? (

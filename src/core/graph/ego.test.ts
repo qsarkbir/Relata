@@ -247,6 +247,19 @@ describe('applyEgo（FR-GR-06、D-72）', () => {
     expect(nodesOf(applyEgo(g, [d, a], ctx(chain)).graph)).toEqual(['b', 'c']);
   });
 
+  it('FR-GR-06 / NFR-07: 共通のノードが無ければ 0 件にし、エゴごとに no-overlap を返す', () => {
+    const r = applyEgo(
+      graphOf(chain),
+      [ego('a', 1, 'both', 'e1'), ego('e', 1, 'both', 'e2')],
+      ctx(chain),
+    );
+    expect(r.graph.order).toBe(0);
+    expect(r.notes).toEqual([
+      { code: 'no-overlap', filterId: 'e1' },
+      { code: 'no-overlap', filterId: 'e2' },
+    ]);
+  });
+
   it('FR-GR-06 / NFR-08: 入力のグラフを書き換えず、同じ入力から同じ順の結果を返す', () => {
     const g = graphOf(chain);
     const before = g.export();

@@ -16,6 +16,8 @@ export function egoNoteText(t: Translate, note: EgoNote): string {
   switch (note.code) {
     case 'center-absent':
       return t(`ego.note.center-absent.${note.cause}`);
+    case 'no-overlap':
+      return t('ego.note.no-overlap');
     case 'direction-ignored':
       return t('ego.note.direction-ignored');
     default:
