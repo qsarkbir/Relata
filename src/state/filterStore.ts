@@ -10,6 +10,7 @@ import {
   redoHistory,
   removeFilter,
   replaceFilter,
+  setEgoFilter,
   setEdgeRule,
   setShowIsolated,
   undoHistory,
@@ -30,6 +31,8 @@ export interface FilterStoreState {
   readonly add: (def: FilterDef) => void;
   /** 既にあるフィルタを置き換える。 */
   readonly replace: (def: FilterDef) => void;
+  /** エゴネットワークのフィルタを 1 つにそろえて入れる（既存のエゴは ID を問わず置き換える。D-72）。 */
+  readonly setEgo: (def: Extract<FilterDef, { kind: 'ego' }>) => void;
   /** フィルタを 1 つ解除する（FR-FL-08）。 */
   readonly remove: (id: FilterId) => void;
   /** フィルタをすべて解除する（FR-FL-08）。edgeRule と showIsolated は残る。 */
@@ -111,6 +114,9 @@ export function createFilterStore(initial: FilterState = DEFAULT_FILTER_STATE) {
       },
       replace: (def) => {
         change((s) => replaceFilter(s, def));
+      },
+      setEgo: (def) => {
+        change((s) => setEgoFilter(s, def));
       },
       remove: (id) => {
         change((s) => removeFilter(s, id));

@@ -27,6 +27,7 @@ export {
 
 export {
   addFilter,
+  setEgoFilter,
   replaceFilter,
   removeFilter,
   clearFilters,

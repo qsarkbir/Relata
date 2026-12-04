@@ -70,7 +70,7 @@ export const NODE_SET_FILTER_ID: FilterId = toFilterId(JSON.stringify(['nodeSet'
 export const GEO_AREA_FILTER_ID: FilterId = toFilterId(JSON.stringify(['geo']));
 
 /**
- * 「詳細」タブの操作が作るエゴネットワークのフィルタの ID（1 つだけ。別のノードで押すと中心が置き換わる。D-72）。
+ * 「詳細」タブの操作が作るエゴネットワークのフィルタの ID（D-72）。押すと既存のエゴは ID を問わず置き換わる（`setEgoFilter`）。
  *
  * 【なぜ】中心を移しながら周りを調べるのが主な使い方なので、押すたびにエゴが増えて共通部分が狭まるより、
  * 置き換わるほうが分かりやすい。保存したファイルにエゴが複数あっても、適用（共通部分）はできる。

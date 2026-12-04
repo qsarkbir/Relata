@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { applyFilters } from './apply';
+import { toNodeId } from '../model';
 import { fid, filterDataset, sorted, st } from './fixtures/filterDataset';
 import {
+  setEgoFilter,
   addFilter,
   clearFilters,
   removeFilter,
@@ -100,5 +102,31 @@ describe('FilterState の操作', () => {
 
   it('toFilterId: 空文字は拒否する', () => {
     expect(() => toFilterId('')).toThrow(RangeError);
+  });
+});
+
+describe('setEgoFilter（D-72 の補足。PR #70 の C-03）', () => {
+  const ego = (id: string, center: string): Extract<FilterDef, { kind: 'ego' }> => ({
+    id: toFilterId(id),
+    kind: 'ego',
+    center: toNodeId(center),
+    depth: 1,
+    direction: 'both',
+  });
+  const other: FilterDef = { id: toFilterId('t'), kind: 'nodeType', include: [] };
+
+  it('FR-GR-06: エゴが無ければ末尾に足す', () => {
+    const next = setEgoFilter({ ...DEFAULT_FILTER_STATE, filters: [other] }, ego('ui', 'a'));
+    expect(next.filters.map((f) => f.id)).toEqual(['t', 'ui']);
+  });
+
+  it('FR-GR-06: 別の ID のエゴもすべて除き、最初のエゴの位置に 1 つだけ入れる', () => {
+    const state = {
+      ...DEFAULT_FILTER_STATE,
+      filters: [ego('saved1', 'x'), other, ego('saved2', 'y')],
+    };
+    const next = setEgoFilter(state, ego('ui', 'a'));
+    expect(next.filters.map((f) => f.id)).toEqual(['ui', 't']);
+    expect(state.filters).toHaveLength(3); // 元は書き換えない
   });
 });

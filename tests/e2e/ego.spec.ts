@@ -225,4 +225,33 @@ test.describe('FR-GR-06: エゴネットワーク', () => {
     await expect(appliedRegion(page)).toContainText(reason);
     await expectCounts(page, [0, 6], [0, 4]);
   });
+
+  test('FR-GR-06: 保存ファイルの別の ID のエゴも欄に映り、詳細タブで押すと 1 つに置き換わる（C-03）', async ({
+    page,
+  }) => {
+    await startApp(page);
+    await openProject(
+      page,
+      projectFile({
+        kind: 'directed',
+        filters: [
+          { id: 'saved-a', kind: 'ego', center: 'a', depth: 2, direction: 'out' },
+          { id: 'saved-c', kind: 'ego', center: 'c', depth: 3, direction: 'both' },
+        ],
+      }),
+    );
+    await selectNode(page, 'B');
+    const ego = egoSection(page);
+    // 最初のエゴ（2 段・出る向き）が欄に映る。
+    await expect(ego.getByLabel('段数')).toHaveValue('2');
+    await expect(ego.getByLabel('たどる向き')).toHaveValue('out');
+    await ego.getByLabel('段数').selectOption('1');
+    await ego.getByRole('button', { name: 'このノードを中心に抜き出す' }).click();
+    await expect(conditionChips(page).getByText(/^エゴ:/)).toHaveCount(1);
+    await expect(conditionChips(page).getByText('エゴ: B（1 段、出る向き）')).toBeVisible();
+    await expect(graphNodes(page)).toHaveCount(2);
+    // 1 回の元に戻すで、保存ファイルの 2 つのエゴに戻る。
+    await page.getByRole('button', { name: '元に戻す', exact: true }).click();
+    await expect(conditionChips(page).getByText(/^エゴ:/)).toHaveCount(2);
+  });
 });

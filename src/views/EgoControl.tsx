@@ -36,7 +36,8 @@ function toDirection(v: string): EgoDirection | undefined {
  * 「詳細」タブの、選んだノードを中心にエゴネットワークを抜き出す操作（FR-GR-06、D-72）。
  *
  * 段数（1〜3）と、有向のエッジがあるときは向きを選び、ボタンで `ego` のフィルタを足す。
- * フィルタの ID は 1 つに決めているので、別のノードで押すと中心が置き換わる（範囲選択の `nodeSet` と同じ。D-41）。
+ * 押すと、既にあるエゴ（保存ファイルから来た別の ID のものも）を 1 つに置き換える（`setEgo`。PR #70 の C-03）。
+ * 別のノードで押すと中心が移る。
  * 適用中の条件と同じ内容なら、履歴を積まないようボタンを押せなくする。
  *
  * @param props - 次の項目
@@ -54,7 +55,9 @@ export function EgoControl({
   const t = useT();
   // 【なぜ】グラフと地図の詳細の両方に同時に描かれる（隠れたビューも残る）ので、見出しの ID を固定しない（PR #70 の C-05）。
   const titleId = useId();
-  const current = useFilter((s) => selectFilterState(s).filters.find(isUiEgo));
+  const current = useFilter((s) => selectFilterState(s).filters.find(isEgo));
+  // 【なぜ】エゴが 2 つ以上あれば、押すと 1 つにまとまって表示が変わるので、同じ条件でも押せるようにする。
+  const single = useFilter((s) => selectFilterState(s).filters.filter(isEgo).length <= 1);
   // 【なぜ】適用中のエゴがあれば、その段数と向きを初めの値にする（中心を移すとき、同じ段数で続けて見られる）。
   const [depth, setDepth] = useState<EgoDepth>(current?.depth ?? 1);
   const [direction, setDirection] = useState<EgoDirection>(current?.direction ?? 'both');
@@ -73,7 +76,7 @@ export function EgoControl({
   // 【なぜ】向きの欄を出さないときは両方の向きにする。無向のグラフに `out` が残ると、効かない条件がチップに出るため。
   const dir: EgoDirection = directed ? direction : 'both';
   const applied =
-    current?.center === center && current.depth === depth && current.direction === dir;
+    single && current?.center === center && current.depth === depth && current.direction === dir;
   return (
     <section className="detail-ego" aria-labelledby={titleId}>
       <div className="detail-ego-head">
@@ -120,7 +123,7 @@ export function EgoControl({
         type="button"
         disabled={applied}
         onClick={() => {
-          filterStore.getState().add({
+          filterStore.getState().setEgo({
             id: EGO_FILTER_ID,
             kind: 'ego',
             center,
@@ -135,7 +138,7 @@ export function EgoControl({
   );
 }
 
-// 画面の操作が作るエゴのフィルタか（ID で見分ける）。
-function isUiEgo(f: FilterDef): f is EgoDef {
-  return f.kind === 'ego' && f.id === EGO_FILTER_ID;
+// エゴのフィルタか。【なぜ】ID を問わない。保存ファイルから来た別の ID のエゴも、欄に映して置き換える（PR #70 の C-03）。
+function isEgo(f: FilterDef): f is EgoDef {
+  return f.kind === 'ego';
 }
