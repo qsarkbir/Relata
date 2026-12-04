@@ -146,6 +146,17 @@ describe('ルーミー暦の印（FR-TM-08、D-70）', () => {
   });
 });
 
+describe('暦の印の位置（FR-TM-08、要件定義書 §6.4 の入力の規則）', () => {
+  it('FR-TM-08: 印は年の数字の直前か日付の末尾に置き、月名の前の印は読まない', () => {
+    for (const text of ['AH 1050', '1050 AH', '15 Ramaḍān 1050 AH', 'R 1332', '15 Şubat 1332 R']) {
+      expect(parseDate(text).ok, text).toBe(true);
+    }
+    for (const text of ['AH Ramadan 1050', 'R Şubat 1332']) {
+      expect(parseDate(text).ok, text).toBe(false);
+    }
+  });
+});
+
 describe('ルーミー暦の月名（FR-TM-08、D-70）', () => {
   it('FR-TM-08: オスマン語・トルコ語の転写・シリア語由来の別名を、ユリウス暦と同じ月の番号で読む', () => {
     const cases: readonly (readonly [string, number])[] = [
