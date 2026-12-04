@@ -309,6 +309,7 @@ T0-13 の試運転で、各エージェントが挙げた未決の点。利用�
 
 | 日付 | 内容 |
 |---|---|
+| 2026-12-04 | T4-04 の PR #70 に利用者のレビュー（M-01）を反映。「元に戻す」「やり直す」などで適用中のエゴが変わったら、詳細タブの段数と向きの欄をその値にそろえる。E2E に確認を追加。表・年表・件数もエゴで絞ることを利用者が決定 |
 | 2026-12-04 | T4-03 の [PR #69](https://github.com/qsarkbir/Relata/pull/69) の統合を反映（✅）。T4-04（エゴネットワーク）を実装し PR を作成（利用者の確認待ち）。`core/graph/ego.ts`（`applyEgo`、`egoFilterResult`）、`getNetwork` の後段、`getVisibleResult` と表・年表・件数・欠損率の切り替え、詳細タブの `EgoControl`（グラフと地図）、0 件の理由、同名のときの ID、E2E（`ego.spec.ts`）。設計書 3.35（D-72 の T4-04 の補足） |
 | 2026-12-04 | T4-03 の PR #69 に利用者のレビュー（M-01、M-02、L-01、C-01〜C-06）を反映。同じ入力の再計算・再試行ではすべての指標を計算し直す、同じ 2 点の重みを小さい順に足す（`buildGraph` も）、データを閉じたら前の結果を手放す、足すと有限でなくなる重みを `notDefined` に、ノード ID で結果を重ねる。指標タブを開かずに色をコミュニティにする E2E を追加 |
 | 2026-12-04 | T4-02 の [PR #68](https://github.com/qsarkbir/Relata/pull/68) の統合を反映（✅）。T4-03（Louvain 法のコミュニティ）を実装し [PR #69](https://github.com/qsarkbir/Relata/pull/69) を作成（利用者の確認待ち）。`community.ts`（無向へのまとめ、番号付け、networkx と同じ式のモジュラリティ）、指標の要求と Worker、`view.metrics` の保存、ノードの色「コミュニティ」と凡例、指標タブの節、表と CSV の列、networkx 3.7 の正解値、E2E（`community.spec.ts`）。mulberry32 を `src/core/util/random.ts` に移した。画面側から指標の入口を通さず import するようにして、本体の束から指標の計算を外した。設計書 3.34（D-71 の T4-03 の補足） |

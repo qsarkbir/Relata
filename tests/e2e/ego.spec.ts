@@ -110,7 +110,7 @@ const egoSection = (page: Page) => page.getByRole('region', { name: 'エゴネ�
 test.describe('FR-GR-06: エゴネットワーク', () => {
   test.use({ locale: 'ja-JP' });
 
-  test('FR-GR-06: 詳細タブから段数と向きを選んで抜き出し、チップ・図・件数・表がそろう。元に戻すで戻る', async ({
+  test('FR-GR-06: 詳細タブから段数と向きを選んで抜き出し、チップ・図・件数・表がそろう。元に戻すで欄も戻る', async ({
     page,
   }) => {
     await startApp(page);
@@ -147,6 +147,16 @@ test.describe('FR-GR-06: エゴネットワーク', () => {
     await openMainView(page, 'グラフ');
 
     // 元に戻すと、前のエゴ（出る向き 1 段）に戻る。
+    await page.getByRole('button', { name: '元に戻す', exact: true }).click();
+    await expect(graphNodes(page)).toHaveCount(2);
+    // 詳細の欄も、適用中の条件（1 段・出る向き）にそろう（PR #70 の M-01）。
+    await expect(ego.getByLabel('段数')).toHaveValue('1');
+    await expect(ego.getByLabel('たどる向き')).toHaveValue('out');
+    await expect(ego.getByRole('button', { name: 'このノードを中心に抜き出し中' })).toBeDisabled();
+    // やり直すと、2 段・入る向きにそろう。
+    await page.getByRole('button', { name: 'やり直す', exact: true }).click();
+    await expect(ego.getByLabel('段数')).toHaveValue('2');
+    await expect(ego.getByLabel('たどる向き')).toHaveValue('in');
     await page.getByRole('button', { name: '元に戻す', exact: true }).click();
     await expect(graphNodes(page)).toHaveCount(2);
     // チップの×で解除すると、全体に戻る。

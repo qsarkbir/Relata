@@ -56,6 +56,18 @@ export function EgoControl({
   // 【なぜ】適用中のエゴがあれば、その段数と向きを初めの値にする（中心を移すとき、同じ段数で続けて見られる）。
   const [depth, setDepth] = useState<EgoDepth>(current?.depth ?? 1);
   const [direction, setDirection] = useState<EgoDirection>(current?.direction ?? 'both');
+  // 【なぜ】適用中のエゴが変わったら（元に戻す・やり直す、プロジェクトを開く、など）、欄をその値にそろえる。
+  //   useState の初期値は最初の表示でしか使われないので、そのままだと欄と実際の条件が食い違う（PR #70 の M-01）。
+  //   効果（useEffect）ではなく描画の中で前の値と比べて直す。効果だと、食い違った欄が一度描かれてしまうため
+  //   （React の「props が変わったときに state を調整する」書き方）。エゴが解除されたときは、欄の値を残す。
+  const [seen, setSeen] = useState(current);
+  if (seen !== current) {
+    setSeen(current);
+    if (current !== undefined) {
+      setDepth(current.depth);
+      setDirection(current.direction);
+    }
+  }
   // 【なぜ】向きの欄を出さないときは両方の向きにする。無向のグラフに `out` が残ると、効かない条件がチップに出るため。
   const dir: EgoDirection = directed ? direction : 'both';
   const applied =
