@@ -186,7 +186,7 @@ export function importSingleTable(
     const values = endpoint.attributes.map((attr) => {
       const result = convertCell(row[attr.column] ?? '', { missingTokens: globalMissing, ...attr });
       for (const message of result.warnings)
-        warn('invalid-value', message, attr.column, result.ok ? 'warning' : 'error');
+        warn(result.code ?? 'invalid-value', message, attr.column, result.ok ? 'warning' : 'error');
       return { attr, value: result.value };
     });
     if (matchMissingToken(label, globalMissing) !== undefined) {

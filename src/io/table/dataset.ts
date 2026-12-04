@@ -225,7 +225,7 @@ export function importTables(
         entries.push([attr.key, result.value]);
         for (const message of result.warnings)
           warn(
-            'invalid-value',
+            result.code ?? 'invalid-value',
             message,
             result.ok ? 'warning' : 'error',
             table.headers[attr.column],

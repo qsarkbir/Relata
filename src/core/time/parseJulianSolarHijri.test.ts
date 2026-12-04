@@ -139,7 +139,10 @@ describe('太陽ヒジュラ暦の解析（FR-TM-08）', () => {
       earliest: solarHijriToJdn(1403, 12, 30),
       latest: solarHijriToJdn(1403, 12, 30),
     });
-    expect(ng('1404-12-30', SH_COLUMN).code).toBe('invalid-day');
+    const day = ng('1404-12-30', SH_COLUMN);
+    expect(day.code).toBe('invalid-day');
+    // 理由に暦の名前と年月を入れる（暦の選び間違いに気づけるように）
+    expect(day.message).toBe('太陽ヒジュラ暦の 1404 年 12 月に 30 日はありません');
   });
 
   it('FR-TM-08: 印（SH、HS、AHS、ه‍.ش、هـ ش、太陽ヒジュラ暦）があれば、西暦の列でも太陽ヒジュラ暦で読む', () => {
@@ -160,9 +163,15 @@ describe('太陽ヒジュラ暦の解析（FR-TM-08）', () => {
     ]) {
       expect(ok(text).value, text).toMatchObject(expected);
     }
+    // ペルシア語の書き方（「ش」「هجری شمسی」。利用者の指示、2026-12-04）
+    for (const text of ['۱۳۰۴ ش', '1304 ش', '۱۳۰۴ هجری شمسی', '1304 هجري شمسي', 'ش ۱۳۰۴']) {
+      expect(ok(text).value, text).toMatchObject(expected);
+    }
     // ヒジュラ暦の印（AH、هـ）とは取り違えない
     expect(ok('1304 AH').value.calendar).toBe('hijri');
     expect(ok('1304 هـ').value.calendar).toBe('hijri');
+    // ヒジュラ暦の「ق」だけの印は、今までどおり読まない（D-29 の補足 (15)）
+    expect(ng('1343 ق').code).toBe('unrecognized');
   });
 
   it('FR-TM-08: ペルシアの月名とアフガニスタンの黄道十二宮の名で、太陽ヒジュラ暦の日付として読む', () => {

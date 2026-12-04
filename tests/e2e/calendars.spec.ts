@@ -39,7 +39,7 @@ test('FR-TM-07: 暦に「ユリウス暦」を選ぶと、グレゴリオ暦に�
 }) => {
   const dialog = await convertWith(page, ['1700-02-29', '1582-10-04'], 'julian');
   await expect(dialog).toContainText('ノード 3 件、エッジ 2 件を読み込めます。');
-  await expect(dialog).not.toContainText('列の型に合わない値です。');
+  await expect(dialog).not.toContainText('日付を解析できません');
   await dialog.getByRole('button', { name: 'このデータを読み込む', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(counts(page)).toContainText('3 / 3 ノード');
@@ -49,7 +49,8 @@ test('FR-TM-07: 暦が西暦のままなら、1700 年 2 月 29 日は解析で�
   page,
 }) => {
   const dialog = await convertWith(page, ['1700-02-29', '1582-10-04'], 'gregorian');
-  await expect(dialog).toContainText('列の型に合わない値です。');
+  await expect(dialog).toContainText('日付を解析できません');
+  await expect(dialog).toContainText('西暦の 1700 年 2 月に 29 日はありません');
 });
 
 test('FR-TM-08: 暦に「太陽ヒジュラ暦」を選ぶと、2 月 31 日（オルディーベヘシュト月）も読める', async ({
@@ -57,7 +58,7 @@ test('FR-TM-08: 暦に「太陽ヒジュラ暦」を選ぶと、2 月 31 日（�
 }) => {
   const dialog = await convertWith(page, ['1403-02-31', '1304-01-01'], 'solar-hijri');
   await expect(dialog).toContainText('ノード 3 件、エッジ 2 件を読み込めます。');
-  await expect(dialog).not.toContainText('列の型に合わない値です。');
+  await expect(dialog).not.toContainText('日付を解析できません');
 });
 
 test('FR-TM-08: 西暦の列でも、SH の印や月名の付いた日付は太陽ヒジュラ暦で読む', async ({
@@ -65,7 +66,7 @@ test('FR-TM-08: 西暦の列でも、SH の印や月名の付いた日付は太�
 }) => {
   const dialog = await convertWith(page, ['1403-02-31 SH', '1 Farvardin 1304'], 'gregorian');
   await expect(dialog).toContainText('ノード 3 件、エッジ 2 件を読み込めます。');
-  await expect(dialog).not.toContainText('列の型に合わない値です。');
+  await expect(dialog).not.toContainText('日付を解析できません');
 });
 
 test('FR-TM-07 / FR-TM-08: 暦の ⓘ に、ユリウス暦と太陽ヒジュラ暦の説明がある', async ({ page }) => {

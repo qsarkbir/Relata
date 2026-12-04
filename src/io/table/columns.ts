@@ -27,6 +27,15 @@ export interface CellResult {
   readonly value: AttrValue;
   readonly warnings: readonly string[];
   readonly ok: boolean;
+  /**
+   * 失敗が日付の解析によるときだけ `'invalid-date'`。読み込みの警告の種類に使う。
+   *
+   * 【なぜ】日付の列の失敗を「列の型に合わない値」とだけ出すと、暦の選び間違いや書式の誤りの
+   * どちらか分からない。日付の失敗と分けて、解析が返した理由（「西暦の 1700 年 2 月に 29 日は
+   * ありません」など）を見せるため（T4-01 の利用者の指摘）。
+   */
+  // 【TS】`?` を付けた項目は省略できる。日付以外の失敗と成功では書かない。
+  readonly code?: 'invalid-date';
 }
 
 function numberValue(text: string): number | undefined {
@@ -76,6 +85,12 @@ function convertWithTokens(
     value: { kind: 'value', value: text },
     warnings: ['指定した列の型に変換できません。原文を保持しました。'],
   });
+  const invalidDate = (reason: string): CellResult => ({
+    ok: false,
+    value: { kind: 'value', value: text },
+    warnings: [`${reason}。原文を保持しました。`],
+    code: 'invalid-date',
+  });
   for (let piece of pieces) {
     // 【なぜ】欠損の照合は、`?` を外す前の原文で行う（「?」だけの記号を欠損として登録できるように）。
     // 複数値の途中の欠損を削ると、史料の情報を失う。セル全体を修正対象として残す。
@@ -122,7 +137,7 @@ function convertWithTokens(
           piece,
           options.calendar === undefined ? {} : { calendar: options.calendar },
         );
-        if (!result.ok) return invalid();
+        if (!result.ok) return invalidDate(result.reason.message);
         dates.push(result.value);
         warnings.push(...result.warnings.map((w) => w.message));
         break;

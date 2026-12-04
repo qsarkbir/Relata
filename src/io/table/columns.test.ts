@@ -129,3 +129,13 @@ it('FR-DM-06: 保存した possibleSuffixColumns から列ごとの有効・無�
   expect(isPossibleSuffixColumn(refs, 'note')).toBe(false);
   expect(isPossibleSuffixColumn(undefined, 'place')).toBe(false);
 });
+it('FR-TM-07 / FR-IN-05: 読めない日付は invalid-date として、暦の名前と年月を添えた理由を返す', () => {
+  // 【なぜ】ユリウス暦の史料（1700 年は閏年）を西暦の列で読んだときに、暦の選び間違いに気づけるように。
+  const r = convertCell('1700-02-29', { type: 'date' });
+  expect(r.ok).toBe(false);
+  expect(r.code).toBe('invalid-date');
+  expect(r.warnings[0]).toContain('西暦の 1700 年 2 月に 29 日はありません');
+  expect(convertCell('1700-02-29', { type: 'date', calendar: 'julian' }).ok).toBe(true);
+  // 日付以外の型の失敗は、今までどおり invalid-value（code を持たない）
+  expect(convertCell('abc', { type: 'number' }).code).toBeUndefined();
+});

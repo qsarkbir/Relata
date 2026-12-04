@@ -372,7 +372,8 @@ function splitDash(s: string): SplitResult {
 /**
  * 前後の印（頃、?、紀元前、AH など）を外して、年・年月・年月日に読む。
  *
- * 暦の印: ヒジュラ暦（AH、H、هـ、ه.ق、BH）、太陽ヒジュラ暦（SH、HS、AHS、ه‍.ش、هـ ش、太陽ヒジュラ暦）、
+ * 暦の印: ヒジュラ暦（AH、H、هـ、ه.ق、BH）、太陽ヒジュラ暦（SH、HS、AHS、ه‍.ش、هـ ش、ش、
+ * هجری شمسی、太陽ヒジュラ暦）、
  * ユリウス暦（O.S.、OS、Julian、ユリウス暦）。紀元の印（BC、CE、AD など）は、列がユリウス暦なら
  * ユリウス暦、それ以外なら西暦（グレゴリオ暦）を示す（T4-01 の決定。設計書 §5.1）。
  *
@@ -411,10 +412,12 @@ function scanSingle(part: string, column: CalendarId, label: string): ScanResult
   }
 
   // 先頭の紀元前・紀元後・暦の印
+  // 【歴史の事情】ペルシア語では、太陽ヒジュラ暦の年に「ش」か「هجری شمسی」を添える（「۱۳۰۴ ش」）。
+  //   照合キーで ی は ي になる。ヒジュラ暦の「ق」だけの印は、D-29 の補足 (15) のとおり読まない。
   // 【なぜ】太陽ヒジュラ暦（ahs、sh、ه.ش）とユリウス暦の印を、ヒジュラ暦の印（ah、h、ه）より先に試す。
   //   「ahs」の「ah」や「ه.ش」の「ه」を、ヒジュラ暦の印と取り違えないため。
   const lead =
-    /^(?:(紀元前|前|bce|bc|b\.c\.)|(紀元後|西暦|ce|ad|a\.d\.|c\.e\.)|(太陽ヒジュラ暦|a\.?h\.?s\.?|s\.?h\.?|h\.?s\.?|ه\.?\s?ش\.?)(?=\s*\d)|(ユリウス暦|julian|o\.?s\.?)(?=\s*\d)|(ah|a\.h\.|h|ه)(?=\s*\d)|(bh|b\.h\.)(?=\s*\d))\s*/u.exec(
+    /^(?:(紀元前|前|bce|bc|b\.c\.)|(紀元後|西暦|ce|ad|a\.d\.|c\.e\.)|(太陽ヒジュラ暦|a\.?h\.?s\.?|s\.?h\.?|h\.?s\.?|ه\.?\s?ش\.?|هجري\s?شمسي|ش)(?=\s*\d)|(ユリウス暦|julian|o\.?s\.?)(?=\s*\d)|(ah|a\.h\.|h|ه)(?=\s*\d)|(bh|b\.h\.)(?=\s*\d))\s*/u.exec(
       s,
     );
   if (lead) {
@@ -437,7 +440,7 @@ function scanSingle(part: string, column: CalendarId, label: string): ScanResult
   //       印ごとに終止符の扱いが違うと、`A.H.` は読めて `CE.` は読めない、のような食い違いが出るため。
   //       2 個以上（`H..`）は書き間違いとして失敗。印の前の数字（`(\d)`）は残すので、年の桁は欠けない。
   const tail =
-    /(\d)\s*年?\s*(?:(bce|bc|b\.c\.e|b\.c)|(ce|ad|a\.d|c\.e)|(bh|b\.h)|(太陽ヒジュラ暦|a\.?h\.?s|s\.?h|h\.?s|ه\.?\s?ش)|(ユリウス暦|julian|o\.?s)|(ah|a\.h|h|ه(?:\.?ق)?))\.?$/u.exec(
+    /(\d)\s*年?\s*(?:(bce|bc|b\.c\.e|b\.c)|(ce|ad|a\.d|c\.e)|(bh|b\.h)|(太陽ヒジュラ暦|a\.?h\.?s|s\.?h|h\.?s|ه\.?\s?ش|هجري\s?شمسي|ش)|(ユリウス暦|julian|o\.?s)|(ah|a\.h|h|ه(?:\.?ق)?))\.?$/u.exec(
       s,
     );
   if (tail) {
@@ -617,7 +620,12 @@ function resolveSingle(
     );
   }
   if (scan.precision === 'day' && !isValidDate(cal, year, scan.month, scan.day)) {
-    return fail('invalid-day', `その月に ${String(scan.day)} 日はありません`);
+    // 【なぜ】暦の名前と年月を添える。「西暦の 1700 年 2 月に 29 日はありません」と出れば、列の暦の
+    //   選び間違い（ユリウス暦の史料を西暦の列で読んだなど）に気づける（T4-01 の利用者の指摘）。
+    return fail(
+      'invalid-day',
+      `${calendarName(calendarId)}の ${String(scan.year)} 年 ${String(scan.month)} 月に ${String(scan.day)} 日はありません`,
+    );
   }
 
   let earliest: DayNumber;
