@@ -836,7 +836,7 @@ export function parseDate(text: string, options: ParseDateOptions = {}): DatePar
 
   const key = normalizeInput(label);
   // 【なぜ】ルーミー暦の月名（Mart、Nisan など）は、グレゴリオ暦の月名と同じ綴りなので、
-  //   ルーミー暦の列か、ルーミー暦の印があるときだけ読む（D-70、T4-02 の利用者の決定）。
+  //   ルーミー暦の列か、ルーミー暦の印があるときだけ読む（D-70、T4-02 の利用者の決定、2026-12-04）。
   const normalized = replaceMonthNames(key, { rumi: column === 'rumi' || hasRumiMark(key) });
 
   // 併記・範囲の分け方: 括弧、スラッシュ、（なければ）ダッシュ。
