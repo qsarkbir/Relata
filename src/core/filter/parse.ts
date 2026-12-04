@@ -24,9 +24,12 @@ import {
   DEFAULT_FILTER_STATE,
   toFilterId,
   CERTAINTY_KEYS,
+  EGO_DEPTHS,
+  EGO_DIRECTIONS,
   type CategoryKey,
   type CertaintyKey,
   type EdgeRule,
+  type EgoDepth,
   type FilterDef,
   type FilterId,
   type FilterState,
@@ -74,6 +77,15 @@ function needOneOf<T extends string>(
   return found === undefined
     ? fail(path, `次のどれかが必要です: ${allowed.join(', ')}`)
     : ok(found);
+}
+
+// エゴネットワークの段数（1、2、3 のどれか）を要求する。
+// 【なぜ】`needOneOf` は文字列の列挙用なので、数の列挙は別に書く。`find` で一覧の値と突き合わせ、
+//   型を EgoDepth に絞る（as を使わない）。
+//
+function needEgoDepth(x: unknown, path: string): ParseResult<EgoDepth> {
+  const found = EGO_DEPTHS.find((d) => d === x);
+  return found === undefined ? fail(path, '1、2、3 のどれかが必要です') : ok(found);
 }
 
 // 文字列を要求する。
@@ -379,6 +391,23 @@ function parseFilterDef(x: unknown, path: string): ParseResult<FilterDef> {
       );
       if (!passTypes.ok) return passTypes;
       return ok({ ...base, passTypes: passTypes.value });
+    }
+    case 'ego': {
+      // 【なぜ】中心のノードがデータに無いことは、ここでは拒まない（構造の検査だけ）。
+      //   別のデータで作った条件でも開けるようにし、checkFilterState が警告として報告する（nodeSet と同じ。D-41）。
+      const center = needString(get(x, 'center'), child(path, 'center'), true);
+      if (!center.ok) return center;
+      const depth = needEgoDepth(get(x, 'depth'), child(path, 'depth'));
+      if (!depth.ok) return depth;
+      const direction = needOneOf(get(x, 'direction'), child(path, 'direction'), EGO_DIRECTIONS);
+      if (!direction.ok) return direction;
+      return ok({
+        id,
+        kind: 'ego',
+        center: toNodeId(center.value),
+        depth: depth.value,
+        direction: direction.value,
+      });
     }
     default:
       return fail(child(path, 'kind'), 'フィルタの種類が正しくありません');

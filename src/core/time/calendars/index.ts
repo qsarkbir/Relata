@@ -13,20 +13,57 @@ export type { CalendarDate, CalendarSystem } from './types';
 export { isValidDate } from './types';
 
 /**
- * 暦の ID から暦の換算を引く。
+ * 換算を実装済みの暦の一覧（T4-00 の時点ではグレゴリオ暦とヒジュラ暦）。
+ *
+ * 【なぜ】フェーズ 4 の暦（ユリウス暦、太陽ヒジュラ暦、ルーミー暦）は、型（`CalendarId`）だけを
+ * T4-00 で先に足し、換算は T4-01・T4-02 で書く（D-67、D-68）。その間、換算の無い暦を
+ * `getCalendar` に渡せないよう、型で分ける。暦を実装したら、ここに足す。
+ */
+export const IMPLEMENTED_CALENDAR_IDS = [
+  'gregorian',
+  'hijri',
+] as const satisfies readonly CalendarId[];
+
+// 【TS】`(typeof X)[number]` は「配列 X の要素の型」。`as const` で固めた配列から、
+//       `'gregorian' | 'hijri'` という文字列リテラルの合併型を取り出す。一覧と型が 1 か所で決まる。
+/** 換算を実装済みの暦の ID。 */
+export type ImplementedCalendarId = (typeof IMPLEMENTED_CALENDAR_IDS)[number];
+
+/**
+ * 暦の換算が実装済みかを判定する。
  *
  * @param id - 暦の ID
+ * @returns 実装済みなら true
+ *
+ * @example
+ * ```ts
+ * isImplementedCalendar('hijri'); // true
+ * isImplementedCalendar('julian'); // false（T4-01 で実装する）
+ * ```
+ */
+// 【TS】`id is ImplementedCalendarId` は型ガード。true の分岐では、`id` を `getCalendar` に渡せる。
+export function isImplementedCalendar(id: CalendarId): id is ImplementedCalendarId {
+  return IMPLEMENTED_CALENDAR_IDS.some((c) => c === id);
+}
+
+/**
+ * 暦の ID から暦の換算を引く。
+ *
+ * 換算の無い暦（T4-00 の時点のユリウス暦、太陽ヒジュラ暦、ルーミー暦）は受け付けない。
+ * `CalendarId` を持っているときは、先に `isImplementedCalendar` で確かめる。
+ *
+ * @param id - 換算を実装済みの暦の ID
  * @returns その暦の CalendarSystem
  */
-export function getCalendar(id: CalendarId): CalendarSystem {
-  // 【TS】CalendarId を足したのに分岐を書き忘れると、assertNever でコンパイルエラーになる。
+export function getCalendar(id: ImplementedCalendarId): CalendarSystem {
+  // 【TS】ImplementedCalendarId を足したのに分岐を書き忘れると、assertNever でコンパイルエラーになる。
   switch (id) {
     case 'gregorian':
       return GREGORIAN;
     case 'hijri':
       return HIJRI;
     default:
-      return assertNever(id, 'CalendarId');
+      return assertNever(id, 'ImplementedCalendarId');
   }
 }
 

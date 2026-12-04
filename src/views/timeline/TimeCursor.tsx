@@ -1,5 +1,5 @@
 import { timeWindowOf } from '../../core/time';
-import type { CalendarId } from '../../core/model';
+import type { DisplayCalendarId } from '../../core/time';
 import { useTime } from '../hooks';
 import { dayBoundary } from './timelineLayout';
 
@@ -12,7 +12,7 @@ interface CursorProps {
   /** 描画の領域の高さ（px）。 */
   readonly plotH: number;
   /** 区切りを数える暦（移動窓の日数への換算に使う）。 */
-  readonly calendar: CalendarId;
+  readonly calendar: DisplayCalendarId;
 }
 
 /**

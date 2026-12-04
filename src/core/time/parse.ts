@@ -21,7 +21,14 @@ import { CERTAINTIES } from '../model';
 import { matchKey } from '../text';
 import { assertNever } from '../util';
 import type { CalendarSystem } from './calendars';
-import { getCalendar, isValidDate, monthRange, shiftYears, yearRange } from './calendars';
+import {
+  getCalendar,
+  isImplementedCalendar,
+  isValidDate,
+  monthRange,
+  shiftYears,
+  yearRange,
+} from './calendars';
 import { MONTH_CLOSE, MONTH_OPEN, replaceHijriMonthNames } from './months';
 
 /** 「頃」の既定の幅（前後の年数）。要件 §6.4。 */
@@ -51,7 +58,8 @@ export type DateFailureCode =
   | 'too-many-ranges' // 範囲の記号が 2 つ以上ある
   | 'ambiguous-slash' // `/` の片側が 1〜2 桁、もう片側が 3 桁以上（月/年か範囲か決められない）
   | 'open-range-unsupported' // 「〜1650」のような開いた範囲（今は未対応）
-  | 'range-reversed'; // 範囲の左が右より後
+  | 'range-reversed' // 範囲の左が右より後
+  | 'calendar-unsupported'; // 列の暦の換算がまだ無い（ユリウス暦、太陽ヒジュラ暦、ルーミー暦。T4-01・T4-02 で実装）
 
 /** 解析が失敗した理由。 */
 export interface DateFailure {
@@ -163,13 +171,22 @@ function fail(code: DateFailureCode, message: string): DateParseFailure {
 }
 
 /**
- * 暦を入れ替える（ヒジュラ暦 ⇔ グレゴリオ暦）。併記の推測に使う。
+ * 併記の相手の暦を決める。併記の推測と、括弧の中の暦に使う。
+ *
+ * ヒジュラ暦の相手は列の暦（列がヒジュラ暦ならグレゴリオ暦）、それ以外の暦の相手はヒジュラ暦。
+ * 列がグレゴリオ暦かヒジュラ暦なら、従来どおり「ヒジュラ暦 ⇔ グレゴリオ暦」の入れ替えになる。
+ *
+ * 【なぜ】ヒジュラ暦の相手を常にグレゴリオ暦にすると、ユリウス暦などの列の `1050 AH / 1640` で、印の無い
+ * `1640` が列の暦ではなく西暦として黙って読まれる。列の暦に換算が無ければ、ここで列の暦を返すことで
+ * `resolveSingle` が `calendar-unsupported` で失敗にする（設計書 §5.1 の T4-00 の補足）。
  *
  * @param c - 暦
- * @returns もう一方の暦
+ * @param column - 列の暦（印の無い日付を読む暦）
+ * @returns 相手の暦
  */
-function otherCalendar(c: CalendarId): CalendarId {
-  return c === 'hijri' ? 'gregorian' : 'hijri';
+function otherCalendar(c: CalendarId, column: CalendarId): CalendarId {
+  if (c !== 'hijri') return 'hijri';
+  return column === 'hijri' ? 'gregorian' : column;
 }
 
 // ---------------------------------------------------------------------------
@@ -475,6 +492,12 @@ function resolveSingle(
   circaYears: number,
   hijriDayMargin: number,
 ): ResolveResult {
+  // 【なぜ】換算の無い暦（T4-00 の時点のユリウス暦、太陽ヒジュラ暦、ルーミー暦）は、推測で別の暦に
+  //   読み替えず、解析できない日付として失敗にする（D-67、D-68）。読み込みでは、ほかの解析できない日付と
+  //   同じく警告として一覧に出る。グレゴリオ暦で読み替えると、10 日以上ずれた日付が黙って入るため。
+  if (!isImplementedCalendar(calendarId)) {
+    return fail('calendar-unsupported', `この暦（${calendarId}）の日付はまだ読めません`);
+  }
   const cal: CalendarSystem = getCalendar(calendarId);
   if (bc && calendarId === 'hijri') {
     return fail('bc-with-hijri', 'ヒジュラ暦に紀元前の印は付けられません');
@@ -751,8 +774,8 @@ export function parseDate(text: string, options: ParseDateOptions = {}): DatePar
   // 併記の暦の決め方
   let parallelCalendars: { a: CalendarId; b: CalendarId; inferred: boolean } | undefined;
   if (kind === 'paren') {
-    const calA = a ?? (b !== undefined ? otherCalendar(b) : column);
-    const calB = b ?? otherCalendar(calA);
+    const calA = a ?? (b !== undefined ? otherCalendar(b, column) : column);
+    const calB = b ?? otherCalendar(calA, column);
     if (calA === calB) {
       return fail('calendar-conflict', '併記の両側が同じ暦です（括弧の中は別の暦で書きます）');
     }
@@ -761,10 +784,13 @@ export function parseDate(text: string, options: ParseDateOptions = {}): DatePar
     if (a !== b) parallelCalendars = { a, b, inferred: false };
   } else if (a !== undefined || b !== undefined) {
     // 片側だけに印がある。印の無い側を相手と違う暦で読んで、重なれば併記とみなす。
-    const calA = a ?? otherCalendar(b ?? column);
-    const calB = b ?? otherCalendar(a ?? column);
+    const calA = a ?? otherCalendar(b ?? column, column);
+    const calB = b ?? otherCalendar(a ?? column, column);
     const ra = resolveSide(sideA, calA, circaYears, margin);
     const rb = resolveSide(sideB, calB, circaYears, margin);
+    // 【なぜ】印の無い側の暦に換算が無いと、併記か範囲かを決められない。範囲として読むと、
+    //   `1050 AH / 1640` がヒジュラ暦の 1050〜1640 年に化けるので、決めずに失敗にする（T4-00）。
+    for (const r of [ra, rb]) if (!r.ok && r.reason.code === 'calendar-unsupported') return r;
     if (ra.ok && rb.ok && overlaps(ra.resolved, rb.resolved, 366)) {
       parallelCalendars = { a: calA, b: calB, inferred: true };
     }

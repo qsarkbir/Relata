@@ -18,10 +18,10 @@
  */
 import { MAX_TIMELINE_BINS, binStartYearsOf, isInconsistentSpan, itemDayRanges } from '../filter';
 import type { Target, TimeSource } from '../filter';
-import type { AttributeDef, CalendarId, Dataset, GraphEdge, GraphNode } from '../model';
+import type { AttributeDef, Dataset, GraphEdge, GraphNode } from '../model';
 import { getAttr } from '../model';
 import { binDayRange, binStartYear } from '../time';
-import type { DayRange, TimeBinWidth } from '../time';
+import type { DayRange, DisplayCalendarId, TimeBinWidth } from '../time';
 import { addToTally, newTally, tallyToCounts } from './stats';
 import type { MissingCounts, Tally } from './stats';
 
@@ -54,7 +54,7 @@ export interface PeriodSpecialRow {
 
 /** 時期ごとの欠損率の結果。 */
 export interface PeriodMissing {
-  readonly calendar: CalendarId;
+  readonly calendar: DisplayCalendarId;
   readonly width: TimeBinWidth;
   /** 列にする属性（対象に当てはまる属性、schema の順）。 */
   readonly attrs: readonly PeriodAttr[];
@@ -89,7 +89,7 @@ export function countMissingByPeriod(
   // 【TS】`ReadonlySet<string>` は add や delete を持たない Set の型。`FilterResult.nodeIds`（`ReadonlySet<NodeId>`）も渡せる。
   ids: ReadonlySet<string>,
   source: TimeSource,
-  calendar: CalendarId,
+  calendar: DisplayCalendarId,
   width: TimeBinWidth,
 ): PeriodMissing {
   // 【なぜ】出どころが属性のとき、その属性自身は列から除く。日付のある区切りでは、その属性は必ず「あり」で

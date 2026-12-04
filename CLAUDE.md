@@ -22,13 +22,14 @@
 - `src/render/`: React に依存しない。
 - 詳細は `docs/design.md` §4.2。
 
-## コマンド（フェーズ 0 で整備予定）
+## コマンド
 - `npm run dev`: 開発サーバー
 - `npm run build`: 静的ファイルを `dist/` に出力
 - `npm test`: 単体テスト（Vitest）
 - `npm run test:e2e`: E2E テスト（Playwright）
 - `npm run typecheck`: 型検査
 - `npm run lint`: ESLint
+- `npm run format:check`: 整形の検査（Prettier）
 
 作業を終える前に、`typecheck`、`lint`、`test` がすべて通ることを確かめる。ただし、他のエージェントと同じフォルダで作業しているときは、`npm test` と `npm run lint` を実行せず、設計書 §16.4 の「範囲を絞った確認」に替える（`npm test` は `src/` に一時ファイルを書くため）。全体の確認は統括役が最後に行う。
 
@@ -83,8 +84,4 @@ export function isMissing(v: AttrValue): v is Extract<AttrValue, { kind: 'missin
 ## git
 - コミットは、統括役または利用者が指示したときだけ行う。
 - 並行作業は git worktree で分ける。他のエージェントの担当範囲は変更しない。
-
-## Codex のモデルの使い分け（2026-11-21 の利用者の指示）
-- テスト実行、型・lint・整形チェック、ログ確認などの軽い作業は Luna に割り当てる。
-- Codex のサブエージェントでは `gpt-6-luna` を指定し、対象の worktree、実行するコマンド、変更してよい範囲、報告すべき失敗を短く渡す。
-- テストの成否を確認する作業と、仕様判断・複雑な不具合の修正・実装の独立レビューは分ける。Luna が原因を絞れない失敗は統括役へ戻す。
+- リポジトリは公開している（2026-12-03 から）。利用者が公開を承認していない資料（史料の画像、未公開のデータなど）や、手元の環境の情報をコミットしない。

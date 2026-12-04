@@ -11,7 +11,14 @@ import { categoryKeyText } from './labels';
 import { timeBoundText } from './timeText';
 import { geoBoundsText } from './geoText';
 import type { Translate } from './labels';
-import { attrLabel, plainSummary, rangeText, targetText } from './filterText';
+import {
+  attrLabel,
+  egoCenterLabel,
+  egoSummaryParts,
+  plainSummary,
+  rangeText,
+  targetText,
+} from './filterText';
 import type { NumberFormatter } from './filterText';
 
 /** 適用中のフィルタの一覧の要素の ID。「適用中の条件」の行から、ここへフォーカスを移す。 */
@@ -246,6 +253,11 @@ function summary(
         </>
       );
     }
+    case 'ego': {
+      // 【なぜ】中心の名前は利用者の語（アラビア文字のこともある）なので <bdi> で隔離する（NFR-09）。
+      const { key, params } = egoSummaryParts(t, f);
+      return tRich(t, key, params, { name: egoCenterLabel(dataset, f) });
+    }
     default:
       return assertNever(f, 'FilterDef');
   }
@@ -274,6 +286,8 @@ function issueText(t: Translate, i: FilterIssue): ReactNode {
       return t('filter.issue.attr-not-date');
     case 'unknown-node-id':
       return t('filter.issue.unknown-node-id');
+    case 'ego-center-missing':
+      return t('filter.issue.ego-center-missing');
     case 'time-unbounded':
       return t('filter.issue.time-unbounded');
     case 'attr-not-number':

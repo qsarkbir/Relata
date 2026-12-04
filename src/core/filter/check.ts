@@ -34,6 +34,8 @@ export type FilterIssue =
   | { readonly kind: 'attr-not-date'; readonly filterId: FilterId; readonly attr: string }
   /** `nodeSet` のフィルタが、データセットに無いノード ID を含んでいる（D-41）。 */
   | { readonly kind: 'unknown-node-id'; readonly filterId: FilterId; readonly nodeId: string }
+  /** `ego` のフィルタの中心が、データセットに無い（D-72）。エゴネットワークは常に 0 件になる。 */
+  | { readonly kind: 'ego-center-missing'; readonly filterId: FilterId; readonly nodeId: string }
   /** `geo` のフィルタの座標の属性が、日付か真偽値の型で、座標にならない（D-46）。 */
   | { readonly kind: 'attr-not-number'; readonly filterId: FilterId; readonly attr: string }
   /** `geo` のフィルタの出どころに、座標を持つノードが 1 つも無い（型の集合が空）。何も絞り込まない。 */
@@ -139,6 +141,14 @@ export function checkFilterState(dataset: Dataset, state: FilterState): FilterIs
           issues.push({ kind: 'geo-no-coordinates', filterId: f.id });
         break;
       }
+      case 'ego':
+        // 【なぜ】中心がデータに無いと、エゴネットワークは常に 0 件になる。原因がわかるよう報告する
+        //   （フィルタは落とさない。nodeSet と同じ。D-41、D-72）。nodeSet の unknown-node-id とは別の種類にする。
+        //   ego には「選択」が無いので、「選択に含まれています」という文では原因を取り違えるため。
+        //   他のフィルタで中心が消えた場合は、データの問題ではないので、ここではなく適用の段階（T4-04）で扱う。
+        if (!dataset.nodes.some((n) => n.id === f.center))
+          issues.push({ kind: 'ego-center-missing', filterId: f.id, nodeId: f.center });
+        break;
       case 'certainty':
         // 確からしさのキーは固定の 4 つなので、データセットとの食い違いは起こらない。
         break;

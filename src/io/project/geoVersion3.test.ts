@@ -65,7 +65,7 @@ describe('geo フィルタと新しい view の項目の往復（FR-PJ-01、FR-M
   it('FR-MP-04: geo フィルタを保存して読み直すと同じで、フィルタの警告も無い', () => {
     const r = ok(parseProject(serializeProject(parts, AT)));
     expect(r.value.view.filter).toEqual(geoFilter);
-    expect(r.value.formatVersion).toBe(3);
+    expect(r.value.formatVersion).toBe(CURRENT_FORMAT_VERSION);
     // 試験用のデータは、緯度の列を持たない人物（p6）をわざと含むので、データの警告は除いて見る。
     expect(r.warnings.filter((w) => w.source !== 'dataset')).toEqual([]);
   });
@@ -130,7 +130,7 @@ describe('geo フィルタと新しい view の項目の往復（FR-PJ-01、FR-M
   });
 });
 
-describe('版 3 への移行の連鎖（D-59、FR-PJ-03）', () => {
+describe('版 3 以降への移行の連鎖（D-59、D-67、FR-PJ-03）', () => {
   it('FR-PJ-03: 移行関数は版だけを上げ、他は変えない。壊れた入力は返す', () => {
     expect(migrateV2ToV3({ formatVersion: 2, keep: [1], view: { x: 1 } })).toEqual({
       formatVersion: 3,
@@ -140,33 +140,33 @@ describe('版 3 への移行の連鎖（D-59、FR-PJ-03）', () => {
     expect(migrateV2ToV3(5)).toBe(5);
     expect(migrateV2ToV3(null)).toBeNull();
   });
-  it('FR-PJ-03: 版 1（v0.1 の写し）が 1 → 2 → 3 の連鎖で、警告なしで開ける', () => {
+  it('FR-PJ-03: 版 1（v0.1 の写し）が 1 → 2 → 3 → 4 の連鎖で、警告なしで開ける', () => {
     expect(obj(sampleV1).formatVersion).toBe(1);
     const r = ok(parseProject(sampleV1));
     expect(r.value.formatVersion).toBe(CURRENT_FORMAT_VERSION);
     expect(r.warnings).toEqual([]);
   });
-  it('FR-PJ-03: 版 2 の公開サンプル（v0.2 の写し）が 2 → 3 で、警告なしで開ける', () => {
+  it('FR-PJ-03: 版 2 の公開サンプル（v0.2 の写し）が 2 → 3 → 4 で、警告なしで開ける', () => {
     expect(obj(sampleV2).formatVersion).toBe(2);
     const r = ok(parseProject(sampleV2));
-    expect(r.value.formatVersion).toBe(3);
+    expect(r.value.formatVersion).toBe(CURRENT_FORMAT_VERSION);
     expect(r.value.dataset.nodes.length).toBeGreaterThan(0);
     expect(r.warnings).toEqual([]);
     // 版 3 の新しい項目は持たない（読む側が既定を使う）
     expect(r.value.view.geoSource).toBeUndefined();
     expect(r.value.view.map).toBeUndefined();
   });
-  it('FR-PJ-03: E2E の写し（版 1）が開け、保存し直すと版 3 で内容が変わらない', () => {
+  it('FR-PJ-03: E2E の写し（版 1）が開け、保存し直すと今の版で内容が変わらない', () => {
     for (const text of [e2eMaghrib, e2eFiltered, e2eWarnings]) {
       const r = ok(parseProject(text));
-      expect(r.value.formatVersion).toBe(3);
+      expect(r.value.formatVersion).toBe(CURRENT_FORMAT_VERSION);
       const again = ok(parseProject(serializeProject(r.value, AT)));
       expect(again.value.dataset).toEqual(r.value.dataset);
       expect(again.value.view).toEqual(r.value.view);
     }
   });
-  it('FR-PJ-03: 版 4 以上は、新しい版として拒む', () => {
-    for (const v of [4, 99]) {
+  it('FR-PJ-03: 今の版より新しい版は、新しい版として拒む', () => {
+    for (const v of [CURRENT_FORMAT_VERSION + 1, 99]) {
       const r = parseProject(
         JSON.stringify({ ...obj(serializeProject(parts, AT)), formatVersion: v }),
       );

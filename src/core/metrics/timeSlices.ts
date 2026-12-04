@@ -15,8 +15,7 @@ import type { GraphSnapshot, RelataGraph } from '../graph';
 import { fadedGraphEdges, outOfTime } from '../filter';
 import type { GraphEdgeRef, TimeIndex } from '../filter';
 import { timeWindowOf } from '../time';
-import type { DayRange, TimeSettings } from '../time';
-import type { CalendarId } from '../model';
+import type { DayRange, DisplayCalendarId, TimeSettings } from '../time';
 
 /** ノードがこの数より少ない時点は、値が不安定として印を付ける（D-57 補足 (4)）。 */
 export const UNSTABLE_MIN_NODES = 10;
@@ -80,7 +79,7 @@ export interface TimeSlicesInput {
   /** 再生の方式と窓の幅。 */
   readonly settings: Pick<TimeSettings, 'mode' | 'windowYears'>;
   /** 窓の幅を日数にする暦（軸の暦）。 */
-  readonly calendar: CalendarId;
+  readonly calendar: DisplayCalendarId;
 }
 
 /**

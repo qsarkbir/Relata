@@ -19,6 +19,7 @@ export type {
 export {
   MIGRATIONS,
   migrateV2ToV3,
+  migrateV3ToV4,
   serializeProject,
   serializeProjectWithReport,
   parseProject,

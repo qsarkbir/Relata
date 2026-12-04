@@ -15,10 +15,10 @@
  * （1500、1525、…）から始める。「世紀」ではなく「100 年区切り」と呼ぶのはそのため。
  * 天文学的な年（0 年がある）で数えるので、紀元前 1 年は 0 年、紀元前 44 年は -43 年の区切りに入る。
  */
-import type { CalendarId, DayNumber } from '../model';
+import type { DayNumber } from '../model';
 import { getCalendar, yearRange } from './calendars';
 import type { DayRange } from './calendars';
-import type { CalendarDisplay } from './display';
+import type { CalendarDisplay, DisplayCalendarId } from './display';
 import { inputCalendarOf } from './display';
 
 // 【TS】`as const` で配列を読み取り専用のリテラルの組にし、`(typeof X)[number]` で
@@ -51,7 +51,7 @@ export function isTimeBinWidth(v: unknown): v is TimeBinWidth {
  * @param display - 表示する暦の選択
  * @returns 区切りを数える暦
  */
-export function binCalendarOf(display: CalendarDisplay): CalendarId {
+export function binCalendarOf(display: CalendarDisplay): DisplayCalendarId {
   return inputCalendarOf(display);
 }
 
@@ -69,7 +69,11 @@ export function binCalendarOf(display: CalendarDisplay): CalendarId {
  * binStartYear(gregorianToJdn(-43, 3, 15), 'gregorian', 100); // -100（紀元前 44 年）
  * ```
  */
-export function binStartYear(jdn: DayNumber, calendar: CalendarId, width: TimeBinWidth): number {
+export function binStartYear(
+  jdn: DayNumber,
+  calendar: DisplayCalendarId,
+  width: TimeBinWidth,
+): number {
   const { year } = getCalendar(calendar).fromJdn(jdn);
   // 【なぜ】負の年でも「小さい側へ丸める」ように Math.floor を使う（Math.trunc だと 0 側へ丸まり、
   //   -43 年が 0 年の区切りに入ってしまう）。`+ 0` は -0 を 0 にそろえる。
@@ -85,7 +89,7 @@ export function binStartYear(jdn: DayNumber, calendar: CalendarId, width: TimeBi
  * @returns JDN の閉区間
  */
 export function binDayRange(
-  calendar: CalendarId,
+  calendar: DisplayCalendarId,
   startYear: number,
   width: TimeBinWidth,
 ): DayRange {
@@ -106,7 +110,7 @@ export function binDayRange(
  * @returns 先頭の区切りの初日から、末尾の区切りの末日まで
  */
 export function binsDayRange(
-  calendar: CalendarId,
+  calendar: DisplayCalendarId,
   firstStartYear: number,
   lastStartYear: number,
   width: TimeBinWidth,

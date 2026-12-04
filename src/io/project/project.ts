@@ -125,8 +125,27 @@ export function migrateV2ToV3(old: unknown): unknown {
   return { ...old, formatVersion: 3 };
 }
 
+/**
+ * 版 3 → 4 の移行（D-67、FR-PJ-03）。中身は変えず、`formatVersion` だけを上げる。
+ *
+ * 版 4 は、暦の列挙（`CalendarId`）に `julian`、`solar-hijri`、`rumi` を、フィルタの種類に `ego` を足した版で、
+ * 版 3 のファイルはどれも含まない。列挙と判別共用体に要素を足しただけなので、既存の値の意味は変わらず、
+ * 変換するものは無い（版 2 → 3 と同じ形）。
+ *
+ * 【なぜ】中身が同じでも版を上げる。v0.3 のアプリが版 4 のファイル（新しい暦やエゴを含みうる）を開くと、
+ * 知らない値で壊れたファイルと判定されるため、「新しい版」として断らせる（D-24）。
+ *
+ * @param old - 版 3 のファイル（`parseProject` が、オブジェクトであることは確かめてある）
+ * @returns 版 4 のファイル
+ */
+export function migrateV3ToV4(old: unknown): unknown {
+  // 【なぜ】オブジェクトでない入力は、例外にせずそのまま返す（後段の検査が「移行の結果が不正」と拒む）。
+  if (!isPlainObject(old)) return old;
+  return { ...old, formatVersion: 4 };
+}
+
 /** 版の移行の一覧。キー n は「版 n → n+1」。版が上がるたびに足す。 */
-export const MIGRATIONS: Migrations = { 1: migrateV1ToV2, 2: migrateV2ToV3 };
+export const MIGRATIONS: Migrations = { 1: migrateV1ToV2, 2: migrateV2ToV3, 3: migrateV3ToV4 };
 
 /** 保存の結果。JSON 文字列と、保存の前に除いたタイルの URL の鍵らしい項目名。 */
 export interface SerializedProject {
