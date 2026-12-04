@@ -12,12 +12,22 @@ export type {
   FilterDef,
   EdgeRule,
   FilterState,
+  EgoDepth,
+  EgoDirection,
 } from './types';
 export type { GeoBBox } from '../geo';
-export { toFilterId, FILTER_KINDS, CERTAINTY_KEYS, DEFAULT_FILTER_STATE } from './types';
+export {
+  toFilterId,
+  FILTER_KINDS,
+  CERTAINTY_KEYS,
+  DEFAULT_FILTER_STATE,
+  EGO_DEPTHS,
+  EGO_DIRECTIONS,
+} from './types';
 
 export {
   addFilter,
+  setEgoFilter,
   replaceFilter,
   removeFilter,
   clearFilters,

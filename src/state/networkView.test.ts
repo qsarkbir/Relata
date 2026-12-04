@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Dataset } from '../core/model';
 import { toEdgeId, toNodeId, toNodeTypeId } from '../core/model';
-import { DEFAULT_FILTER_STATE } from '../core/filter';
+import { DEFAULT_FILTER_STATE, toFilterId, type FilterState } from '../core/filter';
 import type { MetricsJob, MetricsResult } from '../core/metrics';
 import { DEFAULT_GRAPH_OPTIONS, toSnapshot } from '../core/graph';
 import type { GraphOptions } from '../core/graph';
 import { createMetricsController } from './metricsController';
-import { getNetwork, selectedGraphEdges } from './networkView';
+import { getFilterResult } from './filterView';
+import { getNetwork, getVisibleResult, selectedGraphEdges } from './networkView';
 
 const P = toNodeTypeId('person');
 const O = toNodeTypeId('org');
@@ -187,6 +188,48 @@ describe('FR-GR-03: 指標の controller も同じ射影後のグラフを使う
     expect(jobs).toHaveLength(1);
     expect(jobs[0]?.snapshot).toEqual(
       toSnapshot(getNetwork(dataset, DEFAULT_FILTER_STATE, projecting).graph),
+    );
+  });
+});
+
+describe('FR-GR-06: エゴネットワークを構築・射影の後に当てる（D-72）', () => {
+  const egoOn = (center: string, depth: 1 | 2 | 3): FilterState => ({
+    ...DEFAULT_FILTER_STATE,
+    filters: [
+      { id: toFilterId('ego'), kind: 'ego', center: toNodeId(center), depth, direction: 'both' },
+    ],
+  });
+
+  it('FR-GR-06: 射影の後のグラフで段数を数える（a から 1 段は a、b）', () => {
+    const n = getNetwork(dataset, egoOn('a', 1), projecting);
+    expect([...n.graph.nodes()].sort()).toEqual(['a', 'b']);
+    expect(n.egoNotes).toEqual([]);
+  });
+
+  it('FR-GR-06: 射影しないときは元のグラフで数える（a から 2 段は a、x、b）', () => {
+    const n = getNetwork(dataset, egoOn('a', 2), DEFAULT_GRAPH_OPTIONS);
+    expect([...n.graph.nodes()].sort()).toEqual(['a', 'b', 'x']);
+  });
+
+  it('FR-GR-06 / D-72: 中心が射影先の型でなければ 0 件にし、理由を返す', () => {
+    const n = getNetwork(dataset, egoOn('x', 1), projecting);
+    expect(n.graph.order).toBe(0);
+    expect(n.egoNotes).toEqual([{ code: 'center-absent', filterId: 'ego', cause: 'projected' }]);
+  });
+
+  it('FR-GR-06 / FR-FL-09: 表・件数の集合もエゴに合わせ、射影の根拠の組織を残す', () => {
+    const state = egoOn('a', 1);
+    const r = getVisibleResult(dataset, state, projecting);
+    expect([...r.nodeIds].sort()).toEqual(['a', 'b', 'x']);
+    expect([...r.edgeIds].sort()).toEqual(['1', '2']);
+    expect(r.counts.nodes).toEqual({ shown: 3, total: 5 });
+    // 同じ入力なら同じ参照（表と件数で計算を共有する）。
+    expect(getVisibleResult(dataset, state, projecting)).toBe(r);
+  });
+
+  it('FR-FL-09: エゴが無ければ、getFilterResult と同じ参照を返す', () => {
+    expect(getVisibleResult(dataset, DEFAULT_FILTER_STATE, projecting)).toBe(
+      getFilterResult(dataset, DEFAULT_FILTER_STATE),
     );
   });
 });

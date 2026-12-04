@@ -17,3 +17,5 @@ export type { RelataNodeAttributes, RelataEdgeAttributes, RelataGraph } from './
 export { buildGraph } from './build';
 export type { GraphSnapshot } from './snapshot';
 export { toSnapshot, fromSnapshot } from './snapshot';
+export type { EgoContext, EgoFilter, EgoNote, EgoResult } from './ego';
+export { applyEgo, egoFilterResult, egoFilters } from './ego';

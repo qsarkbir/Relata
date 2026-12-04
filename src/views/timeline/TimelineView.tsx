@@ -1,4 +1,5 @@
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useGraphOptions } from '../useNetwork';
 import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react';
 import {
   aggregateTimeline,
@@ -15,7 +16,7 @@ import {
   describeDayRange,
   jdnToParts,
 } from '../../core/time';
-import { getFilterResult, selectFilterState, timelineStore } from '../../state';
+import { getVisibleResult, selectFilterState, timelineStore } from '../../state';
 import { useData, useDisplay, useFilter, useT, useTimelineView } from '../hooks';
 import type { MessageKey } from '../../i18n';
 import { findFilters } from '../filter/activeFilters';
@@ -187,6 +188,7 @@ export function TimelineView() {
   const t = useT();
   const dataset = useData((s) => s.dataset);
   const filters = useFilter(selectFilterState);
+  const graphOptions = useGraphOptions();
   const add = useFilter((s) => s.add);
   const remove = useFilter((s) => s.remove);
   const settings = useTimelineView((s) => s.timeline);
@@ -202,7 +204,7 @@ export function TimelineView() {
     [dataset, target],
   );
   const source = resolveTimelineSource(options, settings[target]);
-  const filterResult = dataset === null ? null : getFilterResult(dataset, filters);
+  const filterResult = dataset === null ? null : getVisibleResult(dataset, filters, graphOptions);
   const shownIds =
     filterResult === null
       ? undefined

@@ -3,7 +3,7 @@ import type { Dataset } from '../../core/model';
 import type { FilterState } from '../../core/filter';
 import type { GraphOptions } from '../../core/graph';
 import type { MetricsResult } from '../../core/metrics';
-import { applyFilters } from '../../core/filter';
+import { getVisibleResult } from '../../state';
 import { downloadCsv, exportDatasetCsv, exportMetricsCsv } from '../../io/export/csv';
 import { useT } from '../hooks';
 import { InfoTip } from '../ui/InfoTip';
@@ -42,7 +42,10 @@ export function CsvExportControls({
     try {
       const options = { bom, formulaProtection };
       if (kind === 'nodes' || kind === 'edges')
-        downloadCsv(exportDatasetCsv(dataset, applyFilters(dataset, filter), options)[kind]);
+        // 【なぜ】表と同じ「表示中の要素」を書き出す。エゴネットワークも反映する（D-72。PR #70 の C-07）。
+        downloadCsv(
+          exportDatasetCsv(dataset, getVisibleResult(dataset, filter, graphOptions), options)[kind],
+        );
       else if (result !== null)
         downloadCsv(exportMetricsCsv(dataset, result, options, graphOptions)[kind]);
     } catch {

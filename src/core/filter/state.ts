@@ -28,6 +28,36 @@ export function addFilter(state: FilterState, def: FilterDef): FilterState {
 }
 
 /**
+ * エゴネットワークのフィルタを 1 つにそろえて入れる（D-72 の補足。PR #70 の C-03）。
+ *
+ * 既にあるエゴ（ID を問わない。保存ファイルから来た別の ID のものも）をすべて除き、最初のエゴがあった位置に
+ * `def` を入れる。エゴが無ければ末尾に足す。
+ *
+ * 【なぜ】詳細タブの操作は「中心を移す」操作。別の ID のエゴが残ると、利用者の意図と違う共通部分が表示される。
+ *   1 回の変化にまとめるので、元に戻すも 1 回で前の状態に戻る。
+ *
+ * @param state - 元の状態
+ * @param def - 新しいエゴのフィルタ
+ * @returns 新しい状態
+ *
+ * @example
+ * ```ts
+ * const next = setEgoFilter(state, { id, kind: 'ego', center, depth: 2, direction: 'both' });
+ * ```
+ */
+// 【TS】`Extract<FilterDef, { kind: 'ego' }>` で、引数をエゴのフィルタだけに限る。
+export function setEgoFilter(
+  state: FilterState,
+  def: Extract<FilterDef, { kind: 'ego' }>,
+): FilterState {
+  const first = state.filters.findIndex((f) => f.kind === 'ego');
+  if (first === -1) return addFilter(state, def);
+  const others = state.filters.filter((f, i) => f.kind !== 'ego' || i === first);
+  // 【なぜ】最初のエゴの位置に入れる（一覧とチップの並びが動かないように）。
+  return { ...state, filters: others.map((f) => (f.kind === 'ego' ? def : f)) };
+}
+
+/**
  * 既にあるフィルタを置き換える（同じ ID のものを、位置を変えずに差し替える）。
  *
  * @param state - 元の状態

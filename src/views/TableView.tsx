@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useGraphOptions } from './useNetwork';
 import type { MouseEvent } from 'react';
 import { assertNever } from '../core/util/assertNever';
 import { DEFAULT_TABLE_VIEW } from '../core/project';
@@ -6,7 +7,7 @@ import type { TableTarget } from '../core/project';
 import {
   TABLE_PAGE_SIZE,
   firstSelectedIndex,
-  getFilterResult,
+  getVisibleResult,
   getTableColumns,
   getTableRows,
   isEdgeItem,
@@ -181,6 +182,7 @@ export function TableView({ embedded = false }: { readonly embedded?: boolean })
   const nf = getNumberFormat(locale);
   const dataset = useData((s) => s.dataset);
   const filters = useFilter(selectFilterState);
+  const graphOptions = useGraphOptions();
   const table = useWorkspaceView((s) => s.table);
   const selectedNodes = useSelection((s) => s.nodes);
   const selectedEdges = useSelection((s) => s.edges);
@@ -198,7 +200,7 @@ export function TableView({ embedded = false }: { readonly embedded?: boolean })
     patchTable(target === 'node' ? { node: next } : { edge: next });
   };
 
-  const result = dataset === null ? null : getFilterResult(dataset, filters);
+  const result = dataset === null ? null : getVisibleResult(dataset, filters, graphOptions);
   // 【なぜ】ノードの表には、ノードごとの指標を列として足す（方針 §3.6、決定 Q2）。
   const metrics = useCurrentMetrics().result;
   const metricCols = useMemo(

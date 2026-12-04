@@ -40,3 +40,17 @@ it('FR-GR-06: 中心がデータに無ければ、ID をそのまま出す。対
   expect(plainSummary(ja, nf, ds, ego('nobody', 1), 'gregorian')).toBe('エゴ: nobody（1 段）');
   expect(targetText(ja, ego('p1', 1))).toBe('ノード');
 });
+
+it('FR-GR-06: 同じラベル（表記の揺れを含む）のノードが他にもあれば、名前に ID を添える', () => {
+  const ds = filterDataset();
+  const first = ds.nodes[0];
+  if (first === undefined) throw new Error('fixture にノードがない');
+  const twin = { ...ds, nodes: [...ds.nodes, { ...first, id: toNodeId('twin') }] };
+  const { label, id } = first;
+  expect(plainSummary(ja, nf, twin, ego(id, 1), 'gregorian')).toBe(
+    `エゴ: ${label}（${id}）（1 段）`,
+  );
+  expect(plainSummary(en, nf, twin, ego(id, 1), 'gregorian')).toBe(
+    `Ego: ${label} (${id}) (depth 1)`,
+  );
+});

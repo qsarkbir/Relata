@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useGraphOptions } from './useNetwork';
 import type { ReactNode } from 'react';
 import { countMissingByPeriod } from '../core/missing';
 import type { MissingCounts, PeriodSpecialRow } from '../core/missing';
@@ -6,7 +7,7 @@ import { resolveTimelineSource, timelineSourceOptions } from '../core/filter';
 import type { TimeSource } from '../core/filter';
 import type { Dataset } from '../core/model';
 import { binCalendarOf, describeDayRange } from '../core/time';
-import { getFilterResult, selectFilterState } from '../state';
+import { getVisibleResult, selectFilterState } from '../state';
 import { useDisplay, useFilter, useT, useTimelineView, useUi } from './hooks';
 import { getNumberFormat } from './intl';
 import { formatPercent } from './percent';
@@ -31,13 +32,14 @@ export function MissingByPeriod({ dataset }: { readonly dataset: Dataset }) {
   const locale = useUi((s) => s.locale);
   const nf = getNumberFormat(locale);
   const filters = useFilter(selectFilterState);
+  const graphOptions = useGraphOptions();
   const settings = useTimelineView((s) => s.timeline);
   const display = useDisplay((s) => s.calendar);
   const calendar = binCalendarOf(display);
   const { target, width } = settings;
   const options = useMemo(() => timelineSourceOptions(dataset, target), [dataset, target]);
   const source = resolveTimelineSource(options, settings[target]);
-  const result = getFilterResult(dataset, filters);
+  const result = getVisibleResult(dataset, filters, graphOptions);
   const ids = target === 'node' ? result.nodeIds : result.edgeIds;
   // 【なぜ】絞り込み後の集合から毎回数え直す（差分で更新しない）。入力が同じ間は前の結果を使う。
   // 【TS】`useMemo` の第 2 引数（依存配列）は、中で使う値をすべて並べる。どれかが変わった時だけ計算し直す。
