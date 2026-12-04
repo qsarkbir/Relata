@@ -39,7 +39,9 @@ export function EncodingControls({ dataset, settings, onChange, showShape = true
       ? 'nodeType'
       : color.kind === 'attr'
         ? 'attr:' + color.attr
-        : 'metric:' + color.metric;
+        : color.kind === 'community'
+          ? 'community'
+          : 'metric:' + color.metric;
   return (
     // 【なぜ】見出しと開閉は、表示の設定の引き出しの節（CollapsibleSection）が持つ。ここでは中身だけを返す。
     <div className="graph-encoding">
@@ -86,13 +88,17 @@ export function EncodingControls({ dataset, settings, onChange, showShape = true
               nodeColor:
                 value === 'nodeType'
                   ? { kind: 'nodeType' }
-                  : value.startsWith('attr:')
-                    ? { kind: 'attr', attr: value.slice(5) }
-                    : { kind: 'metric', metric: value.slice(7) },
+                  : value === 'community'
+                    ? { kind: 'community' }
+                    : value.startsWith('attr:')
+                      ? { kind: 'attr', attr: value.slice(5) }
+                      : { kind: 'metric', metric: value.slice(7) },
             });
           }}
         >
           <option value="nodeType">{t('graph.byType')}</option>
+          {/* 【なぜ】コミュニティ（FR-MT-06）は指標タブで計算する Louvain 法の番号。カテゴリの色で塗る。 */}
+          <option value="community">{t('graph.community')}</option>
           {metrics.map((metric) => (
             <option key={metric} value={'metric:' + metric}>
               {t(`graph.${metric}`)}

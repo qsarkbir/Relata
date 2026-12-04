@@ -9,7 +9,7 @@
  */
 import type { RelataGraph } from '../core/graph';
 import type { TimeIndex } from '../core/filter';
-import { prepareTimeSlices } from '../core/metrics';
+import { prepareTimeSlices } from '../core/metrics/timeSlices';
 import type { MetricsResult, NodeMetricId } from '../core/metrics';
 import type { DayRange, TimeAxis, TimeSettings } from '../core/time';
 import type { StoreApi } from 'zustand/vanilla';

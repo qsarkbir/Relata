@@ -43,6 +43,7 @@ export {
   encodeEdgeWidths,
   encodeNodeColorsByCategory,
   encodeNodeColorsByNumber,
+  encodeNodeColorsByRank,
   typeColors,
   typeShapes,
   typeStyles,

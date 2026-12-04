@@ -1,5 +1,6 @@
 import {
   parseGeoSource,
+  parseMetricsView,
   parseGraphView,
   parseMapViewDetailed,
   parseRemovedParams,
@@ -222,6 +223,7 @@ export function serializeProjectWithReport(
       ...(parts.view.time === undefined ? {} : { time: parts.view.time }),
       ...(parts.view.geoSource === undefined ? {} : { geoSource: parts.view.geoSource }),
       ...(map === undefined ? {} : { map }),
+      ...(parts.view.metrics === undefined ? {} : { metrics: parts.view.metrics }),
     },
   };
   return { text: JSON.stringify(file), strippedKeys, tileUrlDropped };
@@ -541,7 +543,7 @@ export function parseProject(
   //   データを含むファイル全体を開けなくしない。落としたことは警告で返す。
   const viewWarnings: ProjectWarning[] = [];
   const optionalView = <T>(
-    key: 'table' | 'workspace' | 'timeline' | 'time' | 'geoSource',
+    key: 'table' | 'workspace' | 'timeline' | 'time' | 'geoSource' | 'metrics',
     parse: (x: unknown) => ParseResult<T>,
   ) => {
     const raw = viewRaw === undefined ? undefined : get(viewRaw, key);
@@ -559,6 +561,7 @@ export function parseProject(
   const timeline = optionalView('timeline', parseTimeline);
   const time = optionalView('time', parseTimeSettings);
   const geoSource = optionalView('geoSource', parseGeoSource);
+  const metrics = optionalView('metrics', parseMetricsView);
   // 地図の設定は、既定に戻した項目も警告にする（D-24。例: 使えないタイルの URL を空にした）。
   const mapRaw = viewRaw === undefined ? undefined : get(viewRaw, 'map');
   let map: MapViewSettings | undefined;
@@ -648,6 +651,7 @@ export function parseProject(
         ...(time === undefined ? {} : { time }),
         ...(geoSource === undefined ? {} : { geoSource }),
         ...(map === undefined ? {} : { map }),
+        ...(metrics === undefined ? {} : { metrics }),
       },
     },
     warnings,

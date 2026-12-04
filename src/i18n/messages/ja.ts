@@ -15,6 +15,7 @@ export const ja = {
   'graph.byType': 'ノード型',
   'graph.degree': '次数',
   'graph.inDegree': '入次数',
+  'graph.community': 'コミュニティ',
   'graph.outDegree': '出次数',
   'graph.nodePixels': 'ノード半径（px）',
   'graph.edgePixels': 'エッジ幅（px）',
@@ -561,6 +562,9 @@ export const ja = {
   'legend.directed.arrow': '有向（矢印の先が終点）',
   'legend.directed.taper': '有向（太い側が始点、細い先が終点）',
   'legend.directed.gradient': '有向（濃い側が終点）',
+  'legend.communityNumber': 'コミュニティ {n}',
+  'legend.communityOther': 'その他のコミュニティ（{n} 個）',
+  'legend.communityPending': '計算中…',
   'legend.other': 'その他（{n} 種）',
   'legend.missingValue': '欠損',
   'legend.min': '最小 {value}',
@@ -714,6 +718,36 @@ export const ja = {
   'metrics.help.transitivity': 'つながりの三つ組が三角形に閉じる割合。向きを無視します。',
   'metrics.help.reciprocity':
     '有向の線のうち逆向きの線もある割合。無向の線は除き、自己ループは相互の対に数えません。',
+  'metrics.community': 'コミュニティ',
+  'metrics.help.community':
+    'Louvain 法で見つけた、互いに密につながったノードのまとまりの番号。大きい順に 1, 2, 3…。番号の大小に意味はありません。',
+  'metrics.modularity': 'モジュラリティ',
+  'metrics.help.modularity':
+    'コミュニティの内側のつながりが、偶然から期待されるよりどれだけ多いか。大きいほど分かれ方がはっきりしています（解像度 1 では −0.5〜1 の値）。',
+  'metrics.communityCount': 'コミュニティ数',
+  'metrics.help.communityCount':
+    'Louvain 法で見つけたコミュニティの数。孤立ノードは 1 つずつ数えます。',
+  'metrics.community.title': 'コミュニティ',
+  'metrics.community.summary': '{count} 個のコミュニティ（モジュラリティ {modularity}）',
+  'metrics.community.pending': 'コミュニティを計算中…',
+  'metrics.community.resolution': '解像度',
+  'metrics.community.seed': 'コミュニティの乱数の種',
+  'metrics.community.nextSeed': '別の種で試す',
+  'metrics.community.reset': '既定に戻す',
+  'metrics.community.colorHint':
+    '図の色に使うには、「表示」の「ノードの色」で「コミュニティ」を選びます。',
+  'metrics.community.info.method':
+    'Louvain 法（Blondel ほか 2008）で、内側のつながりが密で外側とのつながりが疎なノードのまとまりを探します。モジュラリティが大きくなるように、ノードを隣のまとまりへ移すことを繰り返します。',
+  'metrics.community.info.numbers':
+    'コミュニティには大きい順に 1, 2, 3…と番号を付けます（同じ大きさなら ID の小さいノードを含む方が先）。番号は絞り込みや設定を変えるたびに付け直されるので、別の絞り込みの番号とは比べられません。時点ごとの指標には入れていません。',
+  'metrics.community.info.directed':
+    '線の向きは無視し、重みを使います。往復の線（A→B と B→A）は重みを足して 1 本とみなします。孤立ノードは 1 つずつのコミュニティになります。人物と地名のように種類の違うノードが混ざったグラフでは、まとまりの意味が変わるので注意してください。',
+  'metrics.community.info.resolution':
+    '解像度（0.1〜10、既定 1）を大きくすると小さなまとまりに細かく分かれ、小さくすると大きなまとまりになります。',
+  'metrics.community.info.seed':
+    'Louvain 法は乱数を使うので、種によって分かれ方が少し変わることがあります。種はプロジェクトに保存し、同じファイルからは同じ分かれ方と色が得られます。「別の種で試す」で、分かれ方がどれほど安定しているかを確かめられます。',
+  'metrics.community.info.color':
+    '色は大きいコミュニティから順に 8 色を使い、9 番目以降はまとめて灰色にします。',
   'metrics.failure.notApplicable': '対象外',
   'metrics.failure.notDefined': '定義できません',
   'metrics.failure.noConvergence': '収束しませんでした',
@@ -725,7 +759,7 @@ export const ja = {
   'metrics.noteDetail.mixedAsBidirectional':
     '有向のエッジと無向のエッジが混ざったグラフでは、無向のエッジを「A→B と B→A の 2 本」として数えています。そのため、無向のエッジは次数や中心性に両方向から効きます。向きを区別したい関係と区別しない関係が混ざっている場合は、どちらかに揃えたデータで計算し直すと、結果を比べられます。',
   'metrics.noteDetail.directedAsUndirected':
-    'これらの指標は、向きのあるグラフでも向きを無視して計算しました。k-core とクラスタ係数は、向きを考えない定義を使います。連結成分数は「弱連結成分」（向きを無視したときにつながっている部分）の数です。推移性は、向きを無視した三角形の割合です。たとえば書簡のネットワークでは、A が B に送り B が A に送っていなくても、A と B はつながっているとみなします。一方向の関係と双方向の関係を区別したい場合は、相互性（双方向のエッジの割合）や入次数・出次数を合わせて見てください。',
+    'これらの指標は、向きのあるグラフでも向きを無視して計算しました。k-core とクラスタ係数は、向きを考えない定義を使います。連結成分数は「弱連結成分」（向きを無視したときにつながっている部分）の数です。推移性は、向きを無視した三角形の割合です。コミュニティとモジュラリティは、往復の線（A→B と B→A）の重みを足して 1 本の線とみなします。たとえば書簡のネットワークでは、A が B に送り B が A に送っていなくても、A と B はつながっているとみなします。一方向の関係と双方向の関係を区別したい場合は、相互性（双方向のエッジの割合）や入次数・出次数を合わせて見てください。',
   'metrics.noteDetail.multipleNodeTypes':
     'ここで示した指標は、すべてのノードが同じ種類（たとえば人物どうし）であることを前提に作られています。人物と書物、人物と地名のように種類の違うノードが混ざったグラフでは、値の意味が変わります。たとえば人物と地名を結ぶグラフで媒介中心性が高い地名は、「多くの人物が共通して訪れた場所」であることを示すにすぎず、人物どうしのネットワークでの仲介役とは意味が違います。密度も、同じ種類どうしは結ばれない構造のため、低く出ます。1 種類のノードについて調べたいときは、左の「ノード型」で型を絞り込んでから指標を見てください（ほかの型を経由する関係は数えられなくなります）。2 種類のノードから 1 種類どうしのネットワークを作る「射影」は、適用中の条件の行の「ネットワークの構築」から使えます（射影すると、この注意は出なくなります）。',
   'metrics.note.mixedAsBidirectional': '混在グラフの無向エッジは両向きの線として計算しました。',

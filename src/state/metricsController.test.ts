@@ -167,4 +167,122 @@ describe('FR-MT-03: 指標 controller', () => {
     f.advance(200);
     expect(notifications).toBe(1);
   });
+  it('FR-MT-06: 種と解像度を Worker へ渡し、同じグラフで設定だけ変えたときはコミュニティだけを計算し直す', async () => {
+    const f = fixture();
+    f.controller.update(dataset, DEFAULT_FILTER_STATE, undefined, { resolution: 1, seed: 1 });
+    f.advance(200);
+    expect(f.requests[0]?.job.request).toEqual({ community: { resolution: 1, seed: 1 } });
+    const full: MetricsResult = {
+      ...result(3),
+      node: { degree: { ok: true, value: { total: [1, 1, 0] } } },
+      global: {
+        nodeCount: { ok: true, value: 3 },
+        modularity: { ok: true, value: 0.1 },
+        communityCount: { ok: true, value: 2 },
+      },
+    };
+    f.requests[0]?.resolve(full);
+    await Promise.resolve();
+    f.controller.update(dataset, DEFAULT_FILTER_STATE, undefined, { resolution: 2, seed: 5 });
+    // 【なぜ】設定を変えた直後は、前の分割を見せない（色が古い分割のまま残らないように）。
+    expect(f.controller.getSnapshot().result).toBeNull();
+    f.advance(200);
+    expect(f.requests[1]?.job.request).toEqual({
+      nodeMetrics: ['community'],
+      globalMetrics: ['modularity', 'communityCount'],
+      community: { resolution: 2, seed: 5 },
+    });
+    f.requests[1]?.resolve({
+      ...result(0),
+      node: { community: { ok: true, value: [1, 1, 2] } },
+      global: { modularity: { ok: true, value: 0.2 }, communityCount: { ok: true, value: 3 } },
+    });
+    await Promise.resolve();
+    const merged = f.controller.getSnapshot().result;
+    expect(merged?.node.degree).toEqual(full.node.degree);
+    expect(merged?.node.community).toEqual({ ok: true, value: [1, 1, 2] });
+    expect(merged?.global.nodeCount).toEqual({ ok: true, value: 3 });
+    expect(merged?.global.modularity).toEqual({ ok: true, value: 0.2 });
+    expect(f.controller.getSnapshot().input?.community).toEqual({ resolution: 2, seed: 5 });
+  });
+  it('FR-MT-06: 絞り込みが変われば、すべての指標を計算し直す', async () => {
+    const f = fixture();
+    f.controller.update(dataset, DEFAULT_FILTER_STATE);
+    f.advance(200);
+    f.requests[0]?.resolve(result(2));
+    await Promise.resolve();
+    f.controller.update(dataset, { ...DEFAULT_FILTER_STATE, showIsolated: true }, undefined, {
+      resolution: 2,
+      seed: 1,
+    });
+    f.advance(200);
+    expect(f.requests[1]?.job.request).toEqual({ community: { resolution: 2, seed: 1 } });
+  });
+  it('FR-MT-06: 設定を 200 ms 以内に続けて変えても、コミュニティだけを計算し直す', async () => {
+    const f = fixture();
+    f.controller.update(dataset, DEFAULT_FILTER_STATE);
+    f.advance(200);
+    f.requests[0]?.resolve(result(2));
+    await Promise.resolve();
+    // 【なぜ】解像度に「1.5」と打つと、「1」「1.5」と続けて確定される。2 回目は待ちの間に来る。
+    f.controller.update(dataset, DEFAULT_FILTER_STATE, undefined, { resolution: 1, seed: 2 });
+    f.controller.update(dataset, DEFAULT_FILTER_STATE, undefined, { resolution: 1, seed: 3 });
+    f.advance(200);
+    expect(f.requests[1]?.job.request).toEqual({
+      nodeMetrics: ['community'],
+      globalMetrics: ['modularity', 'communityCount'],
+      community: { resolution: 1, seed: 3 },
+    });
+  });
+  it('FR-MT-06: 同じ入力で「再計算」や「再試行」をすると、コミュニティだけでなくすべての指標を計算し直す', async () => {
+    // 【なぜ】前に失敗した指標（固有ベクトル中心性など）の結果を残し続けない（レビュー M-01）。
+    const f = fixture();
+    const community = { resolution: 1, seed: 1 };
+    f.controller.update(dataset, DEFAULT_FILTER_STATE, undefined, community);
+    f.advance(200);
+    f.requests[0]?.resolve(result(2));
+    await Promise.resolve();
+    // 「再計算」のボタンは、同じ入力で update を呼ぶ。設定の参照が別でも、値が同じなら全部を計算し直す。
+    f.controller.update(dataset, DEFAULT_FILTER_STATE, undefined, { ...community });
+    f.advance(200);
+    expect(f.requests[1]?.job.request).toEqual({ community });
+    f.requests[1]?.reject(new Error('worker failed'));
+    await Promise.resolve();
+    await Promise.resolve();
+    f.controller.retry();
+    f.advance(200);
+    expect(f.requests[2]?.job.request).toEqual({ community });
+  });
+  it('FR-MT-06: データを閉じたら前の結果を手放し、同じデータを開き直して設定を変えてもすべてを計算し直す', async () => {
+    // 【なぜ】閉じた後まで前のデータセットをメモリに残さない（レビュー L-01）。
+    const f = fixture();
+    f.controller.update(dataset, DEFAULT_FILTER_STATE);
+    f.advance(200);
+    f.requests[0]?.resolve(result(2));
+    await Promise.resolve();
+    f.controller.update(null, DEFAULT_FILTER_STATE);
+    f.controller.update(dataset, DEFAULT_FILTER_STATE, undefined, { resolution: 2, seed: 1 });
+    f.advance(200);
+    expect(f.requests[1]?.job.request).toEqual({ community: { resolution: 2, seed: 1 } });
+  });
+  it('FR-MT-06: 計算し直したコミュニティの番号は、ノード ID で前の結果の順にそろえて重ねる', async () => {
+    // 【なぜ】ノードの順が食い違っても、別のノードの番号を付けない（レビュー C-06）。
+    const f = fixture();
+    f.controller.update(dataset, DEFAULT_FILTER_STATE);
+    f.advance(200);
+    f.requests[0]?.resolve({ ...result(3), nodeIds: ['a', 'b', 'c'] });
+    await Promise.resolve();
+    f.controller.update(dataset, DEFAULT_FILTER_STATE, undefined, { resolution: 2, seed: 1 });
+    f.advance(200);
+    f.requests[1]?.resolve({
+      ...result(3),
+      nodeIds: ['c', 'a', 'b'],
+      node: { community: { ok: true, value: [2, 1, 1] } },
+    });
+    await Promise.resolve();
+    expect(f.controller.getSnapshot().result?.node.community).toEqual({
+      ok: true,
+      value: [1, 1, 2],
+    });
+  });
 });

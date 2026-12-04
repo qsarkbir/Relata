@@ -82,6 +82,24 @@ describe('FR-OUT-02 / FR-MT-04: 現在の全対象', () => {
     expect(output.rows).toHaveLength(120);
     expect(new Set(output.rows.map((row) => row[0])).size).toBe(120);
   });
+  it('FR-MT-06: コミュニティの番号の列と、モジュラリティ・コミュニティ数の行を出す', () => {
+    const dataset = filterDataset();
+    const filtered = applyFilters(dataset, { ...DEFAULT_FILTER_STATE, showIsolated: true });
+    const result = computeMetrics(toSnapshot(buildGraph(dataset, filtered)), {
+      nodeMetrics: ['community'],
+      globalMetrics: ['modularity', 'communityCount'],
+    });
+    const files = exportMetricsCsv(dataset, result);
+    const nodes = parseTextTable(files.metrics.text);
+    expect(nodes.headers).toContain('community');
+    expect(nodes.headers).toContain('community.status');
+    const column = nodes.headers.indexOf('community');
+    expect(nodes.rows.every((row) => Number(row[column]) >= 1)).toBe(true);
+    const global = parseTextTable(files.global.text);
+    expect(global.rows.map((row) => row[0])).toEqual(
+      expect.arrayContaining(['modularity', 'communityCount']),
+    );
+  });
   it('宣言済みschemaとown属性キーの和集合を出し、未宣言の値を落とさない', () => {
     const original = filterDataset();
     const first = original.nodes[0];

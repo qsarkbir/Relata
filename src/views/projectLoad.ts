@@ -2,6 +2,7 @@ import type {
   DisplayState,
   GraphViewState,
   MapViewState,
+  MetricsSettingsState,
   TimelineViewState,
   TimeStoreState,
   WorkspaceViewState,
@@ -16,6 +17,7 @@ import {
   filterStore,
   graphViewStore,
   mapViewStore,
+  metricsSettingsStore,
   timelineStore,
   timeStore,
   workspaceStore,
@@ -33,6 +35,7 @@ export interface ProjectLoadTargets {
   readonly timeline?: StoreApi<TimelineViewState>;
   readonly time?: StoreApi<TimeStoreState>;
   readonly map?: StoreApi<MapViewState>;
+  readonly metrics?: StoreApi<MetricsSettingsState>;
   readonly data: StoreApi<DataState>;
   readonly filter: StoreApi<FilterStoreState>;
   readonly notice: StoreApi<ProjectNoticeState>;
@@ -46,6 +49,7 @@ const DEFAULT_TARGETS: ProjectLoadTargets = {
   timeline: timelineStore,
   time: timeStore,
   map: mapViewStore,
+  metrics: metricsSettingsStore,
   filter: filterStore,
   notice: projectNoticeStore,
 };
@@ -95,6 +99,7 @@ export function loadProjectText(
     ...(targets.timeline === undefined ? {} : { timeline: targets.timeline }),
     ...(targets.time === undefined ? {} : { time: targets.time }),
     ...(targets.map === undefined ? {} : { map: targets.map }),
+    ...(targets.metrics === undefined ? {} : { metrics: targets.metrics }),
   });
   targets.notice.getState().setReport({
     source,

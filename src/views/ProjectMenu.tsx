@@ -11,6 +11,7 @@ import {
   timelineStore,
   timeStore,
   mapViewStore,
+  metricsSettingsStore,
 } from '../state';
 import { useData, useT, useUi } from './hooks';
 import { ModalDialog } from './ModalDialog';
@@ -53,6 +54,7 @@ export function ProjectMenu({ onClearAutosave }: ProjectMenuProps) {
       timeline: timelineStore,
       time: timeStore,
       map: mapViewStore,
+      metrics: metricsSettingsStore,
     });
     if (snapshot === null) return;
     // 【なぜ】日時は呼ぶ側（ここ）で作って渡す。io は Date を使わない（CLAUDE.md）。

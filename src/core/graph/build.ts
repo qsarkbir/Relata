@@ -23,6 +23,7 @@ import {
 } from '../model';
 import type { FilterResult } from '../filter';
 import { assertNever } from '../util/assertNever';
+import { orderIndependentSum } from '../util/sum';
 import { DEFAULT_GRAPH_OPTIONS, type GraphOptions } from './options';
 
 /** グラフのノードの属性。attrs は入れない（ID で Dataset から引ける）。 */
@@ -134,7 +135,8 @@ interface Group {
   readonly target: NodeId;
   readonly directed: boolean;
   readonly edgeIds: EdgeId[];
-  weight: number;
+  /** まとめる元のエッジの重み（最後に順に左右されない和にする）。 */
+  readonly weights: number[];
   missing: number;
 }
 
@@ -182,22 +184,30 @@ export function buildGraph(
     const key = groupKey(directed, e.source, e.target);
     let g = groups.get(key);
     if (g === undefined) {
-      g = { key, source: e.source, target: e.target, directed, edgeIds: [], weight: 0, missing: 0 };
+      g = {
+        key,
+        source: e.source,
+        target: e.target,
+        directed,
+        edgeIds: [],
+        weights: [],
+        missing: 0,
+      };
       groups.set(key, g);
     }
     g.edgeIds.push(e.id);
 
     const w = options.weight;
     if (w === 'count') {
-      g.weight += 1;
+      g.weights.push(1);
     } else if (w === 'weight') {
       // 【なぜ】有限でない値と負の値は、`{ attr }` と同じく足さずに件数へ回す。
-      if (Number.isFinite(e.weight) && e.weight >= 0) g.weight += e.weight;
+      if (Number.isFinite(e.weight) && e.weight >= 0) g.weights.push(e.weight);
       else g.missing += 1;
     } else if (typeof w === 'object') {
       const v = numericAttr(e, w.attr);
       if (v === undefined) g.missing += 1;
-      else g.weight += v;
+      else g.weights.push(v);
     } else {
       assertNever(w);
     }
@@ -206,7 +216,8 @@ export function buildGraph(
   // 2. まとめたエッジをグラフに入れる。
   for (const g of groups.values()) {
     const attrs: RelataEdgeAttributes = {
-      weight: g.weight,
+      // 【なぜ】重みは小さい順に足す。データの行の順が違うだけで和が末尾の桁で変わらないようにする（NFR-08）。
+      weight: orderIndependentSum(g.weights),
       count: g.edgeIds.length,
       edgeIds: g.edgeIds,
       directed: g.directed,

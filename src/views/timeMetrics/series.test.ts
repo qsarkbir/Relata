@@ -37,6 +37,9 @@ describe('FR-MT-07: 時点ごとの指標の値', () => {
       expect.arrayContaining(['degree.in', 'degree.out', 'eigenvector.hubs']),
     );
     expect(metricOfColumn('closeness.outgoing')).toBe('closeness');
+    // FR-MT-06、D-71: コミュニティは時点ごとに番号が付け直されるので、時点ごとの指標には入れない。
+    expect(undirected).not.toContain('community.value');
+    expect(directed).not.toContain('community.value');
   });
 
   it('FR-MT-07: その時点にいないノードは値なし（0 にしない）、失敗した時点は理由を持つ', () => {

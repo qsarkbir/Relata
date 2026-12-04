@@ -13,6 +13,7 @@
  */
 import { DEFAULT_FILTER_STATE } from '../../core/filter';
 import { HIJRI_MONTH_LABELS } from '../../core/time';
+import { mulberry32 } from '../../core/util';
 import type { ProjectParts } from '../project';
 import { importTables, parseTextTable } from '../table';
 import type { TableMapping } from '../table';
@@ -231,26 +232,6 @@ const FIRST_YEAR = 885;
 const LAST_YEAR = 936;
 /** 乱数の種。変えると書簡の表がすべて変わる（公開した見本と食い違う）ので変えない。 */
 const SEED = 1517;
-
-/**
- * 種から決まる乱数（mulberry32）。0 以上 1 未満の数を返す関数を作る。
- *
- * 出典: Tommy Ettinger, mulberry32（2017、パブリックドメイン）。1 回 O(1)。
- * 【なぜ】`Math.random` は種を決められず、作り直すたびに表が変わるため使わない。
- *
- * @param seed - 種（32 ビットの整数）
- * @returns 呼ぶたびに次の乱数を返す関数
- */
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 // 重みに比例して 1 つ選ぶ（O(候補の数)）。
 // 【TS】`<T>` はジェネリクス（型の引数）。候補がどんな型でも使え、返り値は候補と同じ型になる。

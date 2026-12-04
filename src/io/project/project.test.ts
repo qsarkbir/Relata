@@ -98,6 +98,7 @@ describe('プロジェクトの往復', () => {
         time: DEFAULT_TIME_SETTINGS,
         geoSource: { kind: 'geo' as const },
         map: DEFAULT_MAP_VIEW,
+        metrics: { community: { resolution: 1.5, seed: 9 } },
       },
     };
     const saved = sub(obj(serializeProject(full, AT)), 'view');
@@ -128,6 +129,25 @@ describe('プロジェクトの往復', () => {
     const plain = ok(serializeProject(parts, AT));
     expect(plain.value.view.table).toBeUndefined();
     expect(plain.value.view.workspace).toBeUndefined();
+  });
+  it('FR-MT-06: コミュニティの解像度と種が往復し、無ければ持たない。壊れた項目は警告にして既定で補う（D-71、D-24）', () => {
+    const metrics = { community: { resolution: 0.5, seed: 42 } };
+    const r = ok(serializeProject({ ...parts, view: { ...parts.view, metrics } }, AT));
+    expect(r.value.view.metrics).toEqual(metrics);
+    expect(r.warnings).toEqual([]);
+    expect(ok(serializeProject(parts, AT)).value.view.metrics).toBeUndefined();
+    const file = obj(serializeProject(parts, AT));
+    const broken = ok(
+      JSON.stringify({
+        ...file,
+        view: { ...sub(file, 'view'), metrics: { community: { resolution: 0, seed: 1 } } },
+      }),
+    );
+    expect(broken.value.view.metrics).toBeUndefined();
+    expect(broken.warnings).toContainEqual({
+      source: 'project',
+      issue: { kind: 'unknown-field', path: 'view.metrics' },
+    });
   });
   it('FR-TM-01: 年表の設定が往復し、無ければ持たない。壊れた項目は既定で補う（D-24）', () => {
     const timeline: TimelineSettings = {

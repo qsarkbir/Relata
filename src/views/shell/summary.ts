@@ -49,7 +49,9 @@ export function encodingSummaryParts(
       ? t('summary.nodeType')
       : color.kind === 'attr'
         ? attrName(dataset, color.attr)
-        : t(METRIC_KEYS[color.metric] ?? 'graph.degree');
+        : color.kind === 'community'
+          ? t('graph.community')
+          : t(METRIC_KEYS[color.metric] ?? 'graph.degree');
   return [t('summary.size', { value: sizeText }), t('summary.color', { value: colorText })];
 }
 

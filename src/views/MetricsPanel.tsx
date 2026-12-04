@@ -16,6 +16,7 @@ import { useNetwork } from './useNetwork';
 import { InfoTip } from './ui/InfoTip';
 import { NODE_METRIC_LABELS, metricColumns } from './metrics/columns';
 import { useCurrentMetrics } from './metrics/useCurrentMetrics';
+import { CommunitySection } from './metrics/CommunitySection';
 import './metrics/metrics.css';
 
 const globalNames: Record<GlobalMetricId, MessageKey> = {
@@ -26,6 +27,8 @@ const globalNames: Record<GlobalMetricId, MessageKey> = {
   components: 'metrics.components',
   transitivity: 'metrics.transitivity',
   reciprocity: 'metrics.reciprocity',
+  modularity: 'metrics.modularity',
+  communityCount: 'metrics.communityCount',
 };
 const globalHelp: Record<GlobalMetricId, MessageKey> = {
   nodeCount: 'metrics.help.nodeCount',
@@ -35,6 +38,8 @@ const globalHelp: Record<GlobalMetricId, MessageKey> = {
   components: 'metrics.help.components',
   transitivity: 'metrics.help.transitivity',
   reciprocity: 'metrics.help.reciprocity',
+  modularity: 'metrics.help.modularity',
+  communityCount: 'metrics.help.communityCount',
 };
 const failureNames: Record<MetricFailureCode | 'notComputed', MessageKey> = {
   notApplicable: 'metrics.failure.notApplicable',
@@ -61,13 +66,13 @@ const noteDetails: Record<MetricsNote['code'], MessageKey> = {
  */
 export function MetricsPanel() {
   const t = useT();
-  const { dataset, filter, graphOptions, phase, result, error } = useCurrentMetrics();
+  const { dataset, filter, graphOptions, community, phase, result, error } = useCurrentMetrics();
   useEffect(() => {
-    metricsController.update(dataset, filter, graphOptions);
+    metricsController.update(dataset, filter, graphOptions, community);
     return () => {
       metricsController.cancel();
     };
-  }, [dataset, filter, graphOptions]);
+  }, [dataset, filter, graphOptions, community]);
   const busy = phase === 'waiting' || phase === 'running';
   return (
     <section className="metrics-panel" aria-labelledby="metrics-title">
@@ -99,7 +104,7 @@ export function MetricsPanel() {
             <button
               type="button"
               onClick={() => {
-                metricsController.update(dataset, filter, graphOptions);
+                metricsController.update(dataset, filter, graphOptions, community);
               }}
             >
               {t('metrics.recalculate')}
@@ -114,6 +119,7 @@ export function MetricsPanel() {
         </div>
       )}
       {result !== null && <MetricResults result={result} />}
+      {dataset !== null && <CommunitySection result={result} busy={busy} />}
     </section>
   );
 }
@@ -221,9 +227,10 @@ function MetricResults({ result }: { readonly result: MetricsResult }) {
             const outcome = result.global[id];
             const value =
               outcome?.ok && Number.isFinite(outcome.value)
-                ? (['nodeCount', 'edgeCount', 'components'].includes(id) ? counts : nf).format(
-                    outcome.value,
-                  )
+                ? (['nodeCount', 'edgeCount', 'components', 'communityCount'].includes(id)
+                    ? counts
+                    : nf
+                  ).format(outcome.value)
                 : t(
                     failureNames[
                       outcome === undefined || outcome.ok ? 'notComputed' : outcome.code

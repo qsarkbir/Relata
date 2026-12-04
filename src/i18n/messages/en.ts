@@ -17,6 +17,7 @@ export const en = {
   'graph.byType': 'Node type',
   'graph.degree': 'Degree',
   'graph.inDegree': 'In-degree',
+  'graph.community': 'Community',
   'graph.outDegree': 'Out-degree',
   'graph.nodePixels': 'Node radius (px)',
   'graph.edgePixels': 'Edge width (px)',
@@ -577,6 +578,9 @@ export const en = {
   'legend.directed.arrow': 'Directed (arrowhead at the target)',
   'legend.directed.taper': 'Directed (thick at the source, tapering to the target)',
   'legend.directed.gradient': 'Directed (darker end is the target)',
+  'legend.communityNumber': 'Community {n}',
+  'legend.communityOther': 'Other communities ({n})',
+  'legend.communityPending': 'Calculating…',
   'legend.other': 'Other ({n} kinds)',
   'legend.missingValue': 'Missing',
   'legend.min': 'Min {value}',
@@ -737,6 +741,36 @@ export const en = {
     'Fraction of connected triples that form triangles. Direction is ignored.',
   'metrics.help.reciprocity':
     'Fraction of directed links with a reverse link. Undirected edges are excluded; self-loops do not form reciprocal pairs.',
+  'metrics.community': 'Community',
+  'metrics.help.community':
+    'Number of the group of densely connected nodes found by the Louvain method. Numbered 1, 2, 3… from the largest; the numbers have no order of magnitude.',
+  'metrics.modularity': 'Modularity',
+  'metrics.help.modularity':
+    'How much more the links fall inside communities than expected by chance. Higher means a clearer division (between −0.5 and 1 at resolution 1).',
+  'metrics.communityCount': 'Communities',
+  'metrics.help.communityCount':
+    'Number of communities found by the Louvain method. Each isolated node counts as one.',
+  'metrics.community.title': 'Communities',
+  'metrics.community.summary': '{count} communities (modularity {modularity})',
+  'metrics.community.pending': 'Detecting communities…',
+  'metrics.community.resolution': 'Resolution',
+  'metrics.community.seed': 'Community random seed',
+  'metrics.community.nextSeed': 'Try another seed',
+  'metrics.community.reset': 'Reset to default',
+  'metrics.community.colorHint':
+    'To colour the figure by community, choose “Community” under Node colour in the Display tab.',
+  'metrics.community.info.method':
+    'The Louvain method (Blondel et al. 2008) looks for groups of nodes that are densely linked inside and sparsely linked to the rest. It repeatedly moves nodes to neighbouring groups to increase modularity.',
+  'metrics.community.info.numbers':
+    'Communities are numbered 1, 2, 3… from the largest (ties go to the group containing the smallest node ID). The numbers are reassigned whenever the filters or settings change, so they cannot be compared across filters. Communities are not included in the metrics over time.',
+  'metrics.community.info.directed':
+    'Edge direction is ignored and weights are used. A pair of opposite links (A→B and B→A) counts as one link with the summed weight. Each isolated node forms its own community. In graphs that mix kinds of nodes, such as people and places, the groups mean something different.',
+  'metrics.community.info.resolution':
+    'A higher resolution (0.1–10, default 1) splits the graph into smaller groups; a lower one merges them into larger groups.',
+  'metrics.community.info.seed':
+    'The Louvain method uses random numbers, so the division can change slightly with the seed. The seed is saved in the project, so the same file always gives the same division and colours. Use “Try another seed” to see how stable the division is.',
+  'metrics.community.info.color':
+    'The eight colours go to the largest communities first; the ninth and later are grouped in grey.',
   'metrics.failure.notApplicable': 'Not applicable',
   'metrics.failure.notDefined': 'Not defined',
   'metrics.failure.noConvergence': 'Did not converge',
@@ -749,7 +783,7 @@ export const en = {
   'metrics.noteDetail.mixedAsBidirectional':
     'In a graph that mixes directed and undirected edges, each undirected edge is counted as two edges, A→B and B→A. Undirected edges therefore contribute to degree and centrality in both directions. If your data mixes relations that should and should not have a direction, recalculating with the edges made consistent lets you compare the results.',
   'metrics.noteDetail.directedAsUndirected':
-    'These metrics were calculated ignoring edge direction, even though the graph is directed. k-core and the clustering coefficient use their undirected definitions. Components counts weakly connected components (parts that are connected when direction is ignored). Transitivity is the share of closed triangles with direction ignored. In a correspondence network, for example, A and B count as connected when A wrote to B even if B never wrote back. To tell one-way from two-way relations, look at reciprocity (the share of edges that go both ways) and at in-degree and out-degree as well.',
+    'These metrics were calculated ignoring edge direction, even though the graph is directed. k-core and the clustering coefficient use their undirected definitions. Components counts weakly connected components (parts that are connected when direction is ignored). Transitivity is the share of closed triangles with direction ignored. Communities and modularity treat a pair of opposite links (A→B and B→A) as one link with the summed weight. In a correspondence network, for example, A and B count as connected when A wrote to B even if B never wrote back. To tell one-way from two-way relations, look at reciprocity (the share of edges that go both ways) and at in-degree and out-degree as well.',
   'metrics.noteDetail.multipleNodeTypes':
     'These metrics assume that all nodes are of the same kind (for example, all people). When the graph mixes kinds, such as people and books or people and places, the values mean something different. In a graph linking people to places, for example, a place with high betweenness is simply a place that many people visited; it is not a broker in a network of people. Density is also low because nodes of the same kind are never linked directly. To study one kind of node, narrow the node types in the filter panel before reading the metrics (relations that pass through other types will no longer be counted). Projection, which builds a one-kind network from a two-kind network, is available from "Network construction" in the conditions row (after projecting, this note no longer appears).',
   'metrics.note.mixedAsBidirectional':

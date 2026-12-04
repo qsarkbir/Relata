@@ -28,10 +28,10 @@ export interface TimeMetricOption {
  */
 export function timeMetricOptions(kind: GraphKind): TimeMetricOption[] {
   // 【なぜ】列の作り方は表の指標（`metricColumns`）に任せる。値の無い結果を渡し、列の ID と名前だけを使う。
-  return metricColumns({ kind, nodeIds: [], node: {}, global: {}, notes: [] }).map((c) => ({
-    id: c.id,
-    name: c.name,
-  }));
+  // 【なぜ】コミュニティは時点ごとの指標に入れない（D-71。時点ごとに番号が付け直され、比べられないため）。
+  return metricColumns({ kind, nodeIds: [], node: {}, global: {}, notes: [] })
+    .filter((c) => c.id !== 'community.value')
+    .map((c) => ({ id: c.id, name: c.name }));
 }
 
 /**

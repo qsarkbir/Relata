@@ -33,6 +33,7 @@ export const NODE_METRIC_LABELS: Readonly<Record<NodeMetricId, MessageKey>> = {
   eigenvector: 'metrics.eigenvector',
   kCore: 'metrics.kCore',
   clustering: 'metrics.clustering',
+  community: 'metrics.community',
 };
 const help: Record<NodeMetricId, MessageKey> = {
   degree: 'metrics.help.degree',
@@ -43,6 +44,7 @@ const help: Record<NodeMetricId, MessageKey> = {
   eigenvector: 'metrics.help.eigenvector',
   kCore: 'metrics.help.kCore',
   clustering: 'metrics.help.clustering',
+  community: 'metrics.help.community',
 };
 
 /**

@@ -252,6 +252,63 @@ export function encodeNodeColorsByCategory(
   };
 }
 
+/**
+ * 順位（1 から）からノードの色を決める。順位 n には n 番目の色（Okabe-Ito）を当て、9 以上は灰色（「その他」）、
+ * 欠損と有限でない値は薄い灰色にする（D-23）。
+ *
+ * コミュニティの番号（FR-MT-06、D-71。大きい順に 1, 2, 3…）に使う。
+ * 【なぜ】`encodeNodeColorsByCategory` は値を文字列の順で並べるので、件数が同じ番号 8 と 10 があると
+ * "10" < "8" で 10 が先に色を取ってしまう。番号そのものが順位なので、ここでは番号で直接色を引く。
+ *
+ * 計算量: O(n)（n はノード数）と、凡例のための色つきの番号の並べ替え O(8 log 8)。
+ *
+ * @param ranks - 色を付けるノードの ID → 順位（1 以上の整数）または欠損
+ * @returns ID → 色と、凡例（キーは順位の文字列）
+ *
+ * @example
+ * ```ts
+ * const { colors } = encodeNodeColorsByRank(new Map([[toNodeId('a'), 1]]));
+ * colors.get(toNodeId('a'))?.color; // 1 番目の色
+ * ```
+ */
+export function encodeNodeColorsByRank(ranks: ReadonlyMap<NodeId, number | Missing>): {
+  colors: Map<NodeId, CategoryColorResult>;
+  legend: CategoryLegend;
+} {
+  const colors = new Map<NodeId, CategoryColorResult>();
+  const colored = new Set<number>();
+  const others = new Set<number>();
+  let missingCount = 0;
+  for (const [id, r] of ranks) {
+    if (typeof r !== 'number' || !Number.isInteger(r) || r < 1) {
+      missingCount += 1;
+      colors.set(id, { color: MISSING_COLOR, missing: true, multi: false });
+      continue;
+    }
+    const color = CATEGORY_COLORS[r - 1];
+    if (color === undefined) {
+      others.add(r);
+      colors.set(id, { color: OTHER_COLOR, missing: false, multi: false });
+    } else {
+      colored.add(r);
+      colors.set(id, { color, missing: false, multi: false });
+    }
+  }
+  const entries = [...colored]
+    .sort((a, b) => a - b)
+    .map((r) => ({ key: String(r), color: CATEGORY_COLORS[r - 1] ?? OTHER_COLOR }));
+  return {
+    colors,
+    legend: {
+      entries,
+      otherCount: others.size,
+      otherColor: OTHER_COLOR,
+      missingCount,
+      missingColor: MISSING_COLOR,
+    },
+  };
+}
+
 /** 連続値の色の凡例。 */
 export interface GradientLegend {
   /** `range`: 値に幅がある。`single`: 値が 1 種類だけ（中間の色）。`empty`: 有限な値が無い。 */

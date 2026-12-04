@@ -39,9 +39,12 @@ import closenessCentrality from 'graphology-metrics/centrality/closeness';
 import eigenvectorCentrality from 'graphology-metrics/centrality/eigenvector';
 import pagerank from 'graphology-metrics/centrality/pagerank';
 import type { GraphSnapshot } from '../graph';
+import { detectCommunities, type CommunityResult } from './community';
 import {
+  DEFAULT_COMMUNITY_OPTIONS,
   GLOBAL_METRIC_IDS,
   NODE_METRIC_IDS,
+  type CommunityOptions,
   type DegreeColumns,
   type GlobalMetricId,
   type GraphKind,
@@ -73,6 +76,12 @@ interface Prepared {
   /** 単純な無向の隣接（向きと自己ループを無視）。k-core、クラスタ係数、成分用。 */
   readonly adjacency: readonly ReadonlySet<number>[];
   readonly snapshot: GraphSnapshot;
+  /**
+   * コミュニティの検出（Louvain 法）の結果。ノードの指標 `community` と全体の指標 `modularity`、
+   * `communityCount` で 1 回の計算を共有する（同じ分割から求めるため。乱数を 2 回使うと食い違いうる）。
+   * 要求されたときに初めて計算する。
+   */
+  readonly community: () => MetricOutcome<CommunityResult>;
 }
 
 // 【TS】graphology-metrics の関数は `Graph<NodeAttributes, EdgeAttributes>` を受ける。
@@ -99,9 +108,10 @@ function isUndirectedEdge(snapshot: GraphSnapshot, e: GraphSnapshot['edges'][num
  * スナップショットを計算用に整える。計算量 O(V + E)。
  *
  * @param snapshot - グラフのスナップショット
+ * @param communityOptions - コミュニティの検出（Louvain 法）の解像度と種
  * @returns 計算用のグラフ
  */
-function prepare(snapshot: GraphSnapshot): Prepared {
+function prepare(snapshot: GraphSnapshot, communityOptions: CommunityOptions): Prepared {
   const ids = snapshot.nodes.map((n) => n.key);
   const index = new Map<string, number>();
   ids.forEach((id, i) => index.set(id, i));
@@ -149,7 +159,24 @@ function prepare(snapshot: GraphSnapshot): Prepared {
     arcTarget.push(a.t);
     arcWeight.push(a.w);
   }
-  return { kind, ids, index, arcSource, arcTarget, arcWeight, adjacency, snapshot };
+  // 【なぜ】Louvain 法は、要求されたときに 1 回だけ計算する（時点ごとの指標などでは使わないため）。
+  let community: MetricOutcome<CommunityResult> | undefined;
+  const communityOnce = (): MetricOutcome<CommunityResult> => {
+    // 【TS】`??=` は「左が null か undefined のときだけ右を代入する」演算子。2 回目からは前の結果を返す。
+    community ??= communityOutcome(snapshot, communityOptions);
+    return community;
+  };
+  return {
+    kind,
+    ids,
+    index,
+    arcSource,
+    arcTarget,
+    arcWeight,
+    adjacency,
+    snapshot,
+    community: communityOnce,
+  };
 }
 
 /**
@@ -523,6 +550,24 @@ function reciprocity(p: Prepared): number | null {
 }
 
 /**
+ * コミュニティの検出を試み、理由つきの成功か失敗にする。
+ *
+ * @param snapshot - グラフのスナップショット
+ * @param options - 解像度と乱数の種
+ * @returns 成功か、重みが不正なときの `notDefined`、想定外の例外の `unexpected`
+ */
+function communityOutcome(
+  snapshot: GraphSnapshot,
+  options: CommunityOptions,
+): MetricOutcome<CommunityResult> {
+  const r = attempt(() => detectCommunities(snapshot, options));
+  if (!r.ok) return r;
+  return r.value === null
+    ? fail('notDefined', '負の重み、または有限でない重みがあります')
+    : succeed(r.value);
+}
+
+/**
  * 成功を作る。
  *
  * @param value - 値
@@ -612,6 +657,11 @@ const NODE_COMPUTERS: {
   },
   kCore: (p) => attempt(() => coreNumbers(p.adjacency)),
   clustering: (p) => attempt(() => clusteringCoefficients(p.adjacency)),
+  // Louvain 法（Blondel ほか、2008）。向きを無視し、重みを使う（D-71。community.ts）。
+  community: (p) => {
+    const r = p.community();
+    return r.ok ? succeed(r.value.community) : r;
+  },
 };
 
 /**
@@ -656,6 +706,18 @@ function computeGlobalMetric(p: Prepared, id: GlobalMetricId): MetricOutcome<num
       const r = reciprocity(p);
       return r === null ? fail('notDefined', '向きのあるエッジがありません') : succeed(r);
     }
+    case 'modularity': {
+      // コミュニティの検出と同じ分割から求める（D-71）。重みの合計が 0 なら定義できない。
+      const r = p.community();
+      if (!r.ok) return r;
+      return r.value.modularity === null
+        ? fail('notDefined', '重みが正のエッジがありません')
+        : succeed(r.value.modularity);
+    }
+    case 'communityCount': {
+      const r = p.community();
+      return r.ok ? succeed(r.value.count) : r;
+    }
     default:
       return assertNeverMetric(id);
   }
@@ -679,8 +741,11 @@ function buildNotes(
     notes.push({ code: 'mixedAsBidirectional', nodeMetrics: [], globalMetrics: [] });
   }
   if (p.kind !== 'undirected') {
-    const nm = nodeMetrics.filter((m) => m === 'kCore' || m === 'clustering');
-    const gm = globalMetrics.filter((m) => m === 'transitivity' || m === 'components');
+    const nm = nodeMetrics.filter((m) => m === 'kCore' || m === 'clustering' || m === 'community');
+    const gm = globalMetrics.filter(
+      (m) =>
+        m === 'transitivity' || m === 'components' || m === 'modularity' || m === 'communityCount',
+    );
     if (nm.length + gm.length > 0) {
       notes.push({ code: 'directedAsUndirected', nodeMetrics: nm, globalMetrics: gm });
     }
@@ -704,8 +769,14 @@ function buildNotes(
       'pagerank',
       'eigenvector',
       'clustering',
+      'community',
     ];
-    const globalTargets: readonly GlobalMetricId[] = ['density', 'transitivity'];
+    const globalTargets: readonly GlobalMetricId[] = [
+      'density',
+      'transitivity',
+      'modularity',
+      'communityCount',
+    ];
     const nm = nodeMetrics.filter((m) => nodeTargets.includes(m));
     const gm = globalMetrics.filter((m) => globalTargets.includes(m));
     if (nm.length + gm.length > 0) {
@@ -741,6 +812,7 @@ function computeNodeMetrics(p: Prepared, ids: readonly NodeMetricId[]): NodeResu
     ...(want.has('eigenvector') ? { eigenvector: NODE_COMPUTERS.eigenvector(p) } : {}),
     ...(want.has('kCore') ? { kCore: NODE_COMPUTERS.kCore(p) } : {}),
     ...(want.has('clustering') ? { clustering: NODE_COMPUTERS.clustering(p) } : {}),
+    ...(want.has('community') ? { community: NODE_COMPUTERS.community(p) } : {}),
   };
 }
 
@@ -755,6 +827,7 @@ function computeNodeMetrics(p: Prepared, ids: readonly NodeMetricId[]): NodeResu
  * - ノード 5,000、エッジ 20,000（NFR-03 の上限）: 有向 約 5.0 秒、無向 約 5.1 秒。
  *   内訳は媒介 約 2.6〜3.2 秒、近接 約 1.7〜2.4 秒で、残りの指標は合わせて 0.3 秒ほど。
  *   NFR-04 の 2 秒は 1,000 ノード規模の目標で、上限規模では Worker に任せ、進行を表示する前提（FR-MT-03）。
+ * - コミュニティ（Louvain 法。T4-03 で測定）: ノード 1,000・エッジ 5,000 で約 0.03 秒、5,000・20,000 で約 0.14 秒。
  *
  * @param snapshot - グラフのスナップショット（`toSnapshot` の結果。structured clone を経たものでもよい）
  * @param request - 計算する指標。省略した項目はすべて
@@ -771,7 +844,7 @@ export function computeMetrics(
   snapshot: GraphSnapshot,
   request: MetricsRequest = {},
 ): MetricsResult {
-  const p = prepare(snapshot);
+  const p = prepare(snapshot, request.community ?? DEFAULT_COMMUNITY_OPTIONS);
   const nodeIds = request.nodeMetrics ?? NODE_METRIC_IDS;
   const globalIds = request.globalMetrics ?? GLOBAL_METRIC_IDS;
   const node = computeNodeMetrics(p, nodeIds);

@@ -20,11 +20,18 @@ export interface NodeSizeEncoding {
   readonly max: number;
 }
 
-/** ノードの色。型・属性はカテゴリの色、指標は連続値の色。 */
+/**
+ * ノードの色。型・属性・コミュニティはカテゴリの色、指標は連続値の色。
+ *
+ * `community` は Louvain 法のコミュニティ（FR-MT-06、D-71）。番号は指標の計算の結果から取る。
+ * 【なぜ】`metric` と別の種類にする。`metric` は数値を連続値の色（viridis）で塗るが、コミュニティの番号は
+ * 大小に意味の無いカテゴリなので、カテゴリの色（Okabe-Ito）で塗る（D-23）。
+ */
 export type NodeColorEncoding =
   | { readonly kind: 'nodeType' }
   | { readonly kind: 'attr'; readonly attr: string }
-  | { readonly kind: 'metric'; readonly metric: string };
+  | { readonly kind: 'metric'; readonly metric: string }
+  | { readonly kind: 'community' };
 
 /** ノードの形。 */
 export type NodeShapeEncoding =
@@ -124,9 +131,15 @@ function parseSizeSource(o: Record<string, unknown>, path: string): ParseResult<
 
 // ノードの色を読む。
 function parseColor(o: Record<string, unknown>, path: string): ParseResult<NodeColorEncoding> {
-  const k = oneOf(own(o, 'kind'), join(path, 'kind'), ['nodeType', 'attr', 'metric'] as const);
+  const k = oneOf(own(o, 'kind'), join(path, 'kind'), [
+    'nodeType',
+    'attr',
+    'metric',
+    'community',
+  ] as const);
   if (!k.ok) return k;
   if (k.value === 'nodeType') return { ok: true, value: { kind: 'nodeType' } };
+  if (k.value === 'community') return { ok: true, value: { kind: 'community' } };
   if (k.value === 'attr') {
     const s = nonEmptyString(own(o, 'attr'), join(path, 'attr'));
     return s.ok ? { ok: true, value: { kind: 'attr', attr: s.value } } : s;

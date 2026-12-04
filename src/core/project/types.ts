@@ -3,6 +3,7 @@ import type { FilterIssue } from '../filter';
 import type { GeoSource } from '../geo';
 import type { GraphViewSettings } from './graphView';
 import type { MapViewSettings } from './mapView';
+import type { MetricsViewSettings } from './metricsView';
 import type { TableViewSettings, WorkspaceSettings } from './tableView';
 import type { TimelineSettings } from './timelineView';
 import type { TimeSettings } from '../time';
@@ -102,6 +103,8 @@ export interface ProjectView {
   readonly geoSource?: GeoSource;
   /** 地図の設定（D-59）。無ければ既定（`DEFAULT_MAP_VIEW`）。 */
   readonly map?: MapViewSettings;
+  /** 指標の設定（コミュニティの解像度と種。D-71）。無ければ既定（`DEFAULT_METRICS_VIEW`）。 */
+  readonly metrics?: MetricsViewSettings;
 }
 
 /** 全ビューに共通の表示設定（R-24、D-45）。内部の日付（JDN）は変えず、表示だけを変える。 */
@@ -123,6 +126,7 @@ const PROJECT_VIEW_KEY_TABLE: Record<keyof ProjectView, true> = {
   time: true,
   geoSource: true,
   map: true,
+  metrics: true,
 };
 /** `ProjectView` のすべてのキー。 */
 export const PROJECT_VIEW_KEYS: readonly string[] = Object.keys(PROJECT_VIEW_KEY_TABLE);
