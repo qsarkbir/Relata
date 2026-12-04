@@ -23,17 +23,19 @@ import { assertNever } from '../util';
 import type { CalendarSystem } from './calendars';
 import {
   getCalendar,
-  isImplementedCalendar,
+  hasMonth,
   isSupportedYear,
   isValidDate,
   monthRange,
   shiftYears,
   yearRange,
+  yearWithMonth,
 } from './calendars';
 import {
   MONTH_CLOSE,
   MONTH_CODE_CLASS,
   MONTH_OPEN,
+  hasRumiMark,
   monthCalendarFromCode,
   replaceMonthNames,
 } from './months';
@@ -58,15 +60,14 @@ export type DateFailureCode =
   | 'empty' // 空の入力
   | 'unrecognized' // どの書式にも当てはまらない
   | 'invalid-year' // 年が 0 以下、または大きすぎる
-  | 'invalid-month' // 月が 1〜12 の外
+  | 'invalid-month' // 月が 1〜12 の外か、その年に無い月（ルーミー暦の 1333 年の 1・2 月）
   | 'invalid-day' // その月に存在しない日
   | 'bc-with-hijri' // 紀元前の印とヒジュラ暦（または太陽ヒジュラ暦）が同時にある
   | 'calendar-conflict' // 月名や印が示す暦が食い違う（ヒジュラ暦の月名に CE など）
   | 'too-many-ranges' // 範囲の記号が 2 つ以上ある
   | 'ambiguous-slash' // `/` の片側が 1〜2 桁、もう片側が 3 桁以上（月/年か範囲か決められない）
   | 'open-range-unsupported' // 「〜1650」のような開いた範囲（今は未対応）
-  | 'range-reversed' // 範囲の左が右より後
-  | 'calendar-unsupported'; // 列の暦の換算がまだ無い（ルーミー暦。T4-02 で実装）
+  | 'range-reversed'; // 範囲の左が右より後
 
 /** 解析が失敗した理由。 */
 export interface DateFailure {
@@ -137,6 +138,10 @@ interface Scan {
   readonly calendarMark: CalendarId | undefined;
   /** 'bh' は「ヒジュラ以前」（Before Hijra）。ヒジュラ暦の 0 年以前（先発ヒジュラ暦）。 */
   readonly era: 'bc' | 'ce' | 'bh' | undefined;
+  /** この日付にルーミー暦の印（R、Rumi など）があるか。 */
+  readonly rumiMark: boolean;
+  /** この日付の月名がルーミー暦の月名か。 */
+  readonly rumiMonth: boolean;
 }
 
 type ScanResult = { readonly ok: true; readonly scan: Scan } | DateParseFailure;
@@ -185,8 +190,7 @@ function fail(code: DateFailureCode, message: string): DateParseFailure {
  * 列がグレゴリオ暦かヒジュラ暦なら、従来どおり「ヒジュラ暦 ⇔ グレゴリオ暦」の入れ替えになる。
  *
  * 【なぜ】印の無い側は、まず列の暦で読むのが自然（`1304 SH / 1925` の `1925` は西暦の列なら西暦、
- * `1050 AH / 1640` の `1640` はユリウス暦の列ならユリウス暦）。列の暦に換算が無ければ、
- * `resolveSingle` が `calendar-unsupported` で失敗にする（設計書 §5.1 の T4-00 の補足）。
+ * `1050 AH / 1640` の `1640` はユリウス暦の列ならユリウス暦）。
  *
  * @param c - 印のある側の暦
  * @param column - 列の暦（印の無い日付を読む暦）
@@ -221,6 +225,19 @@ function calendarName(c: CalendarId): string {
     default:
       return assertNever(c, 'CalendarId');
   }
+}
+
+/**
+ * 西暦の紀元（BC・CE）で年を数える暦か。
+ *
+ * 【歴史の事情】ヒジュラ暦、太陽ヒジュラ暦はヒジュラ（622 年）を紀元にし、ルーミー暦もヒジュラ暦の
+ * 1255 年から数えた年を使う。どれも紀元前（BC）の印は付けられず、CE・AD の印とも食い違う。
+ *
+ * @param c - 暦
+ * @returns グレゴリオ暦かユリウス暦なら true
+ */
+function isWesternEra(c: CalendarId): boolean {
+  return c === 'gregorian' || c === 'julian';
 }
 
 /**
@@ -374,7 +391,8 @@ function splitDash(s: string): SplitResult {
  *
  * 暦の印: ヒジュラ暦（AH、H、هـ、ه.ق、BH）、太陽ヒジュラ暦（SH、HS、AHS、ه‍.ش、هـ ش、ش、
  * هجری شمسی、太陽ヒジュラ暦）、
- * ユリウス暦（O.S.、OS、Julian、ユリウス暦）。紀元の印（BC、CE、AD など）は、列がユリウス暦なら
+ * ユリウス暦（O.S.、OS、Julian、ユリウス暦）、ルーミー暦（R、R.、Rumi、رومی、ルーミー暦）。
+ * 紀元の印（BC、CE、AD など）は、列がユリウス暦なら
  * ユリウス暦、それ以外なら西暦（グレゴリオ暦）を示す（T4-01 の決定。設計書 §5.1）。
  *
  * @param part - 範囲で分けた 1 つの日付（正規化済み）
@@ -417,7 +435,7 @@ function scanSingle(part: string, column: CalendarId, label: string): ScanResult
   // 【なぜ】太陽ヒジュラ暦（ahs、sh、ه.ش）とユリウス暦の印を、ヒジュラ暦の印（ah、h、ه）より先に試す。
   //   「ahs」の「ah」や「ه.ش」の「ه」を、ヒジュラ暦の印と取り違えないため。
   const lead =
-    /^(?:(紀元前|前|bce|bc|b\.c\.)|(紀元後|西暦|ce|ad|a\.d\.|c\.e\.)|(太陽ヒジュラ暦|a\.?h\.?s\.?|s\.?h\.?|h\.?s\.?|ه\.?\s?ش\.?|هجري\s?شمسي|ش)(?=\s*\d)|(ユリウス暦|julian|o\.?s\.?)(?=\s*\d)|(ah|a\.h\.|h|ه)(?=\s*\d)|(bh|b\.h\.)(?=\s*\d))\s*/u.exec(
+    /^(?:(紀元前|前|bce|bc|b\.c\.)|(紀元後|西暦|ce|ad|a\.d\.|c\.e\.)|(太陽ヒジュラ暦|a\.?h\.?s\.?|s\.?h\.?|h\.?s\.?|ه\.?\s?ش\.?|هجري\s?شمسي|ش)(?=\s*\d)|(ユリウス暦|julian|o\.?s\.?)(?=\s*\d)|(ah|a\.h\.|h|ه)(?=\s*\d)|(bh|b\.h\.)(?=\s*\d)|(ルーミー暦|rumi|رومي|r\.?)(?=\s*\d))\s*/u.exec(
       s,
     );
   if (lead) {
@@ -425,6 +443,7 @@ function scanSingle(part: string, column: CalendarId, label: string): ScanResult
     else if (lead[2] !== undefined) era = 'ce';
     else if (lead[3] !== undefined) mark = 'solar-hijri';
     else if (lead[4] !== undefined) mark = 'julian';
+    else if (lead[7] !== undefined) mark = 'rumi';
     else if (lead[6] !== undefined) {
       era = 'bh';
       mark = 'hijri';
@@ -440,7 +459,7 @@ function scanSingle(part: string, column: CalendarId, label: string): ScanResult
   //       印ごとに終止符の扱いが違うと、`A.H.` は読めて `CE.` は読めない、のような食い違いが出るため。
   //       2 個以上（`H..`）は書き間違いとして失敗。印の前の数字（`(\d)`）は残すので、年の桁は欠けない。
   const tail =
-    /(\d)\s*年?\s*(?:(bce|bc|b\.c\.e|b\.c)|(ce|ad|a\.d|c\.e)|(bh|b\.h)|(太陽ヒジュラ暦|a\.?h\.?s|s\.?h|h\.?s|ه\.?\s?ش|هجري\s?شمسي|ش)|(ユリウス暦|julian|o\.?s)|(ah|a\.h|h|ه(?:\.?ق)?))\.?$/u.exec(
+    /(\d)\s*年?\s*(?:(bce|bc|b\.c\.e|b\.c)|(ce|ad|a\.d|c\.e)|(bh|b\.h)|(太陽ヒジュラ暦|a\.?h\.?s|s\.?h|h\.?s|ه\.?\s?ش|هجري\s?شمسي|ش)|(ユリウス暦|julian|o\.?s)|(ah|a\.h|h|ه(?:\.?ق)?)|(ルーミー暦|rumi|رومي|r))\.?$/u.exec(
       s,
     );
   if (tail) {
@@ -454,6 +473,7 @@ function scanSingle(part: string, column: CalendarId, label: string): ScanResult
       mark = 'hijri';
     } else if (tail[5] !== undefined) mark = 'solar-hijri';
     else if (tail[6] !== undefined) mark = 'julian';
+    else if (tail[8] !== undefined) mark = 'rumi';
     else mark = 'hijri';
     s = s.slice(0, s.length - tail[0].length + 1).trim();
   }
@@ -520,7 +540,7 @@ function scanSingle(part: string, column: CalendarId, label: string): ScanResult
     // 【なぜ】紀元の印（BC、CE、AD）は西暦の紀元を表す。ユリウス暦の列では、古代やビザンツの史料のように
     //   ユリウス暦の紀年として書かれるので、列の暦（ユリウス暦）で読む（T4-01 の決定）。
     const western: CalendarId = column === 'julian' ? 'julian' : 'gregorian';
-    if (calendarMark === 'hijri' || calendarMark === 'solar-hijri') {
+    if (calendarMark !== undefined && !isWesternEra(calendarMark)) {
       return era === 'bc'
         ? fail('bc-with-hijri', `${calendarName(calendarMark)}に紀元前の印は付けられません`)
         : fail(
@@ -544,6 +564,8 @@ function scanSingle(part: string, column: CalendarId, label: string): ScanResult
       possible,
       calendarMark,
       era,
+      rumiMark: mark === 'rumi',
+      rumiMonth: monthCalendar === 'rumi',
     },
   };
 }
@@ -576,14 +598,8 @@ function resolveSingle(
   circaYears: number,
   hijriDayMargin: number,
 ): ResolveResult {
-  // 【なぜ】換算の無い暦（T4-01 の時点のルーミー暦）は、推測で別の暦に
-  //   読み替えず、解析できない日付として失敗にする（D-67、D-68）。読み込みでは、ほかの解析できない日付と
-  //   同じく警告として一覧に出る。グレゴリオ暦で読み替えると、10 日以上ずれた日付が黙って入るため。
-  if (!isImplementedCalendar(calendarId)) {
-    return fail('calendar-unsupported', `この暦（${calendarId}）の日付はまだ読めません`);
-  }
   const cal: CalendarSystem = getCalendar(calendarId);
-  if (bc && (calendarId === 'hijri' || calendarId === 'solar-hijri')) {
+  if (bc && !isWesternEra(calendarId)) {
     return fail('bc-with-hijri', `${calendarName(calendarId)}に紀元前の印は付けられません`);
   }
   if (scan.year < 1) {
@@ -614,9 +630,21 @@ function resolveSingle(
     supported !== undefined &&
     !(isSupportedYear(cal, year - n) && isSupportedYear(cal, year + n))
   ) {
+    // 【なぜ】上限の無い暦（ルーミー暦。max が Infinity）は「1255 年から」と書く。
+    const range = Number.isFinite(supported.max)
+      ? `${String(Math.max(supported.min, 1))}〜${String(supported.max)} で`
+      : `${String(Math.max(supported.min, 1))} 年から`;
     return fail(
       'invalid-year',
-      `${calendarName(calendarId)}の年は ${String(Math.max(supported.min, 1))}〜${String(supported.max)} で読めます（「頃」の幅を含む）`,
+      `${calendarName(calendarId)}の年は ${range}読めます（「頃」の幅を含む）`,
+    );
+  }
+  if (scan.precision !== 'year' && !hasMonth(cal, year, scan.month)) {
+    // 【歴史の事情】ルーミー暦の 1333 年は、1917 年の改暦でマルト月（3 月）に始まり、
+    //   カーヌーン・エヴェル月（12 月）で終わる。1333 年の 1・2 月は無い（D-70）。
+    return fail(
+      'invalid-month',
+      `${calendarName(calendarId)}の ${String(scan.year)} 年に ${String(scan.month)} 月はありません`,
     );
   }
   if (scan.precision === 'day' && !isValidDate(cal, year, scan.month, scan.day)) {
@@ -636,8 +664,9 @@ function resolveSingle(
       latest = yearRange(cal, year + n).latest;
       break;
     case 'month':
-      earliest = monthRange(cal, year - n, scan.month).earliest;
-      latest = monthRange(cal, year + n, scan.month).latest;
+      // 【なぜ】ずらした先にその月が無ければ（ルーミー暦の 1333 年の 1・2 月）、さらに外側の年の同じ月にする。
+      earliest = monthRange(cal, yearWithMonth(cal, year - n, scan.month, -1), scan.month).earliest;
+      latest = monthRange(cal, yearWithMonth(cal, year + n, scan.month, 1), scan.month).latest;
       break;
     case 'day': {
       const jdn = cal.toJdn(year, scan.month, scan.day);
@@ -770,7 +799,8 @@ function overlaps(a: Resolved, b: Resolved, tolerance: number): boolean {
  *
  * 暦の決め方: 暦の印か月名があればその暦（ヒジュラ暦は AH、H、هـ、ه.ق とヒジュラ暦の月名、
  * 太陽ヒジュラ暦は SH、HS、AHS、ه‍.ش、هـ ش、太陽ヒジュラ暦とペルシア・アフガニスタンの月名、
- * ユリウス暦は O.S.、OS、Julian、ユリウス暦）。紀元の印（CE・AD・BC・西暦・紀元前など）があれば、
+ * ユリウス暦は O.S.、OS、Julian、ユリウス暦、ルーミー暦は R、R.、Rumi、رومی、ルーミー暦と、
+ * ルーミー暦の列か印があるときのルーミー暦の月名）。紀元の印（CE・AD・BC・西暦・紀元前など）があれば、
  * 列がユリウス暦ならユリウス暦、それ以外ならグレゴリオ暦。どれも無ければ列の暦
  * （`options.calendar`、既定はグレゴリオ暦）。
  *
@@ -810,7 +840,10 @@ export function parseDate(text: string, options: ParseDateOptions = {}): DatePar
   const margin = boundedInt(options.hijriDayMargin, MAX_HIJRI_DAY_MARGIN, DEFAULT_HIJRI_DAY_MARGIN);
   const column: CalendarId = options.calendar ?? 'gregorian';
 
-  const normalized = replaceMonthNames(normalizeInput(label));
+  const key = normalizeInput(label);
+  // 【なぜ】ルーミー暦の月名（Mart、Nisan など）は、グレゴリオ暦の月名と同じ綴りなので、
+  //   ルーミー暦の列か、ルーミー暦の印があるときだけ読む（D-70、T4-02 の利用者の決定、2026-12-04）。
+  const normalized = replaceMonthNames(key, { rumi: column === 'rumi' || hasRumiMark(key) });
 
   // 併記・範囲の分け方: 括弧、スラッシュ、（なければ）ダッシュ。
   let kind: 'single' | 'dash' | 'slash' | 'paren';
@@ -845,6 +878,8 @@ export function parseDate(text: string, options: ParseDateOptions = {}): DatePar
     }
     groups.push(scans);
   }
+  const rumiCheck = checkRumiMonthScope(groups, kind, column, label);
+  if (rumiCheck !== undefined) return rumiCheck;
   const [sideA, sideB] = groups;
   if (sideA === undefined) return fail('unrecognized', '日付として読めません');
 
@@ -895,9 +930,6 @@ export function parseDate(text: string, options: ParseDateOptions = {}): DatePar
     const calB = b ?? otherCalendar(a ?? column, column);
     const ra = resolveSide(sideA, calA, circaYears, margin);
     const rb = resolveSide(sideB, calB, circaYears, margin);
-    // 【なぜ】印の無い側の暦に換算が無いと、併記か範囲かを決められない。範囲として読むと、
-    //   `1050 AH / 1640` がヒジュラ暦の 1050〜1640 年に化けるので、決めずに失敗にする（T4-00）。
-    for (const r of [ra, rb]) if (!r.ok && r.reason.code === 'calendar-unsupported') return r;
     if (ra.ok && rb.ok && overlaps(ra.resolved, rb.resolved, 366)) {
       parallelCalendars = { a: calA, b: calB, inferred: true };
     }
@@ -913,6 +945,48 @@ export function parseDate(text: string, options: ParseDateOptions = {}): DatePar
   }
   const r = resolveSide([...sideA, ...sideB], a ?? b ?? column, circaYears, margin);
   return r.ok ? success(r.resolved, label, []) : r;
+}
+
+/**
+ * ルーミー暦の月名が、その月名の日付の側にあるルーミー暦の印に支えられているかを確かめる。
+ *
+ * 月名の置き換え（`replaceMonthNames`）は、併記や範囲に分ける前に文字列の全体で行うので、印の判定
+ * （`hasRumiMark`）も全体で行う。そのため、片側だけに印がある併記（`1333 R / Nisan 1917`）では、
+ * 印の無い側の月名もルーミー暦の月名に置き換わる。ここで、印が月名と同じ側にあるかを分けた後に確かめる。
+ *
+ * 【歴史の事情】Nisan、Mart、تشرين الأول などは、現代トルコ語やレバントのアラビア語ではグレゴリオ暦の
+ *   月名でもある（D-70）。`1333 R / Nisan 1917` の右側は西暦の換算である見込みが高く、ルーミー暦の
+ *   1917 年（西暦 2501 年）と読むと、584 年ずれた日付や数百年の範囲が黙って入る（PR #68 のレビュー H-01）。
+ *
+ * 【なぜ】月名の置き換えを分けた後に行う案は採らない。月名の中のハイフン（Teşrin-i Evvel）を範囲の
+ *   記号と取り違えないために、置き換えは分ける前に行う必要があるため。どちらの暦かを推測せず、
+ *   失敗にして書き方の見直しを促す。
+ *
+ * @param groups - 併記の側ごとの読み（範囲だけのときは、範囲の端ごと）
+ * @param kind - 分け方（併記の括弧・スラッシュか、範囲か、1 つか）
+ * @param column - 列の暦
+ * @param label - 利用者の入力（説明の文に出す）
+ * @returns 支えの無いルーミー暦の月名があれば失敗。無ければ undefined
+ */
+function checkRumiMonthScope(
+  groups: readonly (readonly Scan[])[],
+  kind: 'single' | 'dash' | 'slash' | 'paren',
+  column: CalendarId,
+  label: string,
+): DateParseFailure | undefined {
+  // ルーミー暦の列では、印が無くても月名をルーミー暦として読む。
+  if (column === 'rumi') return undefined;
+  // 範囲だけ（`-`、`–`）なら印は範囲の両端で共有する（`1050-1060 AH` と同じ）。併記の括弧と `/` では側ごと。
+  const sides = kind === 'slash' || kind === 'paren' ? groups : [groups.flat()];
+  for (const side of sides) {
+    if (side.some((s) => s.rumiMonth) && !side.some((s) => s.rumiMark)) {
+      return fail(
+        'unrecognized',
+        `「${label}」のルーミー暦の月名の側に、ルーミー暦の印がありません（ルーミー暦の月名は、ルーミー暦の列か、同じ側に R などの印があるときだけ読みます）`,
+      );
+    }
+  }
+  return undefined;
 }
 
 /**

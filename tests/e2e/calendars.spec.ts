@@ -69,7 +69,25 @@ test('FR-TM-08: 西暦の列でも、SH の印や月名の付いた日付は太�
   await expect(dialog).not.toContainText('日付を解析できません');
 });
 
-test('FR-TM-07 / FR-TM-08: 暦の ⓘ に、ユリウス暦と太陽ヒジュラ暦の説明がある', async ({ page }) => {
+test('FR-TM-08: 暦に「ルーミー暦」を選ぶと、改暦の前日（1332 年シュバト月 15 日）と月名の日付を読める', async ({
+  page,
+}) => {
+  const dialog = await convertWith(page, ['15 Şubat 1332', '1333-03-01'], 'rumi');
+  await expect(dialog).toContainText('ノード 3 件、エッジ 2 件を読み込めます。');
+  await expect(dialog).not.toContainText('日付を解析できません');
+});
+
+test('FR-TM-08: ルーミー暦の列で、改暦で無くなった 1333 年 1 月は理由を示して警告する', async ({
+  page,
+}) => {
+  const dialog = await convertWith(page, ['1333-01-15', '1332-02-15'], 'rumi');
+  await expect(dialog).toContainText('日付を解析できません');
+  await expect(dialog).toContainText('ルーミー暦の 1333 年に 1 月はありません');
+});
+
+test('FR-TM-07 / FR-TM-08: 暦の ⓘ に、ユリウス暦、太陽ヒジュラ暦、ルーミー暦の説明がある', async ({
+  page,
+}) => {
   await startApp(page);
   await openImportWizard(page);
   const dialog = page.getByRole('dialog', { name: '表データの読み込み', exact: true });
@@ -82,9 +100,11 @@ test('FR-TM-07 / FR-TM-08: 暦の ⓘ に、ユリウス暦と太陽ヒジュラ
     'ヒジュラ暦',
     'ユリウス暦',
     '太陽ヒジュラ暦',
+    'ルーミー暦',
   ]);
   await dialog.getByRole('button', { name: '説明: 暦', exact: true }).click();
   const info = page.getByRole('dialog', { name: '暦', exact: true });
   await expect(info).toContainText('O.S.');
   await expect(info).toContainText('Borkowski');
+  await expect(info).toContainText('1332 年シュバト月 15 日の翌日を 1333 年マルト月 1 日');
 });
