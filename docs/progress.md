@@ -16,7 +16,7 @@
 |---|---|
 | フェーズ | **4 拡張**（2026-12-03 開始。[実装方針](phase4-plan.md) 版 1.0、決定は設計書 D-66〜D-77）。フェーズ 3.5（UI の刷新）は完了（2026-12-02。PR #63 を統合し配信） |
 | 直近の完了 | T4-01（ユリウス暦と太陽ヒジュラ暦）。[PR #67](https://github.com/qsarkbir/Relata/pull/67) を 2026-12-04 に統合 |
-| 作業中 | T4-02（ルーミー暦）: 実装・レビュー済みで PR を作成、利用者の確認待ち（👀）。ルーミー暦の月名を印の無い西暦の列で読むかを利用者に確認中（推奨の「列か印があるときだけ」で実装） |
+| 作業中 | T4-02（ルーミー暦）: 実装・レビュー済みで [PR #68](https://github.com/qsarkbir/Relata/pull/68) を作成、利用者の確認待ち（👀）。ルーミー暦の月名を印の無い西暦の列で読むかを利用者に確認中（推奨の「列か印があるときだけ」で実装） |
 | 待っていること | 未決: 動画（R-55）、URL での共有（R-56）、再生中の帯の太さ（FR-EX-10）を入れるか。実機 Safari の確認（利用者の手元に環境がないため未実施。一般公開の後に知人へ依頼する予定。README に未確認と明記済み） |
 | メモ | GitHub リポジトリ `qsarkbir/relata`（2026-12-03 に利用者が公開に変更。D-11）。公開サイト https://qsarkbir.github.io/Relata/ （パスは大文字の `Relata`）。現在は統括役（Claude Code）が作業用のブランチから PR を出し、CI の成功を確かめて main に統合する。Codex のローカルの worktree の作業は、PR #31・#33 で統合済み |
 
@@ -309,7 +309,7 @@ T0-13 の試運転で、各エージェントが挙げた未決の点。利用�
 
 | 日付 | 内容 |
 |---|---|
-| 2026-12-04 | T4-01 の [PR #67](https://github.com/qsarkbir/Relata/pull/67) の統合を反映（✅）。T4-02（ルーミー暦）を実装し PR を作成（利用者の確認待ち）。換算（`rumi.ts`。1255 年から、1917 年の改暦、1334 年の 1 月始まり）、`CalendarSystem.monthsOfYear`、印（R・Rumi・رومی・ルーミー暦）と月名、convertdate から作った正解値と文献の対応、ウィザードの選択肢と ⓘ、E2E。`ImplementedCalendarId` と `calendar-unsupported` を除いた。設計書 3.33（§5.1 の T4-02 の補足）、要件定義書 1.12 |
+| 2026-12-04 | T4-01 の [PR #67](https://github.com/qsarkbir/Relata/pull/67) の統合を反映（✅）。T4-02（ルーミー暦）を実装し [PR #68](https://github.com/qsarkbir/Relata/pull/68) を作成（利用者の確認待ち）。換算（`rumi.ts`。1255 年から、1917 年の改暦、1334 年の 1 月始まり）、`CalendarSystem.monthsOfYear`、印（R・Rumi・رومی・ルーミー暦）と月名、convertdate から作った正解値と文献の対応、ウィザードの選択肢と ⓘ、E2E。`ImplementedCalendarId` と `calendar-unsupported` を除いた。設計書 3.33（§5.1 の T4-02 の補足）、要件定義書 1.12 |
 | 2026-12-04 | T4-00 の [PR #66](https://github.com/qsarkbir/Relata/pull/66) の統合を反映（✅）。T4-01（ユリウス暦と太陽ヒジュラ暦）を実装し [PR #67](https://github.com/qsarkbir/Relata/pull/67) を作成（利用者の確認待ち）。換算（`julian.ts`、`solarHijri.ts`）、印と月名、併記の一般化、convertdate と公式の対応表による正解値、ウィザードの暦の選択肢と ⓘ、E2E（`calendars.spec.ts`）。ユリウス暦の列の CE・AD・BC はユリウス暦で読む（利用者の決定）。設計書 3.32（§5.1 の T4-01 の補足。D-68 の `1649/50` の記述の誤りも記録）、要件定義書 1.11（§6.4 の暦の記述）。利用者の指示で、読めない日付の理由（暦の名前と年月）を読み込みの結果に出し、ペルシア語の印 `ش`・`هجری شمسی` を足した。「1649/50」は今後の課題（R-60）、表示する暦は西暦とヒジュラ暦で十分（R-47 を確認） |
 | 2026-12-04 | T4-00（データモデルとファイルの版 4）を実装し [PR #66](https://github.com/qsarkbir/Relata/pull/66) を作成（利用者の確認待ち）。`CalendarId` に `julian`・`solar-hijri`・`rumi` を足し（換算は T4-01・T4-02。未実装の暦は解析できない日付）、フィルタの種類 `ego` の型・parse・check・説明文、`formatVersion` 4 と版 3 → 4 の移行、v0.3 の見本の写し（`tests/fixtures/io/project/v3/`）。設計書 3.31（§5.1 の補足、D-67 の実装、D-11 と §14 のリポジトリの公開）。PR #65 の統合を進行表に反映。CLAUDE.md から一時 Codex を使ったときの節を除き、公開リポジトリの注意を足した |
 | 2026-12-03 | T35-5 を完了。[PR #65](https://github.com/qsarkbir/Relata/pull/65)（フェーズ 4 のタスク表と T35-5）を統合。CI で見つかった、狭い画面でお知らせが時間の帯を覆う不具合も直した。次は T4-00 |
