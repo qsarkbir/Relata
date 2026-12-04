@@ -204,7 +204,7 @@ export function applyEgo(
   }
   // 【なぜ】中心がどれもあるのに共通部分が空なら、その理由を示す（一般の「ノードがありません」では原因が分からない。
   //   NFR-07。PR #70 の C-04）。どのエゴの行にも出せるよう、エゴごとに 1 件ずつ返す。
-  if (keep !== undefined && keep.size === 0 && !notes.some((n) => n.code === 'center-absent'))
+  if (keep?.size === 0 && !notes.some((n) => n.code === 'center-absent'))
     for (const f of egos) notes.push({ code: 'no-overlap', filterId: f.id });
   return { graph: induced(graph, keep ?? new Set()), notes };
 }
