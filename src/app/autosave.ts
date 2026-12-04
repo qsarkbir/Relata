@@ -116,6 +116,7 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
       ...(deps.targets.timeline === undefined ? {} : { timeline: deps.targets.timeline }),
       ...(deps.targets.time === undefined ? {} : { time: deps.targets.time }),
       ...(deps.targets.map === undefined ? {} : { map: deps.targets.map }),
+      ...(deps.targets.metrics === undefined ? {} : { metrics: deps.targets.metrics }),
     });
     if (snapshot === null) return;
     let text: string;
@@ -218,10 +219,14 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
       const unsubDisplay = deps.targets.display?.subscribe((s, prev) => {
         if (s.calendar !== prev.calendar) schedule();
       });
+      const unsubMetrics = deps.targets.metrics?.subscribe((s, prev) => {
+        if (s.settings !== prev.settings) schedule();
+      });
       return () => {
         unsubWorkspace?.();
         unsubMap?.();
         unsubDisplay?.();
+        unsubMetrics?.();
         unsubTimeline?.();
         unsubTime?.();
         unsubGraph?.();

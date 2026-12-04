@@ -5,6 +5,7 @@ import { DEFAULT_GRAPH_VIEW } from '../../core/project';
 import type { LegendItemSpec } from '../../render';
 import { graphViewStore } from '../../state';
 import { graphEncodingWithLegends } from '../graphEncoding';
+import { useCommunityValues } from '../metrics/useCurrentMetrics';
 import { nodeLegendItems } from '../figureLegend';
 import { useData, useMapView, useT, useUi, useWorkspaceView } from '../hooks';
 import { getNumberFormat } from '../intl';
@@ -83,10 +84,12 @@ export function Legend() {
   const [open, setOpen] = useState(true);
   const graph = network?.graph ?? null;
   const settings = mainView === 'map' ? mapEncoding : (graphView ?? DEFAULT_GRAPH_VIEW).encoding;
+  const communityValues = useCommunityValues();
+  const communities = settings.nodeColor.kind === 'community' ? communityValues : null;
   const items = useMemo(() => {
     if (dataset === null || graph === null || graph.order === 0) return [];
     const nf = getNumberFormat(locale);
-    const { encoding, legends } = graphEncodingWithLegends(dataset, graph, settings);
+    const { encoding, legends } = graphEncodingWithLegends(dataset, graph, settings, communities);
     return nodeLegendItems({
       t,
       formatNumber: (n) => nf.format(n),
@@ -96,7 +99,7 @@ export function Legend() {
       encoding,
       legends,
     });
-  }, [dataset, graph, settings, t, locale]);
+  }, [dataset, graph, settings, communities, t, locale]);
   if (items.length === 0) return null;
   const label = t(open ? 'legend.collapse' : 'legend.expand');
   return (

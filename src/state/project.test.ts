@@ -10,6 +10,7 @@ import { DEFAULT_BUNDLING_VIEW, DEFAULT_GRAPH_VIEW } from '../core/project';
 import { createGraphViewStore } from './graphViewStore';
 import type { GraphViewState } from './graphViewStore';
 import { applySnapshot, takeSnapshot } from './project';
+import { bindMetricsSettingsToData, createMetricsSettingsStore } from './metricsSettingsStore';
 
 const f: FilterDef = {
   id: toFilterId('a'),
@@ -99,6 +100,36 @@ describe('state/project', () => {
     const old = takeSnapshot(data, filter);
     if (old !== null) applySnapshot(old, data, filter, { timeline: other });
     expect(other.getState().timeline.width).toBe(10);
+  });
+
+  it('FR-MT-06: コミュニティの解像度と種を保存し、読み込みで戻す。既定なら書かない、無ければ既定（NFR-08）', () => {
+    const { data, filter } = stores();
+    const metrics = createMetricsSettingsStore();
+    bindMetricsSettingsToData(metrics, data);
+    data.getState().setDataset(sampleDataset());
+    expect(takeSnapshot(data, filter, { metrics })?.view.metrics).toBeUndefined();
+    metrics.getState().setCommunity({ resolution: 2, seed: 17 });
+    const snap = takeSnapshot(data, filter, { metrics });
+    expect(snap?.view.metrics).toEqual({ community: { resolution: 2, seed: 17 } });
+    const other = createMetricsSettingsStore();
+    bindMetricsSettingsToData(other, data);
+    if (snap !== null) applySnapshot(snap, data, filter, { metrics: other });
+    expect(other.getState().settings.community).toEqual({ resolution: 2, seed: 17 });
+    // metrics の無いプロジェクト（版 3 以前）は既定に戻す。
+    const old = takeSnapshot(data, filter);
+    if (old !== null) applySnapshot(old, data, filter, { metrics: other });
+    expect(other.getState().settings.community).toEqual({ resolution: 1, seed: 1 });
+  });
+
+  it('FR-MT-06: データを置き換えると、コミュニティの設定は既定に戻る', () => {
+    const { data, filter } = stores();
+    const metrics = createMetricsSettingsStore();
+    bindMetricsSettingsToData(metrics, data);
+    data.getState().setDataset(sampleDataset());
+    metrics.getState().setCommunity({ resolution: 3, seed: 2 });
+    data.getState().setDataset(sampleDataset());
+    expect(metrics.getState().settings.community).toEqual({ resolution: 1, seed: 1 });
+    expect(takeSnapshot(data, filter, { metrics })?.view.metrics).toBeUndefined();
   });
 
   it('FR-TM-01: データを置き換えると、年表の出どころは選び直しに戻り、幅は保つ', () => {

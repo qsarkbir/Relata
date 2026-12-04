@@ -60,3 +60,5 @@ export type {
   ParsedMapView,
 } from './mapView';
 export { parseGeoSource, resolveGeoSource } from './geoSource';
+export { DEFAULT_METRICS_VIEW, isDefaultMetricsView, parseMetricsView } from './metricsView';
+export type { MetricsViewSettings } from './metricsView';

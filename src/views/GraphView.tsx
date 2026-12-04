@@ -2,6 +2,7 @@ import { EncodingControls } from './EncodingControls';
 import { GeoSourceInfo } from './GeoSourceControls';
 import { MissingDisplayControls } from './MissingDisplayControls';
 import { graphEncodingWithLegends } from './graphEncoding';
+import { useCommunityValues } from './metrics/useCurrentMetrics';
 import { createGraphMeasure } from './graphMeasure';
 /** グラフ表示と操作。元データとフィルタは既存ストアを参照する（T1-19）。 */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -210,12 +211,15 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
       .getState()
       .setView({ ...(graphViewStore.getState().view ?? DEFAULT_GRAPH_VIEW), ...change });
   };
+  // 【なぜ】色を「コミュニティ」にしたときだけ番号を使う。他の色では、指標の計算が終わっても描き直さない。
+  const communityValues = useCommunityValues();
+  const communities = view.encoding.nodeColor.kind === 'community' ? communityValues : null;
   const encodingWithLegends = useMemo(
     () =>
       graph === null || dataset === null
         ? null
-        : graphEncodingWithLegends(dataset, graph, view.encoding),
-    [graph, dataset, view.encoding],
+        : graphEncodingWithLegends(dataset, graph, view.encoding, communities),
+    [graph, dataset, view.encoding, communities],
   );
   const encoding = useMemo(() => encodingWithLegends?.encoding ?? {}, [encodingWithLegends]);
   // 【なぜ】「欠損の表示」の判定は core の関数で行う。図のエッジはまとめた後のものなので、元のエッジのどれかが

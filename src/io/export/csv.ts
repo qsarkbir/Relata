@@ -4,7 +4,7 @@ import { getAttr } from '../../core/model';
 import type { FilterResult } from '../../core/filter';
 import type { GraphOptions } from '../../core/graph';
 import type { MetricsResult } from '../../core/metrics';
-import { GLOBAL_METRIC_IDS, NODE_METRIC_IDS } from '../../core/metrics';
+import { GLOBAL_METRIC_IDS, NODE_METRIC_IDS } from '../../core/metrics/types';
 import { protectFormula } from '../table/formula';
 
 /** CSVセル。実際の数値は式保護して文字列化せず、数値として出す。 */

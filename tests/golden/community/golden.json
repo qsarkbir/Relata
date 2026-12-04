@@ -1,0 +1,1482 @@
+{
+  "networkxVersion": "3.7",
+  "cases": {
+    "ring_of_cliques": {
+      "type": "undirected",
+      "nodes": [
+        "c0_0",
+        "c0_1",
+        "c0_2",
+        "c0_3",
+        "c0_4",
+        "c1_0",
+        "c1_1",
+        "c1_2",
+        "c1_3",
+        "c1_4",
+        "c2_0",
+        "c2_1",
+        "c2_2",
+        "c2_3",
+        "c2_4",
+        "c3_0",
+        "c3_1",
+        "c3_2",
+        "c3_3",
+        "c3_4"
+      ],
+      "edges": [
+        {
+          "source": "c0_0",
+          "target": "c0_1",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c0_0",
+          "target": "c0_2",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c0_0",
+          "target": "c0_3",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c0_0",
+          "target": "c0_4",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c0_1",
+          "target": "c0_2",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c0_1",
+          "target": "c0_3",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c0_1",
+          "target": "c0_4",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c0_2",
+          "target": "c0_3",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c0_2",
+          "target": "c0_4",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c0_3",
+          "target": "c0_4",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c0_4",
+          "target": "c1_0",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c1_0",
+          "target": "c1_1",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c1_0",
+          "target": "c1_2",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c1_0",
+          "target": "c1_3",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c1_0",
+          "target": "c1_4",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c1_1",
+          "target": "c1_2",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c1_1",
+          "target": "c1_3",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c1_1",
+          "target": "c1_4",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c1_2",
+          "target": "c1_3",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c1_2",
+          "target": "c1_4",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c1_3",
+          "target": "c1_4",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c1_4",
+          "target": "c2_0",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c2_0",
+          "target": "c2_1",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c2_0",
+          "target": "c2_2",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c2_0",
+          "target": "c2_3",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c2_0",
+          "target": "c2_4",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c2_1",
+          "target": "c2_2",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c2_1",
+          "target": "c2_3",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c2_1",
+          "target": "c2_4",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c2_2",
+          "target": "c2_3",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c2_2",
+          "target": "c2_4",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c2_3",
+          "target": "c2_4",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c2_4",
+          "target": "c3_0",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c3_0",
+          "target": "c3_1",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c3_0",
+          "target": "c3_2",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c3_0",
+          "target": "c3_3",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c3_0",
+          "target": "c3_4",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c3_1",
+          "target": "c3_2",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c3_1",
+          "target": "c3_3",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c3_1",
+          "target": "c3_4",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c3_2",
+          "target": "c3_3",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c3_2",
+          "target": "c3_4",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c3_3",
+          "target": "c3_4",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "c3_4",
+          "target": "c0_0",
+          "weight": 1,
+          "directed": false
+        }
+      ],
+      "expected": [
+        ["c0_0", "c0_1", "c0_2", "c0_3", "c0_4"],
+        ["c1_0", "c1_1", "c1_2", "c1_3", "c1_4"],
+        ["c2_0", "c2_1", "c2_2", "c2_3", "c2_4"],
+        ["c3_0", "c3_1", "c3_2", "c3_3", "c3_4"]
+      ],
+      "partitions": [
+        {
+          "communities": [
+            ["c0_0", "c0_1", "c0_2", "c0_3", "c0_4"],
+            ["c1_0", "c1_1", "c1_2", "c1_3", "c1_4"],
+            ["c2_0", "c2_1", "c2_2", "c2_3", "c2_4"],
+            ["c3_0", "c3_1", "c3_2", "c3_3", "c3_4"]
+          ],
+          "resolution": 1,
+          "modularity": 0.6590909090909091
+        },
+        {
+          "communities": [
+            ["c0_0", "c0_1", "c0_2", "c0_3", "c0_4"],
+            ["c1_0", "c1_1", "c1_2", "c1_3", "c1_4"],
+            ["c2_0", "c2_1", "c2_2", "c2_3", "c2_4"],
+            ["c3_0", "c3_1", "c3_2", "c3_3", "c3_4"]
+          ],
+          "resolution": 0.5,
+          "modularity": 0.7840909090909091
+        },
+        {
+          "communities": [
+            ["c0_0", "c0_1", "c0_2", "c0_3", "c0_4"],
+            ["c1_0", "c1_1", "c1_2", "c1_3", "c1_4"],
+            ["c2_0", "c2_1", "c2_2", "c2_3", "c2_4"],
+            ["c3_0", "c3_1", "c3_2", "c3_3", "c3_4"]
+          ],
+          "resolution": 2,
+          "modularity": 0.40909090909090906
+        },
+        {
+          "communities": [
+            [
+              "c0_0",
+              "c0_1",
+              "c0_2",
+              "c0_3",
+              "c0_4",
+              "c1_0",
+              "c1_1",
+              "c1_2",
+              "c1_3",
+              "c1_4",
+              "c2_0",
+              "c2_1",
+              "c2_2",
+              "c2_3",
+              "c2_4",
+              "c3_0",
+              "c3_1",
+              "c3_2",
+              "c3_3",
+              "c3_4"
+            ]
+          ],
+          "resolution": 1,
+          "modularity": 0.0
+        },
+        {
+          "communities": [
+            [
+              "c0_0",
+              "c0_1",
+              "c0_2",
+              "c0_3",
+              "c0_4",
+              "c1_0",
+              "c1_1",
+              "c1_2",
+              "c1_3",
+              "c1_4",
+              "c2_0",
+              "c2_1",
+              "c2_2",
+              "c2_3",
+              "c2_4",
+              "c3_0",
+              "c3_1",
+              "c3_2",
+              "c3_3",
+              "c3_4"
+            ]
+          ],
+          "resolution": 0.5,
+          "modularity": 0.5
+        },
+        {
+          "communities": [
+            [
+              "c0_0",
+              "c0_1",
+              "c0_2",
+              "c0_3",
+              "c0_4",
+              "c1_0",
+              "c1_1",
+              "c1_2",
+              "c1_3",
+              "c1_4",
+              "c2_0",
+              "c2_1",
+              "c2_2",
+              "c2_3",
+              "c2_4",
+              "c3_0",
+              "c3_1",
+              "c3_2",
+              "c3_3",
+              "c3_4"
+            ]
+          ],
+          "resolution": 2,
+          "modularity": -1.0
+        }
+      ],
+      "louvainBest": {
+        "1": 0.6590909090909091,
+        "0.5": 0.7840909090909091,
+        "2": 0.40909090909090906
+      }
+    },
+    "karate": {
+      "type": "undirected",
+      "nodes": [
+        "k00",
+        "k01",
+        "k02",
+        "k03",
+        "k04",
+        "k05",
+        "k06",
+        "k07",
+        "k08",
+        "k09",
+        "k10",
+        "k11",
+        "k12",
+        "k13",
+        "k14",
+        "k15",
+        "k16",
+        "k17",
+        "k18",
+        "k19",
+        "k20",
+        "k21",
+        "k22",
+        "k23",
+        "k24",
+        "k25",
+        "k26",
+        "k27",
+        "k28",
+        "k29",
+        "k30",
+        "k31",
+        "k32",
+        "k33"
+      ],
+      "edges": [
+        {
+          "source": "k00",
+          "target": "k01",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k00",
+          "target": "k02",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k00",
+          "target": "k03",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k00",
+          "target": "k04",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k00",
+          "target": "k05",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k00",
+          "target": "k06",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k00",
+          "target": "k07",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k00",
+          "target": "k08",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k00",
+          "target": "k10",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k00",
+          "target": "k11",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k00",
+          "target": "k12",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k00",
+          "target": "k13",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k00",
+          "target": "k17",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k00",
+          "target": "k19",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k00",
+          "target": "k21",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k00",
+          "target": "k31",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k01",
+          "target": "k02",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k01",
+          "target": "k03",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k01",
+          "target": "k07",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k01",
+          "target": "k13",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k01",
+          "target": "k17",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k01",
+          "target": "k19",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k01",
+          "target": "k21",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k01",
+          "target": "k30",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k02",
+          "target": "k03",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k02",
+          "target": "k07",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k02",
+          "target": "k08",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k02",
+          "target": "k09",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k02",
+          "target": "k13",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k02",
+          "target": "k27",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k02",
+          "target": "k28",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k02",
+          "target": "k32",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k03",
+          "target": "k07",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k03",
+          "target": "k12",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k03",
+          "target": "k13",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k04",
+          "target": "k06",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k04",
+          "target": "k10",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k05",
+          "target": "k06",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k05",
+          "target": "k10",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k05",
+          "target": "k16",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k06",
+          "target": "k16",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k08",
+          "target": "k30",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k08",
+          "target": "k32",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k08",
+          "target": "k33",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k09",
+          "target": "k33",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k13",
+          "target": "k33",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k14",
+          "target": "k32",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k14",
+          "target": "k33",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k15",
+          "target": "k32",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k15",
+          "target": "k33",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k18",
+          "target": "k32",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k18",
+          "target": "k33",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k19",
+          "target": "k33",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k20",
+          "target": "k32",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k20",
+          "target": "k33",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k22",
+          "target": "k32",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k22",
+          "target": "k33",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k23",
+          "target": "k25",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k23",
+          "target": "k27",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k23",
+          "target": "k29",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k23",
+          "target": "k32",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k23",
+          "target": "k33",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k24",
+          "target": "k25",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k24",
+          "target": "k27",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k24",
+          "target": "k31",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k25",
+          "target": "k31",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k26",
+          "target": "k29",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k26",
+          "target": "k33",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k27",
+          "target": "k33",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k28",
+          "target": "k31",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k28",
+          "target": "k33",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k29",
+          "target": "k32",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k29",
+          "target": "k33",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k30",
+          "target": "k32",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k30",
+          "target": "k33",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k31",
+          "target": "k32",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k31",
+          "target": "k33",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "k32",
+          "target": "k33",
+          "weight": 1,
+          "directed": false
+        }
+      ],
+      "partitions": [
+        {
+          "communities": [
+            [
+              "k00",
+              "k01",
+              "k02",
+              "k03",
+              "k04",
+              "k05",
+              "k06",
+              "k07",
+              "k08",
+              "k09",
+              "k10",
+              "k11",
+              "k12",
+              "k13",
+              "k14",
+              "k15",
+              "k16"
+            ],
+            [
+              "k17",
+              "k18",
+              "k19",
+              "k20",
+              "k21",
+              "k22",
+              "k23",
+              "k24",
+              "k25",
+              "k26",
+              "k27",
+              "k28",
+              "k29",
+              "k30",
+              "k31",
+              "k32",
+              "k33"
+            ]
+          ],
+          "resolution": 1,
+          "modularity": 0.24326101249178175
+        },
+        {
+          "communities": [
+            [
+              "k00",
+              "k01",
+              "k02",
+              "k03",
+              "k04",
+              "k05",
+              "k06",
+              "k07",
+              "k08",
+              "k09",
+              "k10",
+              "k11",
+              "k12",
+              "k13",
+              "k14",
+              "k15",
+              "k16"
+            ],
+            [
+              "k17",
+              "k18",
+              "k19",
+              "k20",
+              "k21",
+              "k22",
+              "k23",
+              "k24",
+              "k25",
+              "k26",
+              "k27",
+              "k28",
+              "k29",
+              "k30",
+              "k31",
+              "k32",
+              "k33"
+            ]
+          ],
+          "resolution": 0.5,
+          "modularity": 0.49342537804076264
+        },
+        {
+          "communities": [
+            [
+              "k00",
+              "k01",
+              "k02",
+              "k03",
+              "k04",
+              "k05",
+              "k06",
+              "k07",
+              "k08",
+              "k09",
+              "k10",
+              "k11",
+              "k12",
+              "k13",
+              "k14",
+              "k15",
+              "k16"
+            ],
+            [
+              "k17",
+              "k18",
+              "k19",
+              "k20",
+              "k21",
+              "k22",
+              "k23",
+              "k24",
+              "k25",
+              "k26",
+              "k27",
+              "k28",
+              "k29",
+              "k30",
+              "k31",
+              "k32",
+              "k33"
+            ]
+          ],
+          "resolution": 2,
+          "modularity": -0.2570677186061801
+        },
+        {
+          "communities": [
+            [
+              "k00",
+              "k01",
+              "k02",
+              "k03",
+              "k04",
+              "k05",
+              "k06",
+              "k07",
+              "k08",
+              "k09",
+              "k10",
+              "k11",
+              "k12",
+              "k13",
+              "k14",
+              "k15",
+              "k16",
+              "k17",
+              "k18",
+              "k19",
+              "k20",
+              "k21",
+              "k22",
+              "k23",
+              "k24",
+              "k25",
+              "k26",
+              "k27",
+              "k28",
+              "k29",
+              "k30",
+              "k31",
+              "k32",
+              "k33"
+            ]
+          ],
+          "resolution": 1,
+          "modularity": 0.0
+        },
+        {
+          "communities": [
+            [
+              "k00",
+              "k01",
+              "k02",
+              "k03",
+              "k04",
+              "k05",
+              "k06",
+              "k07",
+              "k08",
+              "k09",
+              "k10",
+              "k11",
+              "k12",
+              "k13",
+              "k14",
+              "k15",
+              "k16",
+              "k17",
+              "k18",
+              "k19",
+              "k20",
+              "k21",
+              "k22",
+              "k23",
+              "k24",
+              "k25",
+              "k26",
+              "k27",
+              "k28",
+              "k29",
+              "k30",
+              "k31",
+              "k32",
+              "k33"
+            ]
+          ],
+          "resolution": 0.5,
+          "modularity": 0.5
+        },
+        {
+          "communities": [
+            [
+              "k00",
+              "k01",
+              "k02",
+              "k03",
+              "k04",
+              "k05",
+              "k06",
+              "k07",
+              "k08",
+              "k09",
+              "k10",
+              "k11",
+              "k12",
+              "k13",
+              "k14",
+              "k15",
+              "k16",
+              "k17",
+              "k18",
+              "k19",
+              "k20",
+              "k21",
+              "k22",
+              "k23",
+              "k24",
+              "k25",
+              "k26",
+              "k27",
+              "k28",
+              "k29",
+              "k30",
+              "k31",
+              "k32",
+              "k33"
+            ]
+          ],
+          "resolution": 2,
+          "modularity": -1.0
+        }
+      ],
+      "louvainBest": {
+        "1": 0.41978961209730437,
+        "0.5": 0.6217948717948718,
+        "2": 0.16452991452991453
+      }
+    },
+    "weighted_selfloop": {
+      "type": "undirected",
+      "nodes": ["a", "b", "c", "d", "e", "f", "iso"],
+      "edges": [
+        {
+          "source": "a",
+          "target": "b",
+          "weight": 3,
+          "directed": false
+        },
+        {
+          "source": "b",
+          "target": "c",
+          "weight": 2,
+          "directed": false
+        },
+        {
+          "source": "a",
+          "target": "c",
+          "weight": 4,
+          "directed": false
+        },
+        {
+          "source": "a",
+          "target": "a",
+          "weight": 2,
+          "directed": false
+        },
+        {
+          "source": "c",
+          "target": "d",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "d",
+          "target": "e",
+          "weight": 5,
+          "directed": false
+        },
+        {
+          "source": "e",
+          "target": "f",
+          "weight": 2,
+          "directed": false
+        },
+        {
+          "source": "d",
+          "target": "f",
+          "weight": 3,
+          "directed": false
+        }
+      ],
+      "partitions": [
+        {
+          "communities": [["a", "b", "c"], ["d", "e", "f"], ["iso"]],
+          "resolution": 1,
+          "modularity": 0.45351239669421484
+        },
+        {
+          "communities": [["a", "b", "c"], ["d", "e", "f"], ["iso"]],
+          "resolution": 0.5,
+          "modularity": 0.7040289256198347
+        },
+        {
+          "communities": [["a", "b", "c"], ["d", "e", "f"], ["iso"]],
+          "resolution": 2,
+          "modularity": -0.04752066115702486
+        },
+        {
+          "communities": [["a", "b", "c", "d", "e", "f", "iso"]],
+          "resolution": 1,
+          "modularity": 0.0
+        },
+        {
+          "communities": [["a", "b", "c", "d", "e", "f", "iso"]],
+          "resolution": 0.5,
+          "modularity": 0.5
+        },
+        {
+          "communities": [["a", "b", "c", "d", "e", "f", "iso"]],
+          "resolution": 2,
+          "modularity": -1.0
+        }
+      ],
+      "louvainBest": {
+        "1": 0.45351239669421484,
+        "0.5": 0.7040289256198347,
+        "2": -0.04752066115702486
+      }
+    },
+    "directed_reciprocal": {
+      "type": "directed",
+      "nodes": ["a", "b", "c", "d", "e", "f"],
+      "edges": [
+        {
+          "source": "a",
+          "target": "b",
+          "weight": 1,
+          "directed": true
+        },
+        {
+          "source": "b",
+          "target": "a",
+          "weight": 2,
+          "directed": true
+        },
+        {
+          "source": "b",
+          "target": "c",
+          "weight": 1,
+          "directed": true
+        },
+        {
+          "source": "c",
+          "target": "a",
+          "weight": 1,
+          "directed": true
+        },
+        {
+          "source": "c",
+          "target": "d",
+          "weight": 1,
+          "directed": true
+        },
+        {
+          "source": "d",
+          "target": "e",
+          "weight": 2,
+          "directed": true
+        },
+        {
+          "source": "e",
+          "target": "f",
+          "weight": 1,
+          "directed": true
+        },
+        {
+          "source": "f",
+          "target": "d",
+          "weight": 3,
+          "directed": true
+        },
+        {
+          "source": "e",
+          "target": "e",
+          "weight": 1,
+          "directed": true
+        }
+      ],
+      "partitions": [
+        {
+          "communities": [
+            ["a", "b", "c"],
+            ["d", "e", "f"]
+          ],
+          "resolution": 1,
+          "modularity": 0.41124260355029585
+        },
+        {
+          "communities": [
+            ["a", "b", "c"],
+            ["d", "e", "f"]
+          ],
+          "resolution": 0.5,
+          "modularity": 0.6671597633136095
+        },
+        {
+          "communities": [
+            ["a", "b", "c"],
+            ["d", "e", "f"]
+          ],
+          "resolution": 2,
+          "modularity": -0.10059171597633132
+        },
+        {
+          "communities": [["a", "b", "c", "d", "e", "f"]],
+          "resolution": 1,
+          "modularity": 0.0
+        },
+        {
+          "communities": [["a", "b", "c", "d", "e", "f"]],
+          "resolution": 0.5,
+          "modularity": 0.5
+        },
+        {
+          "communities": [["a", "b", "c", "d", "e", "f"]],
+          "resolution": 2,
+          "modularity": -1.0
+        }
+      ],
+      "louvainBest": {
+        "1": 0.41124260355029585,
+        "0.5": 0.6671597633136095,
+        "2": -0.03550295857988163
+      }
+    },
+    "mixed_overlap": {
+      "type": "mixed",
+      "nodes": ["a", "b", "c", "d", "e"],
+      "edges": [
+        {
+          "source": "a",
+          "target": "b",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "a",
+          "target": "b",
+          "weight": 2,
+          "directed": true
+        },
+        {
+          "source": "b",
+          "target": "c",
+          "weight": 1,
+          "directed": true
+        },
+        {
+          "source": "c",
+          "target": "a",
+          "weight": 2,
+          "directed": false
+        },
+        {
+          "source": "c",
+          "target": "d",
+          "weight": 1,
+          "directed": false
+        },
+        {
+          "source": "d",
+          "target": "e",
+          "weight": 2,
+          "directed": true
+        }
+      ],
+      "partitions": [
+        {
+          "communities": [
+            ["a", "b", "c"],
+            ["d", "e"]
+          ],
+          "resolution": 1,
+          "modularity": 0.2901234567901234
+        },
+        {
+          "communities": [
+            ["a", "b", "c"],
+            ["d", "e"]
+          ],
+          "resolution": 0.5,
+          "modularity": 0.5895061728395061
+        },
+        {
+          "communities": [
+            ["a", "b", "c"],
+            ["d", "e"]
+          ],
+          "resolution": 2,
+          "modularity": -0.308641975308642
+        },
+        {
+          "communities": [["a", "b", "c", "d", "e"]],
+          "resolution": 1,
+          "modularity": 0.0
+        },
+        {
+          "communities": [["a", "b", "c", "d", "e"]],
+          "resolution": 0.5,
+          "modularity": 0.5
+        },
+        {
+          "communities": [["a", "b", "c", "d", "e"]],
+          "resolution": 2,
+          "modularity": -1.0
+        }
+      ],
+      "louvainBest": {
+        "1": 0.2901234567901234,
+        "0.5": 0.5895061728395061,
+        "2": -0.19753086419753088
+      }
+    }
+  }
+}

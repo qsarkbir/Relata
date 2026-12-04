@@ -17,6 +17,8 @@ import { DEFAULT_TABLE_VIEW, DEFAULT_WORKSPACE } from '../core/project';
 import type { DisplayState } from './displayStore';
 import { DEFAULT_CALENDAR_DISPLAY, isDefaultTimeSettings } from '../core/time';
 import type { TimeStoreState } from './timeStore';
+import type { MetricsSettingsState } from './metricsSettingsStore';
+import { isDefaultMetricsView } from '../core/project';
 import { selectTimeSettings } from './timeStore';
 /** 保存用表示状態の共通型。 */
 export type ProjectSnapshotView = ProjectView;
@@ -49,6 +51,8 @@ export interface ViewTargets {
   readonly time?: StoreApi<TimeStoreState>;
   /** 地図の設定と座標の出どころ（D-46、D-59）。渡したときだけ保存・復元の対象にする。 */
   readonly map?: StoreApi<MapViewState>;
+  /** 指標の設定（コミュニティの解像度と種。D-71）。渡したときだけ保存・復元の対象にする。 */
+  readonly metrics?: StoreApi<MetricsSettingsState>;
 }
 
 // 既定と同じ束ねる設定を落とす（項目ごと無くす）。
@@ -83,6 +87,7 @@ export function takeSnapshot(
   const timeline = targets.timeline?.getState().timeline;
   const time = targets.time === undefined ? undefined : selectTimeSettings(targets.time.getState());
   const mapState = targets.map?.getState();
+  const metrics = targets.metrics?.getState().settings;
   const geoSource =
     mapState === undefined
       ? undefined
@@ -109,6 +114,8 @@ export function takeSnapshot(
       // 【なぜ】地図の設定と座標の出どころも、既定と同じなら書かない（D-59。任意の項目）。
       ...(mapState === undefined || isDefaultMapView(mapState.map) ? {} : { map: mapState.map }),
       ...(geoSource === undefined ? {} : { geoSource }),
+      // 【なぜ】指標の設定も、既定（解像度 1、種 1）と同じなら書かない（任意の項目。D-24）。
+      ...(metrics === undefined || isDefaultMetricsView(metrics) ? {} : { metrics }),
     },
   };
 }
@@ -149,4 +156,6 @@ export function applySnapshot(
     ...(snapshot.view.map === undefined ? {} : { map: snapshot.view.map }),
     ...(snapshot.view.geoSource === undefined ? {} : { geoSource: snapshot.view.geoSource }),
   });
+  // 【なぜ】項目が無いファイル（版 3 以前、既定のままのファイル）は既定に戻す（前のプロジェクトの種を残さない）。
+  targets.metrics?.getState().reset(snapshot.view.metrics);
 }

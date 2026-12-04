@@ -260,7 +260,7 @@ describe('FR-MT-01: 規約（D-30）', () => {
     expect(codes).toContain('mixedAsBidirectional');
     expect(codes).toContain('directedAsUndirected');
     const dir = r.notes.find((n) => n.code === 'directedAsUndirected');
-    expect(dir?.nodeMetrics).toEqual(['kCore', 'clustering']);
+    expect(dir?.nodeMetrics).toEqual(['kCore', 'clustering', 'community']);
   });
 
   it('FR-MT-01: 有向グラフは directedAsUndirected だけ、無向グラフは注意なし', () => {
@@ -270,7 +270,7 @@ describe('FR-MT-01: 規約（D-30）', () => {
     expect(computeMetrics(goldenSnapshot('undirected_weighted')).notes).toEqual([]);
   });
 
-  it('FR-MT-05: ノード型が 2 種類以上なら、中心性、クラスタ係数、密度、推移性に注意する', () => {
+  it('FR-MT-05: ノード型が 2 種類以上なら、中心性、クラスタ係数、密度、推移性、コミュニティに注意する', () => {
     const r = computeMetrics(goldenSnapshot('bipartite'));
     const note = r.notes.find((n) => n.code === 'multipleNodeTypes');
     expect(note?.nodeMetrics).toEqual([
@@ -279,8 +279,14 @@ describe('FR-MT-01: 規約（D-30）', () => {
       'pagerank',
       'eigenvector',
       'clustering',
+      'community',
     ]);
-    expect(note?.globalMetrics).toEqual(['density', 'transitivity']);
+    expect(note?.globalMetrics).toEqual([
+      'density',
+      'transitivity',
+      'modularity',
+      'communityCount',
+    ]);
   });
 
   it('FR-MT-01: mixed 型は、有向エッジしかなくても混在として扱う（表の形を変えない）', () => {

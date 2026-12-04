@@ -276,3 +276,40 @@ describe('FR-MP-05・FR-OUT-06: 地図の書き出しの凡例（座標のない
     expect(labels(spec)).toEqual(['NOTE']);
   });
 });
+
+describe('FR-MT-06: コミュニティの凡例', () => {
+  const legend = {
+    entries: [
+      { key: '1', color: '#e69f00' },
+      { key: '2', color: '#56b4e9' },
+    ],
+    otherCount: 3,
+    otherColor: '#999999',
+    missingCount: 0,
+    missingColor: '#dddddd',
+  };
+  it('FR-MT-06: 「コミュニティ n」と、9 番目以降の数を出す', () => {
+    const spec = buildFigureLegend(
+      input({
+        legends: { size: null, width: null, color: { kind: 'community', legend, pending: false } },
+      }),
+    );
+    expect(labels(spec)).toEqual(
+      expect.arrayContaining([
+        'legend.nodeColor{"name":"graph.community"}',
+        'legend.communityNumber{"n":"1"}',
+        'legend.communityNumber{"n":"2"}',
+        'legend.communityOther{"n":3}',
+      ]),
+    );
+  });
+  it('FR-MT-06: 計算中は「計算中」だけを出す', () => {
+    const spec = buildFigureLegend(
+      input({
+        legends: { size: null, width: null, color: { kind: 'community', legend, pending: true } },
+      }),
+    );
+    expect(labels(spec)).toContain('legend.communityPending');
+    expect(labels(spec)).not.toContain('legend.communityNumber{"n":"1"}');
+  });
+});

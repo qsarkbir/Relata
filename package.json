@@ -30,6 +30,7 @@
     "comlink": "^4.4.2",
     "d3-geo": "^3.1.2",
     "graphology": "^0.26.0",
+    "graphology-communities-louvain": "2.0.2",
     "graphology-layout-forceatlas2": "0.10.1",
     "graphology-metrics": "^2.4.2",
     "harfbuzzjs": "^1.6.4",

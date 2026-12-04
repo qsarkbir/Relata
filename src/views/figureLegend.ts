@@ -183,6 +183,24 @@ export function nodeLegendItems(input: NodeLegendInput): LegendItemSpec[] {
         items.push({ label: t('legend.missingValue'), fill: color.legend.missingColor });
       break;
     }
+    case 'community': {
+      // コミュニティの番号は計算のたびに付け直すので、名前ではなく「コミュニティ 1」のように出す（D-71）。
+      heading(t('legend.nodeColor', { name: t('graph.community') }));
+      if (color.pending) {
+        items.push({ label: t('legend.communityPending'), fill: color.legend.missingColor });
+        break;
+      }
+      for (const e of color.legend.entries)
+        items.push({ label: t('legend.communityNumber', { n: e.key }), fill: e.color });
+      if (color.legend.otherCount > 0)
+        items.push({
+          label: t('legend.communityOther', { n: color.legend.otherCount }),
+          fill: color.legend.otherColor,
+        });
+      if (color.legend.missingCount > 0)
+        items.push({ label: t('legend.missingValue'), fill: color.legend.missingColor });
+      break;
+    }
     case 'gradient': {
       heading(t('legend.nodeColor', { name: metricName(color.metric) }));
       const g = color.legend;

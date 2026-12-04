@@ -6,6 +6,7 @@
  */
 
 import type { GraphSnapshot } from '../graph';
+import { isPlainObject } from '../model';
 
 // 【TS】`as const` の配列から、要素の共用体型を作る定石。値（配列）と型（共用体）を 1 か所で定義でき、
 //       「一覧」と「型」の食い違いを防げる。`(typeof X)[number]` は「配列の要素の型」。
@@ -19,6 +20,7 @@ export const NODE_METRIC_IDS = [
   'eigenvector',
   'kCore',
   'clustering',
+  'community',
 ] as const;
 /**
  * ノードごとの指標の ID（`NODE_METRIC_IDS` の要素の共用体型）。
@@ -36,6 +38,8 @@ export const GLOBAL_METRIC_IDS = [
   'components',
   'transitivity',
   'reciprocity',
+  'modularity',
+  'communityCount',
 ] as const;
 /**
  * 全体の指標の ID（`GLOBAL_METRIC_IDS` の要素の共用体型）。
@@ -45,6 +49,54 @@ export const GLOBAL_METRIC_IDS = [
 export type GlobalMetricId = (typeof GLOBAL_METRIC_IDS)[number];
 
 /**
+ * コミュニティの検出（Louvain 法。FR-MT-06、D-71）の設定。
+ *
+ * 【なぜ】Louvain 法は乱数を使うので、同じグラフでも種が違えば分割が変わりうる。種を保存し、同じファイルから
+ * 同じ分割と色が得られるようにする（NFR-08）。
+ */
+export interface CommunityOptions {
+  /**
+   * 解像度（resolution）。大きいほど小さなコミュニティに分かれる。既定 1（元の Louvain 法と同じ
+   * モジュラリティ）。範囲は `COMMUNITY_RESOLUTION_MIN`〜`COMMUNITY_RESOLUTION_MAX`。
+   */
+  readonly resolution: number;
+  /** 乱数の種（0 以上 2^32 未満の整数）。 */
+  readonly seed: number;
+}
+
+/** 解像度の下限。0 に近いとすべてが 1 つのコミュニティにまとまり、意味のある分割にならない。 */
+export const COMMUNITY_RESOLUTION_MIN = 0.1;
+/** 解像度の上限。大きすぎるとほぼすべてのノードが 1 つずつに分かれる。 */
+export const COMMUNITY_RESOLUTION_MAX = 10;
+
+/** コミュニティの検出の既定（解像度 1、種 1。レイアウトの種の既定と同じ 1 にそろえる）。 */
+export const DEFAULT_COMMUNITY_OPTIONS: CommunityOptions = { resolution: 1, seed: 1 };
+
+/**
+ * 値がコミュニティの設定として正しいかを確かめる（保存ファイルと画面の入力の検査に使う）。
+ *
+ * @param x - 調べる値
+ * @returns 正しければ true
+ */
+// 【TS】`x is CommunityOptions` は型述語。true を返した分岐では、x を CommunityOptions として扱える。
+export function isCommunityOptions(x: unknown): x is CommunityOptions {
+  if (!isPlainObject(x)) return false;
+  // 【なぜ】`Object.hasOwn` で自分自身の項目だけを読む（`__proto__` などの継承した項目を読まない）。
+  const resolution = Object.hasOwn(x, 'resolution') ? x.resolution : undefined;
+  const seed = Object.hasOwn(x, 'seed') ? x.seed : undefined;
+  return (
+    typeof resolution === 'number' &&
+    Number.isFinite(resolution) &&
+    resolution >= COMMUNITY_RESOLUTION_MIN &&
+    resolution <= COMMUNITY_RESOLUTION_MAX &&
+    typeof seed === 'number' &&
+    Number.isInteger(seed) &&
+    seed >= 0 &&
+    seed <= 0xffffffff
+  );
+}
+
+/**
  * 計算の要求。省略した項目は「すべて」。
  */
 export interface MetricsRequest {
@@ -52,6 +104,8 @@ export interface MetricsRequest {
   readonly nodeMetrics?: readonly NodeMetricId[];
   /** 計算する全体の指標。省略するとすべて。 */
   readonly globalMetrics?: readonly GlobalMetricId[];
+  /** コミュニティの検出の設定。省略すると既定（`DEFAULT_COMMUNITY_OPTIONS`）。 */
+  readonly community?: CommunityOptions;
 }
 
 /**
@@ -133,6 +187,11 @@ export interface NodeMetricValues {
   readonly eigenvector: EigenvectorColumns;
   readonly kCore: readonly number[];
   readonly clustering: readonly number[];
+  /**
+   * コミュニティの番号（1 から。大きい順。D-71）。値はカテゴリで、大小に意味は無い
+   * （番号 1 が最も大きいコミュニティ）。絞り込みを変えると付け直される。
+   */
+  readonly community: readonly number[];
 }
 
 /** グラフの向きの種類。混在は有向と無向のエッジが両方ある場合。 */
@@ -145,8 +204,8 @@ export type GraphKind = 'directed' | 'undirected' | 'mixed';
  *   無向エッジを両向きの 2 本の有向エッジとみなして計算した。同じ 2 点間の無向と有向のエッジは 1 本の弧に
  *   まとめ、重みを足している（例: 無向 a-b が 1、有向 a→b が 2 なら、弧 a→b は 3、弧 b→a は 1）。
  * - 'directedAsUndirected': 有向（混在を含む）なのに、向きを無視した無向グラフで計算した指標がある。
- * - 'multipleNodeTypes': ノード型が 2 種類以上ある。中心性、クラスタ係数、密度、推移性は、
- *   1 種類のノードを前提とする。
+ * - 'multipleNodeTypes': ノード型が 2 種類以上ある。中心性、クラスタ係数、密度、推移性、
+ *   コミュニティとモジュラリティは、1 種類のノードを前提とする。
  */
 export interface MetricsNote {
   readonly code: 'mixedAsBidirectional' | 'directedAsUndirected' | 'multipleNodeTypes';

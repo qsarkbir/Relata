@@ -124,6 +124,7 @@ describe('loadProjectText', () => {
             'time',
             'geoSource',
             'map',
+            'metrics',
           ].includes(key),
       ).sort(),
     );

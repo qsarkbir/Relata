@@ -2,8 +2,9 @@ import Graph from 'graphology';
 import { describe, expect, it } from 'vitest';
 import type { RelataGraph } from '../core/graph';
 import { DEFAULT_ENCODING } from '../core/encode';
-import { toEdgeId, toNodeTypeId, type Dataset } from '../core/model';
-import { graphEncoding } from './graphEncoding';
+import { toEdgeId, toNodeId, toNodeTypeId, type Dataset } from '../core/model';
+import { graphEncoding, graphEncodingWithLegends } from './graphEncoding';
+import { CATEGORY_COLORS, MISSING_COLOR } from '../core/encode';
 
 const person = toNodeTypeId('person');
 const dataset: Dataset = {
@@ -52,5 +53,30 @@ describe('グラフの太さの割り当て', () => {
     expect(w('e-zero')?.missing).toBe(false);
     // 一部だけ欠損のエッジは、記録のある分の和で描き、欠損にしない。
     expect(w('e-some')?.missing).toBe(false);
+  });
+});
+
+describe('FR-MT-06: コミュニティの色', () => {
+  const settings = { ...DEFAULT_ENCODING, nodeColor: { kind: 'community' as const } };
+  it('FR-MT-06: 番号の色で塗り、凡例はコミュニティの種類になる', () => {
+    const communities = new Map([
+      ['a', 1],
+      ['b', 1],
+      ['c', 2],
+      ['d', 3],
+    ]);
+    const { encoding, legends } = graphEncodingWithLegends(dataset, graph(), settings, communities);
+    expect(encoding.colors?.get(toNodeId('a'))?.color).toBe(CATEGORY_COLORS[0]);
+    expect(encoding.colors?.get(toNodeId('c'))?.color).toBe(CATEGORY_COLORS[1]);
+    expect(legends.color.kind).toBe('community');
+    if (legends.color.kind === 'community') {
+      expect(legends.color.pending).toBe(false);
+      expect(legends.color.legend.entries.map((e) => e.key)).toEqual(['1', '2', '3']);
+    }
+  });
+  it('FR-MT-06: 計算中（番号が無い）は欠損の色で塗り、凡例は計算中を示す', () => {
+    const { encoding, legends } = graphEncodingWithLegends(dataset, graph(), settings, null);
+    expect(encoding.colors?.get(toNodeId('a'))?.color).toBe(MISSING_COLOR);
+    expect(legends.color.kind === 'community' && legends.color.pending).toBe(true);
   });
 });

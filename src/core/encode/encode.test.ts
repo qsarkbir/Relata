@@ -18,6 +18,7 @@ import {
   type CategoryValue,
   encodeNodeColorsByCategory,
   encodeNodeColorsByNumber,
+  encodeNodeColorsByRank,
   encodeNodeSizes,
   makeScale,
   normalizeColor,
@@ -374,5 +375,44 @@ describe('FR-VG-04: parseEncodingSettings', () => {
   it('余分な項目と __proto__ は引き継がない', () => {
     const r = parseEncodingSettings(JSON.parse('{"__proto__":{"x":1},"extra":1}'));
     expect(r).toEqual({ ok: true, value: DEFAULT_ENCODING });
+  });
+});
+
+describe('FR-MT-06: コミュニティの番号の色（D-71、D-23）', () => {
+  it('FR-MT-06: 番号 n に n 番目の色を当て、9 以上は灰色、欠損は薄い灰色にする', () => {
+    const ranks = new Map<NodeId, number | Missing>([
+      [n('a'), 1],
+      [n('b'), 8],
+      [n('c'), 10],
+      [n('d'), 9],
+      [n('e'), miss],
+      [n('f'), 1],
+    ]);
+    const { colors, legend } = encodeNodeColorsByRank(ranks);
+    expect(colors.get(n('a'))?.color).toBe(CATEGORY_COLORS[0]);
+    expect(colors.get(n('b'))?.color).toBe(CATEGORY_COLORS[7]);
+    expect(colors.get(n('c'))?.color).toBe(OTHER_COLOR);
+    expect(colors.get(n('d'))?.color).toBe(OTHER_COLOR);
+    expect(colors.get(n('e'))).toEqual({ color: MISSING_COLOR, missing: true, multi: false });
+    expect(legend.entries).toEqual([
+      { key: '1', color: CATEGORY_COLORS[0] },
+      { key: '8', color: CATEGORY_COLORS[7] },
+    ]);
+    expect(legend.otherCount).toBe(2);
+    expect(legend.missingCount).toBe(1);
+  });
+
+  it('FR-MT-06: 文字列の順に並べない（番号 10 が番号 8 より先に色を取らない）', () => {
+    const ranks = new Map<NodeId, number | Missing>(
+      Array.from({ length: 12 }, (_, i): [NodeId, number] => [n(`x${String(i)}`), i + 1]),
+    );
+    const { colors } = encodeNodeColorsByRank(ranks);
+    expect(colors.get(n('x7'))?.color).toBe(CATEGORY_COLORS[7]);
+    expect(colors.get(n('x9'))?.color).toBe(OTHER_COLOR);
+  });
+
+  it('FR-MT-06: 色の設定「コミュニティ」を読み書きできる', () => {
+    const r = parseEncodingSettings({ ...DEFAULT_ENCODING, nodeColor: { kind: 'community' } });
+    expect(r.ok && r.value.nodeColor).toEqual({ kind: 'community' });
   });
 });

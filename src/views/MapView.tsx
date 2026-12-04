@@ -51,6 +51,7 @@ import { MapSelectionCard } from './MapSelectionCard';
 import { MapUnplaced } from './MapUnplaced';
 import { BundlingStatus } from './BundlingControls';
 import { graphEncodingWithLegends } from './graphEncoding';
+import { useCommunityValues } from './metrics/useCurrentMetrics';
 import { setMapFigureSource } from './figureExport';
 import { buildFigureLegend } from './figureLegend';
 import type { Scene } from '../render';
@@ -178,12 +179,15 @@ export function MapView({ active }: Props) {
     controller: mapBundlingController,
     taskKey: 'map.bundleTask',
   });
+  // 【なぜ】色を「コミュニティ」にしたときだけ番号を使う（グラフ図と同じ）。
+  const communityValues = useCommunityValues();
+  const communities = map.encoding.nodeColor.kind === 'community' ? communityValues : null;
   const encodingWithLegends = useMemo(
     () =>
       dataset === null || graph === null
         ? null
-        : graphEncodingWithLegends(dataset, graph, map.encoding),
-    [dataset, graph, map.encoding],
+        : graphEncodingWithLegends(dataset, graph, map.encoding, communities),
+    [dataset, graph, map.encoding, communities],
   );
   const encoding = encodingWithLegends?.encoding ?? null;
   const selectedEdgeList = useMemo(

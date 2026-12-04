@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
-import { NODE_METRIC_IDS } from '../../core/metrics';
+import { NODE_METRIC_IDS } from '../../core/metrics/types';
 import type { GraphKind, NodeMetricId } from '../../core/metrics';
 import type { RelataGraph } from '../../core/graph';
 import { binIndexOfTime, describeDayRange } from '../../core/time';

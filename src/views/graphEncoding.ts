@@ -4,6 +4,7 @@ import {
   encodeEdgeWidths,
   encodeNodeColorsByCategory,
   encodeNodeColorsByNumber,
+  encodeNodeColorsByRank,
 } from '../core/encode';
 import type {
   EncodingSettings,
@@ -26,22 +27,31 @@ export interface EncodingLegends {
   readonly color:
     | { readonly kind: 'nodeType' }
     | { readonly kind: 'category'; readonly attr: string; readonly legend: CategoryLegend }
-    | { readonly kind: 'gradient'; readonly metric: string; readonly legend: GradientLegend };
+    | { readonly kind: 'gradient'; readonly metric: string; readonly legend: GradientLegend }
+    | { readonly kind: 'community'; readonly legend: CategoryLegend; readonly pending: boolean };
 }
+
+/**
+ * コミュニティの番号（ノード ID → 1 から始まる番号）。指標の計算の結果から作る（FR-MT-06）。
+ * まだ計算が終わっていなければ null。
+ */
+export type CommunityValues = ReadonlyMap<string, number> | null;
 
 /**
  * UIの割当設定を、現在のグラフの数値と元データからシーンへ接続する。
  * @param dataset - 元データ。カテゴリの色の基準集合もここから求める
  * @param graph - 絞り込みと集計後のグラフ
  * @param settings - 保存可能な見た目設定
+ * @param communities - コミュニティの番号（色を「コミュニティ」にしたときだけ使う）。計算中は null
  * @returns シーンへ渡すサイズ・色・形・太さ
  */
 export function graphEncoding(
   dataset: Dataset,
   graph: RelataGraph,
   settings: EncodingSettings,
+  communities: CommunityValues = null,
 ): SceneEncoding {
-  return graphEncodingWithLegends(dataset, graph, settings).encoding;
+  return graphEncodingWithLegends(dataset, graph, settings, communities).encoding;
 }
 
 /**
@@ -52,12 +62,14 @@ export function graphEncoding(
  * @param dataset - 元データ
  * @param graph - 絞り込みと集計後のグラフ
  * @param settings - 保存可能な見た目設定
+ * @param communities - コミュニティの番号（色を「コミュニティ」にしたときだけ使う）。計算中は null
  * @returns シーンの割り当てと、凡例の要約
  */
 export function graphEncodingWithLegends(
   dataset: Dataset,
   graph: RelataGraph,
   settings: EncodingSettings,
+  communities: CommunityValues = null,
 ): { readonly encoding: SceneEncoding; readonly legends: EncodingLegends } {
   const styles = typeStyles(dataset.nodeTypes, settings.nodeShape);
   const ids = graph.nodes().map(toNodeId);
@@ -115,6 +127,19 @@ export function graphEncodingWithLegends(
     const byNumber = encodeNodeColorsByNumber(numeric('metric', settings.nodeColor.metric));
     colors = byNumber.colors;
     colorLegend = { kind: 'gradient', metric: settings.nodeColor.metric, legend: byNumber.legend };
+  }
+  if (settings.nodeColor.kind === 'community') {
+    // 【なぜ】コミュニティの番号はカテゴリとして塗る（D-71、D-23）。番号は大きい順に付いているので、
+    // 番号 n に n 番目の色を当てる（大きいコミュニティから区別しやすい色になる）。絞り込みを変えると番号も
+    // 付け直される。計算中（null）は欠損の色で塗り、凡例に「計算中」を出す（前の分割の色を残さない）。
+    // 欠損の理由 `unrecorded` は「データに記録が無い」の意味だが、ここでは色付けのために仮に欠損として扱うだけ
+    // （計算中・計算できなかったノード）。色は欠損の色になり、理由は凡例にも表にも出ない。
+    const ranks = new Map<NodeId, number | Missing>(
+      ids.map((id) => [id, communities?.get(id) ?? { kind: 'missing', reason: 'unrecorded' }]),
+    );
+    const byRank = encodeNodeColorsByRank(ranks);
+    colors = byRank.colors;
+    colorLegend = { kind: 'community', legend: byRank.legend, pending: communities === null };
   }
   if (settings.nodeColor.kind === 'attr') {
     const key = settings.nodeColor.attr;

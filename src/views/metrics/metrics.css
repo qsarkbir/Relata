@@ -91,3 +91,15 @@
   font-weight: normal;
   vertical-align: middle;
 }
+/* コミュニティの節（FR-MT-06）。解像度と種の欄を横に並べ、狭い幅では折り返す。 */
+.metrics-community-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+.metrics-community-fields input {
+  inline-size: 7rem;
+}
+.metrics-community-summary {
+  font-variant-numeric: tabular-nums;
+}
