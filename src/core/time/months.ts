@@ -1,5 +1,5 @@
 /**
- * ヒジュラ暦と太陽ヒジュラ暦の月名（FR-TM-06、FR-TM-08、要件 §6.4「月の名前」、D-29、D-69）。
+ * ヒジュラ暦、太陽ヒジュラ暦、ルーミー暦の月名（FR-TM-06、FR-TM-08、要件 §6.4「月の名前」、D-29、D-69、D-70）。
  *
  * アラビア文字の表記と、転写（IJMES 式、補助記号の有無、よくある綴りの揺れ）の両方を受け付ける。
  * 照合は照合キー（`matchKey`、D-20）を通して行うので、Ramaḍān、Ramadan、ʿ の有無、
@@ -10,6 +10,9 @@
  * 「Dhu'l-Qa'da」「Dhul Qaada」のように、ハイフンや空白の入れ方も揺れる。
  * 太陽ヒジュラ暦は、イランではペルシアの月名（Farvardīn、فروردین…）、アフガニスタンでは
  * 黄道十二宮の名（Ḥamal、حمل…）を使う。どちらも 1 月から 12 月まで同じ長さの月を指す。
+ * ルーミー暦は、オスマン語の月名（مارت، نیسان…）と現代トルコ語の転写（Mart、Nisan…）を使う。
+ * そのうちシリア語由来の月名（Nisan、Haziran、Teşrin-i Evvel など）は、レバントのアラビア語では
+ * グレゴリオ暦の月名でもある。
  */
 import type { CalendarId } from '../model';
 import { matchKey } from '../text';
@@ -182,8 +185,60 @@ const SOLAR_HIJRI_SPELLINGS: readonly (readonly string[])[] = [
   ['Esfand', 'Isfand', 'اسفند', 'Ḥūt', 'Hut', 'Hoot', 'حوت'],
 ];
 
+// ルーミー暦の月ごとの綴り。添字 0 が 1 月（カーヌーン・サーニー月）。月の番号はユリウス暦と同じで、
+// 年は 3 月（マルト月）に始まる（calendars/rumi.ts）。オスマン語（アラビア文字）、トルコ語の転写、
+// レバントのアラビア語の表記（تشرين الأول など）と、シリア語由来の別名（Ayyar、Tammuz、Ab、Aylul）。
+// 【歴史の事情】オスマン語では「تشرین اول」のように「ال」を付けずに書くことが多い。
+//   トルコ語の転写は「Kânûn-ı Sânî」「Kanunusani」のように、語の区切りと母音の綴りが揺れる。
+//   3 月を表すアラビア語の「آذار」は、太陽ヒジュラ暦の月名「آذر」（Āẕar）と照合キーで同じになるので入れない。
+const RUMI_SPELLINGS: readonly (readonly string[])[] = [
+  [
+    'Kânûn-ı Sânî',
+    'Kanun-i Sani',
+    'Kanunusani',
+    'Kanunisani',
+    'Kanun al-Thani',
+    'كانون ثانی',
+    'كانون الثاني',
+  ],
+  ['Şubat', 'Shubat', 'Subat', 'شباط'],
+  ['Mart', 'مارت'],
+  ['Nisan', 'Nīsān', 'نیسان'],
+  ['Mayıs', 'Mayis', 'مایس', 'Ayyar', 'Ayyār', 'ایار'],
+  ['Haziran', 'Ḥazīrān', 'حزیران'],
+  ['Temmuz', 'Tammuz', 'Tammūz', 'تموز'],
+  ['Ağustos', 'Agustos', 'Ağostos', 'اغستوس', 'اغسطس', 'Ab', 'Āb', 'آب'],
+  ['Eylül', 'Eylul', 'Aylul', 'Aylūl', 'ایلول'],
+  [
+    'Teşrin-i Evvel',
+    'Tesrin-i Evvel',
+    'Teşrinievvel',
+    'Teşrin-i Ula',
+    'Tishrin al-Awwal',
+    'تشرین اول',
+    'تشرين الأول',
+  ],
+  [
+    'Teşrin-i Sânî',
+    'Teşrin-i Sani',
+    'Teşrinisani',
+    'Tishrin al-Thani',
+    'تشرین ثانی',
+    'تشرين الثاني',
+  ],
+  [
+    'Kânûn-ı Evvel',
+    'Kanun-i Evvel',
+    'Kanunuevvel',
+    'Kanunievvel',
+    'Kanun al-Awwal',
+    'كانون اول',
+    'كانون الأول',
+  ],
+];
+
 /**
- * 月名の印に入れる暦の記号。`h` はヒジュラ暦、`s` は太陽ヒジュラ暦。
+ * 月名の印に入れる暦の記号。`h` はヒジュラ暦、`s` は太陽ヒジュラ暦、`r` はルーミー暦。
  *
  * 【なぜ】月名は暦を決める印にもなる（「15 Ramaḍān 1050」はヒジュラ暦、「1 Farvardīn 1304」は
  * 太陽ヒジュラ暦）。置き換えた後も、どちらの暦の月名だったかを解析（parse.ts）に伝えるため。
@@ -192,16 +247,18 @@ const SOLAR_HIJRI_SPELLINGS: readonly (readonly string[])[] = [
 export const MONTH_CALENDAR_CODE: Readonly<Record<MonthNameCalendar, string>> = {
   hijri: 'h',
   'solar-hijri': 's',
+  rumi: 'r',
 };
 
-/** 月名を持つ暦の一覧（ヒジュラ暦と太陽ヒジュラ暦）。 */
+/** 月名を持つ暦の一覧（ヒジュラ暦、太陽ヒジュラ暦、ルーミー暦）。 */
 export const MONTH_NAME_CALENDARS = [
   'hijri',
   'solar-hijri',
+  'rumi',
 ] as const satisfies readonly CalendarId[];
 
 /** 月名を持つ暦。 */
-// 【TS】`(typeof X)[number]` は「配列 X の要素の型」。ここでは `'hijri' | 'solar-hijri'`。
+// 【TS】`(typeof X)[number]` は「配列 X の要素の型」。ここでは `'hijri' | 'solar-hijri' | 'rumi'`。
 export type MonthNameCalendar = (typeof MONTH_NAME_CALENDARS)[number];
 
 /**
@@ -267,6 +324,7 @@ function toPatterns(
 const PATTERNS: readonly MonthPattern[] = [
   ...toPatterns('hijri', HIJRI_SPELLINGS),
   ...toPatterns('solar-hijri', SOLAR_HIJRI_SPELLINGS),
+  ...toPatterns('rumi', RUMI_SPELLINGS),
 ].sort((a, b) => b.length - a.length);
 
 /**
@@ -280,23 +338,42 @@ const LETTER = '\\p{L}\\p{M}';
 
 const MARKER_IN_INPUT = new RegExp(`[${MONTH_OPEN}${MONTH_CLOSE}]`, 'gu');
 
-const COMPILED: readonly { readonly code: string; readonly month: number; readonly re: RegExp }[] =
-  PATTERNS.map((p) => {
-    // 【なぜ】「Rabi 1」のように数字で終わる綴りは、後ろに数字が続くとき（「Rabi 1050」）は月名ではない。
-    const endsWithDigit = /\d$/u.test(p.words.join(''));
-    const after = endsWithDigit ? `${LETTER}\\d` : LETTER;
-    return {
-      code: MONTH_CALENDAR_CODE[p.calendar],
-      month: p.month,
-      re: new RegExp(
-        `(?<![${LETTER}])${p.words.map(escapeRegExp).join('[\\s-]*')}(?![${after}])`,
-        'gu',
-      ),
-    };
-  });
+interface CompiledPattern {
+  readonly calendar: MonthNameCalendar;
+  readonly code: string;
+  readonly month: number;
+  readonly re: RegExp;
+}
+
+const COMPILED: readonly CompiledPattern[] = PATTERNS.map((p) => {
+  // 【なぜ】「Rabi 1」のように数字で終わる綴りは、後ろに数字が続くとき（「Rabi 1050」）は月名ではない。
+  const endsWithDigit = /\d$/u.test(p.words.join(''));
+  const after = endsWithDigit ? `${LETTER}\\d` : LETTER;
+  return {
+    calendar: p.calendar,
+    code: MONTH_CALENDAR_CODE[p.calendar],
+    month: p.month,
+    re: new RegExp(
+      `(?<![${LETTER}])${p.words.map(escapeRegExp).join('[\\s-]*')}(?![${after}])`,
+      'gu',
+    ),
+  };
+});
+
+/** 月名の置き換えの選択肢。 */
+export interface ReplaceMonthOptions {
+  /**
+   * ルーミー暦の月名も置き換えるか。既定は false。
+   *
+   * 【なぜ】ルーミー暦の月名は、現代トルコ語やレバントのアラビア語のグレゴリオ暦の月名と同じ綴り
+   * （Mart、Nisan、تشرين الأول など）なので、ルーミー暦の列か、ルーミー暦の印があるときだけ読む（D-70、T4-02）。
+   * 印の無い西暦の列で読むと、西暦の年がルーミー暦の年として黙って 584 年ずれるため。
+   */
+  readonly rumi?: boolean;
+}
 
 /**
- * 照合キーにした文章の中の月名（ヒジュラ暦と太陽ヒジュラ暦）を、暦の記号と月の番号を挟んだ印
+ * 照合キーにした文章の中の月名（ヒジュラ暦、太陽ヒジュラ暦、選択肢によりルーミー暦）を、暦の記号と月の番号を挟んだ印
  * （私用領域の文字で挟む。例: ヒジュラ暦の 9 月は `h9`、太陽ヒジュラ暦の 1 月は `s1`）に置き換える。
  *
  * 長い綴りから先に置き換える（「jumada ii」を「jumada i」より先に）。解析（parse.ts）が、
@@ -304,13 +381,17 @@ const COMPILED: readonly { readonly code: string; readonly month: number; readon
  * 計算量は、綴りの数を P、文字列の長さを n として O(P·n)。
  *
  * @param key - `matchKey` を通した文字列
+ * @param options - ルーミー暦の月名も置き換えるか
  * @returns 月名を印に置き換えた文字列（前後に空白を足す）
  */
-export function replaceMonthNames(key: string): string {
+export function replaceMonthNames(key: string, options: ReplaceMonthOptions = {}): string {
   // 【なぜ】印に使う私用領域の文字が入力にもともとあると、月名の印と取り違える。空白に替えて無効にする。
   let s = key.replace(MARKER_IN_INPUT, ' ');
-  for (const { code, month, re } of COMPILED)
+  const rumi = options.rumi ?? false;
+  for (const { calendar, code, month, re } of COMPILED) {
+    if (calendar === 'rumi' && !rumi) continue;
     s = s.replace(re, ` ${MONTH_OPEN}${code}${String(month)}${MONTH_CLOSE} `);
+  }
   return s.replace(/\s+/gu, ' ').trim();
 }
 
@@ -322,7 +403,7 @@ export function replaceMonthNames(key: string): string {
  * @returns 1〜12。その暦の月名でなければ undefined
  */
 function monthFromName(name: string, calendar: MonthNameCalendar): number | undefined {
-  const replaced = replaceMonthNames(matchKey(name));
+  const replaced = replaceMonthNames(matchKey(name), { rumi: calendar === 'rumi' });
   const m = new RegExp(
     `^${MONTH_OPEN}${MONTH_CALENDAR_CODE[calendar]}(\\d+)${MONTH_CLOSE}$`,
     'u',
@@ -362,4 +443,36 @@ export function hijriMonthFromName(name: string): number | undefined {
  */
 export function solarHijriMonthFromName(name: string): number | undefined {
   return monthFromName(name, 'solar-hijri');
+}
+
+/**
+ * ルーミー暦の月名（オスマン語、トルコ語の転写、シリア語由来の別名）から月の番号（1〜12）を引く。
+ *
+ * 月の番号はユリウス暦と同じ（1 ＝ カーヌーン・サーニー月、3 ＝ マルト月）。
+ *
+ * @param name - 月名（アラビア文字でも転写でもよい）
+ * @returns 1〜12。月名でなければ undefined
+ *
+ * @example
+ * ```ts
+ * rumiMonthFromName('Mart'); // 3
+ * rumiMonthFromName('شباط'); // 2
+ * rumiMonthFromName('Teşrin-i Evvel'); // 10
+ * ```
+ */
+export function rumiMonthFromName(name: string): number | undefined {
+  return monthFromName(name, 'rumi');
+}
+
+/**
+ * 照合キーにした文字列に、ルーミー暦の印（`R`、`R.`、`Rumi`、`رومی`、`ルーミー暦`）があるか。
+ *
+ * 【なぜ】ルーミー暦の月名は、印があるときだけ読む（`ReplaceMonthOptions.rumi`）。月名を置き換える前に
+ * 印を探すので、日付の前後どちらの位置でもよい語として探す。印の位置の厳密な検査は解析（parse.ts）がする。
+ *
+ * @param key - `matchKey` を通した文字列
+ * @returns 印があれば true
+ */
+export function hasRumiMark(key: string): boolean {
+  return /ルーミー暦|(?<![\p{L}\p{M}])(?:rumi|رومي|r)(?![\p{L}\p{M}])/u.test(key);
 }

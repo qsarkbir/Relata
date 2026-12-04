@@ -267,8 +267,9 @@ export const en = {
   'import.hijri': 'Hijri',
   'import.julian': 'Julian',
   'import.solarHijri': 'Solar Hijri',
+  'import.rumi': 'Rumi',
   'import.calendar.hint':
-    'Choose the calendar used to read dates that carry no calendar mark. A mark in the date (AH, SH, O.S., etc.) or a month name takes precedence over the column calendar.',
+    'Choose the calendar used to read dates that carry no calendar mark. A mark in the date (AH, SH, O.S., R, etc.) or a month name takes precedence over the column calendar.',
   'import.calendar.hint.gregorian':
     'Gregorian: applied before 1582 as well (proleptic). Marks: CE, AD, BC, etc.',
   // 【なぜ】アラビア文字の印や月名を \u2068…\u2069（FSI…PDI。双方向の文字の分離）で囲む。囲まないと、
@@ -279,6 +280,8 @@ export const en = {
     'Julian: the year begins on 1 January (years beginning on 25 March are not supported; write a double year as "1649–50" or "1649/1650" to read it as the range 1649–1650; "1649/50" cannot be read). Marks: O.S., OS, Julian. In a Julian column, CE, AD and BC are also read as Julian years. An unmarked parallel date ("1700-02-11 (1700-02-21)") is read as Old Style with New Style, and the Julian value is used.',
   'import.calendar.hint.solarHijri':
     'Solar Hijri: the calendar of Iran and Afghanistan, converted with the arithmetical method of Borkowski (1996). New Year agrees with the astronomical calculation of the March equinox (the rule of the official calendar) in every year from 1277 to 1502 (1898–2124 CE), and with a table of the official calendar for 1354–1419; outside 1277–1502 some years differ by one day. Dates before its adoption (1304 = 1925) are read in the same calendar extended backwards. Marks: SH, HS, AHS, \u2068ه‍.ش\u2069, \u2068هـ ش\u2069, \u2068ش\u2069, \u2068هجری شمسی\u2069. Month names: Persian (Farvardīn, \u2068فروردین\u2069, etc.) and the Afghan zodiac names (Ḥamal, \u2068حمل\u2069, etc.).',
+  'import.calendar.hint.rumi':
+    'Rumi: the Ottoman fiscal calendar. It uses Julian months and days, and the year begins on 1 Mart (March); up to 1332, Rumi year + 584 = the Western year (+ 585 for January and February). In the 1917 reform, the day after 15 Şubat 1332 became 1 Mart 1333 (1 March 1917 Gregorian), and from then on months and days follow the Gregorian calendar. The year 1333 has no January or February, and 1334 begins on 1 Kânûn-ı Sânî (1 January 1918). Dates are read from 1255 (1839), when it came into use. Numbered months use the Western numbers ("1332-02-15" is 15 Şubat). Marks: R, R., Rumi, \u2068رومی\u2069. Month names (Mart, \u2068مارت\u2069, Teşrin-i Evvel, \u2068تشرین اول\u2069, etc.) are read only in a Rumi column or with a mark, because some are also names of Gregorian months.',
   'import.back': 'Back',
   'import.validate': 'Convert and review',
   'import.validating': 'Converting tables',
@@ -1067,7 +1070,6 @@ export const en = {
   'filter.time.error.open-range-unsupported':
     'Open ranges are not supported. Leave the field empty for an open end.',
   'filter.time.error.range-reversed': 'The left side of the range is later than the right.',
-  'filter.time.error.calendar-unsupported': 'Dates in this calendar cannot be read yet.',
   'filter.time.error.both-empty': 'Enter a start, an end, or both.',
   'filter.time.error.filter-reversed': 'The end is before the start.',
   'filter.time.inputCalendar.gregorian': 'Gregorian',

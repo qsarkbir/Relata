@@ -23,7 +23,10 @@ export interface CalendarDate {
  */
 export interface CalendarSystem {
   readonly id: CalendarId;
-  /** 1 年の月数（グレゴリオ暦もヒジュラ暦も 12） */
+  /**
+   * 月の番号の上限（グレゴリオ暦もヒジュラ暦も 12）。その年の月数とは限らない
+   * （ルーミー暦の 1333 年は 10 か月。`monthsOfYear` を見る）。
+   */
   readonly monthsPerYear: number;
   /**
    * 換算できる年の範囲（両端を含む）。無ければ、どの整数の年も換算できる。
@@ -33,11 +36,23 @@ export interface CalendarSystem {
    */
   // 【TS】`?` は省略できる項目。グレゴリオ暦などは書かずに済む。
   readonly supportedYears?: { readonly min: number; readonly max: number };
+  /**
+   * その年の月の並び（年の最初の月から順）。無ければ 1〜monthsPerYear の順。
+   *
+   * 【なぜ】ルーミー暦は月をユリウス暦と同じ番号で呼び、1332 年まではマルト月（3 月）に始まる。
+   * 1333 年は 1・2 月が無い（1917 年の改暦。D-70）。年の幅（`yearRange`）と、月が実在するか
+   * （`hasMonth`）を、番号の順ではなくこの並びで決める。
+   */
+  // 【TS】`名前?(引数): 型` は省略できるメソッド。呼ぶ前に `cal.monthsOfYear !== undefined` を確かめる。
+  monthsOfYear?(year: number): readonly number[];
   /** 閏年か。年が整数でなければ RangeError。 */
   isLeapYear(year: number): boolean;
-  /** その月の日数。年が整数でないか、月が 1〜monthsPerYear の外なら RangeError。 */
+  /** その月の日数。年が整数でないか、月が 1〜monthsPerYear の外か、その年に無い月（`hasMonth` が false）なら RangeError。 */
   monthLength(year: number, month: number): number;
-  /** 暦の日付 → JDN。日付が存在するかは検査しない（isValidDate を使う）。 */
+  /**
+   * 暦の日付 → JDN。日が月の長さに収まるかは検査しない（isValidDate を使う）。
+   * その年に無い月（`hasMonth` が false）は RangeError（別の日付に化けさせないため）。
+   */
   toJdn(year: number, month: number, day: number): DayNumber;
   /** JDN → 暦の日付。JDN が整数でなければ RangeError。 */
   fromJdn(jdn: DayNumber): CalendarDate;
@@ -88,9 +103,40 @@ export function isValidDate(
   day: number,
 ): boolean {
   if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
-  if (month < 1 || month > cal.monthsPerYear) return false;
   if (!isSupportedYear(cal, year)) return false;
+  if (!hasMonth(cal, year, month)) return false;
   return day >= 1 && day <= cal.monthLength(year, month);
+}
+
+/**
+ * その年にその月があるかを判定する。
+ *
+ * @param cal - 暦
+ * @param year - 年（整数）
+ * @param month - 月
+ * @returns 月が 1〜monthsPerYear の整数で、その年の月の並び（`monthsOfYear`）にあれば true
+ *
+ * @example
+ * ```ts
+ * hasMonth(RUMI, 1333, 1); // false（1917 年の改暦で、1333 年に 1・2 月は無い）
+ * hasMonth(GREGORIAN, 1650, 2); // true
+ * ```
+ */
+export function hasMonth(cal: CalendarSystem, year: number, month: number): boolean {
+  if (!Number.isInteger(month) || month < 1 || month > cal.monthsPerYear) return false;
+  return cal.monthsOfYear === undefined || cal.monthsOfYear(year).includes(month);
+}
+
+/**
+ * その年の月の並び（年の最初の月から順）。
+ *
+ * @param cal - 暦
+ * @param year - 年（整数）
+ * @returns `monthsOfYear` があればその結果、無ければ 1〜monthsPerYear
+ */
+export function monthsOfYear(cal: CalendarSystem, year: number): readonly number[] {
+  if (cal.monthsOfYear !== undefined) return cal.monthsOfYear(year);
+  return Array.from({ length: cal.monthsPerYear }, (_, i) => i + 1);
 }
 
 /**

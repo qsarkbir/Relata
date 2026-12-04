@@ -1,6 +1,5 @@
-import { VALUE_TYPES } from '../../core/model';
-import type { ValueType } from '../../core/model';
-import { IMPLEMENTED_CALENDAR_IDS, type ImplementedCalendarId } from '../../core/time';
+import { CALENDAR_IDS, VALUE_TYPES } from '../../core/model';
+import type { CalendarId, ValueType } from '../../core/model';
 import type { MessageKey } from '../../i18n';
 import { useT } from '../hooks';
 import type { ColumnDraft, ImportDraft, TableTarget } from './model';
@@ -11,15 +10,16 @@ import { InfoTip } from '../ui/InfoTip';
 /**
  * 暦の選択肢の表示名の翻訳キー。
  *
- * 【なぜ】選択肢は、換算を実装済みの暦（`IMPLEMENTED_CALENDAR_IDS`）から作る。ルーミー暦（T4-02）を
- * 実装して一覧に足すと、ここに名前を書くまで型検査が通らないので、選択肢の出し忘れが起きない。
+ * 【なぜ】選択肢は、暦の一覧（`CALENDAR_IDS`）から作る。暦を足すと、ここに名前を書くまで型検査が通らないので、
+ * 選択肢の出し忘れが起きない（T4-02 ですべての暦を実装したので、実装済みの暦の一覧と区別しない）。
  */
 // 【TS】`Record<K, V>` は「キーが K の型、値が V の型のオブジェクト」。K のすべてのキーを書かないとエラーになる。
-const CALENDAR_LABELS: Record<ImplementedCalendarId, MessageKey> = {
+const CALENDAR_LABELS: Record<CalendarId, MessageKey> = {
   gregorian: 'import.gregorian',
   hijri: 'import.hijri',
   julian: 'import.julian',
   'solar-hijri': 'import.solarHijri',
+  rumi: 'import.rumi',
 };
 
 /** 列の型・暦・区切り・用途の編集。 */
@@ -84,6 +84,7 @@ export function Columns({ draft, target, label, onChange }: ColumnsProps) {
                             <li>{t('import.calendar.hint.hijri')}</li>
                             <li>{t('import.calendar.hint.julian')}</li>
                             <li>{t('import.calendar.hint.solarHijri')}</li>
+                            <li>{t('import.calendar.hint.rumi')}</li>
                           </ul>
                         </InfoTip>
                       </>
@@ -189,13 +190,11 @@ export function Columns({ draft, target, label, onChange }: ColumnsProps) {
                         column.type !== 'date' && !['date', 'start', 'end'].includes(column.role)
                       }
                       onChange={(event) => {
-                        const value = IMPLEMENTED_CALENDAR_IDS.find(
-                          (id) => id === event.currentTarget.value,
-                        );
+                        const value = CALENDAR_IDS.find((id) => id === event.currentTarget.value);
                         if (value !== undefined) change(index, { calendar: value });
                       }}
                     >
-                      {IMPLEMENTED_CALENDAR_IDS.map((id) => (
+                      {CALENDAR_IDS.map((id) => (
                         <option key={id} value={id}>
                           {t(CALENDAR_LABELS[id])}
                         </option>
