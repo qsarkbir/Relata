@@ -165,7 +165,7 @@ export function getVisibleResult(
   const network = getNetwork(dataset, filter, graphOptions);
   let result = visibleCache.get(network);
   if (result === undefined) {
-    result = egoFilterResult(dataset, base, network.graph);
+    result = egoFilterResult(dataset, base, network.graph, network.projection.kind === 'applied');
     visibleCache.set(network, result);
   }
   return result;

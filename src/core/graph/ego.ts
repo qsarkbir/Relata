@@ -230,25 +230,30 @@ function absentCause(
  * エゴネットワークのグラフに合わせて、絞り込みの結果（表・年表・件数が使う集合）を狭める（D-72 の補足）。
  *
  * - ノード: エゴのグラフのノードと、そのエッジの根拠の元のエッジの端点（射影の仲介ノード、例: 組織）。
- * - エッジ: 元の絞り込みの結果のうち、両端が上のノードに入るもの。
+ * - エッジ: 射影しているときは、エゴのグラフのエッジの根拠になった元のエッジだけ。射影していないときは、
+ *   元の絞り込みの結果のうち、両端が上のノードに入るもの。
  * - 件数の「表示」を数え直す。全体の件数と、欠損で除いた件数（FR-FL-06）は元のまま。
  *
  * 【なぜ】エゴは「適用中のフィルタ」にチップとして並ぶ。図だけが絞られて表や件数がそのままだと、
  *   一覧と実際の表示がずれて見える（filter-audit #2、#3 と同じ種類の食い違い）。
  *   射影のときは、仲介ノード（組織など）も根拠として表に残す。人物だけにすると、なぜつながるのかを表で追えない。
- *   エッジを「両端が残るもの」で選ぶのは、射影しないときに `buildGraph` が入れない自己ループも表に残すため。
+ *   射影のときのエッジを根拠に限るのは、図（射影の結果）と表の根拠を一致させるため。同じ組織の 2 人の間の師弟関係
+ *   のように、射影に使っていない関係は出さない（2026-12-04 の利用者の決定。PR #70 の C-01）。
+ *   射影しないときに「両端が残るもの」で選ぶのは、`buildGraph` が入れない自己ループも表に残すため。
  *
  * 計算量: O(V + E)。
  *
  * @param dataset - データセット
  * @param base - エゴの前の絞り込みの結果（`applyFilters`）
  * @param egoGraph - `applyEgo` の結果のグラフ
+ * @param projected - エゴのグラフが射影の結果か
  * @returns 狭めた結果
  */
 export function egoFilterResult(
   dataset: Dataset,
   base: FilterResult,
   egoGraph: RelataGraph,
+  projected: boolean,
 ): FilterResult {
   const endpoints = new Map<EdgeId, readonly [NodeId, NodeId]>();
   for (const e of dataset.edges) endpoints.set(e.id, [e.source, e.target]);
@@ -264,8 +269,20 @@ export function egoFilterResult(
     }
   });
   const edgeIds = new Set<EdgeId>();
-  for (const e of dataset.edges) {
-    if (base.edgeIds.has(e.id) && nodeIds.has(e.source) && nodeIds.has(e.target)) edgeIds.add(e.id);
+  if (projected) {
+    const evidence = new Set<EdgeId>();
+    egoGraph.forEachEdge((_key, attrs) => {
+      for (const id of attrs.edgeIds) evidence.add(id);
+    });
+    // データの順に入れる（表の順を決定的にする。NFR-08）。
+    for (const e of dataset.edges) {
+      if (evidence.has(e.id) && base.edgeIds.has(e.id)) edgeIds.add(e.id);
+    }
+  } else {
+    for (const e of dataset.edges) {
+      if (base.edgeIds.has(e.id) && nodeIds.has(e.source) && nodeIds.has(e.target))
+        edgeIds.add(e.id);
+    }
   }
   return {
     nodeIds,

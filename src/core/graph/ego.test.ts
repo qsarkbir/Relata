@@ -275,14 +275,14 @@ describe('egoFilterResult（表・年表・件数の集合。FR-GR-06、FR-FL-09
   it('FR-GR-06 / FR-FL-09: エゴのノードと、その間のエッジだけに狭め、表示の件数を数え直す', () => {
     const base = applyFilters(chain, { ...DEFAULT_FILTER_STATE, showIsolated: true });
     const g = applyEgo(buildGraph(chain, base), [ego('c', 1)], ctx(chain)).graph;
-    const r = egoFilterResult(chain, base, g);
+    const r = egoFilterResult(chain, base, g, false);
     expect([...r.nodeIds].sort()).toEqual(['b', 'c', 'd']);
     expect([...r.edgeIds].sort()).toEqual(['bc', 'cd']);
     expect(r.counts).toEqual({ nodes: { shown: 3, total: 7 }, edges: { shown: 2, total: 5 } });
     expect(r.missingExcluded).toBe(base.missingExcluded);
   });
 
-  it('FR-GR-06: 射影のときは、根拠の仲介ノード（組織）とその元のエッジも残す', () => {
+  it('FR-GR-06: 射影のときは、根拠の仲介ノード（組織）と根拠の元のエッジだけを残す（C-01）', () => {
     const ds = mk(
       'undirected',
       [
@@ -299,6 +299,7 @@ describe('egoFilterResult（表・年表・件数の集合。FR-GR-06、FR-FL-09
         ['e3', 'p2', 'o2'],
         ['e4', 'p3', 'o2'],
         ['e5', 'p1', 'o9'], // o9 は p1 だけの組織。射影のエッジの根拠にならない。
+        ['e7', 'p1', 'p2'], // 人物どうしの関係（師弟など）。組織を介した射影には使わない。
       ],
     );
     const base = applyFilters(ds, DEFAULT_FILTER_STATE);
@@ -309,7 +310,7 @@ describe('egoFilterResult（表・年表・件数の集合。FR-GR-06、FR-FL-09
     }).graph;
     // p1 から 1 段: p1, p2。根拠は o1（e1、e2）。
     const g = applyEgo(projected, [ego('p1', 1)], ctx(ds)).graph;
-    const r = egoFilterResult(ds, base, g);
+    const r = egoFilterResult(ds, base, g, true);
     expect([...r.nodeIds].sort()).toEqual(['o1', 'p1', 'p2']);
     expect([...r.edgeIds].sort()).toEqual(['e1', 'e2']);
   });
@@ -317,7 +318,7 @@ describe('egoFilterResult（表・年表・件数の集合。FR-GR-06、FR-FL-09
   it('FR-GR-06: 中心が無くエゴが 0 件なら、表も 0 件になる', () => {
     const base = applyFilters(chain, DEFAULT_FILTER_STATE);
     const g = applyEgo(buildGraph(chain, base), [ego('nobody', 1)], ctx(chain)).graph;
-    const r = egoFilterResult(chain, base, g);
+    const r = egoFilterResult(chain, base, g, false);
     expect(r.nodeIds.size).toBe(0);
     expect(r.edgeIds.size).toBe(0);
     expect(r.counts.nodes).toEqual({ shown: 0, total: 7 });
