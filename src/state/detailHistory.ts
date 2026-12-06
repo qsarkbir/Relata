@@ -1,6 +1,8 @@
 import { createStore } from 'zustand/vanilla';
 import type { StoreApi } from 'zustand/vanilla';
 import type { NodeId } from '../core/model';
+import type { DataState } from './dataStore';
+import { dataStore } from './dataStore';
 import type { SelectionSets, SelectionState } from './selectionStore';
 import { selectionStore } from './selectionStore';
 
@@ -29,6 +31,8 @@ export interface DetailHistoryState {
   readonly goToNeighbor: (id: NodeId) => void;
   /**
    * 前の対象へ戻る。履歴が空なら何もしない。
+   * 前の対象が今の絞り込み（エゴを含む）で見えなくなっていても、そのまま選ぶ。選択はフィルタで消さず、
+   * 「詳細」が「表示されていません」と示す既存の扱い（D-40）にそろえるため（PR #72 の C-01）。
    *
    * @returns 戻ったなら true（呼ぶ側は、false ならタブの「戻る」に任せる）
    */
@@ -120,5 +124,27 @@ export function createDetailHistory(selection: StoreApi<SelectionState>): {
   return { store, unbind };
 }
 
+/**
+ * データの置き換えで履歴を消す。
+ *
+ * 【なぜ】選択は `bindSelectionToData` がデータの置き換えで空にするので、ふつうはそれで履歴も消える。
+ *   ただし、それは「選択が空でなかった」ときだけ働く（空のままなら選択は変わらない）。別のプロジェクトに
+ *   同じ ID のノードがあると、前のデータの履歴から無関係なノードへ戻ってしまうので、データの置き換えを
+ *   直接見て、選択の状態にかかわらず消す（PR #72 の C-02）。
+ *
+ * @param history - 前の対象の履歴のストア
+ * @param data - データのストア
+ * @returns 購読解除
+ */
+export function bindDetailHistoryToData(
+  history: StoreApi<DetailHistoryState>,
+  data: StoreApi<DataState>,
+): () => void {
+  return data.subscribe((s, prev) => {
+    if (s.dataset !== prev.dataset) history.getState().clear();
+  });
+}
+
 /** アプリ全体の「詳細」の前の対象の履歴。 */
 export const detailHistoryStore = createDetailHistory(selectionStore).store;
+bindDetailHistoryToData(detailHistoryStore, dataStore);

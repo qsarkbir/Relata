@@ -55,8 +55,14 @@ const backButton = (page: Page) => page.locator('#panel-panel-detail .panel-back
 
 async function searchAndSelect(page: Page, label: string): Promise<void> {
   await searchBox(page).fill(label);
-  await page.locator('.graph-search-results [role="option"]').first().click();
-  await expect(detail(page)).toBeVisible();
+  // 【なぜ】読み込み直後は配置の計算で候補の一覧が描き直され、押す前に要素が入れ替わることがある。
+  //   先頭の候補が選ばれた状態（aria-selected）を待ってから Enter で決める。
+  await expect(page.locator('.graph-search-results [role="option"]').first()).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await searchBox(page).press('Enter');
+  await expect(detail(page).locator('h3')).toContainText(label);
 }
 
 /** 詳細の隣接ノードの一覧（入る関係か出る関係）から、名前のボタンを押す。 */
@@ -131,6 +137,52 @@ test.describe('FR-UI-02: 「詳細」の「戻る」で前の対象へ（T4-05�
     await expect(backButton(page)).toHaveText('Bobに戻る');
     await backButton(page).click();
     await expect(detail(page).locator('h3')).toHaveText('Bob');
+    await expect(backButton(page)).toHaveText('絞り込みに戻る');
+  });
+
+  test('FR-UI-02 / FR-GR-06: 前の対象がエゴで見えなくなっていても戻り、「表示されていません」と示す（D-40、PR #72 の C-01）', async ({
+    page,
+  }) => {
+    await startApp(page);
+    await openProject(page, projectFile());
+    // Bob → a（入る関係）→ Bob（出る関係）とたどる。戻る先は a、その先に Bob。
+    await searchAndSelect(page, 'Bob');
+    await pickNeighbor(page, 'ابن عسكر', 'in');
+    await pickNeighbor(page, 'Bob');
+    await expect(backButton(page)).toHaveText('ابن عسكر（a）に戻る');
+
+    // Bob の出る向き 1 段のエゴで a を除く。選択（Bob）は変わらないので、戻る先は残る。
+    const ego = page.getByRole('region', { name: 'エゴネットワーク' });
+    await ego.getByLabel('段数').selectOption('1');
+    await ego.getByLabel('たどる向き').selectOption('out');
+    await ego.getByRole('button', { name: 'このノードを中心に抜き出す' }).click();
+    await expect(page.locator('.graph-canvas #graph-view-nodes > [data-id="a"]')).toHaveCount(0);
+    await expect(backButton(page)).toHaveText('ابن عسكر（a）に戻る');
+
+    // 戻ると a を選び、見えないことを文で示す（絞り込みで選択を消さない既存の扱いと同じ）。
+    await backButton(page).click();
+    await expect(detail(page).locator('.detail-meta')).toContainText('a');
+    await expect(detail(page)).toContainText('表示されていません');
+    // さらに戻ると Bob へ。
+    await expect(backButton(page)).toHaveText('Bobに戻る');
+    await backButton(page).click();
+    await expect(detail(page).locator('h3')).toHaveText('Bob');
+  });
+
+  test('FR-UI-02: 別のプロジェクトを開くと、前の対象の履歴は消える（PR #72 の C-02）', async ({
+    page,
+  }) => {
+    await startApp(page);
+    await openProject(page, projectFile());
+    await searchAndSelect(page, 'Bob');
+    await pickNeighbor(page, 'Carol');
+    await expect(backButton(page)).toHaveText('Bobに戻る');
+    // 同じ ID のノードを持つ同じファイルを開き直しても、前の履歴は引き継がない。
+    await openProject(page, projectFile());
+    // 【なぜ】読み込みの知らせは前の読み込みのものが残っていることがあるので、置き換えで選択が空になる
+    //   （詳細が消える）のを待ってから次の操作をする。
+    await expect(detail(page)).toBeHidden();
+    await searchAndSelect(page, 'Carol');
     await expect(backButton(page)).toHaveText('絞り込みに戻る');
   });
 });

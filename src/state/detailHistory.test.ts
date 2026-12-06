@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { toEdgeId, toNodeId } from '../core/model';
-import { createDetailHistory, DETAIL_HISTORY_LIMIT } from './detailHistory';
-import { createSelectionStore } from './selectionStore';
+import { sampleDataset } from '../core/model/fixtures/sampleDataset';
+import { createDataStore } from './dataStore';
+import {
+  bindDetailHistoryToData,
+  createDetailHistory,
+  DETAIL_HISTORY_LIMIT,
+} from './detailHistory';
+import { bindSelectionToData, createSelectionStore } from './selectionStore';
 
 const a = toNodeId('a');
 const b = toNodeId('b');
@@ -85,5 +91,36 @@ describe('detailHistory（T4-05）', () => {
     unbind();
     selection.getState().select({ nodes: [c] });
     expect(history.getState().entries).toHaveLength(1);
+  });
+
+  it('FR-UI-02: 今選んでいるノードを図・検索・表から選び直しても、履歴を消す（PR #72 の C-03）', () => {
+    const { selection, history } = setup();
+    selection.getState().select({ nodes: [a] });
+    history.getState().goToNeighbor(b);
+    // 【なぜ】図・検索・表・地図はどれも select() で選ぶ。select() は同じ中身でも新しい Set に置き換える。
+    selection.getState().select({ nodes: [b] });
+    expect(history.getState().entries).toHaveLength(0);
+  });
+
+  it('FR-UI-02: 別のデータを開くと、選択が空のままでも履歴を消す（PR #72 の C-02）', () => {
+    const data = createDataStore();
+    const selection = createSelectionStore();
+    bindSelectionToData(selection, data);
+    const { store: history } = createDetailHistory(selection);
+    bindDetailHistoryToData(history, data);
+    data.getState().setDataset(sampleDataset());
+    selection.getState().select({ nodes: [a] });
+    history.getState().goToNeighbor(b);
+    expect(history.getState().entries).toHaveLength(1);
+    data.getState().setDataset(sampleDataset());
+    expect(selection.getState().nodes.size).toBe(0);
+    expect(history.getState().entries).toHaveLength(0);
+
+    // 選択だけ先に空にしていても（選択の購読では気づけない場合）、データの置き換えで消える。
+    const { store: only } = createDetailHistory(createSelectionStore());
+    bindDetailHistoryToData(only, data);
+    only.setState({ entries: [{ nodes: new Set([a]), edges: new Set() }] });
+    data.getState().setDataset(sampleDataset());
+    expect(only.getState().entries).toHaveLength(0);
   });
 });
