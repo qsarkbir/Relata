@@ -4,6 +4,7 @@ import { translate } from '../i18n';
 import type { MessageKey, MessageParams } from '../i18n';
 import {
   dataStore,
+  detailHistoryStore,
   displayStore,
   filterStore,
   mapViewStore,
@@ -15,6 +16,7 @@ import {
 } from '../state';
 import type {
   DataState,
+  DetailHistoryState,
   DisplayState,
   FilterStoreState,
   MapViewState,
@@ -68,6 +70,16 @@ export function useFilter<T>(selector: (s: FilterStoreState) => T): T {
  */
 export function useSelection<T>(selector: (s: SelectionState) => T): T {
   return useStore(selectionStore, selector);
+}
+
+/**
+ * 「詳細」の前の対象の履歴（T4-05）の一部を購読する。
+ *
+ * @param selector - 取り出す値を選ぶ関数
+ * @returns 選んだ値
+ */
+export function useDetailHistory<T>(selector: (s: DetailHistoryState) => T): T {
+  return useStore(detailHistoryStore, selector);
 }
 
 /**

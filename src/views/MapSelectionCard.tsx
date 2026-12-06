@@ -4,7 +4,7 @@ import type { MapEngine } from '../map';
 import type { RelataGraph } from '../core/graph';
 import type { GeoBBox, GeoSource } from '../core/geo';
 import { toNodeId, type Dataset, type EdgeId, type NodeId, type NodeTypeId } from '../core/model';
-import { getVisibleResult, selectFilterState } from '../state';
+import { detailHistoryStore, getVisibleResult, selectFilterState } from '../state';
 import { useFilter, useT } from './hooks';
 import { NeighborEvidence, OriginalEdgeRecords, SelectedEdges } from './ProjectionEvidence';
 import { NodeNeighbors, SelectionCard } from './SelectionCard';
@@ -165,7 +165,14 @@ export function MapSelectionCard({
             directed={egoDirectionAvailable(dataset, viaType !== undefined)}
           />
           {viaType !== undefined && <NeighborEvidence graph={graph} nodeId={nodeId} />}
-          <NodeNeighbors graph={graph} id={nodeId} />
+          <NodeNeighbors
+            graph={graph}
+            id={nodeId}
+            onPick={(id) => {
+              // 【なぜ】グラフの詳細と同じく、押すとそのノードへ移り、「戻る」で前の対象へ戻れる（T4-05、方針 §6）。
+              detailHistoryStore.getState().goToNeighbor(id);
+            }}
+          />
         </>
       )}
     </SelectionCard>

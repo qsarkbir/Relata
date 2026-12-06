@@ -1,12 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { CALENDAR_DISPLAYS, isCalendarDisplay } from '../../core/time';
-import { displayStore, PANEL_TABS, selectionStore, uiStore } from '../../state';
-import type { PanelTab } from '../../state';
+import { detailHistoryStore, displayStore, PANEL_TABS, selectionStore, uiStore } from '../../state';
+import type { PanelTab, SelectionSets } from '../../state';
+import type { Dataset } from '../../core/model';
 import type { MessageKey } from '../../i18n';
 import { BuildSettings } from '../BuildControl';
 import { FilterPanel } from '../FilterPanel';
 import { MetricsPanel } from '../MetricsPanel';
-import { useData, useDisplay, useSelection, useT, useUi, useWorkspaceView } from '../hooks';
+import { hasHomonym } from '../filter/filterText';
+import type { Translate } from '../filter/labels';
+import {
+  useData,
+  useDetailHistory,
+  useDisplay,
+  useSelection,
+  useT,
+  useUi,
+  useWorkspaceView,
+} from '../hooks';
+import { tRich } from '../richText';
 import { SearchBox } from '../shell/SearchBox';
 import { shellStore, useShell } from '../shell/shellStore';
 import type { PanelSlotId } from '../shell/shellStore';
@@ -178,6 +191,13 @@ export function LeftPanel() {
   const figure = mainView === 'data' ? lastFigure : mainView;
   const handleLabel = t(open ? 'panel.collapse' : 'panel.expand', { panel: t('panel.name') });
   const backLabel = t('panel.backTo', { tab: t(TAB_NAMES[back ?? 'filter']) });
+  // 【なぜ】隣接ノードへ移った後は、「戻る」をまず前の対象へ戻す操作にする（T4-05、方針 §6）。
+  //   前の対象が無くなったら、今までどおり直前のタブへ戻る。
+  const previousTarget = useDetailHistory((s) => s.entries.at(-1));
+  const backToTarget =
+    previousTarget === undefined || dataset === null
+      ? null
+      : backTargetLabel(t, dataset, previousTarget);
 
   return (
     <aside
@@ -225,12 +245,14 @@ export function LeftPanel() {
             <button
               type="button"
               className="rl-link"
+              data-back={backToTarget === null ? 'tab' : 'target'}
               onClick={() => {
-                uiStore.getState().panelGoBack();
+                if (!detailHistoryStore.getState().goBack()) uiStore.getState().panelGoBack();
               }}
             >
               <Icon name="back" />
-              {backLabel}
+              {/* 【なぜ】文の部品（<bdi> と文字）を 1 つにまとめる。ボタンは flex で子の間に隙間を空けるため。 */}
+              <span>{backToTarget ?? backLabel}</span>
             </button>
           </div>
           {!hasSelection && <p className="panel-placeholder">{t('panel.detail.empty')}</p>}
@@ -326,6 +348,29 @@ export function LeftPanel() {
       </button>
     </aside>
   );
+}
+
+/**
+ * 「詳細」の「戻る」の文言（前の対象へ戻るとき）。名前は `<bdi>` で隔離する（NFR-09）。
+ *
+ * @param t - 翻訳の関数
+ * @param dataset - データセット
+ * @param target - 戻る先の選択
+ * @returns ボタンの中身
+ */
+function backTargetLabel(t: Translate, dataset: Dataset, target: SelectionSets): ReactNode {
+  // 【なぜ】隣接ノードの一覧は 1 件のノードの詳細にだけ出るので、戻る先はふつう 1 件のノード。
+  //   それ以外（エッジも選んでいた等）は「前の選択」とだけ書く。
+  const [only] = target.nodes;
+  if (target.nodes.size !== 1 || only === undefined) return t('panel.backToPrevious');
+  const node = dataset.nodes.find((n) => n.id === only);
+  if (node === undefined) return tRich(t, 'panel.backToTarget', {}, { name: only });
+  // 【なぜ】同名異人（史料の人名に多い）は ID を添えて見分ける（エゴの中心と同じ規則）。
+  //   名前と ID は別々に `<bdi>` で隔離する。まとめて 1 つに入れると、アラビア文字の名前の向きに
+  //   引きずられて「（d）」が名前の左に回ってしまう（NFR-09）。
+  return hasHomonym(dataset, node)
+    ? tRich(t, 'panel.backToTargetWithId', {}, { name: node.label, id: node.id })
+    : tRich(t, 'panel.backToTarget', {}, { name: node.label });
 }
 
 /** 「表示」のタブを閉じ、開く前のタブへ戻し、フォーカスを「表示・レイアウト」のボタンへ戻す。 */
