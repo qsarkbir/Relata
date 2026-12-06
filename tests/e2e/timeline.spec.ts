@@ -452,4 +452,42 @@ test.describe('出どころの違う時間フィルタと、指している区�
     await expect(hover).toHaveText('');
     await expect(status(page)).toContainText('適用中の範囲');
   });
+
+  test('FR-TM-01: 棒の上でポインタを動かしても、年表の図は上下に動かない（範囲の適用中も）', async ({
+    page,
+  }) => {
+    // 【なぜ】状態の文と指している区切りの文が折り返すと、行の数が変わるたびに図が上下した（2026-12-06 の利用者の指摘）。
+    //       狭めの窓で範囲を適用し、状態の文が長い状態で確かめる。
+    await loadSample(page);
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await openTimeline(page);
+    await drag(page, 0.3, 0.6);
+    await expect(status(page)).toContainText('適用中の範囲');
+    const hover = page.locator('.timeline-hover');
+    // 【なぜ】座標は最初に 1 回だけ測る。図が動いたら、同じ座標で動いたことが分かるように。
+    const points = await Promise.all(
+      [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95].map((ratio) => pointAt(page, ratio)),
+    );
+    const tops = new Set<number>();
+    const readoutHeights = new Set<number>();
+    for (const p of points) {
+      await page.mouse.move(p.x, p.y);
+      await expect(hover).toContainText('区切り');
+      const box = await plot(page).boundingBox();
+      const readout = await page.locator('.timeline-readout').boundingBox();
+      if (box === null || readout === null) throw new Error('box');
+      tops.add(Math.round(box.y));
+      readoutHeights.add(Math.round(readout.height));
+    }
+    // ポインタを図の外へ出して、文が消えたときも同じ位置。
+    const last = points[points.length - 1];
+    if (last === undefined) throw new Error('points');
+    await page.mouse.move(last.x, last.y - 400);
+    await expect(hover).toHaveText('');
+    const after = await plot(page).boundingBox();
+    if (after === null) throw new Error('box');
+    tops.add(Math.round(after.y));
+    expect([...tops]).toHaveLength(1);
+    expect([...readoutHeights]).toHaveLength(1);
+  });
 });

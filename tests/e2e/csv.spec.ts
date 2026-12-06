@@ -72,10 +72,9 @@ test('FR-UI-04: 指標の計算上の注意は、〇に！のアイコンから�
   await startApp(page);
   await openProject(page, 'maghrib.relata.json');
   await openMetricsTab(page);
-  // 注意は隠さず、常に見える行で要旨を出す（方針 §3.6）。全文はアイコンから開く。
-  await expect(page.getByRole('list', { name: '指標の計算上の注意' })).toContainText(
-    '向きを無視して計算しました',
-  );
+  // 要旨だけの行は出さない（どの指標のことか分からないため。2026-12-06 の利用者の決定）。
+  // 注意があることはアイコンの件数で示し、全文と影響する指標はアイコンから開くダイアログで読む。
+  await expect(page.getByRole('list', { name: '指標の計算上の注意' })).toHaveCount(0);
   const open = page.getByRole('button', { name: /^説明: 指標の意味と計算上の注意（注意/u });
   await expect(open).toBeVisible();
   await open.click();

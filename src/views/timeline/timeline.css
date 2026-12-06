@@ -65,17 +65,33 @@
 .timeline-nodate p {
   margin: 0 0 var(--rl-space-1);
 }
+/* 【なぜ】状態の文と指している区切りの文は 1 行に固定する（2026-12-06 の利用者の指摘）。折り返すと、
+   ポインタを棒の上で動かすたびに行の数が変わり、下の棒グラフが細かく上下して見苦しい。
+   入りきらない文は末尾を「…」で省く（全文は、範囲を選ぶと状態の文と読み上げで分かる）。 */
 .timeline-readout {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  flex-wrap: nowrap;
+  /* 【なぜ】baseline でそろえると、字の小さい子が下へずれて行の外にはみ出し、下端が切れる。 */
+  align-items: center;
   gap: 0 var(--rl-space-3);
-  min-block-size: 1.5em;
+  block-size: 1.5em;
+  line-height: 1.5;
+  overflow: hidden;
 }
 .timeline-status,
 .timeline-hover {
+  flex: 0 1 auto;
+  min-inline-size: 0;
   margin: 0;
   font-size: var(--rl-font-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 空の行は幅を取らない（指している区切りの文に幅を譲る）。 */
+.timeline-status:empty,
+.timeline-status:has(> bdi:empty) {
+  display: none;
 }
 .timeline-legend {
   display: flex;
