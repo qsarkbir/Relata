@@ -86,11 +86,23 @@ type EgoDef = Extract<FilterDef, { kind: 'ego' }>;
 export function egoCenterLabel(t: Translate, dataset: Dataset, f: EgoDef): string {
   const node = dataset.nodes.find((n) => n.id === f.center);
   if (node === undefined) return f.center;
+  return hasHomonym(dataset, node)
+    ? t('filter.ego.nameWithId', { name: node.label, id: node.id })
+    : node.label;
+}
+
+/**
+ * 同じラベルの別のノードがあるか（同名異人）。エゴの中心のチップ（D-72）と「詳細」の「戻る」（T4-05）で使う。
+ *
+ * @param dataset - データセット
+ * @param node - 調べるノード
+ * @returns 同名のノードが他にあれば true
+ */
+export function hasHomonym(dataset: Dataset, node: Dataset['nodes'][number]): boolean {
   // 【なぜ】同名の判定は照合キー（ゆるい照合）で行う。アラビア文字の表記の揺れ（ハムザの有無など）だけが違う
   //   ラベルも、読み手には同じ名前に見えるため（設計書 §5.2）。
   const key = matchKey(node.label);
-  const same = dataset.nodes.some((n) => n.id !== node.id && matchKey(n.label) === key);
-  return same ? t('filter.ego.nameWithId', { name: node.label, id: node.id }) : node.label;
+  return dataset.nodes.some((n) => n.id !== node.id && matchKey(n.label) === key);
 }
 
 /**

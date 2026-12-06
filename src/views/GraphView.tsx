@@ -45,6 +45,7 @@ import { BundlingControls, BundlingInfo, BundlingStatus } from './BundlingContro
 import { useBundling } from './useBundling';
 import {
   bundlingController,
+  detailHistoryStore,
   graphViewStore,
   layoutController,
   mapViewStore,
@@ -947,7 +948,8 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
               graph={graph}
               id={selectedId}
               onPick={(id) => {
-                selectionStore.getState().select({ nodes: [id] });
+                // 【なぜ】隣接ノードへ移るときは、前の対象を覚える（「戻る」で戻れるように。T4-05）。
+                detailHistoryStore.getState().goToNeighbor(id);
               }}
             />
           </>
