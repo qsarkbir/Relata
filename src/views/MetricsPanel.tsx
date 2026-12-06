@@ -211,17 +211,9 @@ function MetricResults({ result }: { readonly result: MetricsResult }) {
             <p className="hint">{t('metrics.notes.docs')}</p>
           </InfoTip>
         </h3>
-        {/* 【なぜ】計算上の注意は隠さない（方針 §3.6）。件数と要旨を常に見える行で出す。全文は (i) の中。 */}
-        {result.notes.length > 0 && (
-          <ul className="metrics-note-lines" aria-label={t('metrics.notes.title')}>
-            {result.notes.map((note) => (
-              <li key={note.code}>
-                <Icon name="warning" />
-                {t(noteNames[note.code])}
-              </li>
-            ))}
-          </ul>
-        )}
+        {/* 【なぜ】計算上の注意の要旨を見出しの下に並べる行は置かない（2026-12-06 の利用者の決定）。要旨だけでは
+          どの指標のことか分からず、(!) のダイアログには影響する指標の名前と全文があるため。注意があることは、
+          (!) の件数の丸と、読み上げ名「（注意 n 件）」で示す（隠しはしない）。 */}
         <dl className="metrics-global">
           {GLOBAL_METRIC_IDS.map((id) => {
             const outcome = result.global[id];

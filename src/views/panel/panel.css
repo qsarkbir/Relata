@@ -772,30 +772,6 @@
   inset-inline-end: 12px;
 }
 
-/* 計算上の注意（指標）: ⚠ と文を 1 行に並べる。 */
-.metrics-note-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--rl-warn-text);
-  font-size: var(--rl-font-sm);
-}
-.metrics-note-lines li {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-}
-.metrics-note-lines .icon {
-  flex: none;
-  inline-size: 16px;
-  block-size: 16px;
-  margin-block-start: 1px;
-  color: var(--rl-warn-icon);
-}
-
 /* 「先頭へ」（長いタブを下へスクロールしたとき。2026-12-03 の利用者の要望） */
 .panel-body {
   position: relative;

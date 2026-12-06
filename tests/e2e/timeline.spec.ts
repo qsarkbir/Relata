@@ -452,4 +452,59 @@ test.describe('出どころの違う時間フィルタと、指している区�
     await expect(hover).toHaveText('');
     await expect(status(page)).toContainText('適用中の範囲');
   });
+
+  /**
+   * 棒の上の何か所かを順に指し、最後に図の外へ出して、図の上端と上の行の高さが変わらないことを確かめる。
+   *
+   * 【なぜ】座標は最初に 1 回だけ測る。図が動いたら、同じ座標で動いたことが分かるように。
+   */
+  async function expectStillWhileHovering(page: Page): Promise<void> {
+    const hover = page.locator('.timeline-hover');
+    const points = await Promise.all(
+      [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95].map((ratio) => pointAt(page, ratio)),
+    );
+    const outside = await plot(page).boundingBox();
+    if (outside === null) throw new Error('box');
+    // ポインタが図の外で、文が出ていないときの位置を基準にする。
+    await page.mouse.move(outside.x + outside.width / 2, outside.y - 400);
+    await expect(hover).toHaveText('');
+    const tops = new Set<number>([Math.round(outside.y)]);
+    const readoutHeights = new Set<number>();
+    const readout = page.locator('.timeline-readout');
+    const base = await readout.boundingBox();
+    if (base === null) throw new Error('box');
+    readoutHeights.add(Math.round(base.height));
+    for (const p of points) {
+      await page.mouse.move(p.x, p.y);
+      await expect(hover).toContainText('区切り');
+      const box = await plot(page).boundingBox();
+      const line = await readout.boundingBox();
+      if (box === null || line === null) throw new Error('box');
+      tops.add(Math.round(box.y));
+      readoutHeights.add(Math.round(line.height));
+    }
+    await page.mouse.move(outside.x + outside.width / 2, outside.y - 400);
+    await expect(hover).toHaveText('');
+    const after = await plot(page).boundingBox();
+    if (after === null) throw new Error('box');
+    tops.add(Math.round(after.y));
+    expect([...tops]).toHaveLength(1);
+    expect([...readoutHeights]).toHaveLength(1);
+  }
+
+  test('FR-TM-01: 棒の上でポインタを動かしても、年表の図は上下に動かない（範囲なし・適用中のどちらも）', async ({
+    page,
+  }) => {
+    // 【なぜ】指している区切りの文が出入りしたり折り返したりすると、上の行の高さが変わって図が上下した
+    //       （2026-12-06 の利用者の指摘）。範囲を選んでいないとき（状態の文が空）と、狭めの窓で範囲を適用して
+    //       状態の文が長いときの両方で確かめる。
+    await loadSample(page);
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await openTimeline(page);
+    await expect(status(page)).not.toContainText('適用中の範囲');
+    await expectStillWhileHovering(page);
+    await drag(page, 0.3, 0.6);
+    await expect(status(page)).toContainText('適用中の範囲');
+    await expectStillWhileHovering(page);
+  });
 });
