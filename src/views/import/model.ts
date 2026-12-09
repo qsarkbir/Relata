@@ -9,6 +9,7 @@ import {
 } from '../../io/table';
 import type { AttributeColumn, TableMapping, TableWarning, TextTable } from '../../io/table';
 import type { ColumnCalendar, ColumnRef, ImportSettings, MissingToken } from '../../io/project';
+import type { PalladioTable } from '../../io/palladio';
 
 /** 表の構造。 */
 export type ImportMode = 'single' | 'pair';
@@ -192,6 +193,35 @@ export function draftTable(
     };
   });
   return { table, columns, name, ...(encoding === undefined ? {} : { encoding }) };
+}
+
+/**
+ * 旧 Palladio の表（`convertPalladioProject` の結果）を、編集できる表にする（FR-IN-11、D-75）。
+ *
+ * まず通常の表と同じく見出しと中身から用途と型を推定し（`draftTable`）、そのあと旧 Palladio の
+ * 項目の型や結び付けから分かる提案で上書きする。提案の用途がこの表で使えないときは推定のままにする。
+ * @param source - 旧 Palladio の表と列の提案
+ * @param target - 表の対象
+ * @returns 編集用の表
+ */
+export function draftFromPalladio(source: PalladioTable, target: TableTarget): ImportDraft {
+  const draft = draftTable(source.table, target, source.name);
+  const roles = columnRoles(target);
+  return {
+    ...draft,
+    columns: draft.columns.map((column, index) => {
+      const hint = source.hints[index];
+      if (hint === undefined) return column;
+      // 【TS】includes は配列の要素の型（ColumnRole）の引数を求める。提案の型はその一部なので、そのまま渡せる。
+      const role = hint.role !== undefined && roles.includes(hint.role) ? hint.role : column.role;
+      return {
+        ...column,
+        role,
+        type: columnType(role, hint.type ?? column.type),
+        separator: hint.separator ?? column.separator,
+      };
+    }),
+  };
 }
 
 const ATTRIBUTE_ROLES: readonly ColumnRole[] = ['attr', 'sourceAttr', 'targetAttr', 'edgeAttr'];

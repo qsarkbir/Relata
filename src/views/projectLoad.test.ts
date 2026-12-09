@@ -222,6 +222,17 @@ describe('openProjectFile', () => {
     expect(t.notice.getState().notice).toEqual({ kind: 'read-error', message: 'boom' });
     expect(ui.getState().tasks).toHaveLength(0);
   });
+
+  it('FR-IN-11: 旧 Palladio のファイルは失敗にせず、ウィザードへの案内を出し、今の作業を変えない', async () => {
+    const t = targets();
+    const ui = createUiStore();
+    const text = JSON.stringify({ version: '1.2.9', files: [], links: [] });
+    const r = await openProjectFile({ text: () => Promise.resolve(text), name: 'old.json' }, ui, t);
+    expect(r).toBeNull();
+    expect(t.notice.getState().notice).toEqual({ kind: 'palladio-file', name: 'old.json', text });
+    expect(t.data.getState().dataset).toBeNull();
+    expect(ui.getState().tasks).toHaveLength(0);
+  });
 });
 
 describe('projectFileName', () => {

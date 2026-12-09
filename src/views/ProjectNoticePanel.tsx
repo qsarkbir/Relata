@@ -4,6 +4,8 @@ import { useProjectNotice, useT } from './hooks';
 import { describeFailure, describeWarning } from './projectDescribe';
 import type { ProjectNotice as Notice } from './projectNotice';
 import { tRich } from './richText';
+import { palladioHandoffStore } from './palladioHandoff';
+import { uiStore } from '../state';
 
 /**
  * 一時的な知らせが、すぐ読ませたい失敗（role=alert）か、状況の通知（role=status）か。
@@ -17,6 +19,7 @@ function isAlert(n: Notice): boolean {
     case 'other-tab':
     case 'tile-keys-stripped':
     case 'tile-url-dropped':
+    case 'palladio-file':
       return false;
     case 'failed':
     case 'read-error':
@@ -95,6 +98,22 @@ export function ProjectNotice() {
         return tRich(t, 'project.tileKeysStripped', {}, { names: n.names.join(', ') });
       case 'tile-url-dropped':
         return t('project.tileUrlDropped');
+      case 'palladio-file':
+        return (
+          <>
+            {tRich(t, 'project.palladio', {}, { name: n.name })}{' '}
+            <button
+              type="button"
+              onClick={() => {
+                palladioHandoffStore.getState().hand({ name: n.name, text: n.text });
+                dismiss();
+                uiStore.getState().requestImport();
+              }}
+            >
+              {t('project.palladio.open')}
+            </button>
+          </>
+        );
       default:
         return assertNever(n);
     }

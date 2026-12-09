@@ -205,6 +205,36 @@ export const en = {
   'import.protected.hint':
     'Choose this when importing a CSV that Relata exported with formula protection. To keep spreadsheet software from running text that starts with = and similar characters as a formula, Relata adds a leading apostrophe on export. This option removes it and restores the original text.',
   'import.columns.topic': 'Column mapping and types',
+  'import.palladio.legend': 'From an old Palladio project',
+  'import.palladio.file': 'Old Palladio project file (.json)',
+  'import.palladio.hint':
+    'Reads the tables and column settings from a JSON file saved by the old Palladio. Two linked tables (for example, relations and persons) become the node table and the edge table. View settings such as the graph and the map are not imported.',
+  'import.palladio.loaded.pair':
+    'Read the node table “{nodes}” and the edge table “{edges}” from {name}.',
+  'import.palladio.loaded.single': 'Read the table “{table}” from {name} as a single table.',
+  'import.palladio.calendar':
+    'Old Palladio files do not record a calendar. Date columns are read as Gregorian. For Hijri or other calendars, choose the calendar of the column on the next screen.',
+  'import.palladio.calendar.here':
+    'Old Palladio files do not record a calendar. Date columns are read as Gregorian. For Hijri or other calendars, choose it under “Calendar” in the table below.',
+  'import.palladio.skipped': 'Not imported ({count})',
+  'import.palladio.view.graphView': 'Graph',
+  'import.palladio.view.mapView': 'Map',
+  'import.palladio.view.tableView': 'Table',
+  'import.palladio.view.listView': 'List',
+  'import.palladio.view.galleryView': 'Gallery',
+  'import.palladio.view.palladioFilters': 'Filters',
+  'import.palladio.skipped.view': 'View settings: {name} ({type})',
+  'import.palladio.skipped.metadata': 'Project description: {name}',
+  'import.palladio.skipped.url-file':
+    'Table “{file}” (loaded from a URL; its data is not in the file)',
+  'import.palladio.skipped.unlinked-file': 'Table “{file}” (not linked to any table)',
+  'import.palladio.skipped.unused-link': 'Link from field “{field}” of table “{file}”',
+  'import.palladio.skipped.hierarchy':
+    'Hierarchy delimiter of field “{field}” in table “{file}” (values are read unsplit)',
+  'import.palladio.skipped.non-unique-lookup':
+    'Field “{field}” of table “{file}” has repeated values (possibly different people with the same name). The first row is used and the data is read as a single table',
+  'import.palladio.clear': 'Do not use the old Palladio file',
+  'import.palladio.failed': 'Could not read the file as an old Palladio project.',
   'import.mode': 'Table structure',
   'import.single': 'Single table (source and target columns)',
   'import.pair': 'Node table and edge table',
@@ -657,6 +687,9 @@ export const en = {
   'project.failure.broken': 'The file is damaged at {path}.',
   'project.autosave.unavailable':
     'Autosave is not available in this browser (private browsing, for example). You can keep working, but use Save to keep a file.',
+  'project.palladio':
+    '{name} is an old Palladio project file. You can import it as tables with the import wizard.',
+  'project.palladio.open': 'Import with the wizard',
   'project.dismiss': 'Close',
   'project.autosave.cleared':
     'Cleared the saved copy. If you keep working, it will be autosaved again.',

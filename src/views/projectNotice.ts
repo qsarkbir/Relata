@@ -48,7 +48,12 @@ export type ProjectNotice =
   /** 保存するとき、地図のタイルの URL から鍵らしい項目を除いた（D-52）。項目名だけを持つ（値は持たない）。 */
   | { readonly kind: 'tile-keys-stripped'; readonly names: readonly string[] }
   /** 保存するとき、使えないタイルの URL を空にした（D-52）。 */
-  | { readonly kind: 'tile-url-dropped' };
+  | { readonly kind: 'tile-url-dropped' }
+  /**
+   * 「開く」で選んだファイルが旧 Palladio のプロジェクトだった（FR-IN-11、D-75）。
+   * 中身を持ち、知らせのボタンから読み込みのウィザードへ渡す。
+   */
+  | { readonly kind: 'palladio-file'; readonly name: string; readonly text: string };
 
 /** projectNotice の状態と操作。 */
 export interface ProjectNoticeState {
