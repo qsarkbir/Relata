@@ -9,6 +9,7 @@ import type {
 } from '../state';
 import type { StoreApi } from 'zustand/vanilla';
 import { parseProject } from '../io/project';
+import { isPalladioProjectText } from '../io/palladio';
 import type { ParseProjectResult } from '../io/project';
 import {
   applySnapshot,
@@ -112,6 +113,8 @@ export function loadProjectText(
 /** ファイルのように中身を文字列で読める値（`File` を単体テストで偽物に替えられるように）。 */
 export interface TextSource {
   readonly text: () => Promise<string>;
+  /** ファイル名。旧 Palladio のファイルの案内に使う。 */
+  readonly name?: string;
 }
 
 /**
@@ -144,7 +147,7 @@ function yieldToPaint(): Promise<void> {
  * @param file - 選ばれたファイル
  * @param ui - 進行表示を持つ uiStore
  * @param targets - 出力先（省略するとアプリのストア）
- * @returns 解析の結果。ファイルを読めなかったとき、または取り消されたときは null
+ * @returns 解析の結果。ファイルを読めなかったとき、取り消されたとき、旧 Palladio のファイルだったときは null
  */
 export async function openProjectFile(
   file: TextSource,
@@ -164,6 +167,14 @@ export async function openProjectFile(
     if (isCancelled()) return null;
     await yieldToPaint();
     if (isCancelled()) return null;
+    // 【なぜ】旧 Palladio のファイルは Relata の形式として解析すると「形式が違う」で失敗する。
+    //   失敗と見せず、読み込みのウィザードへ案内する（D-75）。今の作業は変えない。
+    if (isPalladioProjectText(text)) {
+      targets.notice
+        .getState()
+        .show({ kind: 'palladio-file', name: file.name ?? 'Palladio', text });
+      return null;
+    }
     return loadProjectText(text, 'file', targets);
   } catch (e) {
     targets.notice.getState().show({

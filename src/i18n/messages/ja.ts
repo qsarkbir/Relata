@@ -201,6 +201,36 @@ export const ja = {
   'import.protected.hint':
     "Relata の「CSV出力」で式の保護を付けて書き出した CSV を読み戻すときに選びます。表計算ソフトが「=」などで始まる文字列を式として実行しないよう、書き出し時に先頭へ「'」を付けています。これを外して元の文字列に戻します。",
   'import.columns.topic': '列の対応と型',
+  'import.palladio.legend': '旧 Palladio のプロジェクトから',
+  'import.palladio.file': '旧 Palladio のプロジェクトファイル（.json）',
+  'import.palladio.hint':
+    '旧 Palladio で保存した JSON ファイルから、表と列の設定を読み取ります。結び付けた 2 つの表（関係の表と人物の表など）は、ノード表とエッジ表として読みます。グラフや地図などの画面の設定は読み込みません。',
+  'import.palladio.loaded.pair':
+    '{name} から、ノード表「{nodes}」とエッジ表「{edges}」を読み取りました。',
+  'import.palladio.loaded.single': '{name} から、表「{table}」を 1 表として読み取りました。',
+  'import.palladio.calendar':
+    '旧 Palladio のファイルには暦の記録がありません。日付の列は西暦として読みます。ヒジュラ暦などのときは、次の画面で列の暦を選んでください。',
+  'import.palladio.calendar.here':
+    '旧 Palladio のファイルには暦の記録がありません。日付の列は西暦として読みます。ヒジュラ暦などのときは、下の表の「暦」で選んでください。',
+  'import.palladio.skipped': '読み込まないもの（{count} 件）',
+  'import.palladio.view.graphView': 'グラフ',
+  'import.palladio.view.mapView': '地図',
+  'import.palladio.view.tableView': '表',
+  'import.palladio.view.listView': '一覧',
+  'import.palladio.view.galleryView': 'ギャラリー',
+  'import.palladio.view.palladioFilters': 'フィルタ',
+  'import.palladio.skipped.view': '画面の設定: {name}（{type}）',
+  'import.palladio.skipped.metadata': 'プロジェクトの説明: {name}',
+  'import.palladio.skipped.url-file':
+    '表「{file}」（URL から読む表で、データがファイルに含まれていません）',
+  'import.palladio.skipped.unlinked-file': '表「{file}」（どの表とも結び付いていません）',
+  'import.palladio.skipped.unused-link': '表「{file}」の項目「{field}」の結び付け',
+  'import.palladio.skipped.hierarchy':
+    '表「{file}」の項目「{field}」の階層の区切り（値は区切らずに読みます）',
+  'import.palladio.skipped.non-unique-lookup':
+    '表「{file}」の項目「{field}」に同じ値が複数あります（同名異人の可能性）。最初の行を使い、1 表として読みます',
+  'import.palladio.clear': '旧 Palladio のファイルを使わない',
+  'import.palladio.failed': '旧 Palladio のプロジェクトファイルとして読めませんでした。',
   'import.mode': '表の形式',
   'import.single': '1表（始点と終点の列）',
   'import.pair': 'ノード表とエッジ表',
@@ -639,6 +669,9 @@ export const ja = {
   'project.failure.broken': 'ファイルの {path} が壊れています。',
   'project.autosave.unavailable':
     'このブラウザでは自動保存を使えません（プライベートブラウズなど）。作業は続けられますが、「保存」でファイルに残してください。',
+  'project.palladio':
+    '{name} は旧 Palladio のプロジェクトファイルです。読み込みのウィザードで、表として読み込めます。',
+  'project.palladio.open': 'ウィザードで読み込む',
   'project.dismiss': '閉じる',
   'project.autosave.cleared': '保存してある分を消しました。作業を続けると、また自動保存されます。',
   'project.warnings.show': '警告 {n} 件を見る',

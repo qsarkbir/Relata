@@ -11,7 +11,11 @@ import { projectNoticeStore } from './projectNotice';
 import { Columns } from './import/Columns';
 import { TableInput } from './import/TableInput';
 import { Warnings } from './import/Warnings';
-import { previewImport } from './import/model';
+import { draftFromPalladio, previewImport } from './import/model';
+import { PalladioSummary } from './import/PalladioSummary';
+import { convertPalladioProject } from '../io/palladio';
+import type { PalladioImport } from '../io/palladio';
+import { palladioHandoffStore } from './palladioHandoff';
 import type { ImportDraft, ImportMode, ImportPreview, WizardWarning } from './import/model';
 import './import/import.css';
 import { InfoTip } from './ui/InfoTip';
@@ -51,6 +55,14 @@ export function ImportWizard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(false);
+  // 旧 Palladio のファイルから読み取った表（FR-IN-11）。null なら通常の表の入力を使う。
+  const [palladio, setPalladio] = useState<{
+    fileName: string;
+    result: PalladioImport;
+  } | null>(null);
+  const [palladioError, setPalladioError] = useState('');
+  const palladioInput = useRef<HTMLInputElement>(null);
+  const palladioRead = useRef(0);
   const [report, setReport] = useState<{
     dataset: Dataset;
     warnings: readonly WizardWarning[];
@@ -82,6 +94,48 @@ export function ImportWizard() {
     setError('');
     setTitle('');
     setBusy(false);
+    setPalladio(null);
+    setPalladioError('');
+    palladioRead.current++;
+  };
+  /**
+   * 旧 Palladio のファイルの中身を、ウィザードの表と列の設定にする（D-75）。
+   * 【なぜ】列の設定は提案にとどめる。利用者は次の画面でいつも通り直せる。
+   * @param fileName - ファイル名
+   * @param text - ファイルの中身
+   */
+  const applyPalladio = (fileName: string, text: string): void => {
+    setPreview(null);
+    try {
+      const value: unknown = JSON.parse(text);
+      const result = convertPalladioProject(value);
+      setMode(result.mode);
+      if (result.mode === 'pair') {
+        setFirst(draftFromPalladio(result.nodes, 'node'));
+        setSecond(draftFromPalladio(result.edges, 'edge'));
+      } else {
+        setFirst(draftFromPalladio(result.table, 'single'));
+        setSecond(null);
+      }
+      setTitle(result.title !== '' ? result.title : fileName.replace(/\.json$/iu, ''));
+      setPalladio({ fileName, result });
+      setPalladioError('');
+    } catch (failure) {
+      setPalladio(null);
+      setFirst(null);
+      setSecond(null);
+      setPalladioError(failure instanceof Error ? failure.message : String(failure));
+    }
+  };
+  const clearPalladio = (): void => {
+    palladioRead.current++;
+    setPalladio(null);
+    setPalladioError('');
+    setFirst(null);
+    setSecond(null);
+    setPreview(null);
+    setSession((value) => value + 1);
+    if (palladioInput.current !== null) palladioInput.current.value = '';
   };
   const updateFirst = (draft: ImportDraft | null): void => {
     setFirst(draft);
@@ -166,6 +220,13 @@ export function ImportWizard() {
     seenRequest.current = importRequest;
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     launch();
+    // 「開く」で選ばれた旧 Palladio のファイルがあれば、そのまま読み取る（D-75）。
+    const handed = palladioHandoffStore.getState().take();
+    // 【なぜ】launch の状態の初期化の後に読み取るよう、マイクロタスクに回す（効果の中で直接 setState しない）。
+    if (handed !== null)
+      queueMicrotask(() => {
+        applyPalladio(handed.name, handed.text);
+      });
   }, [importRequest]);
   return (
     <>
@@ -217,28 +278,88 @@ export function ImportWizard() {
                   {t('import.openSamples')}
                 </button>
               </p>
-              <label>
-                {t('import.mode')}
-                <select
-                  value={mode}
-                  onChange={(event) => {
-                    const value = event.currentTarget.value;
-                    if (value !== 'single' && value !== 'pair') return;
-                    setMode(value);
-                    setFirst(null);
-                    setSecond(null);
-                    setPreview(null);
-                    setSession((x) => x + 1);
-                  }}
-                >
-                  <option value="single">{t('import.single')}</option>
-                  <option value="pair">{t('import.pair')}</option>
-                </select>
-              </label>{' '}
-              <InfoTip topic={t('import.mode')}>
-                <p>{t('import.mode.hint.single')}</p>
-                <p>{t('import.mode.hint.pair')}</p>
-              </InfoTip>
+              <fieldset className="import-palladio">
+                <legend>
+                  {t('import.palladio.legend')}{' '}
+                  <InfoTip topic={t('import.palladio.legend')}>
+                    <p>{t('import.palladio.hint')}</p>
+                  </InfoTip>
+                </legend>
+                <label>
+                  {t('import.palladio.file')}
+                  <input
+                    ref={palladioInput}
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={(event) => {
+                      const picked = event.currentTarget.files?.[0];
+                      if (picked === undefined) {
+                        clearPalladio();
+                        return;
+                      }
+                      const own = ++palladioRead.current;
+                      void picked.text().then(
+                        (text) => {
+                          if (own === palladioRead.current) applyPalladio(picked.name, text);
+                        },
+                        (failure: unknown) => {
+                          if (own !== palladioRead.current) return;
+                          setPalladio(null);
+                          setPalladioError(
+                            failure instanceof Error ? failure.message : String(failure),
+                          );
+                        },
+                      );
+                    }}
+                  />
+                </label>
+                {palladio !== null && (
+                  <>
+                    <PalladioSummary fileName={palladio.fileName} result={palladio.result} />
+                    <button type="button" onClick={clearPalladio}>
+                      {t('import.palladio.clear')}
+                    </button>
+                  </>
+                )}
+                <div role="alert">
+                  {palladioError !== '' && (
+                    <div>
+                      {t('import.palladio.failed')}{' '}
+                      <details>
+                        <summary>{t('import.details')}</summary>
+                        <bdi>{palladioError}</bdi>
+                      </details>
+                    </div>
+                  )}
+                </div>
+              </fieldset>
+              {/* 【なぜ】旧 Palladio のファイルを使うときは、表の形式はファイルから決まるので選ばせない。 */}
+              {palladio === null && (
+                <>
+                  <label>
+                    {t('import.mode')}
+                    <select
+                      value={mode}
+                      onChange={(event) => {
+                        const value = event.currentTarget.value;
+                        if (value !== 'single' && value !== 'pair') return;
+                        setMode(value);
+                        setFirst(null);
+                        setSecond(null);
+                        setPreview(null);
+                        setSession((x) => x + 1);
+                      }}
+                    >
+                      <option value="single">{t('import.single')}</option>
+                      <option value="pair">{t('import.pair')}</option>
+                    </select>
+                  </label>{' '}
+                  <InfoTip topic={t('import.mode')}>
+                    <p>{t('import.mode.hint.single')}</p>
+                    <p>{t('import.mode.hint.pair')}</p>
+                  </InfoTip>
+                </>
+              )}
               <label>
                 {t('import.projectTitle')}
                 <input
@@ -263,13 +384,15 @@ export function ImportWizard() {
                   <option value="mixed">{t('import.mixed')}</option>
                 </select>
               </label>
-              <TableInput
-                key={String(session) + mode + 'first'}
-                target={mode === 'single' ? 'single' : 'node'}
-                label={t(mode === 'single' ? 'import.table.single' : 'import.table.node')}
-                onReady={updateFirst}
-              />
-              {mode === 'pair' && (
+              {palladio === null && (
+                <TableInput
+                  key={String(session) + mode + 'first'}
+                  target={mode === 'single' ? 'single' : 'node'}
+                  label={t(mode === 'single' ? 'import.table.single' : 'import.table.node')}
+                  onReady={updateFirst}
+                />
+              )}
+              {palladio === null && mode === 'pair' && (
                 <TableInput
                   key={String(session) + 'edge'}
                   target="edge"
@@ -291,6 +414,7 @@ export function ImportWizard() {
             {step === 'columns' && first !== null && (
               // 【なぜ】変換は描画後に開始するため、その間の設定変更による古い結果の採用を防ぐ。
               <fieldset disabled={busy} aria-label={t('import.step.columns')}>
+                {palladio !== null && <p className="hint">{t('import.palladio.calendar.here')}</p>}
                 {mode === 'single' && (
                   <fieldset>
                     <legend>
