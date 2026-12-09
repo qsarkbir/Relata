@@ -1,6 +1,6 @@
 {
   "app": "Relata",
-  "formatVersion": 3,
+  "formatVersion": 4,
   "savedAt": "2026-11-21T00:00:00.000Z",
   "dataset": {
     "graphMode": "directed",

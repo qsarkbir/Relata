@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { toFilterId, type FilterState } from '../../core/filter';
 import { CALENDAR_IDS, isPlainObject, toNodeId, type Dataset } from '../../core/model';
-// 【なぜ】v0.3 で公開した見本（版 3）の写し。公開ファイルは v0.4.0 の公開（T4-06）で版 4 に作り直すので、写しで移行を確かめる。
+// 【なぜ】v0.3 で公開した見本（版 3）の写し。公開ファイルは v0.4.0 の公開（T4-06）で版 4 に作り直したので、写しで移行を確かめる。
 import maghribV3 from '../../../tests/fixtures/io/project/v3/maghrib-v0.3.relata.json?raw';
 import lettersV3 from '../../../tests/fixtures/io/project/v3/letters-v0.3.relata.json?raw';
 import { cleanDataset, cleanFilter, sampleSettings } from './fixtures/projectFixture';
