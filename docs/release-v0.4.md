@@ -90,3 +90,9 @@ main への統合とリリースの公開（タグ `v0.4.0` の作成を含む�
 2. https://qsarkbir.github.io/Relata/ に対して、Playwright Chromium で全 E2E を実行する。
 3. 2 つのサンプルの読み込み、新しい暦の列の読み込み、コミュニティの色、エゴネットワーク、前の対象に戻る、地図と再生を、公開サイトで確かめる。
 4. 結果をこの文書と進行表に記録し、T4-06 を ✅ にする。
+
+### 結果（2026-12-09）
+
+- PR #73 を main（`bd6b649`）に統合し、タグ `v0.4.0` のリリースを公開した（利用者）。CI の検査・テスト・E2E と GitHub Pages への配信が成功した。公開サイトの JS は手元の build と同じ `index-BZyHBkNu.js`。
+- 公開サイト https://qsarkbir.github.io/Relata/ に対して、Playwright Chromium で全 E2E 320 件が成功した（失敗 0、6.0 分）。2 つのサンプルの読み込み、新しい暦の列の読み込み（FR-TM-07・08）、コミュニティの色（FR-MT-06）、エゴネットワーク（FR-GR-06）、前の対象に戻る（FR-UI-02）、地図と再生、Excel の読み込み（本物の SheetJS 0.20.3 を入れた環境で実行）を含む。
+- 一時の設定（`baseURL` を公開サイトにし、`webServer` を外し、Chromium は `/opt/pw-browsers/chromium`）で実行した。この設定はコミットしていない。
