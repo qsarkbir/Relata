@@ -8,7 +8,7 @@
 
 **Relata**（ラテン語で「関係づけられたもの」）は、歴史研究のためのネットワーク可視化ツールです。表データ（CSV、Excel など）を読み込み、絞り込み、ネットワーク指標を計算し、グラフ・地図・年表・表で見られるようにします。サーバーを持たない静的なブラウザアプリで、**読み込んだデータはブラウザの外に送りません**。
 
-> **開発中です（v0.3）。** フェーズ 3（地図と edge bundling）までを公開しています。公開サイトへの反映状況と未完了事項は [進行表](docs/progress.md) と [v0.3 の公開前チェック](docs/release-v0.3.md) を確認してください。
+> **開発中です（v0.4）。** フェーズ 4（拡張）の前半までを公開しています。公開サイトへの反映状況と未完了事項は [進行表](docs/progress.md) と [v0.4 の公開前チェック](docs/release-v0.4.md) を確認してください。
 
 ### できること
 
@@ -37,18 +37,27 @@
 - **時点ごとの指標**: 年表の区切りごとに指標を計算し、選んだノードの値の変化を折れ線と CSV で見られます。
 - **チュートリアル**: 架空の書簡網の見本で、読み込みから地図・再生・束ね・絞り込み・書き出しまでをたどる[チュートリアル](docs/tutorial-letters.md)を用意しました。
 
+v0.4 で加わった主な機能:
+
+- **新しい画面の配置**: 図を画面いっぱいに出し、操作は左のパネル（絞り込み・詳細・指標・表示の 4 タブ）とメニュー（≡）にまとめました。適用中の条件はチップで示し、× で外せます。表と欠損の一覧は「データ」の表示にまとめ、時間の帯は下に畳めます。狭い画面では、パネルが下からのシートになります。キーボード操作の一覧はメニューから開けます。
+- **暦**: 読み込みで、ユリウス暦、太陽ヒジュラ暦（イランの暦）、ルーミー暦（オスマン朝の財務暦。1917 年の改暦を含む）の列を読めます。読めなかった日付は、暦と年月とともに理由を示します。
+- **コミュニティ**: Louvain 法でコミュニティを求め、ノードの色・凡例・表・CSV に使えます。乱数の種と解像度を保存するので、同じファイルから同じ分割になります。
+- **エゴネットワーク**: 「詳細」タブから、選んだ人物の 1〜3 段先までに絞れます（有向のときは向きも）。射影した後のグラフで段数を数えます。
+- **前の対象に戻る**: 詳細で隣のノードへ移った後、「（名前）に戻る」で前の人物に戻れます。
+- **プロジェクトファイルの版 4**: v0.3 までのファイルはそのまま開けます。v0.4 で保存したファイルは、v0.3 のアプリでは開けません。
+
 最初は空画面のサンプルから試せます（承認済みのマグリブの学者とスーフィーのデータと、チュートリアル用の架空の書簡網）。配置と指標の計算中は進行表示から取り消せます。公開先は [GitHub Pages](https://qsarkbir.github.io/Relata/) です。
 
-旧Palladioファイルの直接読み込みは後続フェーズの対象です。性能測定の条件とブラウザごとの確認状況は、公開前チェックに記録しています。
+旧Palladioのプロジェクトファイル、GEXF・GraphML の直接の読み込みは、v0.4 の後の版（v0.4.x）で足す予定です。性能測定の条件とブラウザごとの確認状況は、公開前チェックに記録しています。
 
-> **Safari について:** 実機の Safari（Mac、iPhone、iPad）での動作は、まだ確かめていません。v0.1 では Chrome、Edge、Firefox と WebKit（Safari と同じ描画エンジン）での自動テストが通っています。v0.2 と v0.3 の自動テストは Chromium で行いました。
+> **Safari について:** 実機の Safari（Mac、iPhone、iPad）での動作は、まだ確かめていません。v0.1 では Chrome、Edge、Firefox と WebKit（Safari と同じ描画エンジン）での自動テストが通っています。v0.2 から v0.4 の自動テストは Chromium で行いました。
 
 ### Palladio との関係
 
 Relata は、Stanford 大学 Humanities + Design の [Palladio](https://github.com/humanitiesplusdesign/palladio)（BSD-3-Clause）の機能を引き継ぎ、TypeScript で作り直したものです。Palladio の開発者の皆さんに感謝します。Palladio から引き継ぐ主な点と、新たに加える主な点は次のとおりです。
 
 - 引き継ぐ: 表データの読み込み、ファセットと時間による絞り込み、グラフ・地図・表の連動表示、プロジェクトの保存
-- 加える: ノードを ID で識別するデータモデル（同名異人の区別）、有向グラフ、k-partite グラフと射影、欠損の可視化、ヒジュラ暦と幅のある年代、アラビア文字の表示と表記の揺れを無視した検索、edge bundling、SVG・PNG・PDF の書き出し（日本語とアラビア文字）
+- 加える: ノードを ID で識別するデータモデル（同名異人の区別）、有向グラフ、k-partite グラフと射影、欠損の可視化、ヒジュラ暦・ユリウス暦・太陽ヒジュラ暦・ルーミー暦と幅のある年代、アラビア文字の表示と表記の揺れを無視した検索、edge bundling、SVG・PNG・PDF の書き出し（日本語とアラビア文字）
 
 ### 主な利用者
 
@@ -87,7 +96,7 @@ npm run test:e2e  # E2E テスト（Playwright）
 
 **Relata** (Latin for "things related") is a network visualization tool for historical research. It loads tabular data (CSV, Excel, etc.), lets you filter it, computes network metrics, and shows the result as graphs, maps, timelines, and tables. It is a static, serverless browser app: **your data never leaves your browser**.
 
-> **Under development (v0.3).** Phase 3 (maps and edge bundling) is published. See [progress](docs/progress.md) and the [v0.3 release checklist](docs/release-v0.3.md) (in Japanese) for deployment status and remaining checks.
+> **Under development (v0.4).** The first half of Phase 4 (extensions) is published. See [progress](docs/progress.md) and the [v0.4 release checklist](docs/release-v0.4.md) (in Japanese) for deployment status and remaining checks.
 
 ### What you can do
 
@@ -116,18 +125,27 @@ Main additions in Phase 3 (v0.3):
 - **Metrics over time**: compute a metric for each timeline bin and follow selected nodes as a line chart or CSV.
 - **Tutorial**: a [tutorial](docs/tutorial-letters.md) (in Japanese) walks through import, map, playback, bundling, filtering and export with a fictional correspondence network.
 
+Main additions in v0.4:
+
+- **New layout**: the figure fills the screen, and the controls are gathered in a left panel (Filter, Details, Metrics and Display tabs) and a menu (≡). Active filters appear as chips that you can remove with ×. Tables and the missing-data overview are in the Data view, and the time band at the bottom can be collapsed. On narrow screens the panel becomes a bottom sheet. The keyboard shortcuts are listed in the menu.
+- **Calendars**: import columns in the Julian, Solar Hijri (Iranian) and Rumi (Ottoman fiscal, including the 1917 reform) calendars. Dates that cannot be read are reported with the calendar and the year and month.
+- **Communities**: detect communities with the Louvain method and use them for node colors, the legend, tables and CSV. The random seed and resolution are saved, so the same file gives the same partition.
+- **Ego networks**: from the Details tab, narrow the view to the people within 1 to 3 steps of the selected person (and choose the direction in directed graphs). Steps are counted after projection.
+- **Back to the previous node**: after moving to a neighbor in the details, **Back to (name)** returns to the previous person.
+- **Project file version 4**: files from v0.3 and earlier open as before. Files saved in v0.4 cannot be opened in v0.3.
+
 Try the samples on the empty screen (the approved Maghrib scholars and Sufis dataset, and the fictional correspondence network for the tutorial). Layout and metric jobs can be cancelled from the progress panel. The deployment URL is [GitHub Pages](https://qsarkbir.github.io/Relata/).
 
-Direct import of legacy Palladio projects belongs to a later phase. The release checklist records performance measurement conditions and verification status for each browser.
+Direct import of legacy Palladio projects, GEXF and GraphML is planned for later v0.4.x releases. The release checklist records performance measurement conditions and verification status for each browser.
 
-> **About Safari:** Relata has not yet been tested in Safari on a real device (Mac, iPhone, iPad). For v0.1, automated tests passed in Chrome, Edge, Firefox and WebKit, the engine Safari uses. The v0.2 and v0.3 automated tests ran in Chromium.
+> **About Safari:** Relata has not yet been tested in Safari on a real device (Mac, iPhone, iPad). For v0.1, automated tests passed in Chrome, Edge, Firefox and WebKit, the engine Safari uses. The automated tests for v0.2 through v0.4 ran in Chromium.
 
 ### Relationship to Palladio
 
 Relata carries over the features of [Palladio](https://github.com/humanitiesplusdesign/palladio) by Humanities + Design, Stanford University (BSD-3-Clause), rebuilt in TypeScript. We are grateful to the Palladio developers.
 
 - Carried over: loading tabular data, facet and time filters, linked graph/map/table views, saving projects
-- Added: an ID-based data model (distinguishing people with the same name), directed graphs, k-partite graphs and projection, visualization of missing data, Hijri dates and uncertain date ranges, right-to-left Arabic script display and variant-insensitive search, edge bundling, SVG and PDF export
+- Added: an ID-based data model (distinguishing people with the same name), directed graphs, k-partite graphs and projection, visualization of missing data, Hijri, Julian, Solar Hijri and Rumi dates and uncertain date ranges, right-to-left Arabic script display and variant-insensitive search, edge bundling, SVG and PDF export
 
 ### Development
 
