@@ -21,7 +21,7 @@ import { plainSummary } from '../filter/filterText';
 import { TIME_SECTION_ID } from '../filter/TimeControl';
 import { useData, useDisplay, useFilter, useT, useUi } from '../hooks';
 import { getNumberFormat } from '../intl';
-import { useNetwork } from '../useNetwork';
+import { useGeoSource, useNetwork } from '../useNetwork';
 import { Icon } from '../ui/icons';
 
 /** 「表示」のタブの中の、ネットワークの構築の節の ID（構築のチップから移る先）。 */
@@ -49,9 +49,10 @@ export function CountsRow() {
   const redo = useFilter((s) => s.redo);
   const network = useNetwork();
   const graphOptions = useStore(graphViewStore, selectGraphOptions);
+  const geoSource = useGeoSource();
   if (dataset === null) return null;
   // 【なぜ】件数はエゴネットワークも反映した表示中の要素で数える（表・年表と同じ集合。D-72）。
-  const { counts } = getVisibleResult(dataset, state, graphOptions);
+  const { counts } = getVisibleResult(dataset, state, graphOptions, geoSource);
   const nf = getNumberFormat(locale);
   const projected = network?.projection.kind === 'applied' ? network.graph : null;
   return (

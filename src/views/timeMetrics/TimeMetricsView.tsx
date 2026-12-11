@@ -8,7 +8,7 @@ import { isTimeMetricColumn } from '../../core/project';
 import { downloadBlob, withExtension } from '../../io/export';
 import {
   getPlaybackAxis,
-  getTimeIndex,
+  getNetworkTimeIndex,
   sameTimeMetricsInput,
   selectFilterState,
   timeMetricsController,
@@ -118,16 +118,21 @@ export function TimeMetricsView(props: TimeMetricsViewProps) {
   );
   const input: TimeMetricsInput | null = useMemo(
     () =>
-      dataset === null || graph === null || axis === null || !isNodeMetricId(metric)
+      dataset === null ||
+      network === null ||
+      graph === null ||
+      axis === null ||
+      !isNodeMetricId(metric)
         ? null
         : {
             graph,
-            index: getTimeIndex(dataset, timeline),
+            // 【なぜ】地点でまとめたときは、地点の時期を足した索引を使う（D-73。再生と同じ）。
+            index: getNetworkTimeIndex(dataset, timeline, network),
             axis,
             settings: { mode, windowYears },
             metric,
           },
-    [dataset, graph, axis, timeline, mode, windowYears, metric],
+    [dataset, network, graph, axis, timeline, mode, windowYears, metric],
   );
   const fresh = input !== null && view.phase !== 'idle' && sameTimeMetricsInput(input, view.input);
   const result = view.phase === 'ready' && fresh ? view.result : null;

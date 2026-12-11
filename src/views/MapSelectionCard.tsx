@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useGraphOptions } from './useNetwork';
+import { useGeoSource, useGraphOptions, useNetwork, useNetworkDataset } from './useNetwork';
 import type { MapEngine } from '../map';
 import type { RelataGraph } from '../core/graph';
 import type { GeoBBox, GeoSource } from '../core/geo';
@@ -8,6 +8,8 @@ import { detailHistoryStore, getVisibleResult, selectFilterState } from '../stat
 import { useFilter, useT } from './hooks';
 import { NeighborEvidence, OriginalEdgeRecords, SelectedEdges } from './ProjectionEvidence';
 import { NodeNeighbors, SelectionCard } from './SelectionCard';
+import { PlaceMembers } from './GroupingNotice';
+import { isPlaceNodeId } from '../core/graph';
 import { RangeSelectSummary } from './RangeSelectSummary';
 import { EgoControl } from './EgoControl';
 import { egoDirectionAvailable } from './egoDirection';
@@ -75,13 +77,19 @@ export function MapSelectionCard({
   );
   const filters = useFilter(selectFilterState);
   const graphOptions = useGraphOptions();
-  const filtered = getVisibleResult(dataset, filters, graphOptions);
+  const geoSource = useGeoSource();
+  const filtered = getVisibleResult(dataset, filters, graphOptions, geoSource);
   const labels = useMemo(
     () => new Map(dataset.nodes.map((node) => [node.id, node.label])),
     [dataset],
   );
   const records = useMemo(() => new Map(dataset.edges.map((edge) => [edge.id, edge])), [dataset]);
-  const labelOf = (id: NodeId): string => labels.get(id) ?? id;
+  // 【なぜ】地点でまとめたときの地点は元のデータに無いので、名前は図のノードから引く（D-73）。
+  const labelOf = (id: NodeId): string =>
+    labels.get(id) ?? (graph.hasNode(id) ? graph.getNodeAttribute(id, 'label') : id);
+  const network = useNetwork();
+  const grouping = network?.grouping;
+  const nodeData = useNetworkDataset(network) ?? dataset;
   const endpointsPlaced = (key: string): boolean =>
     placed.has(toNodeId(graph.source(key))) && placed.has(toNodeId(graph.target(key)));
 
@@ -104,7 +112,7 @@ export function MapSelectionCard({
 
   const nodeNote = (id: NodeId): string | undefined => {
     if (placed.has(id)) return outside.nodes.includes(id) ? t('map.playback.outside') : undefined;
-    if (!filtered.nodeIds.has(id)) return t('map.selection.nodeFiltered');
+    if (!isPlaceNodeId(id) && !filtered.nodeIds.has(id)) return t('map.selection.nodeFiltered');
     if (!graph.hasNode(id)) return t('graph.selection.hidden');
     return t('map.selection.nodeCoordinates');
   };
@@ -133,7 +141,10 @@ export function MapSelectionCard({
           isVisible={(id) => graph.hasNode(id)}
           unavailableLabel={nodeNote}
           passTypes={viaType === undefined ? [] : [viaType]}
-          typeLabel={(id) => dataset.nodeTypes.find((type) => type.id === id)?.label ?? id}
+          typeLabel={(id) => nodeData.nodeTypes.find((type) => type.id === id)?.label ?? id}
+          {...(grouping?.kind === 'applied'
+            ? { expand: (id: NodeId) => grouping.result.groups.get(id)?.members ?? [id] }
+            : {})}
         />
       )}
       {edgeKeys.length > 0 && (
@@ -164,7 +175,10 @@ export function MapSelectionCard({
             center={nodeId}
             directed={egoDirectionAvailable(dataset, viaType !== undefined)}
           />
-          {viaType !== undefined && <NeighborEvidence graph={graph} nodeId={nodeId} />}
+          {grouping !== undefined && <PlaceMembers status={grouping} nodeId={nodeId} />}
+          {(viaType !== undefined || grouping?.kind === 'applied') && (
+            <NeighborEvidence graph={graph} nodeId={nodeId} />
+          )}
           <NodeNeighbors
             graph={graph}
             id={nodeId}

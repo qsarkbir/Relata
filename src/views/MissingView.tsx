@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useGraphOptions } from './useNetwork';
+import { useGeoSource, useGraphOptions } from './useNetwork';
 import { MISSING_REASONS } from '../core/model';
 import type { MissingReason } from '../core/model';
 import type { MessageKey } from '../i18n';
@@ -36,13 +36,14 @@ export function MissingView() {
   const dataset = useData((s) => s.dataset);
   const filters = useFilter(selectFilterState);
   const graphOptions = useGraphOptions();
+  const geoSource = useGeoSource();
   if (dataset === null)
     return (
       <div className="missing-view">
         <StatusMessage state={{ kind: 'empty', message: t('missing.noData') }} />
       </div>
     );
-  const rows = getMissingRows(dataset, getVisibleResult(dataset, filters, graphOptions));
+  const rows = getMissingRows(dataset, getVisibleResult(dataset, filters, graphOptions, geoSource));
   if (rows.length === 0)
     return (
       <div className="missing-view">
@@ -106,7 +107,7 @@ export function MissingView() {
       </tbody>
     );
   };
-  const result = getVisibleResult(dataset, filters, graphOptions);
+  const result = getVisibleResult(dataset, filters, graphOptions, geoSource);
   const filteredOut = result.nodeIds.size === 0 && result.edgeIds.size === 0;
   return (
     <div className="missing-view">

@@ -900,6 +900,39 @@ export const ja = {
     '仲介する型「{type}」がこのデータにありません。射影は適用していません。',
   'build.issue.sameType': '射影先と仲介が同じ型「{type}」です。射影は適用していません。',
   'build.warning.directedAsUndirected': '有向のエッジは、向きを無視して射影しました。',
+  // ---- 地点でまとめる（T4-09、FR-EX-09）----
+  'build.section.group': '地点でまとめる',
+  'build.group.by': 'まとめる基準',
+  'build.group.none': 'まとめない',
+  'build.group.byGeo': '座標（地図の座標の出どころ）',
+  'build.group.unknownAttr': '（データに無い属性: {attr}）',
+  'build.group.basis.geo': '座標',
+  'build.group.typeLabel': '地点（{basis}）',
+  'build.group.info':
+    '同じ地点に結び付いたノードを 1 つにまとめ、地点と地点の間の関係を 1 本の線にします。線の太さ（重み）は元の関係の数（または重みの和）です。同じ地点の中の関係は自己ループになります（「自己ループを含める」に従います）。',
+  'build.group.infoAttr':
+    '属性でまとめるときは、表記の揺れを吸収して比べます（検索と同じ照合）。地点の名前は、元のノードで最も多い表記です。地点の座標は元のノードの座標で、食い違うときは最も多い座標を使います。',
+  'build.group.infoOrder':
+    '順序は、絞り込み → 構築 → 射影 → 地点でまとめる → エゴネットワークです。人物を射影した後にまとめると、町と町の関係になります。まとめる前後を切り替えると、選択は解除されます。',
+  'build.group.infoTime':
+    'まとめた地点の時期は、元のノードの最も早い日〜最も遅い日です。関係は元の日付のままなので、再生と時点ごとの指標は元の関係の日付で動きます。',
+  'build.group.applied': '{places} 地点にまとめました（元のノード {members} 件）。',
+  'build.group.excluded': '地点の無いノード {count} 件は、図から除きました。',
+  'build.group.excludedMultiple': 'うち {count} 件は、違う地点の値を 2 つ以上持つため除きました。',
+  'build.group.excludedList': '除いたノード',
+  'build.group.more': 'ほか {count} 件',
+  'build.group.conflicts':
+    '元のノードの座標が食い違う地点が {count} あります。最も多い座標を使いました:',
+  'build.group.conflictItem': '{label}（座標 {count} 種類）',
+  'build.group.issue.unknownAttr':
+    '属性「{attr}」がこのデータのノードにありません。まとめずに表示しています。',
+  'build.group.issue.noPlaces':
+    '表示中のノードに地点（値または座標）がありません。まとめずに表示しています。',
+  'evidence.members': 'まとめた元のノード {count} 件',
+  'evidence.membersMore': 'ほか {count} 件を表示',
+  'evidence.placeEdge': '地点の間の関係',
+  'table.placeNote':
+    '地点でまとめているため、ノードの表は地点を示します（指標も地点ごとの値です）。元のノードは、構築の設定で「まとめない」にすると表示されます。',
   'build.progress.running': '指標と配置を計算し直しています…',
   'evidence.selectedEdges': '選択中のエッジ',
   'evidence.edgeCount': '{count} 本のエッジを選択中',

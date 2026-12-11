@@ -9,7 +9,7 @@ import { useCommunityValues } from '../metrics/useCurrentMetrics';
 import { nodeLegendItems } from '../figureLegend';
 import { useData, useMapView, useT, useUi, useWorkspaceView } from '../hooks';
 import { getNumberFormat } from '../intl';
-import { useNetwork } from '../useNetwork';
+import { useNetwork, useNetworkDataset } from '../useNetwork';
 import { Icon } from '../ui/icons';
 
 /**
@@ -81,25 +81,27 @@ export function Legend() {
   const graphView = useStore(graphViewStore, (s) => s.view);
   const mapEncoding = useMapView((s) => s.map.encoding);
   const network = useNetwork();
+  // 【なぜ】凡例は図のノードの型・属性を読むので、地点でまとめたときは地点のデータを使う（D-73）。
+  const nodeData = useNetworkDataset(network) ?? dataset;
   const [open, setOpen] = useState(true);
   const graph = network?.graph ?? null;
   const settings = mainView === 'map' ? mapEncoding : (graphView ?? DEFAULT_GRAPH_VIEW).encoding;
   const communityValues = useCommunityValues();
   const communities = settings.nodeColor.kind === 'community' ? communityValues : null;
   const items = useMemo(() => {
-    if (dataset === null || graph === null || graph.order === 0) return [];
+    if (nodeData === null || graph === null || graph.order === 0) return [];
     const nf = getNumberFormat(locale);
-    const { encoding, legends } = graphEncodingWithLegends(dataset, graph, settings, communities);
+    const { encoding, legends } = graphEncodingWithLegends(nodeData, graph, settings, communities);
     return nodeLegendItems({
       t,
       formatNumber: (n) => nf.format(n),
-      dataset,
+      dataset: nodeData,
       graph,
       settings,
       encoding,
       legends,
     });
-  }, [dataset, graph, settings, communities, t, locale]);
+  }, [nodeData, graph, settings, communities, t, locale]);
   if (items.length === 0) return null;
   const label = t(open ? 'legend.collapse' : 'legend.expand');
   return (

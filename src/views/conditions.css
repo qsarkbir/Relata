@@ -97,6 +97,21 @@
   border-radius: var(--rl-radius);
   font-weight: 600;
 }
+/* 地点でまとめた結果の要約（FR-EX-09）。理由の枠（build-issues）と違い、注意ではないので枠を付けない。 */
+.build-group-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rl-space-1);
+  font-size: var(--rl-font-sm);
+}
+.build-group-summary p {
+  margin: 0;
+}
+.build-group-list {
+  margin: 0;
+  padding-inline-start: 1rem;
+  overflow-wrap: anywhere;
+}
 .build-panel-actions {
   display: flex;
   justify-content: flex-end;

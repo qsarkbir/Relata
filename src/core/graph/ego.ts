@@ -247,6 +247,7 @@ function absentCause(
  * @param base - エゴの前の絞り込みの結果（`applyFilters`）
  * @param egoGraph - `applyEgo` の結果のグラフ
  * @param projected - エゴのグラフが射影の結果か
+ * @param expand - グラフのノードを元のノードに戻す関数（地点でまとめたとき。D-73）。省略すればそのまま
  * @returns 狭めた結果
  */
 export function egoFilterResult(
@@ -254,12 +255,17 @@ export function egoFilterResult(
   base: FilterResult,
   egoGraph: RelataGraph,
   projected: boolean,
+  expand?: (id: NodeId) => readonly NodeId[],
 ): FilterResult {
   const endpoints = new Map<EdgeId, readonly [NodeId, NodeId]>();
   for (const e of dataset.edges) endpoints.set(e.id, [e.source, e.target]);
   const nodeIds = new Set<NodeId>();
   // 【TS】グラフのノードキーは string。NodeId は目印付きの string（ブランド型）なので、元の ID に戻すために変換する。
-  egoGraph.forEachNode((id) => nodeIds.add(toNodeId(id)));
+  egoGraph.forEachNode((key) => {
+    const id = toNodeId(key);
+    if (expand === undefined) nodeIds.add(id);
+    else for (const m of expand(id)) if (base.nodeIds.has(m)) nodeIds.add(m);
+  });
   egoGraph.forEachEdge((_key, attrs) => {
     for (const id of attrs.edgeIds) {
       const ends = endpoints.get(id);

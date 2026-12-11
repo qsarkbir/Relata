@@ -926,6 +926,40 @@ export const en = {
   'build.issue.sameType':
     'The target and via types are the same ("{type}"). Projection is not applied.',
   'build.warning.directedAsUndirected': 'Directed edges were projected ignoring their direction.',
+  // ---- 地点でまとめる（T4-09、FR-EX-09）----
+  'build.section.group': 'Group by place',
+  'build.group.by': 'Group by',
+  'build.group.none': 'Do not group',
+  'build.group.byGeo': 'Coordinates (map coordinate source)',
+  'build.group.unknownAttr': '(attribute not in the data: {attr})',
+  'build.group.basis.geo': 'coordinates',
+  'build.group.typeLabel': 'Place ({basis})',
+  'build.group.info':
+    'Nodes tied to the same place are merged into one node, and the relations between two places become one line. The line width (weight) is the number of original relations (or the sum of their weights). Relations within one place become self-loops (following "Include self-loops").',
+  'build.group.infoAttr':
+    'When grouping by an attribute, spelling variants are matched as in search. A place is named after the most common spelling among its nodes. Its coordinates come from its nodes; if they disagree, the most common coordinates are used.',
+  'build.group.infoOrder':
+    'The order is: filters → construction → projection → group by place → ego network. Grouping after projecting people gives relations between towns. Switching grouping on or off clears the selection.',
+  'build.group.infoTime':
+    'A place spans from the earliest to the latest date of its nodes. Relations keep their own dates, so playback and metrics over time follow the dates of the original relations.',
+  'build.group.applied': 'Grouped into {places} places ({members} original nodes).',
+  'build.group.excluded': '{count} nodes without a place were left out of the figure.',
+  'build.group.excludedMultiple':
+    'Of these, {count} have two or more different places and were left out.',
+  'build.group.excludedList': 'Nodes left out',
+  'build.group.more': 'and {count} more',
+  'build.group.conflicts':
+    '{count} places have nodes with different coordinates. The most common coordinates are used:',
+  'build.group.conflictItem': '{label} ({count} different coordinates)',
+  'build.group.issue.unknownAttr':
+    'The attribute "{attr}" is not on any node in this data. The graph is shown without grouping.',
+  'build.group.issue.noPlaces':
+    'No visible node has a place (a value or coordinates). The graph is shown without grouping.',
+  'evidence.members': '{count} original nodes in this place',
+  'evidence.membersMore': 'Show {count} more',
+  'evidence.placeEdge': 'Relations between places',
+  'table.placeNote':
+    'Nodes are grouped by place, so the node table lists places (and the metrics are per place). To see the original nodes, choose "Do not group" in the construction settings.',
   'build.progress.running': 'Recomputing metrics and layout…',
   'evidence.selectedEdges': 'Selected edges',
   'evidence.edgeCount': '{count} edges selected',

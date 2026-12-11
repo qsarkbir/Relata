@@ -8,6 +8,8 @@ import { parseTextTable } from '../table/text';
 import { importTables } from '../table/dataset';
 import { GRAPH_SETTING_COLUMNS, encodeCsv, exportDatasetCsv, exportMetricsCsv } from './csv';
 
+const DEFAULT_OPTIONS_GEO = { weight: 'count', selfLoops: true, groupBy: { kind: 'geo' } } as const;
+
 describe('FR-OUT-02 / R-12: CSV', () => {
   it('BOM既定あり・CRLF・RFC4180の引用でUnicodeと改行を保つ', () => {
     const raw = [
@@ -271,20 +273,38 @@ describe('FR-OUT-02 / FR-MT-04: 現在の全対象', () => {
       },
     );
     const global = parseTextTable(projected.global.text);
-    expect(global.headers.slice(-5)).toEqual([...GRAPH_SETTING_COLUMNS]);
-    expect(global.rows[0]?.slice(-5)).toEqual(['attr:w', 'false', 'person', 'org', 'newman']);
+    expect(global.headers.slice(-6)).toEqual([...GRAPH_SETTING_COLUMNS]);
+    expect(global.rows[0]?.slice(-6)).toEqual([
+      'attr:w',
+      'false',
+      'person',
+      'org',
+      'newman',
+      'none',
+    ]);
     const nodes = parseTextTable(projected.metrics.text);
-    expect(nodes.headers.slice(-5)).toEqual([...GRAPH_SETTING_COLUMNS]);
-    expect(nodes.rows.every((row) => row.at(-1) === 'newman')).toBe(true);
+    expect(nodes.headers.slice(-6)).toEqual([...GRAPH_SETTING_COLUMNS]);
+    expect(nodes.rows.every((row) => row.at(-2) === 'newman')).toBe(true);
     // 射影しないときは method が none。設定を渡さなければ、列は付かない（既存の形のまま）。
     const plain = exportMetricsCsv(dataset, result, {}, { weight: 'count', selfLoops: true });
-    expect(parseTextTable(plain.global.text).rows[0]?.slice(-5)).toEqual([
+    expect(parseTextTable(plain.global.text).rows[0]?.slice(-6)).toEqual([
       'count',
       'true',
       '',
       '',
       'none',
+      'none',
     ]);
+    // FR-EX-09: 地点でまとめた指標には、まとめる基準を残す（D-73）。
+    const grouped = exportMetricsCsv(
+      dataset,
+      result,
+      {},
+      { weight: 'count', selfLoops: true, groupBy: { kind: 'attr', attr: 'city' } },
+    );
+    expect(parseTextTable(grouped.global.text).rows[0]?.at(-1)).toBe('attr:city');
+    const byGeo = exportMetricsCsv(dataset, result, {}, { ...DEFAULT_OPTIONS_GEO });
+    expect(parseTextTable(byGeo.global.text).rows[0]?.at(-1)).toBe('geo');
     expect(parseTextTable(exportMetricsCsv(dataset, result).global.text).headers).toHaveLength(5);
   });
 });

@@ -165,12 +165,13 @@ test('UC-2 / FR-GR-03 / FR-GR-04 / FR-OUT-05 / FR-OUT-02 / FR-PJ-01: 所属の�
   const globalCsv = await downloadText(page, '全体指標CSV');
   const [header = '', row = ''] = stripBom(globalCsv).split('\r\n');
   const columns = header.split(',');
-  expect(columns.slice(-3)).toEqual([
+  expect(columns.slice(-4)).toEqual([
     'setting.projection.target',
     'setting.projection.via',
     'setting.projection.method',
+    'setting.groupBy',
   ]);
-  expect(row.split(',').slice(-3)).toEqual(['person', 'org', 'shared']);
+  expect(row.split(',').slice(-4)).toEqual(['person', 'org', 'shared', 'none']);
   const nodeCsv = await downloadText(page, 'ノード指標CSV');
   expect(nodeCsv).toContain('Carol');
   expect(nodeCsv).not.toContain('Org Two');
@@ -218,5 +219,5 @@ test('UC-2 / FR-GR-03: 方式を替えると重みが変わり、書き出しの
   await page.keyboard.press('Escape');
   const csv = await downloadText(page, '全体指標CSV');
   const row = (stripBom(csv).split('\r\n')[1] ?? '').split(',');
-  expect(row.slice(-3)).toEqual(['person', 'org', 'jaccard']);
+  expect(row.slice(-4)).toEqual(['person', 'org', 'jaccard', 'none']);
 });

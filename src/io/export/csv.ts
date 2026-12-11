@@ -191,29 +191,33 @@ export const GRAPH_SETTING_COLUMNS = [
   'setting.projection.target',
   'setting.projection.via',
   'setting.projection.method',
+  'setting.groupBy',
 ] as const;
 
 // グラフの設定（重み、自己ループ、射影）を、CSV の 1 行ぶんのセルにする。
 //
 // 射影しないときは、射影の 3 列を空にし、方式を `none` とする（空欄は「設定なし」ではなく
 // 「射影していない」ことを `none` で明示する）。
+// 地点でまとめる基準（D-73）は、まとめないとき `none`、座標なら `geo`、属性なら `attr:キー`。
 function settingCells(g: GraphOptions): readonly CsvCell[] {
   const weight = typeof g.weight === 'object' ? 'attr:' + g.weight.attr : g.weight;
+  const groupBy =
+    g.groupBy === undefined ? 'none' : g.groupBy.kind === 'geo' ? 'geo' : 'attr:' + g.groupBy.attr;
   return g.projection === undefined
-    ? [weight, g.selfLoops, '', '', 'none']
-    : [weight, g.selfLoops, g.projection.target, g.projection.via, g.projection.method];
+    ? [weight, g.selfLoops, '', '', 'none', groupBy]
+    : [weight, g.selfLoops, g.projection.target, g.projection.via, g.projection.method, groupBy];
 }
 
 /**
  * ノード指標と全体指標を別CSVへ出す。失敗や非該当は空値とstatusで区別する。
  *
  * `graphOptions` を渡すと、どの設定のグラフの指標かが分かるよう、行の最後に列を足す（§9.1）:
- * 重みの選び方、自己ループ、射影の射影先・仲介・方式。
+ * 重みの選び方、自己ループ、射影の射影先・仲介・方式、地点でまとめる基準（D-73）。
  * 【なぜ】先頭のコメント行（`# projection: …`）にすると、表計算ソフトや CSV の読み手が
  * ヘッダ行を取り違えるので、列として足す。列を最後に足すので、既存の列の位置は変わらない。
  * 射影した指標と、しない指標を取り違えると、結果の解釈が変わる（二部グラフの射影の次数は
  * 共有した仲介ノードの数に依る）ため、設定を指標のファイルに残す。
- * @param dataset - 表示名を持つ元データ
+ * @param dataset - 表示名を持つデータ（地点でまとめたときは地点のデータ）
  * @param result - 現在の全計算結果（ページ分割前）
  * @param options - BOMと式保護
  * @param graphOptions - 指標を計算したグラフの設定。省略すると設定の列を付けない

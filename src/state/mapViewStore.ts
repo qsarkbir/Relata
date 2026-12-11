@@ -2,7 +2,7 @@ import { createStore } from 'zustand/vanilla';
 import type { StoreApi } from 'zustand/vanilla';
 import { DEFAULT_MAP_VIEW, resolveGeoSource } from '../core/project';
 import type { CustomTiles, GraphViewSettings, MapViewSettings, MapViewport } from '../core/project';
-import { isDefaultBundlingView } from './graphViewStore';
+import { graphViewStore, isDefaultBundlingView } from './graphViewStore';
 import { DEFAULT_GEO_SOURCE, sameGeoSource } from '../core/geo';
 import type { GeoSource } from '../core/geo';
 import type { DataState } from './dataStore';
@@ -172,3 +172,19 @@ export function bindMapViewToData(
 /** アプリ全体の地図の設定。 */
 export const mapViewStore = createMapViewStore();
 bindMapViewToData(mapViewStore, dataStore);
+
+/**
+ * 今の座標の出どころ（地図と、グラフの地理座標の配置、地点でまとめるときに共通。D-46、D-73）。
+ *
+ * 保存された `view.geoSource` が無ければ、古い `view.graph.geoAttrs` の読み替えか既定になる。
+ *
+ * @param map - 地図の設定の状態（省略すればアプリのストア）
+ * @param graph - グラフの設定（省略すればアプリのストア）
+ * @returns 座標の出どころ
+ */
+export function currentGeoSource(
+  map: Pick<MapViewState, 'geoSource'> = mapViewStore.getState(),
+  graph: GraphViewSettings | null = graphViewStore.getState().view,
+): GeoSource {
+  return resolveGeoSource(map.geoSource, graph ?? undefined);
+}

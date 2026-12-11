@@ -27,6 +27,7 @@ function sameSet(a: readonly string[], b: readonly string[]): boolean {
  *  - isVisible: ID のノードが今の図に出ているか
  *  - passTypes: 射影の適用中に、常に通す型（仲介の型）。無ければ空
  *  - typeLabel: 型 ID から表示名を引く関数
+ *  - expand: 絞り込みの条件にするとき、ID を元のノードの ID に戻す関数（地点でまとめたとき。D-73）
  * @returns 要約の要素
  */
 export function RangeSelectSummary(props: {
@@ -36,6 +37,7 @@ export function RangeSelectSummary(props: {
   readonly unavailableLabel?: (id: NodeId) => string | undefined;
   readonly passTypes: readonly NodeTypeId[];
   readonly typeLabel: (id: NodeTypeId) => string;
+  readonly expand?: (id: NodeId) => readonly NodeId[];
 }) {
   const t = useT();
   const nf = getNumberFormat(useUi((s) => s.locale));
@@ -44,10 +46,14 @@ export function RangeSelectSummary(props: {
   );
   const ids = [...props.ids];
   const listed = ids.slice(0, MAX_LISTED);
+  // 【なぜ】絞り込みは元のデータにかかる（フィルタ → 構築 → まとめ）。地点を選んで絞り込むときは、
+  //   地点にまとめた元のノードを条件にする（まとめ直すと、選んだ地点だけが残る）。
+  const expand = props.expand;
+  const include = expand === undefined ? ids : [...new Set(ids.flatMap((id) => [...expand(id)]))];
   // 【なぜ】同じ内容を押し直すと、変化の無い履歴が積まれて Redo が消える。集合として同じなら押せなくする。
   const applied =
     current?.kind === 'nodeSet' &&
-    sameSet(current.include, ids) &&
+    sameSet(current.include, include) &&
     sameSet(current.passTypes ?? [], props.passTypes);
   const hasHidden = ids.some((id) => !props.isVisible(id));
   return (
@@ -79,7 +85,7 @@ export function RangeSelectSummary(props: {
           filterStore.getState().add({
             id: NODE_SET_FILTER_ID,
             kind: 'nodeSet',
-            include: ids,
+            include,
             ...(props.passTypes.length > 0 ? { passTypes: props.passTypes } : {}),
           });
         }}

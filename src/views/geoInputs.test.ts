@@ -3,6 +3,7 @@ import type { Dataset } from '../core/model';
 import { toNodeId, toNodeTypeId } from '../core/model';
 import { DEFAULT_FILTER_STATE, toFilterId } from '../core/filter';
 import type { FilterState } from '../core/filter';
+import { DEFAULT_GEO_SOURCE } from '../core/geo';
 import { DEFAULT_GRAPH_OPTIONS } from '../core/graph';
 import { getNetwork } from '../state';
 import { effectiveGeoAttrs, geoCandidates, geoInputsFor, geoLayoutState } from './geoInputs';
@@ -64,7 +65,7 @@ describe('FR-VG-02・D-46: 地理座標の入力は core の nodeGeo を通す',
     meta: { title: 't' },
   };
   const show: FilterState = { ...DEFAULT_FILTER_STATE, showIsolated: true };
-  const graph = getNetwork(dataset, show, DEFAULT_GRAPH_OPTIONS).graph;
+  const graph = getNetwork(dataset, show, DEFAULT_GRAPH_OPTIONS, DEFAULT_GEO_SOURCE).graph;
 
   it('FR-VG-02: 出どころが geo なら、読み込みで入れた GraphNode.geo を使う（座標が無いノードは null）', () => {
     const r = geoInputsFor(dataset, graph, { kind: 'geo' });
@@ -91,7 +92,7 @@ describe('FR-VG-02・D-46: 地理座標の入力は core の nodeGeo を通す',
       ...show,
       filters: [{ id: toFilterId('f'), kind: 'nodeSet', include: [toNodeId('a')] }],
     };
-    const small = getNetwork(dataset, only, DEFAULT_GRAPH_OPTIONS).graph;
+    const small = getNetwork(dataset, only, DEFAULT_GRAPH_OPTIONS, DEFAULT_GEO_SOURCE).graph;
     const r = geoInputsFor(dataset, small, { kind: 'geo' });
     expect(r.map((i) => i.id)).toEqual(['a']);
   });

@@ -85,14 +85,20 @@ export {
 export type { DetailHistoryState } from './detailHistory';
 export { createBuildOptions, buildOptions } from './buildOptions';
 export type { BuildHistoryState, BuildOptionsController } from './buildOptions';
-export { getNetwork, getVisibleResult, selectedGraphEdges } from './networkView';
-export type { Network, ProjectionStatus } from './networkView';
+export {
+  getNetwork,
+  getPlaceTableResult,
+  getVisibleResult,
+  selectedGraphEdges,
+} from './networkView';
+export type { GroupingStatus, Network, ProjectionStatus } from './networkView';
 export {
   bindMapViewToData,
   createMapViewStore,
   geoSourceToSave,
   isDefaultMapView,
   mapViewStore,
+  currentGeoSource,
 } from './mapViewStore';
 export type { MapViewState } from './mapViewStore';
 export { bindWorkspaceToData, createWorkspaceStore, workspaceStore } from './workspaceStore';
@@ -124,6 +130,7 @@ export {
   getPlaybackAxis,
   getTimeAxis,
   getTimeIndex,
+  getNetworkTimeIndex,
   resolveSource as resolveTimeSource,
   restrictAxis,
 } from './timeAxis';

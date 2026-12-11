@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useGraphOptions } from './useNetwork';
+import { useGeoSource, useGraphOptions, useNetwork, useNetworkDataset } from './useNetwork';
 import type { MouseEvent } from 'react';
 import { assertNever } from '../core/util/assertNever';
 import { DEFAULT_TABLE_VIEW } from '../core/project';
@@ -7,6 +7,7 @@ import type { TableTarget } from '../core/project';
 import {
   TABLE_PAGE_SIZE,
   firstSelectedIndex,
+  getPlaceTableResult,
   getVisibleResult,
   getTableColumns,
   getTableRows,
@@ -183,6 +184,7 @@ export function TableView({ embedded = false }: { readonly embedded?: boolean })
   const dataset = useData((s) => s.dataset);
   const filters = useFilter(selectFilterState);
   const graphOptions = useGraphOptions();
+  const geoSource = useGeoSource();
   const table = useWorkspaceView((s) => s.table);
   const selectedNodes = useSelection((s) => s.nodes);
   const selectedEdges = useSelection((s) => s.edges);
@@ -200,7 +202,15 @@ export function TableView({ embedded = false }: { readonly embedded?: boolean })
     patchTable(target === 'node' ? { node: next } : { edge: next });
   };
 
-  const result = dataset === null ? null : getVisibleResult(dataset, filters, graphOptions);
+  const visible =
+    dataset === null ? null : getVisibleResult(dataset, filters, graphOptions, geoSource);
+  // 【なぜ】地点でまとめているときは、ノードの表を地点の行にする（指標の列が地点ごとの値になるため。D-73）。
+  //   エッジの表は元のエッジのまま（まとめたエッジは元のエッジを根拠に持つ）。
+  const network = useNetwork();
+  const nodeData = useNetworkDataset(network);
+  const placeRows = target === 'node' && network?.grouping.kind === 'applied';
+  const tableData = placeRows ? nodeData : dataset;
+  const result = visible !== null && placeRows ? getPlaceTableResult(network, visible) : visible;
   // 【なぜ】ノードの表には、ノードごとの指標を列として足す（方針 §3.6、決定 Q2）。
   const metrics = useCurrentMetrics().result;
   const metricCols = useMemo(
@@ -208,8 +218,9 @@ export function TableView({ embedded = false }: { readonly embedded?: boolean })
     [target, metrics],
   );
   const columns = useMemo(
-    () => (dataset === null ? NO_COLUMNS : [...getTableColumns(dataset, target), ...metricCols]),
-    [dataset, target, metricCols],
+    () =>
+      tableData === null ? NO_COLUMNS : [...getTableColumns(tableData, target), ...metricCols],
+    [tableData, target, metricCols],
   );
   const shown = visibleColumns(columns, settings.columns);
   // 【なぜ】行の配列は同じ入力なら同じものを使う。下の「行の集合が変わったら先頭ページへ」の比較が、
@@ -217,10 +228,10 @@ export function TableView({ embedded = false }: { readonly embedded?: boolean })
   const sort = settings.sort;
   const rows = useMemo(
     () =>
-      dataset === null || result === null
+      tableData === null || result === null
         ? EMPTY_ROWS
-        : getTableRows(dataset, result, target, sort, locale, metricCols),
-    [dataset, result, target, sort, locale, metricCols],
+        : getTableRows(tableData, result, target, sort, locale, metricCols),
+    [tableData, result, target, sort, locale, metricCols],
   );
   const pages = pageCount(rows.length);
   const current = Math.min(page, pages - 1);
@@ -267,7 +278,7 @@ export function TableView({ embedded = false }: { readonly embedded?: boolean })
       ?.scrollIntoView({ block: 'nearest' });
   }, [scrollTick]);
 
-  if (dataset === null || result === null) {
+  if (dataset === null || tableData === null || result === null) {
     return (
       <div className="table-view">
         <StatusMessage state={{ kind: 'empty', message: t('table.empty.noData') }} />
@@ -275,7 +286,7 @@ export function TableView({ embedded = false }: { readonly embedded?: boolean })
     );
   }
 
-  const total = target === 'node' ? dataset.nodes.length : dataset.edges.length;
+  const total = target === 'node' ? tableData.nodes.length : tableData.edges.length;
   const kindLabel = t(target === 'node' ? 'table.target.node' : 'table.target.edge');
   const chosenKeys = new Set(shown.map((c) => c.key));
   const headerText = (c: TableColumn): string =>
@@ -545,6 +556,7 @@ export function TableView({ embedded = false }: { readonly embedded?: boolean })
           {rows.length !== total && <> · {t('table.ofAll', { total: nf.format(total) })}</>}
         </span>
       </div>
+      {placeRows && <p className="table-note">{t('table.placeNote')}</p>}
       {body}
       {rows.length > TABLE_PAGE_SIZE && (
         <nav className="table-pager" aria-label={t('table.pager')}>

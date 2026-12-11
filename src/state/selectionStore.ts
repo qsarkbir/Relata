@@ -3,6 +3,8 @@ import type { StoreApi } from 'zustand/vanilla';
 import type { EdgeId, NodeId } from '../core/model';
 import type { DataState } from './dataStore';
 import { dataStore } from './dataStore';
+import type { GraphViewState } from './graphViewStore';
+import { graphViewStore, selectGraphOptions } from './graphViewStore';
 
 // 【TS】`ReadonlySet<T>` は、読むだけの Set の型（add や delete が無い）。状態を直接書き換える誤りを型で防ぐ。
 // 【TS】`Iterable<T>` は、`for...of` で順に取り出せるものの型。配列でも Set でも渡せるので、呼ぶ側が形を選ばない。
@@ -111,6 +113,41 @@ export function bindSelectionToData(
   });
 }
 
+/**
+ * 地点でまとめる設定（基準）が変わったかを判定する。
+ *
+ * @param a - 前のグラフの設定の状態
+ * @param b - 後のグラフの設定の状態
+ * @returns まとめの前後や基準が変わったなら true
+ */
+export function groupingChanged(a: GraphViewState, b: GraphViewState): boolean {
+  return (
+    JSON.stringify(selectGraphOptions(a).groupBy ?? null) !==
+    JSON.stringify(selectGraphOptions(b).groupBy ?? null)
+  );
+}
+
+/**
+ * 地点でまとめる前後を切り替えたら（基準を変えたときも）、選択を空にする（D-73）。
+ *
+ * 【なぜ】まとめたノードは元のノードと ID が違う（`@place:` で始まる）。元の人物を選んだまま地点の図に
+ *   切り替えると、選択が図のどこにも当たらず、詳細だけが残って紛らわしい。元に戻す・やり直すで切り替えた
+ *   ときも同じにするため、画面の操作ではなく設定の変化を見る。
+ *
+ * @param selection - 選択のストア
+ * @param graphView - グラフの設定のストア
+ * @returns 購読解除
+ */
+export function bindSelectionToGrouping(
+  selection: StoreApi<SelectionState>,
+  graphView: StoreApi<GraphViewState>,
+): () => void {
+  return graphView.subscribe((s, prev) => {
+    if (groupingChanged(prev, s)) selection.getState().clear();
+  });
+}
+
 /** アプリ全体の選択。 */
 export const selectionStore = createSelectionStore();
 bindSelectionToData(selectionStore, dataStore);
+bindSelectionToGrouping(selectionStore, graphViewStore);

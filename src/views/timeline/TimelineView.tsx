@@ -1,5 +1,5 @@
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useGraphOptions } from '../useNetwork';
+import { useGeoSource, useGraphOptions } from '../useNetwork';
 import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react';
 import {
   aggregateTimeline,
@@ -189,6 +189,7 @@ export function TimelineView() {
   const dataset = useData((s) => s.dataset);
   const filters = useFilter(selectFilterState);
   const graphOptions = useGraphOptions();
+  const geoSource = useGeoSource();
   const add = useFilter((s) => s.add);
   const remove = useFilter((s) => s.remove);
   const settings = useTimelineView((s) => s.timeline);
@@ -204,7 +205,8 @@ export function TimelineView() {
     [dataset, target],
   );
   const source = resolveTimelineSource(options, settings[target]);
-  const filterResult = dataset === null ? null : getVisibleResult(dataset, filters, graphOptions);
+  const filterResult =
+    dataset === null ? null : getVisibleResult(dataset, filters, graphOptions, geoSource);
   const shownIds =
     filterResult === null
       ? undefined

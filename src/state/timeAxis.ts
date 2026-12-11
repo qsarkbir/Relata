@@ -6,9 +6,11 @@ import {
 } from '../core/filter';
 import type { FilterState, TimeIndex, TimeSource } from '../core/filter';
 import { sameTimeSource } from '../core/filter';
+import { placeTimeIndex, type GroupingResult } from '../core/graph';
 import type { Dataset } from '../core/model';
 import type { TimelineSettings } from '../core/project';
 import { binCalendarOf, makeTimeAxis } from '../core/time';
+import type { GroupingStatus } from './networkView';
 import type { CalendarDisplay, TimeAxis } from '../core/time';
 
 /**
@@ -44,6 +46,39 @@ export function getTimeIndex(dataset: Dataset, timeline: TimelineSettings): Time
   );
   spanCache = { dataset, timeline, index };
   return index;
+}
+
+// 【TS】WeakMap の値に WeakMap を入れて、索引とまとめの結果の 2 つの参照で引く。
+const placeIndexCache = new WeakMap<TimeIndex, WeakMap<GroupingResult, TimeIndex>>();
+
+/**
+ * 図（グラフ・地図・時点ごとの指標）が使う日付の索引。地点でまとめたときは、まとめたノードの時期
+ * （元のノードの最も早い日〜最も遅い日）を足す（D-73）。
+ *
+ * @param dataset - 元のデータセット
+ * @param timeline - 年表の設定
+ * @param network - `getNetwork` の結果（まとめの状態だけを見る）
+ * @returns 日付の索引。まとめていなければ `getTimeIndex` と同じ参照
+ */
+export function getNetworkTimeIndex(
+  dataset: Dataset,
+  timeline: TimelineSettings,
+  network: { readonly grouping: GroupingStatus },
+): TimeIndex {
+  const index = getTimeIndex(dataset, timeline);
+  if (network.grouping.kind !== 'applied') return index;
+  const result = network.grouping.result;
+  let byResult = placeIndexCache.get(index);
+  if (byResult === undefined) {
+    byResult = new WeakMap();
+    placeIndexCache.set(index, byResult);
+  }
+  let out = byResult.get(result);
+  if (out === undefined) {
+    out = placeTimeIndex(index, result);
+    byResult.set(result, out);
+  }
+  return out;
 }
 
 // 【なぜ】軸の計算は全要素を数えるので、再生の 1 コマごとには作り直さない。入力（データ、年表の設定、暦）が

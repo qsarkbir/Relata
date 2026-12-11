@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { toEdgeId, toNodeId } from '../core/model';
 import { sampleDataset } from '../core/model/fixtures/sampleDataset';
 import { createDataStore } from './dataStore';
-import { bindSelectionToData, createSelectionStore } from './selectionStore';
+import { DEFAULT_GRAPH_VIEW } from '../core/project';
+import { createGraphViewStore } from './graphViewStore';
+import {
+  bindSelectionToData,
+  bindSelectionToGrouping,
+  createSelectionStore,
+} from './selectionStore';
 
 const a = toNodeId('a');
 const b = toNodeId('b');
@@ -56,6 +62,25 @@ describe('selectionStore', () => {
     data.getState().setDataset(sampleDataset());
     expect(s.getState().nodes.size).toBe(0);
     expect(s.getState().edges.size).toBe(0);
+  });
+
+  it('FR-EX-09: 地点でまとめる前後を切り替えたら選択を解除する（D-73）。他の構築の変更では残す', () => {
+    const s = createSelectionStore();
+    const graphView = createGraphViewStore();
+    graphView.getState().setView(DEFAULT_GRAPH_VIEW);
+    bindSelectionToGrouping(s, graphView);
+    const setOptions = (graphOptions: typeof DEFAULT_GRAPH_VIEW.graphOptions) => {
+      graphView.getState().setView({ ...DEFAULT_GRAPH_VIEW, graphOptions });
+    };
+    s.getState().select({ nodes: [a] });
+    setOptions({ ...DEFAULT_GRAPH_VIEW.graphOptions, selfLoops: false });
+    expect([...s.getState().nodes]).toEqual([a]);
+    setOptions({ ...DEFAULT_GRAPH_VIEW.graphOptions, groupBy: { kind: 'geo' } });
+    expect(s.getState().nodes.size).toBe(0);
+    s.getState().select({ nodes: [b] });
+    // 基準を変えても解除する（地点の ID が変わるため）。
+    setOptions({ ...DEFAULT_GRAPH_VIEW.graphOptions, groupBy: { kind: 'attr', attr: 'city' } });
+    expect(s.getState().nodes.size).toBe(0);
   });
 
   it('FR-VG-09: 何も外れない remove は購読を呼ばない', () => {

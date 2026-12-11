@@ -4,6 +4,7 @@ import type { FilterState } from '../../core/filter';
 import type { GraphOptions } from '../../core/graph';
 import type { MetricsResult } from '../../core/metrics';
 import { getVisibleResult } from '../../state';
+import { useGeoSource } from '../useNetwork';
 import { downloadCsv, exportDatasetCsv, exportMetricsCsv } from '../../io/export/csv';
 import { useT } from '../hooks';
 import { InfoTip } from '../ui/InfoTip';
@@ -11,6 +12,8 @@ import { InfoTip } from '../ui/InfoTip';
 /** CSVボタンの現在の入力。 */
 interface CsvExportControlsProps {
   readonly dataset: Dataset;
+  /** 指標の表示名を引くデータ（地点でまとめたときは地点のデータ。D-73）。省略すれば `dataset`。 */
+  readonly nodeData?: Dataset;
   readonly filter: FilterState;
   readonly result: MetricsResult | null;
   /** 指標を計算したグラフの設定（射影を含む）。指標のCSVの最後の列に残す。 */
@@ -23,11 +26,13 @@ interface CsvExportControlsProps {
  */
 export function CsvExportControls({
   dataset,
+  nodeData,
   filter,
   result,
   graphOptions,
 }: CsvExportControlsProps) {
   const t = useT();
+  const geoSource = useGeoSource();
   const names = {
     nodes: 'csv.nodes',
     edges: 'csv.edges',
@@ -44,10 +49,14 @@ export function CsvExportControls({
       if (kind === 'nodes' || kind === 'edges')
         // 【なぜ】表と同じ「表示中の要素」を書き出す。エゴネットワークも反映する（D-72。PR #70 の C-07）。
         downloadCsv(
-          exportDatasetCsv(dataset, getVisibleResult(dataset, filter, graphOptions), options)[kind],
+          exportDatasetCsv(
+            dataset,
+            getVisibleResult(dataset, filter, graphOptions, geoSource),
+            options,
+          )[kind],
         );
       else if (result !== null)
-        downloadCsv(exportMetricsCsv(dataset, result, options, graphOptions)[kind]);
+        downloadCsv(exportMetricsCsv(nodeData ?? dataset, result, options, graphOptions)[kind]);
     } catch {
       setFailed(true);
     }

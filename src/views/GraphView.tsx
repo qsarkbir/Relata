@@ -57,13 +57,14 @@ import {
 import { useData, useSelection, useT, useUi } from './hooks';
 import { TimeFadeNote } from './TimeFadeNote';
 import { useTimeFade } from './timeFade';
-import { useNetwork } from './useNetwork';
+import { useNetwork, useNetworkDataset } from './useNetwork';
 import { clientToSvg, useRangeSelect } from './useRangeSelect';
 import { RangeSelectSummary } from './RangeSelectSummary';
 import { EgoControl } from './EgoControl';
 import { egoDirectionAvailable } from './egoDirection';
 import { egoNoteText } from './filter/egoNotes';
 import { NeighborEvidence, SelectedEdges } from './ProjectionEvidence';
+import { PlaceMembers } from './GroupingNotice';
 import { NodeNeighbors, SelectionCard } from './SelectionCard';
 import { SettingsSummary, ZoomControls } from './shell/FloatingControls';
 import { useVisibleInsets } from './shell/insets';
@@ -199,6 +200,14 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
   } | null>(null);
   // 【なぜ】描画・配置・指標が、同じ射影後のグラフを使う。計算は state の getNetwork が 1 か所で行う（D-39）。
   const network = useNetwork();
+  // 【なぜ】グラフのノードを ID で引くとき（色・ラベル・座標・詳細）は、ノードに対応するデータを使う。
+  //   地点でまとめたときは地点のデータ、まとめていなければ元のデータ（D-73）。
+  const nodeData = useNetworkDataset(network);
+  // 元のエッジの記録（ID → エッジ）。まとめたエッジの根拠を詳細に出すときに使う。
+  const edgeRecords = useMemo(
+    () => new Map((dataset?.edges ?? []).map((edge) => [edge.id, edge])),
+    [dataset],
+  );
   const range = useRangeSelect(svg, rangeRect, (key) => {
     const g = network?.graph;
     if (g?.hasEdge(key) !== true) return [];
@@ -220,18 +229,18 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
   const communities = view.encoding.nodeColor.kind === 'community' ? communityValues : null;
   const encodingWithLegends = useMemo(
     () =>
-      graph === null || dataset === null
+      graph === null || nodeData === null
         ? null
-        : graphEncodingWithLegends(dataset, graph, view.encoding, communities),
-    [graph, dataset, view.encoding, communities],
+        : graphEncodingWithLegends(nodeData, graph, view.encoding, communities),
+    [graph, nodeData, view.encoding, communities],
   );
   const encoding = useMemo(() => encodingWithLegends?.encoding ?? {}, [encodingWithLegends]);
   // 【なぜ】「欠損の表示」の判定は core の関数で行う。図のエッジはまとめた後のものなので、元のエッジのどれかが
   // 欠損していれば、そのエッジ（グラフのキー）を破線にする。位置や配置の計算には関わらない（再配置しない）。
   const missingMarks = useMemo(() => {
-    if (graph === null || dataset === null) return { nodes: undefined, edges: undefined };
+    if (graph === null || nodeData === null) return { nodes: undefined, edges: undefined };
     const found = findMissingElements(
-      dataset,
+      nodeData,
       view.missingDisplay.nodeAttrs,
       view.missingDisplay.edgeAttrs,
     );
@@ -241,7 +250,7 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
         if (attrs.edgeIds.some((id) => found.edges.has(id))) edges.add(key);
       });
     return { nodes: found.nodes, edges };
-  }, [graph, dataset, view.missingDisplay]);
+  }, [graph, nodeData, view.missingDisplay]);
   const visibleSelected = useMemo(
     () => new Set([...selected].filter((id) => graph?.hasNode(id))),
     [selected, graph],
@@ -459,9 +468,9 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
     const geoSourceNow = resolveGeoSource(mapViewStore.getState().geoSource, current);
     const waitingForGeo =
       current.layout === 'geo' &&
-      dataset !== null &&
+      nodeData !== null &&
       geoLayoutState(
-        dataset,
+        nodeData,
         geoSourceNow,
         effectiveGeoAttrs(mapViewStore.getState().geoSource, current.geoAttrs),
       ) !== 'ready';
@@ -492,8 +501,8 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
       const methodOptions =
         kind === 'layered'
           ? { columnOrder: current.columnOrder ?? [] }
-          : kind === 'geo' && dataset !== null
-            ? { geo: geoInputsFor(dataset, graph, geoSourceNow) }
+          : kind === 'geo' && nodeData !== null
+            ? { geo: geoInputsFor(nodeData, graph, geoSourceNow) }
             : {};
       const outcome = await layoutController.run({
         job: {
@@ -548,8 +557,8 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
       uiStore.getState().endTask(task);
     };
     // 位置・viewportの保存更新では反復を再開しない。入力グラフと方式/seed、明示再計算だけを監視する。
-  }, [graph, dataset, view.layout, view.seed, iteration, measureText, encoding]);
-  const hasFigure = dataset !== null && graph !== null && scene !== null;
+  }, [graph, nodeData, view.layout, view.seed, iteration, measureText, encoding]);
+  const hasFigure = nodeData !== null && graph !== null && scene !== null;
   // 【なぜ】「書き出し」のダイアログから図を書き出せるよう、今の図を作る関数を登録する（figureExport.ts）。
   const canExport = hasFigure && scene.nodes.length > 0;
   useEffect(() => {
@@ -577,7 +586,7 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
         ...(request.timeFade && (exportFade.nodes.size > 0 || exportFade.edges.size > 0)
           ? { timeFade: exportFade }
           : {}),
-        title: dataset.meta.title,
+        title: nodeData.meta.title,
       };
     };
     // 凡例の指定。図に現れた破線の種類などを調べるため、凡例なしのシーン（`plain`）を見てから作る。
@@ -585,7 +594,7 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
       buildFigureLegend({
         t,
         formatNumber: (n) => nf.format(n),
-        dataset,
+        dataset: nodeData,
         graph,
         settings: view.encoding,
         encoding,
@@ -601,15 +610,15 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
         ...(request.credit
           ? {
               credit: {
-                title: dataset.meta.title,
-                ...(dataset.meta.source === undefined ? {} : { source: dataset.meta.source }),
+                title: nodeData.meta.title,
+                ...(nodeData.meta.source === undefined ? {} : { source: nodeData.meta.source }),
                 date: request.createdAt,
               },
             }
           : {}),
       });
     setFigureSource({
-      title: dataset.meta.title,
+      title: nodeData.meta.title,
       build: (request) => {
         const options = optionsFor(request);
         const plain = createSvgExport(graph, positions, encoding, options);
@@ -641,7 +650,7 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
     };
   }, [
     canExport,
-    dataset,
+    nodeData,
     graph,
     positions,
     encoding,
@@ -805,7 +814,7 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
     requestAnimationFrame(focusHeading);
   }, [command, active]);
 
-  if (dataset === null || graph === null || scene === null) return null;
+  if (dataset === null || nodeData === null || graph === null || scene === null) return null;
   // 選択中の先頭。表示中の選択を優先し、無ければ（絞り込みで見えなくなった）選択の先頭を詳細に出す。
   const selectedId = [...visibleSelected][0] ?? [...selected][0];
   const point = (clientX: number, clientY: number) => clientToSvg(svg.current, clientX, clientY);
@@ -823,13 +832,14 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
   const nodeLabel = (id: NodeId): string =>
     graph.hasNode(id)
       ? graph.getNodeAttribute(id, 'label')
-      : (dataset.nodes.find((n) => n.id === id)?.label ?? id);
+      : (nodeData.nodes.find((n) => n.id === id)?.label ?? id);
   const nodeTypeLabel = (id: NodeId): string | null => {
-    const node = dataset.nodes.find((n) => n.id === id);
+    const node = nodeData.nodes.find((n) => n.id === id);
     if (node === undefined) return null;
-    return dataset.nodeTypes.find((nt) => nt.id === node.type)?.label ?? node.type;
+    return nodeData.nodeTypes.find((nt) => nt.id === node.type)?.label ?? node.type;
   };
 
+  const grouping = network?.grouping;
   // 選んだ元のエッジが、今のグラフのどのエッジにも対応しない（射影の設定やフィルタが変わった）。
   // 【なぜ】選択は消さず、表示されていないと示す（D-40）。
   const hiddenEdges = selectedEdges.size > 0 && selectedEdgeKeys.length === 0;
@@ -840,8 +850,11 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
         ids={selected}
         nodeLabel={nodeLabel}
         passTypes={network?.projection.kind === 'applied' ? [network.projection.options.via] : []}
-        typeLabel={(id) => dataset.nodeTypes.find((nt) => nt.id === id)?.label ?? id}
+        typeLabel={(id) => nodeData.nodeTypes.find((nt) => nt.id === id)?.label ?? id}
         isVisible={(id) => graph.hasNode(id)}
+        {...(grouping?.kind === 'applied'
+          ? { expand: (id: NodeId) => grouping.result.groups.get(id)?.members ?? [id] }
+          : {})}
       />
     ) : null;
   // 詳細の見出し。ノードを選んでいればその名前、エッジだけなら選んだ本数。
@@ -858,7 +871,7 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
   const typeName = selectedId === undefined || selected.size > 1 ? null : nodeTypeLabel(selectedId);
   const summary = [
     t('summary.layout', { value: layoutName(t, view.layout) }),
-    ...encodingSummaryParts(t, dataset, view.encoding),
+    ...encodingSummaryParts(t, nodeData, view.encoding),
     bundlingSummaryPart(t, bundlingSettings.enabled),
   ].join(' · ');
   const zoomOff = hasNodes ? null : t('graph.zoomDisabled');
@@ -887,7 +900,14 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
       >
         {/* 【なぜ】複数選択では、絞り込みのボタンを先頭に置く（単一ノードの操作は出さないため）。 */}
         {selected.size > 1 && rangeSummary}
-        {selectedEdgeKeys.length > 0 && <SelectedEdges graph={graph} edgeKeys={selectedEdgeKeys} />}
+        {selectedEdgeKeys.length > 0 && (
+          <SelectedEdges
+            graph={graph}
+            edgeKeys={selectedEdgeKeys}
+            // 【なぜ】地点でまとめたエッジは、どの人物の間のどの関係から来たかを元の記録で示す（D-73）。
+            {...(grouping?.kind === 'applied' ? { records: edgeRecords } : {})}
+          />
+        )}
         {hiddenEdges && (
           <>
             <p className="graph-card-hidden">{t('evidence.edgeHidden')}</p>
@@ -957,7 +977,8 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
                 directed={egoDirectionAvailable(dataset, network.projection.kind === 'applied')}
               />
             )}
-            {network?.projection.kind === 'applied' && (
+            {grouping !== undefined && <PlaceMembers status={grouping} nodeId={selectedId} />}
+            {(network?.projection.kind === 'applied' || grouping?.kind === 'applied') && (
               <NeighborEvidence graph={graph} nodeId={selectedId} />
             )}
             <NodeNeighbors
@@ -1021,7 +1042,7 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
           </select>
         </Field>
         <LayoutMethodControls
-          dataset={dataset}
+          dataset={nodeData}
           graph={graph}
           view={view}
           onChange={(change) => {
@@ -1103,7 +1124,7 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
         </Field>
         <h4 className="rl-panel-subtitle">{t('graph.section.missing')}</h4>
         <MissingDisplayControls
-          dataset={dataset}
+          dataset={nodeData}
           settings={view.missingDisplay}
           onChange={(value) => {
             patch({ missingDisplay: value });
@@ -1116,7 +1137,7 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
         info={<p>{t('graph.numericHint')}</p>}
       >
         <EncodingControls
-          dataset={dataset}
+          dataset={nodeData}
           settings={view.encoding}
           onChange={(value) => {
             patch({ encoding: value });
@@ -1294,7 +1315,7 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
           />
         </svg>
       </div>
-      <NoCoordinatesNote dataset={dataset} graph={graph} view={view} />
+      <NoCoordinatesNote dataset={nodeData} graph={graph} view={view} />
       {graph.order === 0 && (
         <div className="view-center-note">
           <StatusMessage

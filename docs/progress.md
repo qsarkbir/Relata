@@ -15,14 +15,14 @@
 | 項目 | 内容 |
 |---|---|
 | フェーズ | **4 拡張**（2026-12-03 開始。[実装方針](phase4-plan.md) 版 1.0、決定は設計書 D-66〜D-77）。フェーズ 3.5（UI の刷新）は完了（2026-12-02。PR #63 を統合し配信）。v0.4.0 を 2026-12-09 に公開 |
-| 直近の完了 | T4-07（旧 Palladio のプロジェクトファイルの読み込み）。[PR #76](https://github.com/qsarkbir/Relata/pull/76) を 2026-12-09 に統合。その前は T4-06（v0.4.0 の公開。[PR #73](https://github.com/qsarkbir/Relata/pull/73)） |
-| 作業中 | T4-08（GEXF と GraphML の読み込み。2026-12-11 開始）。[PR #77](https://github.com/qsarkbir/Relata/pull/77) を作成し、利用者の確認待ち |
+| 直近の完了 | T4-08（GEXF と GraphML の読み込み）。[PR #77](https://github.com/qsarkbir/Relata/pull/77) を 2026-12-11 に統合。その前は T4-07（旧 Palladio のプロジェクトファイルの読み込み。[PR #76](https://github.com/qsarkbir/Relata/pull/76)） |
+| 作業中 | T4-09（地点でまとめる。2026-12-11 開始。[PR #78](https://github.com/qsarkbir/Relata/pull/78) の利用者の確認待ち） |
 | 待っていること | 未決: 動画（R-55）、URL での共有（R-56）、再生中の帯の太さ（FR-EX-10）を入れるか。実機 Safari の確認（利用者の手元に環境がないため未実施。一般公開の後に知人へ依頼する予定。README に未確認と明記済み） |
 | メモ | GitHub リポジトリ `qsarkbir/relata`（2026-12-03 に利用者が公開に変更。D-11）。公開サイト https://qsarkbir.github.io/Relata/ （パスは大文字の `Relata`）。現在は統括役（Claude Code）が作業用のブランチから PR を出し、CI の成功を確かめて main に統合する。Codex のローカルの worktree の作業は、PR #31・#33 で統合済み |
 
 ### 次にやること
 
-T4-08 の PR の確認の後、T4-09（地点でまとめる）に進む。以降も 1 件ずつ、実装・レビュー・検証して PR を作る（D-66）。T4-07 以降は v0.4.x として出す。動画・URL での共有・FR-EX-10 は利用者が決めたら表に入れる。フェーズの最後に T4-14 で文言を一括で見直す。プロジェクトの登録の機能は作らない（2026-12-02 の利用者の決定）。実機 Safari、Firefox、WebKit は未確認。
+T4-09（地点でまとめる）の [PR #78](https://github.com/qsarkbir/Relata/pull/78) の利用者の確認を待ち、統合の後に T4-10（粒子の速さを一定に）に進む。以降も 1 件ずつ、実装・レビュー・検証して PR を作る（D-66）。T4-07 以降は v0.4.x として出す。動画・URL での共有・FR-EX-10 は利用者が決めたら表に入れる。フェーズの最後に T4-14 で文言を一括で見直す。プロジェクトの登録の機能は作らない（2026-12-02 の利用者の決定）。実機 Safari、Firefox、WebKit は未確認。
 
 ### フェーズ 1 の受け入れの確認（2026-11-22）
 
@@ -88,7 +88,7 @@ T4-08 の PR の確認の後、T4-09（地点でまとめる）に進む。以�
 | 2 研究機能 | k-partite と射影、欠損の可視化、時間、表ビュー、PDF（v0.2） | ✅ | 14 / 14 |
 | 3 地図と bundling | 地図上の時間アニメーション、edge bundling（v0.3） | ✅ | 13 / 13 |
 | 3.5 UI の刷新 | 地図アプリ型の配置（全面の図、左パネル、データ表示、時間の帯） | ✅ | 6 / 6（直し T35-5 を含む） |
-| 4 拡張 | ユリウス暦・太陽ヒジュラ暦・ルーミー暦、コミュニティ、エゴネットワーク、旧 Palladio・GEXF・GraphML の読み込み、地点でまとめる、粒子の速さ（v0.4） | 🔄 | 8 / 12（未決の 3 件を除く。v0.4.0 を 2026-12-09 に公開） |
+| 4 拡張 | ユリウス暦・太陽ヒジュラ暦・ルーミー暦、コミュニティ、エゴネットワーク、旧 Palladio・GEXF・GraphML の読み込み、地点でまとめる、粒子の速さ（v0.4） | 🔄 | 9 / 12（未決の 3 件を除く。v0.4.0 を 2026-12-09 に公開） |
 
 フェーズ 2 以降のタスクは大まかな単位で並べてある。各フェーズの開始時に、統括役が細かく分ける。
 
@@ -257,8 +257,8 @@ T4-08 の PR の確認の後、T4-09（地点でまとめる）に進む。以�
 | T4-05 | 「戻る」で前の対象へ（隣接ノードへ移った後） | ui | — | FR-UI-02（維持） | ✅ | 2026-12-06 | [PR #72](https://github.com/qsarkbir/Relata/pull/72)。 UI 刷新の方針 §6 の残り。設計書 3.37（D-62〜D-65 補足の「前の対象への『戻る』」）。`detailHistoryStore`（隣接の一覧から移ったときだけ前の選択を積む。20 段。他の方法で選択が変わったら消す）、「詳細」の「戻る」は前の対象を先に、尽きたら直前のタブへ。同名異人は「名前（ID）に戻る」。地図の「詳細」の隣接ノードも押せるようにした（2026-12-06 の利用者の決定）。E2E（`detail-back.spec.ts`） |
 | T4-06 | v0.4.0 の公開: 版 4 の確定、公開見本の作り直し、README、公開前チェック、性能の確認 | 統括役 | T4-01〜T4-05 | FR-PJ-03 | ✅ | 2026-12-09 | D-67。UI の刷新（フェーズ 3.5）もこの版に含める。2026-12-09 開始。版 0.4.0、公開見本（マグリブ、書簡網）を版 4 に作り直し（中身は版の番号のほかは同じ）、README の日英、チュートリアルの操作の場所を新しい画面の配置に合わせた、[公開前チェック](release-v0.4.md)。性能: NFR-04・NFR-05 は達成。5,000 ノードのグラフのパンが v0.3.0 の約 59 fps から約 23 fps に下がった（UI の刷新の PR #63 で図が画面いっぱいになり、描く面積が約 3.9 倍になったため。過去の版と同じ測定で特定）。[PR #73](https://github.com/qsarkbir/Relata/pull/73) を利用者が統合し、リリース `v0.4.0` を公開。統括役が公開サイトで全 E2E 320 件の成功を確認（CI は本物の SheetJS で Excel の読み込みも成功） |
 | T4-07 | 旧 Palladio のプロジェクトファイルの読み込み | io、ui | T4-06 | FR-IN-11 | ✅ | 2026-12-09 | D-75（2026-12-09 に改訂。結び付けた 2 表は 2 表のウィザードへ。利用者の決定）。[PR #76](https://github.com/qsarkbir/Relata/pull/76)。`src/io/palladio/`（旧ファイル → 表と列の提案、読み込まないものの一覧）、ウィザードの「旧 Palladio のプロジェクトから」、「開く」からの案内。利用者のファイルで見本の変換（`buildSample`）と同じノード・エッジ・位置・年になることを確認。旧 Palladio のソースは GitHub の `humanitiesplusdesign/palladio` を参照用に取得（コミットしない） |
-| T4-08 | GEXF と GraphML の読み込み | io、ui | T4-07 | FR-IN-10 | 👀 | | D-74（設計書 3.40・3.41 の補足）。[PR #77](https://github.com/qsarkbir/Relata/pull/77)。`src/io/graphfile/`（XML の解析、GEXF・GraphML の読み取り、表と列の提案、Relata の書き出しの `time_label` から日付と暦を戻す往復）、ウィザードの入口を旧 Palladio と 1 つの欄「他のツールのファイルから」にまとめ（中身で判定）、ファイルの座標を最初の配置に（既定は使う。全体を収める）。単体テストの DOM は happy-dom が GraphML の `attr.name` を解析できないため jsdom（MIT、開発用）に変更 |
-| T4-09 | 地点でまとめる | core-model、map-geo、ui | T4-06 | FR-EX-09 | ⬜ | | D-73 |
+| T4-08 | GEXF と GraphML の読み込み | io、ui | T4-07 | FR-IN-10 | ✅ | 2026-12-11 | D-74（設計書 3.40・3.41 の補足）。[PR #77](https://github.com/qsarkbir/Relata/pull/77)（2026-12-11 に統合。レビュー 12 件に対応）。`src/io/graphfile/`（XML の解析、GEXF・GraphML の読み取り、表と列の提案、Relata の書き出しの `time_label` から日付と暦を戻す往復）、ウィザードの入口を旧 Palladio と 1 つの欄「他のツールのファイルから」にまとめ（中身で判定）、ファイルの座標を最初の配置に（既定は使う。全体を収める）。単体テストの DOM は happy-dom が GraphML の `attr.name` を解析できないため jsdom（MIT、開発用）に変更 |
+| T4-09 | 地点でまとめる | core-model、map-geo、ui | T4-06 | FR-EX-09 | 👀 | | D-73（設計書 3.42 の補足）。2026-12-11 開始。[PR #78](https://github.com/qsarkbir/Relata/pull/78)。`src/core/graph/grouping.ts`（構築・射影の後、エゴの前に、地点の属性の照合キーか座標でノードをまとめる。エッジは地点の組ごとに重みを足し、根拠の ID を合わせる）、「表示」の「ネットワークの構築」に「地点でまとめる」、まとめの要約（まとめた数・除いたノード・座標の食い違い）、「詳細」の「まとめた元のノード」、表・地図・凡例・時間・指標・書き出しへの反映、指標の CSV に `setting.groupBy`。単体テストと E2E（`grouping.spec.ts`）。地図の書き出しのタイル数の E2E が時々落ちるのは main でも起きる既存の不安定さ（MapLibre のタイルの要求が 2 回に分かれる） |
 | T4-10 | 粒子の速さを一定に | map-geo、ui | T4-06 | FR-EX-11 | ⬜ | | D-76 |
 | T4-11 | 時間アニメーションの動画（WebM） | map-geo、renderer、ui | T4-10 | FR-OUT-08 | ⏸ | | 未決（R-55）。利用者が入れると決めたら始める |
 | T4-12 | 表示状態を URL で共有 | io、ui | T4-06 | FR-PJ-04 | ⏸ | | 未決（R-56）。利用者が入れると決めたら始める |
@@ -309,6 +309,7 @@ T0-13 の試運転で、各エージェントが挙げた未決の点。利用�
 
 | 日付 | 内容 |
 |---|---|
+| 2026-12-11 | T4-08 の [PR #77](https://github.com/qsarkbir/Relata/pull/77) の統合を反映（✅）。T4-09（地点でまとめる）を実装し [PR #78](https://github.com/qsarkbir/Relata/pull/78) を作成（利用者の確認待ち）。`groupByPlace`・`placeDataset`・`placeTimeIndex`、`GraphOptions.groupBy`、表示用のデータ（`Network.dataset`）、まとめの要約と「まとめた元のノード」、選択と「戻る」の履歴をまとめ方の変更で消す。単体テストと E2E（`grouping.spec.ts`）。設計書 3.42（D-73 の補足）。FR-EX-09 |
 | 2026-12-11 | T4-08 の [PR #77](https://github.com/qsarkbir/Relata/pull/77) のレビュー（重大 4、中 4、確認 4）に対応。表の大きさの上限、端の無い期間、GEXF の版ごとの期間の書き方、開区間、GraphML の `directed` の真偽値、形式の判定、座標の属性、エッジの ID、紀元前の ISO の日付、用途を変えた列の型、選び直したときの前の表。設計書 3.41（D-74 の補足 (9)）。FR-IN-10 |
 | 2026-12-11 | T4-07 の [PR #76](https://github.com/qsarkbir/Relata/pull/76) の統合（2026-12-09）を反映（✅）。T4-08（GEXF と GraphML の読み込み）を実装し [PR #77](https://github.com/qsarkbir/Relata/pull/77) を作成（利用者の確認待ち）。`src/io/graphfile/`、`draftFromHints`（旧 Palladio と共通）、`GraphFileSummary`、`positionsForDataset`、`graphViewStore.fitPending`。単体テスト（GEXF・GraphML の読み取り、往復でヒジュラ暦の表記が戻る）と E2E（`graphfile-import.spec.ts`。外部通信なし）。設計書 3.40（D-74 の補足。happy-dom を jsdom に変更）、フェーズ 4 実装方針の R-53 と依存の表。FR-IN-10 |
 | 2026-12-09 | T4-07（旧 Palladio のプロジェクトファイルの読み込み）を実装し [PR #76](https://github.com/qsarkbir/Relata/pull/76) を作成（利用者の確認待ち）。利用者の決定で D-75 を改訂: 関係の表と人物の表のように結び付いた 2 表は 2 表のウィザードへ（当初の 1 表では関係の無い 70 人と座標が落ちるため）、それ以外は 1 表。`src/io/palladio/`、`draftFromPalladio`、ウィザードの入口と読み込まないものの一覧、「開く」で旧ファイルを選んだときの案内（`palladio-file` の知らせ）、単体テストと E2E（`palladio-import.spec.ts`）。設計書 3.39、フェーズ 4 実装方針の R-54 に追記。FR-IN-11 |

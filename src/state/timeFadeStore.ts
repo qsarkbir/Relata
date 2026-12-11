@@ -13,7 +13,9 @@ import { filterStore, selectFilterState } from './filterStore';
 import { graphViewStore, selectGraphOptions } from './graphViewStore';
 import type { GraphViewState } from './graphViewStore';
 import { getNetwork } from './networkView';
-import { getTimeIndex } from './timeAxis';
+import { getNetworkTimeIndex } from './timeAxis';
+import { currentGeoSource, mapViewStore } from './mapViewStore';
+import type { MapViewState } from './mapViewStore';
 import { timeStore } from './timeStore';
 import type { TimeStoreState } from './timeStore';
 import { timelineStore } from './timelineStore';
@@ -36,6 +38,8 @@ export interface TimeFadeSources {
   readonly timeline: StoreApi<TimelineViewState>;
   readonly display: StoreApi<DisplayState>;
   readonly time: StoreApi<TimeStoreState>;
+  /** 地図の設定（座標の出どころ。地点でまとめるときに使う。D-73）。省略すれば既定の出どころ。 */
+  readonly map?: StoreApi<MapViewState>;
 }
 
 function sameSet(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
@@ -76,17 +80,23 @@ export function createTimeFadeStore(sources: TimeFadeSources): {
     const { at, mode, windowYears } = sources.time.getState();
     if (at === null) return NO_FADE;
     const timeline = sources.timeline.getState().timeline;
-    const index = getTimeIndex(dataset, timeline);
+    const network = getNetwork(
+      dataset,
+      selectFilterState(sources.filter.getState()),
+      selectGraphOptions(sources.graphView.getState()),
+      currentGeoSource(
+        sources.map?.getState() ?? { geoSource: undefined },
+        sources.graphView.getState().view,
+      ),
+    );
+    const { graph } = network;
+    // 【なぜ】地点でまとめたときは、まとめたノードの時期を足した索引を使う（D-73）。
+    const index = getNetworkTimeIndex(dataset, timeline, network);
     const window = timeWindowOf(
       { at, mode, windowYears },
       binCalendarOf(sources.display.getState().calendar),
     );
     const out = outOfTime(index, window);
-    const { graph } = getNetwork(
-      dataset,
-      selectFilterState(sources.filter.getState()),
-      selectGraphOptions(sources.graphView.getState()),
-    );
     const nodes = new Set<string>();
     for (const id of graph.nodes()) if (out.nodes.has(id)) nodes.add(id);
     if (cachedGraph !== graph) {
@@ -120,6 +130,13 @@ export function createTimeFadeStore(sources: TimeFadeSources): {
       if (selectGraphOptions(s) !== selectGraphOptions(prev)) update();
     }),
     sources.timeline.subscribe(update),
+    ...(sources.map === undefined
+      ? []
+      : [
+          sources.map.subscribe((s, prev) => {
+            if (s.geoSource !== prev.geoSource) update();
+          }),
+        ]),
     sources.display.subscribe(update),
     sources.time.subscribe((s, prev) => {
       // 再生中かどうかだけの変化では求め直さない。
@@ -143,4 +160,5 @@ export const timeFadeStore = createTimeFadeStore({
   timeline: timelineStore,
   display: displayStore,
   time: timeStore,
+  map: mapViewStore,
 }).store;
