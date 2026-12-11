@@ -3,6 +3,7 @@ import type { AttrValue, Dataset, TimeValue } from '../../core/model';
 import { getAttr } from '../../core/model';
 import type { FilterResult } from '../../core/filter';
 import type { GraphOptions } from '../../core/graph';
+import type { GeoSource } from '../../core/geo';
 import type { MetricsResult } from '../../core/metrics';
 import { GLOBAL_METRIC_IDS, NODE_METRIC_IDS } from '../../core/metrics/types';
 import { protectFormula } from '../table/formula';
@@ -191,32 +192,79 @@ export const GRAPH_SETTING_COLUMNS = [
   'setting.projection.target',
   'setting.projection.via',
   'setting.projection.method',
+  'setting.groupBy',
+  'setting.groupBy.applied',
+  'setting.groupBy.issue',
+  'setting.geoSource',
+  'setting.geoSource.lat',
+  'setting.geoSource.lon',
 ] as const;
 
-// グラフの設定（重み、自己ループ、射影）を、CSV の 1 行ぶんのセルにする。
+/**
+ * 地点でまとめる設定が、指標を計算したグラフに実際に効いたか（D-73。PR #78 のレビュー H-02）。
+ *
+ * 【なぜ】まとめる基準の属性が無い・地点が 1 つも無いときは、まとめずに元のグラフで計算する。
+ *   要求した設定（`GraphOptions.groupBy`）だけを残すと、CSV だけを後で読んだ人が地点の指標と取り違える。
+ */
+export interface GroupingRecord {
+  /** 実際にまとめたか。 */
+  readonly applied: boolean;
+  /** まとめなかった理由（`unknownAttr`、`noPlaces` など）。まとめたときは省く。 */
+  readonly issue?: string;
+  /** まとめに使った座標の出どころ（D-46）。座標でまとめるとき、地点の座標を決めるときに使う。 */
+  readonly geoSource: GeoSource;
+}
+
+// グラフの設定（重み、自己ループ、射影、まとめ）を、CSV の 1 行ぶんのセルにする。
 //
 // 射影しないときは、射影の 3 列を空にし、方式を `none` とする（空欄は「設定なし」ではなく
 // 「射影していない」ことを `none` で明示する）。
-function settingCells(g: GraphOptions): readonly CsvCell[] {
+// 地点でまとめる基準（D-73）は、まとめないとき `none`、座標なら `geo`、属性なら `attr:キー`。
+// 続けて、実際にまとめたか（`true`・`false`）と理由、座標の出どころ（`geo`、または `attrs` と緯度・経度の属性）。
+// まとめないときは、この 5 列を空にする（まとめの設定が無いので、効いたかを問う意味が無い）。
+function settingCells(g: GraphOptions, grouping?: GroupingRecord): readonly CsvCell[] {
   const weight = typeof g.weight === 'object' ? 'attr:' + g.weight.attr : g.weight;
+  const groupBy =
+    g.groupBy === undefined ? 'none' : g.groupBy.kind === 'geo' ? 'geo' : 'attr:' + g.groupBy.attr;
+  const source = grouping?.geoSource;
+  const groupCells: readonly CsvCell[] =
+    g.groupBy === undefined || grouping === undefined
+      ? ['', '', '', '', '']
+      : [
+          grouping.applied,
+          grouping.issue ?? '',
+          source?.kind ?? '',
+          source?.kind === 'attrs' ? source.lat : '',
+          source?.kind === 'attrs' ? source.lon : '',
+        ];
   return g.projection === undefined
-    ? [weight, g.selfLoops, '', '', 'none']
-    : [weight, g.selfLoops, g.projection.target, g.projection.via, g.projection.method];
+    ? [weight, g.selfLoops, '', '', 'none', groupBy, ...groupCells]
+    : [
+        weight,
+        g.selfLoops,
+        g.projection.target,
+        g.projection.via,
+        g.projection.method,
+        groupBy,
+        ...groupCells,
+      ];
 }
 
 /**
  * ノード指標と全体指標を別CSVへ出す。失敗や非該当は空値とstatusで区別する。
  *
  * `graphOptions` を渡すと、どの設定のグラフの指標かが分かるよう、行の最後に列を足す（§9.1）:
- * 重みの選び方、自己ループ、射影の射影先・仲介・方式。
+ * 重みの選び方、自己ループ、射影の射影先・仲介・方式、地点でまとめる基準と、実際にまとめたか・理由・
+ * 座標の出どころ（D-73）。
  * 【なぜ】先頭のコメント行（`# projection: …`）にすると、表計算ソフトや CSV の読み手が
  * ヘッダ行を取り違えるので、列として足す。列を最後に足すので、既存の列の位置は変わらない。
  * 射影した指標と、しない指標を取り違えると、結果の解釈が変わる（二部グラフの射影の次数は
  * 共有した仲介ノードの数に依る）ため、設定を指標のファイルに残す。
- * @param dataset - 表示名を持つ元データ
+ * @param dataset - 表示名を持つデータ（地点でまとめたときは地点のデータ）
  * @param result - 現在の全計算結果（ページ分割前）
  * @param options - BOMと式保護
  * @param graphOptions - 指標を計算したグラフの設定。省略すると設定の列を付けない
+ * @param grouping - 地点でまとめる設定が実際に効いたか（まとめる設定があるとき）
  * @returns ノード指標と全体指標のCSV
  */
 export function exportMetricsCsv(
@@ -224,10 +272,12 @@ export function exportMetricsCsv(
   result: MetricsResult,
   options: CsvOptions = {},
   graphOptions?: GraphOptions,
+  grouping?: GroupingRecord,
 ): { readonly metrics: CsvFile; readonly global: CsvFile } {
   const settingHeaders: readonly CsvCell[] =
     graphOptions === undefined ? [] : GRAPH_SETTING_COLUMNS;
-  const settings: readonly CsvCell[] = graphOptions === undefined ? [] : settingCells(graphOptions);
+  const settings: readonly CsvCell[] =
+    graphOptions === undefined ? [] : settingCells(graphOptions, grouping);
   const columns = NODE_METRIC_IDS.flatMap((id) => {
     const outcome = result.node[id];
     return outcome?.ok ? numericColumns(id, outcome.value) : [];

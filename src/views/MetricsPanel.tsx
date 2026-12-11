@@ -66,13 +66,14 @@ const noteDetails: Record<MetricsNote['code'], MessageKey> = {
  */
 export function MetricsPanel() {
   const t = useT();
-  const { dataset, filter, graphOptions, community, phase, result, error } = useCurrentMetrics();
+  const { dataset, filter, graphOptions, community, geoSource, phase, result, error } =
+    useCurrentMetrics();
   useEffect(() => {
-    metricsController.update(dataset, filter, graphOptions, community);
+    metricsController.update(dataset, filter, graphOptions, community, geoSource);
     return () => {
       metricsController.cancel();
     };
-  }, [dataset, filter, graphOptions, community]);
+  }, [dataset, filter, graphOptions, community, geoSource]);
   const busy = phase === 'waiting' || phase === 'running';
   return (
     <section className="metrics-panel" aria-labelledby="metrics-title">
@@ -104,7 +105,7 @@ export function MetricsPanel() {
             <button
               type="button"
               onClick={() => {
-                metricsController.update(dataset, filter, graphOptions, community);
+                metricsController.update(dataset, filter, graphOptions, community, geoSource);
               }}
             >
               {t('metrics.recalculate')}

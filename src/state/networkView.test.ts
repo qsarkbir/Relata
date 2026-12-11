@@ -7,7 +7,19 @@ import { DEFAULT_GRAPH_OPTIONS, toSnapshot } from '../core/graph';
 import type { GraphOptions } from '../core/graph';
 import { createMetricsController } from './metricsController';
 import { getFilterResult } from './filterView';
-import { getNetwork, getVisibleResult, selectedGraphEdges } from './networkView';
+import { DEFAULT_GEO_SOURCE } from '../core/geo';
+import {
+  getNetwork as getNetworkWith,
+  getPlaceTableResult,
+  getVisibleResult as getVisibleResultWith,
+  selectedGraphEdges,
+} from './networkView';
+
+// 座標の出どころは既定（ノードの geo）にそろえる。まとめのテストは出どころを渡して呼ぶ。
+const getNetwork = (d: Dataset, f: FilterState, o: GraphOptions) =>
+  getNetworkWith(d, f, o, DEFAULT_GEO_SOURCE);
+const getVisibleResult = (d: Dataset, f: FilterState, o: GraphOptions) =>
+  getVisibleResultWith(d, f, o, DEFAULT_GEO_SOURCE);
 
 const P = toNodeTypeId('person');
 const O = toNodeTypeId('org');
@@ -231,5 +243,134 @@ describe('FR-GR-06: エゴネットワークを構築・射影の後に当てる
     expect(getVisibleResult(dataset, DEFAULT_FILTER_STATE, projecting)).toBe(
       getFilterResult(dataset, DEFAULT_FILTER_STATE),
     );
+  });
+});
+
+describe('FR-EX-09: 地点でまとめる段（射影の後、エゴの前。D-73）', () => {
+  // 人物 a,b,c の町は Fès、Fès、Sabta。組織 x,y は町を持たない。
+  const city = (v: string) => ({ city: { kind: 'value' as const, value: v } });
+  const withCity: Dataset = {
+    ...dataset,
+    nodes: dataset.nodes.map((n) =>
+      n.id === 'a' || n.id === 'b'
+        ? { ...n, attrs: city('Fès'), geo: { kind: 'point' as const, lat: 34, lon: -5 } }
+        : n.id === 'c'
+          ? { ...n, attrs: city('Sabta'), geo: { kind: 'point' as const, lat: 35.9, lon: -5.3 } }
+          : n,
+    ),
+    schema: [{ key: 'city', label: '都市', appliesTo: 'node', valueType: 'string' }],
+  };
+  const grouping: GraphOptions = { ...projecting, groupBy: { kind: 'attr', attr: 'city' } };
+  const fes = toNodeId('@place:' + JSON.stringify(['a', 'city', 'fes']));
+  const sabta = toNodeId('@place:' + JSON.stringify(['a', 'city', 'sabta']));
+
+  it('FR-EX-09: 射影した人物を町でまとめ、表示用のデータに地点を持つ', () => {
+    const n = getNetwork(withCity, DEFAULT_FILTER_STATE, grouping);
+    expect(n.grouping.kind).toBe('applied');
+    expect([...n.graph.nodes()].sort()).toEqual([fes, sabta].sort());
+    // a—b（Fès の中）は線にせず地点に記録し、b—c は Fès—Sabta の線。
+    expect(n.graph.hasEdge(fes, fes)).toBe(false);
+    expect(n.graph.hasEdge(fes, sabta)).toBe(true);
+    if (n.grouping.kind !== 'applied') throw new Error('applied のはず');
+    expect(n.grouping.result.groups.get(fes)?.internal.count).toBe(1);
+    expect(n.dataset.nodes.map((x) => x.id).sort()).toEqual([fes, sabta].sort());
+    expect(n.dataset).not.toBe(withCity);
+    // まとめないときは元のデータセット（同じ参照）。
+    expect(getNetwork(withCity, DEFAULT_FILTER_STATE, projecting).dataset).toBe(withCity);
+  });
+
+  it('FR-EX-09: 射影しないときは、地点の無い組織を除いて件数を返す', () => {
+    const n = getNetwork(withCity, DEFAULT_FILTER_STATE, {
+      ...DEFAULT_GRAPH_OPTIONS,
+      groupBy: { kind: 'attr', attr: 'city' },
+    });
+    if (n.grouping.kind !== 'applied') throw new Error('applied のはず');
+    expect(n.grouping.result.excluded.map((x) => x.id)).toEqual(['x', 'y']);
+    // 関係はすべて組織とのものなので、まとめると地点は孤立する。孤立ノードを表示しない設定（既定）なら 0。
+    expect(n.graph.order).toBe(0);
+    const shown = getNetwork(
+      withCity,
+      { ...DEFAULT_FILTER_STATE, showIsolated: true },
+      { ...DEFAULT_GRAPH_OPTIONS, groupBy: { kind: 'attr', attr: 'city' } },
+    );
+    expect(shown.graph.order).toBe(2);
+  });
+
+  it('FR-EX-09: 座標でまとめる（座標の出どころを渡す）', () => {
+    const n = getNetworkWith(
+      withCity,
+      DEFAULT_FILTER_STATE,
+      { ...projecting, groupBy: { kind: 'geo' } },
+      DEFAULT_GEO_SOURCE,
+    );
+    expect(n.grouping.kind).toBe('applied');
+    expect(n.graph.order).toBe(2);
+  });
+
+  it('FR-EX-09: データに無い属性・地点が 1 つも無いときは、まとめずに理由を返す', () => {
+    const unknown = getNetwork(withCity, DEFAULT_FILTER_STATE, {
+      ...projecting,
+      groupBy: { kind: 'attr', attr: 'town' },
+    });
+    expect(unknown.grouping).toMatchObject({ kind: 'invalid', issue: 'unknownAttr' });
+    expect(unknown.graph.order).toBe(3);
+    const none = getNetwork(dataset, DEFAULT_FILTER_STATE, {
+      ...projecting,
+      groupBy: { kind: 'geo' },
+    });
+    expect(none.grouping).toMatchObject({ kind: 'invalid', issue: 'noPlaces' });
+    expect(none.dataset).toBe(dataset);
+  });
+
+  it('FR-EX-09 / FR-GR-06: エゴは地点のグラフで数え、表・件数は元のノードに戻す', () => {
+    const state: FilterState = {
+      ...DEFAULT_FILTER_STATE,
+      filters: [{ id: toFilterId('ego'), kind: 'ego', center: sabta, depth: 1, direction: 'both' }],
+    };
+    const n = getNetwork(withCity, state, grouping);
+    expect([...n.graph.nodes()].sort()).toEqual([fes, sabta].sort());
+    expect(n.egoNotes).toEqual([]);
+    const r = getVisibleResult(withCity, state, grouping);
+    // 地点の元の人物 a,b,c と、射影の根拠の組織 x,y（Fès の中の関係 a—b の根拠 x も入る）。
+    expect([...r.nodeIds].sort()).toEqual(['a', 'b', 'c', 'x', 'y']);
+  });
+
+  it('FR-EX-09 / PR #78 H-01: 別のまとめ方の地点や元のノードを中心にしたエゴは、理由 grouping で 0 件にする', () => {
+    const egoAt = (center: string): FilterState => ({
+      ...DEFAULT_FILTER_STATE,
+      filters: [
+        {
+          id: toFilterId('ego'),
+          kind: 'ego',
+          center: toNodeId(center),
+          depth: 1,
+          direction: 'both',
+        },
+      ],
+    });
+    const note = [{ code: 'center-absent', filterId: 'ego', cause: 'grouping' }];
+    // 座標でまとめているときに、属性でまとめた地点を中心にする。
+    const byGeo: GraphOptions = { ...projecting, groupBy: { kind: 'geo' } };
+    const stale = getNetwork(withCity, egoAt(fes), byGeo);
+    expect(stale.graph.order).toBe(0);
+    expect(stale.egoNotes).toEqual(note);
+    // まとめているときに、元の人物を中心にする。
+    expect(getNetwork(withCity, egoAt('a'), grouping).egoNotes).toEqual(note);
+    // まとめていないときに、地点を中心にする。
+    expect(getNetwork(withCity, egoAt(fes), projecting).egoNotes).toEqual(note);
+    // データに無い ID は、従来どおり not-in-data。
+    expect(getNetwork(withCity, egoAt('zz'), grouping).egoNotes).toEqual([
+      { code: 'center-absent', filterId: 'ego', cause: 'not-in-data' },
+    ]);
+  });
+
+  it('FR-EX-09: ノードの表は地点の行にする（getPlaceTableResult）', () => {
+    const n = getNetwork(withCity, DEFAULT_FILTER_STATE, grouping);
+    const base = getVisibleResult(withCity, DEFAULT_FILTER_STATE, grouping);
+    const r = getPlaceTableResult(n, base);
+    expect([...r.nodeIds].sort()).toEqual([fes, sabta].sort());
+    expect(r.counts.nodes).toEqual({ shown: 2, total: 2 });
+    expect(r.edgeIds).toBe(base.edgeIds);
+    expect(getPlaceTableResult(n, base)).toBe(r);
   });
 });

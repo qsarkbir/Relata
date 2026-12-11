@@ -4,7 +4,9 @@ import type { NodeId } from '../core/model';
 import type { DataState } from './dataStore';
 import { dataStore } from './dataStore';
 import type { SelectionSets, SelectionState } from './selectionStore';
-import { selectionStore } from './selectionStore';
+import { groupingChanged, selectionStore } from './selectionStore';
+import type { GraphViewState } from './graphViewStore';
+import { graphViewStore } from './graphViewStore';
 
 /**
  * 「詳細」で覚えておく前の対象の数の上限。
@@ -145,6 +147,23 @@ export function bindDetailHistoryToData(
   });
 }
 
+/**
+ * 地点でまとめる前後を切り替えたら履歴を消す（D-73。選択が空のままでも、前の ID へ戻らないように）。
+ *
+ * @param history - 前の対象の履歴のストア
+ * @param graphView - グラフの設定のストア
+ * @returns 購読解除
+ */
+export function bindDetailHistoryToGrouping(
+  history: StoreApi<DetailHistoryState>,
+  graphView: StoreApi<GraphViewState>,
+): () => void {
+  return graphView.subscribe((s, prev) => {
+    if (groupingChanged(prev, s)) history.getState().clear();
+  });
+}
+
 /** アプリ全体の「詳細」の前の対象の履歴。 */
 export const detailHistoryStore = createDetailHistory(selectionStore).store;
 bindDetailHistoryToData(detailHistoryStore, dataStore);
+bindDetailHistoryToGrouping(detailHistoryStore, graphViewStore);

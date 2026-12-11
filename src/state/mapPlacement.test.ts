@@ -3,6 +3,7 @@ import { DEFAULT_FILTER_STATE } from '../core/filter';
 import type { FilterState } from '../core/filter';
 import { toFilterId } from '../core/filter';
 import { DEFAULT_GRAPH_OPTIONS } from '../core/graph';
+import { DEFAULT_GEO_SOURCE } from '../core/geo';
 import type { Dataset, GraphNode } from '../core/model';
 import { toEdgeId, toNodeId, toNodeTypeId } from '../core/model';
 import { getNetwork } from './networkView';
@@ -60,7 +61,7 @@ const SHOW_ALL: FilterState = { ...DEFAULT_FILTER_STATE, showIsolated: true };
 
 describe('FR-MP-05: 地図に載らないノードの仕分け', () => {
   it('FR-MP-05: 理由ごとに数える（座標の列が無い型、欠損、範囲外）', () => {
-    const { graph } = getNetwork(dataset, SHOW_ALL, DEFAULT_GRAPH_OPTIONS);
+    const { graph } = getNetwork(dataset, SHOW_ALL, DEFAULT_GRAPH_OPTIONS, DEFAULT_GEO_SOURCE);
     const r = placeNodes(dataset, graph, { kind: 'geo' });
     expect(r.placed.map((p) => p.id)).toEqual(['baghdad']);
     expect(r.counts).toEqual({ 'no-column': 2, missing: 1, invalid: 0, 'out-of-range': 1 });
@@ -74,7 +75,7 @@ describe('FR-MP-05: 地図に載らないノードの仕分け', () => {
   });
 
   it('FR-MP-05: 端のどちらかが座標なしのエッジを数える（表示中のエッジから）', () => {
-    const { graph } = getNetwork(dataset, SHOW_ALL, DEFAULT_GRAPH_OPTIONS);
+    const { graph } = getNetwork(dataset, SHOW_ALL, DEFAULT_GRAPH_OPTIONS, DEFAULT_GEO_SOURCE);
     const r = placeNodes(dataset, graph, { kind: 'geo' });
     // e1、e2 は人物（座標なし）、e3 は欠損の地名につながる。3 本とも描けない。
     expect(r.edgeTotal).toBe(3);
@@ -88,7 +89,7 @@ describe('FR-MP-05: 地図に載らないノードの仕分け', () => {
         { id: toFilterId('f1'), kind: 'nodeSet', include: [toNodeId('baghdad'), toNodeId('ali')] },
       ],
     };
-    const { graph } = getNetwork(dataset, only, DEFAULT_GRAPH_OPTIONS);
+    const { graph } = getNetwork(dataset, only, DEFAULT_GRAPH_OPTIONS, DEFAULT_GEO_SOURCE);
     const r = placeNodes(dataset, graph, { kind: 'geo' });
     expect(r.placed.map((p) => p.id)).toEqual(['baghdad']);
     expect(r.unplaced.map((u) => u.id)).toEqual(['ali']);
@@ -110,14 +111,14 @@ describe('FR-MP-05: 地図に載らないノードの仕分け', () => {
       ],
       edges: [],
     };
-    const { graph } = getNetwork(ds, SHOW_ALL, DEFAULT_GRAPH_OPTIONS);
+    const { graph } = getNetwork(ds, SHOW_ALL, DEFAULT_GRAPH_OPTIONS, DEFAULT_GEO_SOURCE);
     const r = placeNodes(ds, graph, { kind: 'attrs', lat: 'Lat', lon: 'Lon' });
     expect(r.placed.map((p) => p.id)).toEqual(['a']);
     expect(r.counts).toEqual({ 'no-column': 0, missing: 1, invalid: 1, 'out-of-range': 0 });
   });
 
   it('FR-MP-05: 座標のあるノードが 1 つも無ければ bbox は null', () => {
-    const { graph } = getNetwork(dataset, SHOW_ALL, DEFAULT_GRAPH_OPTIONS);
+    const { graph } = getNetwork(dataset, SHOW_ALL, DEFAULT_GRAPH_OPTIONS, DEFAULT_GEO_SOURCE);
     const r = placeNodes(dataset, graph, { kind: 'attrs', lat: 'x', lon: 'y' });
     expect(r.placed).toEqual([]);
     expect(r.bbox).toBeNull();

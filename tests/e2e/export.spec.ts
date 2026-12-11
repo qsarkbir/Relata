@@ -186,7 +186,7 @@ test.describe('T2-08: 書き出し', () => {
     const header = text.slice(1).split('\r\n')[0] ?? '';
     expect(
       header.endsWith(
-        'setting.weight,setting.selfLoops,setting.projection.target,setting.projection.via,setting.projection.method',
+        'setting.weight,setting.selfLoops,setting.projection.target,setting.projection.via,setting.projection.method,setting.groupBy,setting.groupBy.applied,setting.groupBy.issue,setting.geoSource,setting.geoSource.lat,setting.geoSource.lon',
       ),
     ).toBe(true);
   });

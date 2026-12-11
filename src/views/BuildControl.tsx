@@ -12,6 +12,7 @@ import { Field } from './ui/Field';
 import { IconButton } from './ui/icons';
 import { InfoTip } from './ui/InfoTip';
 import { ProjectionIssues } from './ProjectionNotice';
+import { GroupingSummary } from './GroupingNotice';
 
 // 【TS】`Record<ProjectionMethod, MessageKey>` は、方式の全部をキーに持つ表。方式を足して書き忘れると型エラーになる。
 const METHOD_NAMES: Record<ProjectionMethod, MessageKey> = {
@@ -95,7 +96,12 @@ function BuildPanelBody({ dataset, options, titleId }: BodyProps) {
   //       undefined を除き、`Partial` で「変えたい項目だけ」を渡せるようにする。
   const setProjection = (next: Partial<NonNullable<GraphOptions['projection']>> | null) => {
     buildOptions.apply((current) => {
-      const base: GraphOptions = { weight: current.weight, selfLoops: current.selfLoops };
+      // 【なぜ】射影の設定だけを変える。地点でまとめる設定（groupBy）は残す。
+      const base: GraphOptions = {
+        weight: current.weight,
+        selfLoops: current.selfLoops,
+        ...(current.groupBy === undefined ? {} : { groupBy: current.groupBy }),
+      };
       if (next === null) return base;
       const first = types[0];
       const second = types[1];
@@ -130,6 +136,31 @@ function BuildPanelBody({ dataset, options, titleId }: BodyProps) {
   );
   const toNodeType = (value: string): NodeTypeId | undefined =>
     types.find((type) => type.id === value)?.id;
+
+  // 地点でまとめる（FR-EX-09、D-73）。選択欄の値は '' ＝まとめない、'geo' ＝座標、'attr:キー' ＝属性。
+  const groupBy = options.groupBy;
+  const groupValue =
+    groupBy === undefined ? '' : groupBy.kind === 'geo' ? 'geo' : 'attr:' + groupBy.attr;
+  // 【なぜ】日付の属性は地点にならないので選択肢に出さない。同じキーの定義が型ごとにあれば 1 つにする。
+  const placeAttrs = dataset.schema.filter(
+    (a, i, all) =>
+      a.appliesTo === 'node' &&
+      a.valueType !== 'date' &&
+      all.findIndex((b) => b.appliesTo === 'node' && b.key === a.key) === i,
+  );
+  const setGroupBy = (value: string) => {
+    buildOptions.apply((current) => {
+      // 【なぜ】groupBy だけを除いた設定を作り直す（他の項目はそのまま。射影も残す）。
+      const rest: GraphOptions = {
+        weight: current.weight,
+        selfLoops: current.selfLoops,
+        ...(current.projection === undefined ? {} : { projection: current.projection }),
+      };
+      if (value === '') return rest;
+      if (value === 'geo') return { ...rest, groupBy: { kind: 'geo' } };
+      return { ...rest, groupBy: { kind: 'attr', attr: value.slice(5) } };
+    });
+  };
 
   return (
     <>
@@ -283,6 +314,41 @@ function BuildPanelBody({ dataset, options, titleId }: BodyProps) {
           </>
         )}
         {network !== null && <ProjectionIssues status={network.projection} />}
+      </fieldset>
+
+      <fieldset className="build-group">
+        <legend>
+          {t('build.section.group')}
+          <InfoTip topic={t('build.section.group')}>
+            <p>{t('build.group.info')}</p>
+            <p>{t('build.group.infoAttr')}</p>
+            <p>{t('build.group.infoOrder')}</p>
+            <p>{t('build.group.infoTime')}</p>
+          </InfoTip>
+        </legend>
+        <Field label={t('build.group.by')}>
+          <select
+            aria-label={t('build.group.by')}
+            value={groupValue}
+            onChange={(e) => {
+              setGroupBy(e.currentTarget.value);
+            }}
+          >
+            <option value="">{t('build.group.none')}</option>
+            <option value="geo">{t('build.group.byGeo')}</option>
+            {placeAttrs.map((a) => (
+              <option key={a.key} value={'attr:' + a.key} dir="auto">
+                {a.label}
+              </option>
+            ))}
+            {groupBy?.kind === 'attr' && !placeAttrs.some((a) => a.key === groupBy.attr) && (
+              <option value={groupValue} dir="auto">
+                {t('build.group.unknownAttr', { attr: groupBy.attr })}
+              </option>
+            )}
+          </select>
+        </Field>
+        {network !== null && <GroupingSummary status={network.grouping} />}
       </fieldset>
     </>
   );

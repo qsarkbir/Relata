@@ -27,7 +27,7 @@ import type { Dataset, EdgeId, NodeId } from '../core/model';
 import {
   graphViewStore,
   getTimeAxis,
-  getTimeIndex,
+  getNetworkTimeIndex,
   mapBundlingController,
   mapViewStore,
   placeNodes,
@@ -57,7 +57,7 @@ import { buildFigureLegend } from './figureLegend';
 import type { Scene } from '../render';
 import { UNPLACED_REASONS } from '../state';
 import { useBundling } from './useBundling';
-import { useNetwork } from './useNetwork';
+import { useNetwork, useNetworkDataset } from './useNetwork';
 import { StatusMessage } from './ui/StatusMessage';
 import { tRich } from './richText';
 import { SettingsSummary, ZoomControls } from './shell/FloatingControls';
@@ -113,6 +113,9 @@ export function MapView({ active }: Props) {
   const selectedEdges = useSelection((s) => s.edges);
   const network = useNetwork();
   const graph = network?.graph ?? null;
+  // 【なぜ】図のノードを ID で引くとき（座標・色・ラベル）は、ノードに対応するデータを使う。地点でまとめたときは
+  //   地点のデータ（地点の座標を持つ）、まとめていなければ元のデータ（D-73）。
+  const nodeData = useNetworkDataset(network);
 
   const frame = useRef<HTMLDivElement>(null);
   const engineHost = useRef<HTMLDivElement>(null);
@@ -145,8 +148,8 @@ export function MapView({ active }: Props) {
   if (!sameGeoSource(source, resolved)) setSource(resolved);
   // 表示中のノードの仕分け。絞り込み後の集合から毎回数え直す。
   const placement = useMemo(
-    () => (dataset === null || graph === null ? null : placeNodes(dataset, graph, source)),
-    [dataset, graph, source],
+    () => (nodeData === null || graph === null ? null : placeNodes(nodeData, graph, source)),
+    [nodeData, graph, source],
   );
   // フィルタで今の地図から点が消えても、別の範囲を選び直せる。座標を持つ型は元のデータで決める。
   const canSelectArea = useMemo(
@@ -184,10 +187,10 @@ export function MapView({ active }: Props) {
   const communities = map.encoding.nodeColor.kind === 'community' ? communityValues : null;
   const encodingWithLegends = useMemo(
     () =>
-      dataset === null || graph === null
+      nodeData === null || graph === null
         ? null
-        : graphEncodingWithLegends(dataset, graph, map.encoding, communities),
-    [dataset, graph, map.encoding, communities],
+        : graphEncodingWithLegends(nodeData, graph, map.encoding, communities),
+    [nodeData, graph, map.encoding, communities],
   );
   const encoding = encodingWithLegends?.encoding ?? null;
   const selectedEdgeList = useMemo(
@@ -244,16 +247,17 @@ export function MapView({ active }: Props) {
   );
   const playback = useMemo<MapPlaybackOptions | null>(
     () =>
-      dataset === null
+      dataset === null || network === null
         ? null
         : {
-            dates: getTimeIndex(dataset, timeline),
+            // 【なぜ】地点でまとめたときは、地点の時期（元のノードの最も早い日〜最も遅い日）を足した索引（D-73）。
+            dates: getNetworkTimeIndex(dataset, timeline, network),
             axis: getTimeAxis(dataset, timeline, display),
             calendar: binCalendarOf(display),
             settings: map.playback,
             nodeSize: map.encoding.nodeSize,
           },
-    [dataset, timeline, display, map.playback, map.encoding.nodeSize],
+    [dataset, network, timeline, display, map.playback, map.encoding.nodeSize],
   );
 
   // 最新の値を、地図の部品の作成（1 回だけ）から読むための参照。
@@ -370,7 +374,7 @@ export function MapView({ active }: Props) {
   // 【なぜ】書き出しの関数は、描くたびに作り直さず、最新の値を参照（`exportInputs`）から読む。登録の入れ替えは、
   //   地図が書き出せる状態かどうか（見えている・作れた・載るノードがある）が変わったときだけにする。
   const exportInputs = useRef({
-    dataset,
+    dataset: nodeData,
     graph,
     placement,
     encodingWithLegends,
@@ -380,7 +384,16 @@ export function MapView({ active }: Props) {
     nf,
   });
   useEffect(() => {
-    exportInputs.current = { dataset, graph, placement, encodingWithLegends, bundled, map, t, nf };
+    exportInputs.current = {
+      dataset: nodeData,
+      graph,
+      placement,
+      encodingWithLegends,
+      bundled,
+      map,
+      t,
+      nf,
+    };
   });
   const canExport = active && engineReady && placement !== null && placement.placed.length > 0;
   const exportTitle = dataset?.meta.title ?? '';
@@ -612,11 +625,15 @@ export function MapView({ active }: Props) {
     else sel.select({ nodes: [id] });
   }, []);
 
-  if (dataset === null || graph === null || placement === null) return null;
+  if (dataset === null || nodeData === null || graph === null || placement === null) return null;
 
   const hasSelection = area !== null || selected.size > 0 || selectedEdges.size > 0;
   const firstSelected = selected.values().next().value;
-  const labelOf = (id: NodeId): string => dataset.nodes.find((n) => n.id === id)?.label ?? id;
+  // 【なぜ】図から外れた地点（エゴなど）も名前で示すため、図に無ければ地点のデータから引く（D-73）。
+  const labelOf = (id: NodeId): string =>
+    graph.hasNode(id)
+      ? graph.getNodeAttribute(id, 'label')
+      : (nodeData.nodes.find((n) => n.id === id)?.label ?? id);
   const selectionTitle =
     selected.size === 1 && firstSelected !== undefined
       ? labelOf(firstSelected)
@@ -647,14 +664,19 @@ export function MapView({ active }: Props) {
             : 'summary.background.simple',
       ),
     }),
-    ...encodingSummaryParts(t, dataset, map.encoding),
+    ...encodingSummaryParts(t, nodeData, map.encoding),
     bundlingSummaryPart(t, map.bundling.enabled),
   ].join(' · ');
   const zoomOff = status === 'ready' ? null : t('map.loading');
 
   const settings = (
     <aside id="map-settings-drawer" className="view-settings" aria-label={t('map.drawer')}>
-      <MapSettings dataset={dataset} geoAttrs={graphView?.geoAttrs} bundlingView={bundlingView} />
+      <MapSettings
+        dataset={dataset}
+        nodeData={nodeData}
+        geoAttrs={graphView?.geoAttrs}
+        bundlingView={bundlingView}
+      />
     </aside>
   );
   const detail = hasSelection ? (

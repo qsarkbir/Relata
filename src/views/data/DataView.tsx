@@ -1,5 +1,5 @@
 import { getVisibleResult, selectFilterState, workspaceStore } from '../../state';
-import { useGraphOptions } from '../useNetwork';
+import { useGeoSource, useGraphOptions } from '../useNetwork';
 import { useData, useFilter, useT, useUi, useWorkspaceView } from '../hooks';
 import { getNumberFormat } from '../intl';
 import { MissingView } from '../MissingView';
@@ -31,11 +31,13 @@ export function DataView() {
   const dataset = useData((s) => s.dataset);
   const state = useFilter(selectFilterState);
   const graphOptions = useGraphOptions();
+  const geoSource = useGeoSource();
   const dataTab = useWorkspaceView((s) => s.workspace.dataTab);
   const target = useWorkspaceView((s) => s.table.target);
   const nf = getNumberFormat(locale);
   const selected: DataSubTab = dataTab === 'missing' ? 'missing' : target;
-  const counts = dataset === null ? null : getVisibleResult(dataset, state, graphOptions).counts;
+  const counts =
+    dataset === null ? null : getVisibleResult(dataset, state, graphOptions, geoSource).counts;
   const shown =
     counts === null
       ? null

@@ -16,7 +16,13 @@ import { tRich } from './richText';
 
 /** {@link MapSettings} の props。 */
 interface Props {
+  /** 元のデータ（座標の出どころの選択肢に使う）。 */
   readonly dataset: Dataset;
+  /**
+   * 図のノードに対応するデータ（色・大きさの割り当ての選択肢に使う）。地点でまとめたときは地点のデータ（D-73）。
+   * 省略すれば `dataset`。
+   */
+  readonly nodeData?: Dataset;
   readonly geoAttrs: GraphViewSettings['geoAttrs'];
   readonly bundlingView: BundlingView;
 }
@@ -45,7 +51,7 @@ function tileProblemOf(url: string): TileUrlProblem | 'empty' | null {
  */
 // 【TS】`GraphViewSettings['geoAttrs']`（下の props）は、グラフの設定の `geoAttrs` 項目の型を取り出す添字アクセス型。
 //       旧版の読み替え元の値を、型を書き写さずにそのまま受け渡すために使う。
-export function MapSettings({ dataset, geoAttrs, bundlingView }: Props) {
+export function MapSettings({ dataset, nodeData, geoAttrs, bundlingView }: Props) {
   const t = useT();
   const map = useMapView((s) => s.map);
   const { patchMap, patchCustomTiles } = mapViewStore.getState();
@@ -189,7 +195,7 @@ export function MapSettings({ dataset, geoAttrs, bundlingView }: Props) {
           </select>
         </Field>
         <EncodingControls
-          dataset={dataset}
+          dataset={nodeData ?? dataset}
           settings={map.encoding}
           showShape={false}
           onChange={(encoding) => {

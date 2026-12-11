@@ -2,6 +2,7 @@
 import { toSnapshot, DEFAULT_GRAPH_OPTIONS, type GraphOptions } from '../core/graph';
 import type { Dataset } from '../core/model';
 import type { FilterState } from '../core/filter';
+import { DEFAULT_GEO_SOURCE, sameGeoSource, type GeoSource } from '../core/geo';
 import { DEFAULT_COMMUNITY_OPTIONS } from '../core/metrics/types';
 import type { CommunityOptions, MetricsRequest, MetricsResult } from '../core/metrics';
 import { metricsClient, type MetricsClient } from '../workers/metrics.client';
@@ -14,6 +15,8 @@ export interface MetricsInput {
   readonly graphOptions: GraphOptions;
   /** コミュニティの検出の設定（解像度と種。D-71）。 */
   readonly community: CommunityOptions;
+  /** 座標の出どころ（地点でまとめるときに使う。D-73）。 */
+  readonly geoSource: GeoSource;
 }
 /** 保存しない一時キャッシュの状態。 */
 export interface MetricsView {
@@ -35,6 +38,7 @@ export interface MetricsController {
     filter: FilterState,
     graphOptions?: GraphOptions,
     community?: CommunityOptions,
+    geoSource?: GeoSource,
   ): void;
   cancel(): void;
   retry(): void;
@@ -146,6 +150,7 @@ export function createMetricsController(
     filter,
     graphOptions = DEFAULT_GRAPH_OPTIONS,
     community = DEFAULT_COMMUNITY_OPTIONS,
+    geoSource = DEFAULT_GEO_SOURCE,
   ) => {
     // 【なぜ】コミュニティの設定（解像度・種）だけが変わったときは、Louvain 法だけを計算し直して前の結果に
     // 重ねる。媒介中心性などは同じグラフなら同じ値なので、5,000 ノード規模で数秒かかる計算を繰り返さない。
@@ -156,6 +161,7 @@ export function createMetricsController(
       lastReady.input.dataset === dataset &&
       lastReady.input.filter === filter &&
       lastReady.input.graphOptions === graphOptions &&
+      sameGeoSource(lastReady.input.geoSource, geoSource) &&
       !sameCommunityOptions(lastReady.input.community, community)
         ? lastReady.result
         : null;
@@ -167,7 +173,7 @@ export function createMetricsController(
       publish({ phase: 'empty', input: null, result: null, error: null });
       return;
     }
-    const input: MetricsInput = { dataset, filter, graphOptions, community };
+    const input: MetricsInput = { dataset, filter, graphOptions, community, geoSource };
     const version = revision;
     publish({ phase: 'waiting', input, result: null, error: null });
     cancelTimer = scheduler.delay(() => {
@@ -177,7 +183,7 @@ export function createMetricsController(
       void (async () => {
         try {
           // 【なぜ】描画・配置と同じ射影後のグラフを使う（getNetwork が 1 か所で計算し共有する）。
-          const graph = getNetwork(dataset, filter, graphOptions).graph;
+          const graph = getNetwork(dataset, filter, graphOptions, geoSource).graph;
           const request: MetricsRequest =
             base === null
               ? { community }
@@ -224,7 +230,8 @@ export function createMetricsController(
     },
     retry: () => {
       const input = view.input;
-      if (input !== null) update(input.dataset, input.filter, input.graphOptions, input.community);
+      if (input !== null)
+        update(input.dataset, input.filter, input.graphOptions, input.community, input.geoSource);
     },
   };
 }

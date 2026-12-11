@@ -146,7 +146,11 @@ export function checkFilterState(dataset: Dataset, state: FilterState): FilterIs
         //   （フィルタは落とさない。nodeSet と同じ。D-41、D-72）。nodeSet の unknown-node-id とは別の種類にする。
         //   ego には「選択」が無いので、「選択に含まれています」という文では原因を取り違えるため。
         //   他のフィルタで中心が消えた場合は、データの問題ではないので、ここではなく適用の段階（T4-04）で扱う。
-        if (!dataset.nodes.some((n) => n.id === f.center))
+        //   地点でまとめたノード（`@place:` で始まる。D-73）は元のデータに無いので、ここでは調べない。
+        //   今のまとめ方で作った地点かどうかは、まとめた後のグラフで `applyEgo` が調べ、理由（`grouping` など）を
+        //   返す（PR #78 のレビュー M-01）。【なぜ】`core/graph` の `isPlaceNodeId` を読むと、graph → filter の
+        //   向きの依存が循環するので、頭の文字列で判定する。
+        if (!f.center.startsWith('@place:') && !dataset.nodes.some((n) => n.id === f.center))
           issues.push({ kind: 'ego-center-missing', filterId: f.id, nodeId: f.center });
         break;
       case 'certainty':

@@ -53,15 +53,27 @@ export function NoCoordinatesNote({ dataset, graph, view }: NoteProps) {
 interface ControlsProps extends NoteProps {
   /** 設定を変えたあと、配置を計算し直す（明示的な操作なので呼ぶ側が始める）。 */
   readonly onChange: (change: Partial<GraphViewSettings>) => void;
+  /**
+   * 座標の出どころの選択肢を作る元のデータ。省略すれば `dataset`。
+   * 【なぜ】地点でまとめたとき、`dataset` は地点のデータ（今の座標の属性しか持たない）。出どころの選択肢は
+   *   元のデータの属性から作らないと、別の緯度・経度の属性に切り替えられない（D-73。PR #78 のレビュー M-02）。
+   */
+  readonly sourceData?: Dataset;
 }
 
 /**
  * 層状（列の順）と地理座標（緯度・経度の属性）の設定欄。
  *
- * @param props - データ、表示中のグラフ、表示の設定、変更の受け取り先
+ * @param props - データ、表示中のグラフ、表示の設定、変更の受け取り先、座標の出どころの選択肢の元のデータ
  * @returns 方式に応じた設定欄。どちらでもなければ null
  */
-export function LayoutMethodControls({ dataset, graph, view, onChange }: ControlsProps) {
+export function LayoutMethodControls({
+  dataset,
+  graph,
+  view,
+  onChange,
+  sourceData,
+}: ControlsProps) {
   const t = useT();
   const list = useRef<HTMLOListElement>(null);
   // 【なぜ】↑↓で端まで動かすとそのボタンが無効になり、フォーカスが失われる。動かした列の、
@@ -133,7 +145,7 @@ export function LayoutMethodControls({ dataset, graph, view, onChange }: Control
       <div className="graph-layout-method">
         {/* 【なぜ】座標の出どころは地図と共通（D-46）。地図の設定と同じ部品を使い、選んだら配置を計算し直す。 */}
         <GeoSourceControls
-          dataset={dataset}
+          dataset={sourceData ?? dataset}
           geoAttrs={view.geoAttrs}
           alwaysShowAttrs
           onGeoAttrs={(next) => {

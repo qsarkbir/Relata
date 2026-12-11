@@ -42,6 +42,10 @@ interface AppliedListProps {
    * 【なぜ】フィルタの問題（データだけで決まる）と違い、構築・射影の後で決まるので別に受け取る。
    */
   readonly egoNotes?: readonly EgoNote[];
+  /**
+   * 図のノードのデータ（`Network.dataset`）。地点でまとめたとき、エゴの中心の地点の名前を引く（D-73）。
+   */
+  readonly centerData?: Dataset;
 }
 
 /**
@@ -60,6 +64,7 @@ export function AppliedList({
   issues,
   missingExcluded,
   egoNotes = [],
+  centerData,
 }: AppliedListProps) {
   const t = useT();
   const locale = useUi((s) => s.locale);
@@ -94,13 +99,13 @@ export function AppliedList({
               (n) =>
                 n.filterId === f.id && !(n.code === 'center-absent' && n.cause === 'not-in-data'),
             );
-            const label = plainSummary(t, nf, dataset, f, calendar);
+            const label = plainSummary(t, nf, dataset, f, calendar, centerData);
             return (
               <li key={f.id}>
                 <span className="applied-summary">
                   {/* 【なぜ】エゴは中心が対象を決めるので、対象の語（ノード）を前に付けない（チップと同じ。D-72）。 */}
                   {f.kind !== 'ego' && <span className="applied-target">{targetText(t, f)} </span>}
-                  {summary(t, nf, dataset, f, calendar)}
+                  {summary(t, nf, dataset, f, calendar, centerData)}
                   {(f.kind === 'range' || f.kind === 'time' || f.kind === 'geo') && (
                     <span className="applied-missing">
                       {' '}
@@ -150,6 +155,7 @@ function summary(
   dataset: Dataset,
   f: FilterDef,
   calendar: CalendarDisplay,
+  centerData?: Dataset,
 ): ReactNode {
   switch (f.kind) {
     case 'category': {
@@ -278,7 +284,7 @@ function summary(
     case 'ego': {
       // 【なぜ】中心の名前は利用者の語（アラビア文字のこともある）なので <bdi> で隔離する（NFR-09）。
       const { key, params } = egoSummaryParts(t, f);
-      return tRich(t, key, params, { name: egoCenterLabel(t, dataset, f) });
+      return tRich(t, key, params, { name: egoCenterLabel(t, dataset, f, centerData) });
     }
     default:
       return assertNever(f, 'FilterDef');

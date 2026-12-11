@@ -3,7 +3,7 @@ import { PDF_FONT_BYTES_ESTIMATE, PNG_SCALES } from '../../io/export';
 import { ModalDialog } from '../ModalDialog';
 import { useT, useUi } from '../hooks';
 import { getNumberFormat } from '../intl';
-import { useNetwork } from '../useNetwork';
+import { useNetwork, useNetworkDataset } from '../useNetwork';
 import { useFigureSource, useMapFigureSource } from '../figureExport';
 import { CsvExportControls } from '../metrics/CsvExportControls';
 import { useCurrentMetrics } from '../metrics/useCurrentMetrics';
@@ -64,6 +64,8 @@ function ExportBody() {
   const source = useFigureSource();
   const mapSource = useMapFigureSource();
   const network = useNetwork();
+  // 【なぜ】GraphML・GEXF と指標の CSV は図のノードを書き出すので、地点でまとめたときは地点のデータで引く（D-73）。
+  const nodeData = useNetworkDataset(network);
   const { dataset, filter, result, graphOptions } = useCurrentMetrics();
   const [legend, setLegend] = useState(true);
   const [credit, setCredit] = useState(true);
@@ -372,7 +374,7 @@ function ExportBody() {
               onClick={() => {
                 if (network === null) return;
                 void run(kind, () => {
-                  exportNetworkFile(kind, dataset, network.graph, date, source);
+                  exportNetworkFile(kind, nodeData ?? dataset, network.graph, date, source);
                   return {};
                 });
               }}
@@ -385,6 +387,7 @@ function ExportBody() {
       <h3>{t('export.table')}</h3>
       <CsvExportControls
         dataset={dataset}
+        {...(nodeData === null ? {} : { nodeData })}
         filter={filter}
         result={result}
         graphOptions={graphOptions}

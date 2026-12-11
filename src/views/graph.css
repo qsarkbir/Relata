@@ -63,6 +63,10 @@
   padding: 0;
   list-style: none;
 }
+.evidence .evidence-members {
+  padding-inline-start: 1rem;
+  list-style: disc;
+}
 .evidence .evidence-via ul {
   padding-inline-start: 1rem;
   list-style: disc;

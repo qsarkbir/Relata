@@ -133,6 +133,11 @@
   gap: var(--rl-space-2);
   min-block-size: var(--rl-control-size);
 }
+.table-note {
+  margin: 0;
+  color: var(--rl-text-muted);
+  font-size: var(--rl-font-sm);
+}
 .table-count {
   color: var(--rl-text-muted);
   font-size: var(--rl-font-sm);

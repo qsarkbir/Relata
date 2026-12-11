@@ -4,6 +4,7 @@ import type { Dataset } from '../../core/model';
 import type { FilterState } from '../../core/filter';
 import type { GraphOptions } from '../../core/graph';
 import type { CommunityOptions, MetricsResult } from '../../core/metrics';
+import { sameGeoSource, type GeoSource } from '../../core/geo';
 import {
   graphViewStore,
   metricsController,
@@ -14,6 +15,7 @@ import {
   type MetricsView,
 } from '../../state';
 import { useData, useFilter } from '../hooks';
+import { useGeoSource } from '../useNetwork';
 
 /** 今のデータと絞り込みに対応する指標の状態。 */
 export interface CurrentMetrics {
@@ -22,6 +24,8 @@ export interface CurrentMetrics {
   readonly graphOptions: GraphOptions;
   /** コミュニティの検出の設定（解像度と種。D-71）。 */
   readonly community: CommunityOptions;
+  /** 座標の出どころ（地点でまとめるときに使う。D-73）。 */
+  readonly geoSource: GeoSource;
   /** 計算の段階。controller が古い入力の結果を持っていれば 'waiting' とみなす。 */
   readonly phase: MetricsView['phase'];
   /** 今の入力に対して計算が終わった結果。それ以外は null。 */
@@ -42,19 +46,22 @@ export function useCurrentMetrics(): CurrentMetrics {
   const filter = useFilter(selectFilterState);
   const graphOptions = useStore(graphViewStore, selectGraphOptions);
   const community = useStore(metricsSettingsStore, selectCommunityOptions);
+  const geoSource = useGeoSource();
   const view = useSyncExternalStore(metricsController.subscribe, metricsController.getSnapshot);
   // 【なぜ】effect が次の入力を渡す前の描画でも、前のデータ・フィルタの数値を見せない。
   const current =
     view.input?.dataset === dataset &&
     view.input.filter === filter &&
     view.input.graphOptions === graphOptions &&
-    view.input.community === community;
+    view.input.community === community &&
+    sameGeoSource(view.input.geoSource, geoSource);
   const phase = dataset === null ? 'empty' : current ? view.phase : 'waiting';
   return {
     dataset,
     filter,
     graphOptions,
     community,
+    geoSource,
     phase,
     result: current && phase === 'ready' ? view.result : null,
     error: current ? view.error : null,
