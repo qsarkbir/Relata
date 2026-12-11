@@ -7,10 +7,10 @@
 import { readGexf } from './gexf';
 import { readGraphml } from './graphml';
 import { toGraphFileImport } from './tables';
-import type { GraphFileFormat, GraphFileImport } from './types';
+import type { GraphFileImport } from './types';
 import { parseXml } from './xml';
 
-export { GRAPH_FILE_MAX_BYTES } from './xml';
+export { GRAPH_FILE_MAX_BYTES, GRAPH_FILE_MAX_CELLS } from './xml';
 export { restoreTimeLabels } from './restore';
 export type {
   GraphFileColumnHint,
@@ -23,20 +23,21 @@ export type {
 } from './types';
 
 /**
- * 文字列が GEXF か GraphML らしいかを、解析せずに見分ける。
+ * 選ばれたファイルを XML（GEXF・GraphML の候補）として読むかを、拡張子と先頭の文字で決める。
  *
  * 【なぜ】読み込みのファイルの選択は、旧 Palladio の JSON と GEXF・GraphML を 1 つの欄で受ける
- * （拡張子と中身で判定する。フェーズ 4 実装方針 §3）。拡張子が `.xml` のこともあるので、中身の根の要素の名前で見る。
- * 先頭の 4 KB だけを見る（XML 宣言とコメントの後に根の要素が来る）。
+ * （拡張子と中身で判定する。フェーズ 4 実装方針 §3）。拡張子が `.gexf`・`.graphml`・`.xml` か、
+ * 中身が `<` で始まれば XML とみなす（JSON は `{` か `[` で始まる）。GEXF か GraphML かは、
+ * 実際に解析した根の要素で決める（`convertGraphFile`。正規表現で要素の名前を探すと、コメントの中の
+ * `<network>` などに惑わされるため。解析も 1 回で済む）。
+ * @param fileName - ファイル名
  * @param text - ファイルの中身
- * @returns 形式。どちらでもなければ undefined
+ * @returns XML として読むなら true
  */
-export function detectGraphFileFormat(text: string): GraphFileFormat | undefined {
-  const head = text.slice(0, 4096);
-  // 【なぜ】XML 宣言・コメント・処理命令の後に来る、最初の要素の名前（接頭辞を除く）を取る。
-  const m = /<(?![?!])(?:[\w.-]+:)?([\w.-]+)[\s>/]/u.exec(head);
-  const name = m?.[1]?.toLowerCase();
-  return name === 'gexf' || name === 'graphml' ? name : undefined;
+export function isXmlGraphFile(fileName: string, text: string): boolean {
+  if (/\.(gexf|graphml|xml)$/iu.test(fileName)) return true;
+  // 【なぜ】先頭の BOM（U+FEFF）と空白を飛ばして、最初の文字を見る。
+  return /^\uFEFF?\s*</u.test(text.slice(0, 1024));
 }
 
 /**

@@ -11,7 +11,15 @@
 import { declaredType } from './raw';
 import type { RawAttr, RawEdge, RawGraph, RawNode } from './raw';
 import type { GraphFilePosition, GraphFileSkipped } from './types';
-import { attr, childrenNamed, countDescendants, firstChild } from './xml';
+import {
+  assertTableSize,
+  attr,
+  childrenNamed,
+  countDescendants,
+  firstChild,
+  parseXmlBoolean,
+  uniqueIds,
+} from './xml';
 
 /** `key` の要素の中身。 */
 interface Key {
@@ -23,9 +31,6 @@ interface Key {
   /** yFiles の見た目の key（`yfiles.type`） */
   readonly yfiles: boolean;
 }
-
-/** 位置と見た目に使う属性の名前（Gephi と Relata の書き出しが使う）。 */
-const VISUAL_NAMES = new Set(['x', 'y', 'size', 'r', 'g', 'b']);
 
 /**
  * 要素の `data` を読む。
@@ -89,7 +94,7 @@ export function readGraphml(root: Element): RawGraph {
   const yfilesNodeKeys = new Set(
     keys.filter((k) => k.yfiles && (k.target === 'node' || k.target === 'all')).map((k) => k.id),
   );
-  let visual = keys.some((k) => k.yfiles);
+  const visual = keys.some((k) => k.yfiles);
 
   // ラベルの属性（名前が `label`）は、ラベルとして使い、属性の一覧からは除く。
   const nameIs = (k: Key, name: string) => k.name?.trim().toLowerCase() === name;
@@ -116,8 +121,19 @@ export function readGraphml(root: Element): RawGraph {
   let ports = 0;
   const positions = new Map<string, GraphFilePosition>();
   const nodes: RawNode[] = [];
-  for (const [index, n] of childrenNamed(graph, 'node').entries()) {
-    const id = attr(n, 'id') ?? `n${String(index)}`;
+  const nodeElements = childrenNamed(graph, 'node');
+  const edgeElements = childrenNamed(graph, 'edge');
+  // 値を読む前に、表の大きさを確かめる（既定値は全ノードに展開されるので、宣言の数で数える）。
+  assertTableSize('ノードの表', nodeElements.length, nodeKeys.size + 2);
+  assertTableSize('エッジの表', edgeElements.length, edgeKeys.size + 4);
+  const nodeIds = uniqueIds(
+    nodeElements.map((n) => attr(n, 'id')),
+    'n',
+    false,
+  ).ids;
+  let fromAttrs = false;
+  for (const [index, n] of nodeElements.entries()) {
+    const id = nodeIds[index] ?? '';
     for (const inner of childrenNamed(n, 'graph')) nested += 1 + countDescendants(inner, 'graph');
     ports += childrenNamed(n, 'port').length;
     const values = readData(n, nodeKeys);
@@ -149,7 +165,10 @@ export function readGraphml(root: Element): RawGraph {
       const x = Number(xValue);
       const y = Number(yValue);
       // 【なぜ】属性の `y` は Gephi の向き（上向き）で書かれる（Relata の書き出しも同じ）。符号を反転する。
-      if (Number.isFinite(x) && Number.isFinite(y)) positions.set(id, { x, y: -y });
+      if (Number.isFinite(x) && Number.isFinite(y)) {
+        positions.set(id, { x, y: -y });
+        fromAttrs = true;
+      }
     } else if (yPosition !== undefined) positions.set(id, yPosition);
     const fromKey = labelKey === undefined ? undefined : values.get(labelKey.id);
     const label = fromKey ?? yLabel;
@@ -159,7 +178,8 @@ export function readGraphml(root: Element): RawGraph {
 
   const edges: RawEdge[] = [];
   let invalid = 0;
-  for (const e of childrenNamed(graph, 'edge')) {
+  let badDirected = 0;
+  for (const e of edgeElements) {
     for (const inner of childrenNamed(e, 'graph')) nested += 1 + countDescendants(inner, 'graph');
     if (attr(e, 'sourceport') !== undefined || attr(e, 'targetport') !== undefined) ports++;
     const source = attr(e, 'source');
@@ -169,12 +189,20 @@ export function readGraphml(root: Element): RawGraph {
       continue;
     }
     const directed = attr(e, 'directed');
+    // 【なぜ】`directed` は xs:boolean（`true`・`1`・`false`・`0`）。読めない値は既定の向きにして数える。
+    const readDirected = (value: string | undefined): boolean => {
+      if (value === undefined) return defaultDirected;
+      const parsed = parseXmlBoolean(value);
+      if (parsed !== undefined) return parsed;
+      badDirected++;
+      return defaultDirected;
+    };
     const id = attr(e, 'id');
     edges.push({
       ...(id === undefined ? {} : { id }),
       source,
       target,
-      directed: directed === undefined ? defaultDirected : directed === 'true',
+      directed: readDirected(directed),
       values: readData(e, edgeKeys),
     });
   }
@@ -184,13 +212,16 @@ export function readGraphml(root: Element): RawGraph {
   if (hyperedges > 0) skipped.push({ kind: 'hyperedge', count: hyperedges });
   if (ports > 0) skipped.push({ kind: 'port', count: ports });
   if (invalid > 0) skipped.push({ kind: 'invalid-edge', count: invalid });
-  // 位置を属性から取ったときは、位置・大きさ・色の属性（x、y、size、r、g、b）を見た目として扱う。
+  if (badDirected > 0) skipped.push({ kind: 'invalid-directed', count: badDirected });
+  // 位置を実際に属性の x・y から取ったときだけ、その 2 つを「使わない」にする（具体的な名前を知らせる）。
+  // 【なぜ】yFiles の Geometry から位置を取ったときの x・y や、size・r・g・b は、研究のデータの変数かもしれない。
+  //   名前だけを根拠に外さない（属性として読み、利用者が判断する）。
   const visualAttrKeys = new Set<string>();
-  if (positions.size > 0 && xKey !== undefined && yKey !== undefined)
-    for (const k of nodeKeys.values())
-      if (k.name !== undefined && VISUAL_NAMES.has(k.name.trim().toLowerCase()))
-        visualAttrKeys.add(k.id);
-  if (visualAttrKeys.size > 0) visual = true;
+  if (fromAttrs && xKey !== undefined && yKey !== undefined) {
+    visualAttrKeys.add(xKey.id);
+    visualAttrKeys.add(yKey.id);
+    skipped.push({ kind: 'position-attrs', names: [xKey.name ?? xKey.id, yKey.name ?? yKey.id] });
+  }
   if (visual) skipped.push({ kind: 'visual' });
   return {
     title: '',

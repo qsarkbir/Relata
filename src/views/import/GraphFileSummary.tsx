@@ -41,6 +41,12 @@ export function GraphFileSummary({
       case 'spells':
       case 'mutual':
       case 'invalid-edge':
+      case 'open-start':
+      case 'open-end':
+      case 'open-approx':
+      case 'time-unreadable':
+      case 'invalid-directed':
+      case 'edge-id':
         return t(`import.graphfile.skipped.${item.kind}`, { count: String(item.count) });
       case 'dynamic-value':
         return tRich(
@@ -57,6 +63,13 @@ export function GraphFileSummary({
         );
       case 'visual':
         return t('import.graphfile.skipped.visual');
+      case 'position-attrs':
+        return tRich(
+          t,
+          'import.graphfile.skipped.position-attrs',
+          {},
+          { names: item.names.join('」「') },
+        );
       case 'graph-data':
         return tRich(t, 'import.graphfile.skipped.graph-data', {}, { name: item.name });
       case 'time-label':

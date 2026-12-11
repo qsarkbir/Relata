@@ -265,6 +265,20 @@ export const en = {
   'import.graphfile.skipped.invalid-edge': 'Edges without endpoints ({count})',
   'import.graphfile.skipped.time-label':
     'Could not restore the dates of the {table} from the original notation (time_label), for example because edges were merged. The ISO 8601 dates (Gregorian) are used',
+  'import.graphfile.skipped.open-start':
+    'Periods without a start ({count}). Relata cannot represent them, so these periods are not read',
+  'import.graphfile.skipped.open-end':
+    'Periods without an end ({count}). The end is read as missing (unrecorded)',
+  'import.graphfile.skipped.open-approx':
+    'Open interval bounds that cannot be converted to whole days ({count}; times of day or numeric times). The bounds are included',
+  'import.graphfile.skipped.time-unreadable':
+    'Time descriptions in an unreadable format ({count}; timestamps or intervals). Not read',
+  'import.graphfile.skipped.invalid-directed':
+    'Edges whose direction (directed) is not a boolean ({count}). Read with the default direction of the graph',
+  'import.graphfile.skipped.position-attrs':
+    'Attributes “{names}” used as coordinates. They are set to “Do not use” in the column mapping',
+  'import.graphfile.skipped.edge-id':
+    'Edges with missing or repeated IDs ({count}). New non-conflicting IDs are assigned',
   'import.mode': 'Table structure',
   'import.single': 'Single table (source and target columns)',
   'import.pair': 'Node table and edge table',

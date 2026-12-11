@@ -188,3 +188,45 @@ describe('ファイルの座標（R-52）', () => {
     expect(positions).toEqual([{ id: a?.id, x: 1, y: -2, fixed: false }]);
   });
 });
+
+describe('レビューの確認事項（C-02、C-03）', () => {
+  it('C-02: 紀元前の日付も、往復で元の表記と同じ幅に戻る（天文学的な年と 1 年ずれない）', () => {
+    const d = importTables(
+      table(
+        ['id', 'label', 'from'],
+        [
+          ['a', 'Caesar', '44 BC'],
+          ['b', 'Brutus', ''],
+        ],
+      ),
+      table(['source', 'target'], [['a', 'b']]),
+      { fields: { id: 0, label: 1, start: 2 }, attributes: [] },
+      { fields: { source: 0, target: 1 }, attributes: [] },
+    ).dataset;
+    if (d === null) throw new Error('読み込めない');
+    const text = exportGexf(d, buildGraph(d, applyFilters(d, DEFAULT_FILTER_STATE)));
+    const back = reimport(text, 'bc.gexf');
+    const was = d.nodes.find((n) => n.label === 'Caesar')?.time;
+    const now = back.nodes.find((n) => n.label === 'Caesar')?.time;
+    expect(timeOf(now)).toEqual(timeOf(was));
+    // 表記が戻らないとき（time_label を消したとき）も、ISO の -0043 を紀元前 44 年として読む。
+    const bare = reimport(text.replace(/<attvalue for="[^"]+" value="44 BC"\/>/u, ''), 'bc.gexf');
+    const span = bare.nodes.find((n) => n.label === 'Caesar')?.time;
+    if (span?.kind !== 'span' || was?.kind !== 'span') throw new Error('期間が無い');
+    expect([
+      span.start.earliest,
+      span.end && 'latest' in span.end ? span.end.latest : undefined,
+    ]).toEqual([was.start.earliest, was.start.latest]);
+  });
+
+  it('C-03: 小数の時刻を属性にした列は、日付ではなく数としてデータセットに入る', () => {
+    const back = reimport(
+      '<gexf><graph timeformat="double"><nodes><node id="a" label="A" start="1.5" end="2.25"/><node id="b" label="B"/></nodes><edges><edge source="a" target="b"/></edges></graph></gexf>',
+      'f.gexf',
+    );
+    const a = back.nodes.find((n) => n.label === 'A');
+    expect(a?.time).toBeUndefined();
+    expect(a?.attrs.start).toEqual({ kind: 'value', value: 1.5 });
+    expect(a?.attrs.end).toEqual({ kind: 'value', value: 2.25 });
+  });
+});

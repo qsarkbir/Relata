@@ -4,7 +4,7 @@
  * 列の用途は、名前から前もって埋める（利用者はウィザードの次の画面でいつも通り直せる）:
  * - ノード: `id`、`label`、型の候補（`type_label`、`type`、`kind`、`category`、`種類`、`型` の順で最初にあるもの）、
  *   緯度・経度（`lat`・`latitude`・`緯度`、`lon`・`lng`・`longitude`・`経度`）、確からしさ（`certainty`）、期間。
- * - エッジ: `id`（すべてのエッジに一意な ID があるときだけ）、始点・終点、向き（混在のときだけ）、
+ * - エッジ: `id`（ID を持つエッジがあれば。無いもの・重なるものには重ならない ID を付ける）、始点・終点、向き（混在のときだけ）、
  *   重み（`weight`）、関係名（GEXF の `label`、属性の `relation`・`label`）、確からしさ、期間。
  * - それ以外の属性は「属性」。位置・見た目の属性（GraphML の `x`、`y` など）は「使わない」。
  *
@@ -14,6 +14,8 @@ import type { GraphMode } from '../../core/model';
 import type { TextTable } from '../table';
 import type { RawAttr, RawGraph } from './raw';
 import { restoreTimeLabels } from './restore';
+import { isoForParse } from './time';
+import { assertTableSize, uniqueIds } from './xml';
 import type {
   GraphFileColumnHint,
   GraphFileFormat,
@@ -26,7 +28,7 @@ import type {
 interface Column {
   readonly header: string;
   hint: GraphFileColumnHint;
-  readonly values: readonly string[];
+  values: readonly string[];
 }
 
 /** 型の候補の属性の名前（優先の順）。`type_label` は Relata の書き出しの型の名前（`type` は型の ID）。 */
@@ -78,10 +80,12 @@ function timeColumns(
   // 【なぜ】数値の時刻は、整数（年として読める）だけなら期間にし、小数があれば属性にする。
   //   小数の時刻（Gephi の抽象的な時刻 1.5 など）を年と読むと、誤った年代になるため。
   const asYear = !numeric || [...starts, ...ends].every((v) => v === '' || /^[+-]?\d+$/u.test(v));
+  // 【なぜ】属性にするときは型を数と明示する。見出しの start・end から日付と推定されたまま残さないため。
+  const hint = (role: 'start' | 'end'): GraphFileColumnHint =>
+    asYear ? { role } : { role: 'attr', type: 'number' };
   if (starts.some((v) => v !== ''))
-    columns.push({ header: 'start', hint: { role: asYear ? 'start' : 'attr' }, values: starts });
-  if (ends.some((v) => v !== ''))
-    columns.push({ header: 'end', hint: { role: asYear ? 'end' : 'attr' }, values: ends });
+    columns.push({ header: 'start', hint: hint('start'), values: starts });
+  if (ends.some((v) => v !== '')) columns.push({ header: 'end', hint: hint('end'), values: ends });
   if (numeric && columns.length > 0) skipped.push({ kind: 'numeric-time', asYear });
   return { columns, skipped };
 }
@@ -91,6 +95,7 @@ function timeColumns(
  *
  * 戻せたら、ISO の始まり・終わりと `time_label` の列を「使わない」にし、戻した始点・終点の列を足す。
  * `time_label` の列があるのに戻せなければ、ISO の日付のまま読み、`time_label` は属性に残す（一覧で知らせる）。
+ * ISO の日付のまま読むときは、紀元前の日付（天文学的な年 0 以下）を「BC」の表記に直す（`isoForParse`）。
  * @param columns - 列の一覧（書き換える）
  * @param table - ノードの表かエッジの表か
  * @returns 戻した暦と、知らせること
@@ -102,13 +107,16 @@ function restoreColumns(
   const start = columns.find((c) => c.hint.role === 'start');
   const end = columns.find((c) => c.hint.role === 'end');
   const label = columns.find((c) => c.header === 'time_label' && c.hint.role === 'attr');
-  if (start === undefined || label === undefined) return { skipped: [] };
-  const restored = restoreTimeLabels(
-    label.values,
-    start.values,
-    end?.values ?? start.values.map(() => ''),
-  );
-  if (restored === undefined) return { skipped: [{ kind: 'time-label', table }] };
+  const restored =
+    start === undefined || label === undefined
+      ? undefined
+      : restoreTimeLabels(label.values, start.values, end?.values ?? start.values.map(() => ''));
+  if (restored === undefined || start === undefined || label === undefined) {
+    for (const c of [start, end]) if (c !== undefined) c.values = c.values.map(isoForParse);
+    return {
+      skipped: label !== undefined && start !== undefined ? [{ kind: 'time-label', table }] : [],
+    };
+  }
   start.hint = { role: 'ignore' };
   if (end !== undefined) end.hint = { role: 'ignore' };
   label.hint = { role: 'ignore' };
@@ -135,6 +143,7 @@ function restoreColumns(
  * @returns 表と提案
  */
 function toTable(name: string, columns: readonly Column[], count: number): GraphFileTable {
+  assertTableSize(name, count, columns.length);
   const table: TextTable = {
     headers: columns.map((c) => c.header),
     rows: Array.from({ length: count }, (_, i) => columns.map((c) => c.values[i] ?? '')),
@@ -195,8 +204,13 @@ export function toGraphFileImport(
   if (nodeRestore.calendar !== undefined) restoredTime.node = nodeRestore.calendar;
 
   // --- エッジ ---
-  const ids = raw.edges.map((e) => e.id ?? '');
-  const uniqueIds = ids.every((id) => id !== '') && new Set(ids).size === ids.length;
+  // 元の ID はできるだけ残し、無いものと重なるものだけに ID を付ける（一覧で知らせる）。
+  const hasEdgeIds = raw.edges.some((e) => e.id !== undefined && e.id !== '');
+  const edgeIds = uniqueIds(
+    raw.edges.map((e) => e.id),
+    'e',
+  );
+  if (hasEdgeIds && edgeIds.renamed > 0) skipped.push({ kind: 'edge-id', count: edgeIds.renamed });
   const directedCount = raw.edges.filter((e) => e.directed).length;
   const graphMode: GraphMode =
     raw.edges.length === 0 || directedCount === raw.edges.length
@@ -215,7 +229,7 @@ export function toGraphFileImport(
       raw.edgeAttrs.find((a) => norm(a.name) === 'label'));
   const weightAttr = hasWeight ? undefined : raw.edgeAttrs.find((a) => norm(a.name) === 'weight');
   const edgeColumns: Column[] = [
-    ...(uniqueIds ? [{ header: 'id', hint: { role: 'id' as const }, values: ids }] : []),
+    ...(hasEdgeIds ? [{ header: 'id', hint: { role: 'id' as const }, values: edgeIds.ids }] : []),
     { header: 'source', hint: { role: 'source' }, values: raw.edges.map((e) => e.source) },
     { header: 'target', hint: { role: 'target' }, values: raw.edges.map((e) => e.target) },
     ...(graphMode === 'mixed'

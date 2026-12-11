@@ -83,3 +83,85 @@ export function attr(element: Element, name: string): string | undefined {
   // 【なぜ】getAttribute は属性が無いとき null を返す。この層では null を使わない約束（CLAUDE.md）なので直す。
   return element.getAttribute(name) ?? undefined;
 }
+
+/**
+ * 表に直したときのセルの数（行 × 列）の上限。
+ *
+ * 【なぜ】ファイルの大きさが 50 MB 未満でも、属性の宣言が多いと表は大きく膨らむ（ノード 2 万 × 宣言 2 万で
+ * 4 億セル。GraphML の既定値はさらに全ノードに展開される）。読み込みは画面のスレッドで動くので、
+ * 膨らんだ表を作るとタブが止まるか落ちる。配列を作る前に、行と列の数だけで断る。
+ * 500 万セルは、Excel の読み込みで実際に扱える大きさ（数十万行 × 十数列）を十分に含む。
+ */
+export const GRAPH_FILE_MAX_CELLS = 5_000_000;
+
+/**
+ * 表の大きさ（行 × 列）が上限を超えないかを確かめる。値を読む前に呼ぶ。
+ *
+ * @param table - 表の名前（説明に使う）
+ * @param rows - 行の数
+ * @param columns - 列の数
+ * @throws Error - 上限を超えるとき（利用者に見せる日本語の説明つき）
+ */
+export function assertTableSize(table: string, rows: number, columns: number): void {
+  const cells = rows * columns;
+  if (cells > GRAPH_FILE_MAX_CELLS)
+    throw new Error(
+      `${table}が大きすぎます（${String(rows)} 行 × ${String(columns)} 列 = ${String(cells)} セル。上限 ${String(GRAPH_FILE_MAX_CELLS)} セル）。属性の数を減らしてから書き出してください。`,
+    );
+}
+
+/**
+ * XML Schema の真偽値（`xs:boolean`）を読む。`true`・`1` は真、`false`・`0` は偽。
+ *
+ * @param value - 属性の値
+ * @returns 真偽値。それ以外の値なら undefined
+ * @example
+ * parseXmlBoolean('1'); // true
+ */
+export function parseXmlBoolean(value: string): boolean | undefined {
+  switch (value.trim()) {
+    case 'true':
+    case '1':
+      return true;
+    case 'false':
+    case '0':
+      return false;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * ID の一覧から、空や重なりを除いた一意な ID の一覧を作る。
+ *
+ * 元の ID はできるだけそのまま残し、空の ID（と、`renameDuplicates` なら 2 回目以降の重なった ID）だけに、
+ * 元のどの ID とも重ならない ID（`接頭辞` ＋ 番号）を付ける。
+ * 【なぜ】ノードの重なった ID は付け直さない（どちらをエッジが指すか決められない）。ウィザードが重なりを知らせる。
+ * 計算量: ID の数に比例（付け直すときの重なりの確かめを除く）。
+ * @param ids - 元の ID（無ければ undefined か空）
+ * @param prefix - 付ける ID の接頭辞
+ * @param renameDuplicates - 重なった ID も付け直すか
+ * @returns ID の一覧と、付けた・付け直した数
+ */
+export function uniqueIds(
+  ids: readonly (string | undefined)[],
+  prefix: string,
+  renameDuplicates = true,
+): { ids: string[]; renamed: number } {
+  const taken = new Set(ids.filter((id): id is string => id !== undefined && id !== ''));
+  const seen = new Set<string>();
+  let next = 1;
+  let renamed = 0;
+  const out = ids.map((id) => {
+    if (id !== undefined && id !== '' && (!renameDuplicates || !seen.has(id))) {
+      seen.add(id);
+      return id;
+    }
+    let fresh = `${prefix}${String(next++)}`;
+    while (taken.has(fresh) || seen.has(fresh)) fresh = `${prefix}${String(next++)}`;
+    seen.add(fresh);
+    renamed++;
+    return fresh;
+  });
+  return { ids: out, renamed };
+}

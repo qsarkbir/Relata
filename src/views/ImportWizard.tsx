@@ -17,7 +17,7 @@ import { GraphFileSummary } from './import/GraphFileSummary';
 import { positionsForDataset } from './import/positions';
 import { convertPalladioProject } from '../io/palladio';
 import type { PalladioImport } from '../io/palladio';
-import { GRAPH_FILE_MAX_BYTES, convertGraphFile, detectGraphFileFormat } from '../io/graphfile';
+import { GRAPH_FILE_MAX_BYTES, convertGraphFile, isXmlGraphFile } from '../io/graphfile';
 import type { GraphFileImport } from '../io/graphfile';
 import { DEFAULT_GRAPH_VIEW } from '../core/project';
 import { graphViewStore } from '../state/graphViewStore';
@@ -198,12 +198,13 @@ export function ImportWizard() {
   };
   /**
    * 選ばれたファイルの形式を中身で見分けて読む（フェーズ 4 実装方針 §3「拡張子と中身で判定」）。
-   * 【なぜ】GEXF・GraphML は XML の根の要素で分かる。それ以外は旧 Palladio の JSON として読む。
+   * 【なぜ】拡張子か先頭の `<` で XML とみなし、GEXF か GraphML かは解析した根の要素で決める
+   *   （`isXmlGraphFile`）。それ以外は旧 Palladio の JSON として読む。
    * @param fileName - ファイル名
    * @param text - ファイルの中身
    */
   const applyExternal = (fileName: string, text: string): void => {
-    if (detectGraphFileFormat(text) !== undefined) applyGraphFile(fileName, text);
+    if (isXmlGraphFile(fileName, text)) applyGraphFile(fileName, text);
     else applyPalladio(fileName, text);
   };
   const clearExternal = (): void => {
@@ -389,6 +390,13 @@ export function ImportWizard() {
                         return;
                       }
                       const own = ++externalRead.current;
+                      // 【なぜ】前のファイルの表を先に捨てる。読み込みの途中で「列の対応へ」を押して、
+                      //   前のファイルの表のまま進めないようにする（ボタンは表が無い間は押せない）。
+                      setExternal(null);
+                      setExternalError(null);
+                      setFirst(null);
+                      setSecond(null);
+                      setPreview(null);
                       // 【なぜ】大きすぎるファイルは読み込む前に断る（R-53。Excel と同じ 50 MB）。
                       if (picked.size > GRAPH_FILE_MAX_BYTES) {
                         failExternal('import.external.tooLarge', picked.name, {

@@ -62,6 +62,13 @@ export interface GraphFileTable {
  * - `mutual`: GEXF の `mutual`（相互）のエッジ。無向として読んだ
  * - `invalid-edge`: 端点の無いエッジ。読まない
  * - `time-label`: 元の表記（`time_label`）から日付を戻せなかった。ISO 8601 の日付（西暦）で読む
+ * - `open-start`: 始まりの無い期間（その向きに果てが無い）。Relata では表せないので、その要素の期間を読まない
+ * - `open-end`: 終わりの無い期間。終わりを欠損（記載なし）として読む
+ * - `open-approx`: 開区間の境界を日単位に直せなかった（時刻つき、数値の時刻）。閉区間として読む
+ * - `time-unreadable`: 書式の読めない時刻の記述（GEXF 1.3 の `timestamps`・`intervals`）。読まない
+ * - `invalid-directed`: GraphML のエッジの `directed` が真偽値でない。グラフの既定の向きで読む
+ * - `position-attrs`: 座標として使ったので「使わない」にした属性（GraphML の `x`・`y`）
+ * - `edge-id`: ID の無い、または重なるエッジに、他と重ならない ID を付けた
  */
 // 【TS】判別共用体。`kind` の値で、どの項目を持つかが決まる。switch で分けると型が絞り込まれる。
 export type GraphFileSkipped =
@@ -76,7 +83,14 @@ export type GraphFileSkipped =
   | { readonly kind: 'graph-data'; readonly name: string }
   | { readonly kind: 'mutual'; readonly count: number }
   | { readonly kind: 'invalid-edge'; readonly count: number }
-  | { readonly kind: 'time-label'; readonly table: 'node' | 'edge' };
+  | { readonly kind: 'time-label'; readonly table: 'node' | 'edge' }
+  | { readonly kind: 'open-start'; readonly count: number }
+  | { readonly kind: 'open-end'; readonly count: number }
+  | { readonly kind: 'open-approx'; readonly count: number }
+  | { readonly kind: 'time-unreadable'; readonly count: number }
+  | { readonly kind: 'invalid-directed'; readonly count: number }
+  | { readonly kind: 'position-attrs'; readonly names: readonly string[] }
+  | { readonly kind: 'edge-id'; readonly count: number };
 
 /** ファイルにあったノードの座標（GEXF の `viz:position`、GraphML の `x`・`y`、yFiles の `Geometry`）。 */
 export interface GraphFilePosition {

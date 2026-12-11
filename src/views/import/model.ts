@@ -230,10 +230,17 @@ export function draftFromHints(source: HintedTable, target: TableTarget): Import
       const hint = source.hints[index];
       if (hint === undefined) return column;
       const role = hint.role !== undefined && roles.includes(hint.role) ? hint.role : column.role;
+      // 【なぜ】用途を変えたのに型の提案が無ければ、中身から推定し直す。見出し（start など）から決まった
+      //   用途の型（日付）を、属性に変えた列に残さないため。
+      const base =
+        hint.type ??
+        (role === column.role
+          ? column.type
+          : inferColumnType(source.table.rows.map((row) => row[index] ?? '')));
       return {
         ...column,
         role,
-        type: columnType(role, hint.type ?? column.type),
+        type: columnType(role, base),
         separator: hint.separator ?? column.separator,
         calendar: hint.calendar ?? column.calendar,
       };

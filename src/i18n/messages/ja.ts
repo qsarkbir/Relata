@@ -260,6 +260,20 @@ export const ja = {
   'import.graphfile.skipped.invalid-edge': '端点の無いエッジ（{count} 件）',
   'import.graphfile.skipped.time-label':
     '{table}の元の表記（time_label）から日付を戻せませんでした（まとめたエッジなど）。ISO 8601 の日付（西暦）で読みます',
+  'import.graphfile.skipped.open-start':
+    '始まりの無い期間（{count} 件）。Relata では表せないので、その期間を読みません',
+  'import.graphfile.skipped.open-end':
+    '終わりの無い期間（{count} 件）。終わりは欠損（記載なし）として読みます',
+  'import.graphfile.skipped.open-approx':
+    '日単位に直せない開区間の境界（{count} 件。時刻つき、数値の時刻）。境界を含めて読みます',
+  'import.graphfile.skipped.time-unreadable':
+    '書式の読めない時刻の記述（{count} 件。timestamps・intervals）。読みません',
+  'import.graphfile.skipped.invalid-directed':
+    '向き（directed）が真偽値でないエッジ（{count} 件）。グラフの既定の向きで読みます',
+  'import.graphfile.skipped.position-attrs':
+    '座標として使った属性「{names}」。列の対応では「使わない」にしてあります',
+  'import.graphfile.skipped.edge-id':
+    'ID の無い、または重なるエッジ（{count} 件）。重ならない ID を付けます',
   'import.mode': '表の形式',
   'import.single': '1表（始点と終点の列）',
   'import.pair': 'ノード表とエッジ表',

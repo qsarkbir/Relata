@@ -5,13 +5,29 @@
  * 属性の値、期間）、属性の宣言（`title`、`type`、`default`）。
  * 読まないもの（一覧で知らせる）: 入れ子のノード（`pid`、`parents`、ノードの中の `nodes`）、時間で変わる
  * 属性の値（`attvalue` の期間。最初の値だけを読む）、見た目（`viz:color`、`viz:size`、`viz:shape`、`viz:thickness`）。
- * 複数の期間（`spells`）は、最も広い 1 つの期間にまとめる。
+ * 期間は版ごとの書き方（`start`・`end`、開区間、`timestamp`、`timestamps`・`intervals`、`spells`、1.1 の `slices`）を
+ * 読み、複数の期間は最も広い 1 つの期間にまとめる（`readTime`）。
  */
 import { declaredType } from './raw';
 import type { RawAttr, RawEdge, RawGraph, RawNode, RawTime } from './raw';
-import { normalizeTime, unionTimes } from './time';
+import {
+  newTimeNotes,
+  normalizeTime,
+  openBound,
+  parseIntervals,
+  parseTimestamps,
+  unionTimes,
+} from './time';
+import type { RawSpan, TimeNotes } from './time';
 import type { GraphFilePosition, GraphFileSkipped } from './types';
-import { attr, childrenNamed, countDescendants, firstChild } from './xml';
+import {
+  assertTableSize,
+  attr,
+  childrenNamed,
+  countDescendants,
+  firstChild,
+  uniqueIds,
+} from './xml';
 
 /** 属性の宣言と、既定値。 */
 interface Declared {
@@ -44,29 +60,75 @@ function readAttributes(graph: Element, cls: 'node' | 'edge'): Declared {
 }
 
 /**
- * 要素の期間を読む（`start`・`end`、`startopen`・`endopen`、`timestamp`、`spells`）。
+ * 要素の期間を読む。GEXF の版ごとの書き方をすべて 1 つの期間（`RawTime`）にする。
  *
+ * - 要素の属性: `start`・`end`（1.1〜）、`startopen`・`endopen`（1.2。開区間）、`timestamp`（1.3。時点）、
+ *   `timestamps`・`intervals`（1.3。複数の時点・期間）
+ * - 子の要素: `spells` の `spell`（1.2〜）、`slices` の `slice`（1.1）
+ *
+ * 複数の期間は最も広い 1 つにまとめる（`unionTimes`。果てのない端は保つ）。
+ * 始まりの無い期間は Relata のデータモデル（始点が必須。D-18）で表せないので、その要素の期間を読まず数える。
+ * 終わりの無い期間は、終わりを欠損として読む（ウィザードが空の終わりを「記載なし」にする）ので数えて知らせる。
  * @param element - ノードかエッジの要素
  * @param numeric - 数値の時刻か
- * @param onSpells - 2 つ以上の期間をまとめたときに呼ぶ
+ * @param notes - 数える欄（書き込む）
  * @returns 期間
  */
-function readTime(element: Element, numeric: boolean, onSpells: () => void): RawTime {
-  const own = (e: Element): RawTime => {
-    const stamp = attr(e, 'timestamp');
-    const start = attr(e, 'start') ?? attr(e, 'startopen') ?? stamp;
-    const end = attr(e, 'end') ?? attr(e, 'endopen') ?? stamp;
-    return {
-      ...(start === undefined ? {} : { start: normalizeTime(start, numeric) }),
-      ...(end === undefined ? {} : { end: normalizeTime(end, numeric) }),
+function readTime(element: Element, numeric: boolean, notes: TimeNotes): RawTime {
+  // 1 つの要素の属性に書かれた期間（無ければ空の一覧）。
+  const own = (e: Element): RawSpan[] => {
+    const value = (name: string, side: 'start' | 'end', open: boolean) => {
+      const v = attr(e, name);
+      if (v === undefined) return undefined;
+      return open ? openBound(v, side, numeric, notes) : normalizeTime(v, numeric);
     };
+    const start = value('start', 'start', false) ?? value('startopen', 'start', true);
+    const end = value('end', 'end', false) ?? value('endopen', 'end', true);
+    const stamp = attr(e, 'timestamp');
+    const list: RawSpan[] = [];
+    if (start !== undefined || end !== undefined)
+      list.push({
+        ...(start === undefined ? {} : { start }),
+        ...(end === undefined ? {} : { end }),
+      });
+    else if (stamp !== undefined) {
+      const v = normalizeTime(stamp, numeric);
+      list.push({ start: v, end: v });
+    }
+    const intervals = attr(e, 'intervals');
+    if (intervals !== undefined) {
+      const parsed = parseIntervals(intervals, numeric, notes);
+      if (parsed === undefined) notes.unreadable++;
+      else list.push(...parsed);
+    }
+    const stamps = attr(e, 'timestamps');
+    if (stamps !== undefined) {
+      const parsed = parseTimestamps(stamps, numeric);
+      if (parsed === undefined) notes.unreadable++;
+      else list.push(...parsed);
+    }
+    return list;
   };
-  const direct = own(element);
-  if (direct.start !== undefined || direct.end !== undefined) return direct;
-  const spellsBlock = firstChild(element, 'spells');
-  const spells = spellsBlock === undefined ? [] : childrenNamed(spellsBlock, 'spell').map(own);
-  if (spells.length > 1) onSpells();
-  return unionTimes(spells, numeric);
+  const spans = [...own(element)];
+  // 【なぜ】1.2 以降の `spells`、1.1 の `slices` は、同じ形（start・end）の子の要素の一覧。
+  for (const [block, item] of [
+    ['spells', 'spell'],
+    ['slices', 'slice'],
+  ] as const) {
+    const found = firstChild(element, block);
+    if (found !== undefined)
+      for (const child of childrenNamed(found, item)) spans.push(...own(child));
+  }
+  const present = spans.filter((s) => s.start !== undefined || s.end !== undefined);
+  if (present.length === 0) return {};
+  if (present.length > 1) notes.spells++;
+  const merged = unionTimes(present, numeric);
+  if (merged.start === undefined) {
+    notes.openStart++;
+    return {};
+  }
+  if (merged.end === undefined) notes.openEnd++;
+  return merged;
 }
 
 /**
@@ -90,12 +152,15 @@ function readValues(
     const key = attr(v, 'for') ?? attr(v, 'id');
     const value = attr(v, 'value');
     if (key === undefined || value === undefined) continue;
-    const hasTime =
-      attr(v, 'start') !== undefined ||
-      attr(v, 'end') !== undefined ||
-      attr(v, 'timestamp') !== undefined ||
-      attr(v, 'startopen') !== undefined ||
-      attr(v, 'endopen') !== undefined;
+    const hasTime = [
+      'start',
+      'end',
+      'startopen',
+      'endopen',
+      'timestamp',
+      'timestamps',
+      'intervals',
+    ].some((name) => attr(v, name) !== undefined);
     if (hasTime || values.has(key)) timed.add(key);
     if (!values.has(key)) values.set(key, value);
   }
@@ -123,26 +188,36 @@ export function readGexf(root: Element): RawGraph {
   // 【なぜ】GEXF の既定の向きは無向（仕様の `defaultedgetype` の既定値）。
   const defaultType = attr(graph, 'defaultedgetype') ?? 'undirected';
   // 【なぜ】仕様の `timeformat` の既定は `double`（1.2）。日付は `date` か `dateTime`。
-  const timeformat = (attr(graph, 'timeformat') ?? 'double').toLowerCase();
+  //   GEXF 1.1 は同じ意味の属性を `timetype`（`date`・`float`）と書く。
+  const timeformat = (
+    attr(graph, 'timeformat') ??
+    attr(graph, 'timetype') ??
+    'double'
+  ).toLowerCase();
   const numeric = timeformat === 'double' || timeformat === 'integer' || timeformat === 'float';
   const nodeDecl = readAttributes(graph, 'node');
   const edgeDecl = readAttributes(graph, 'edge');
   const dynamic = new Map<string, number>();
-  let spellCount = 0;
-  const onSpells = () => {
-    spellCount++;
-  };
+  const notes = newTimeNotes();
   let visual = false;
   let nested = 0;
   const positions = new Map<string, GraphFilePosition>();
 
   const nodes: RawNode[] = [];
   const nodesBlock = firstChild(graph, 'nodes');
-  for (const [index, n] of (nodesBlock === undefined
-    ? []
-    : childrenNamed(nodesBlock, 'node')
-  ).entries()) {
-    const id = attr(n, 'id') ?? `n${String(index)}`;
+  const edgesBlock = firstChild(graph, 'edges');
+  const nodeElements = nodesBlock === undefined ? [] : childrenNamed(nodesBlock, 'node');
+  const edgeElements = edgesBlock === undefined ? [] : childrenNamed(edgesBlock, 'edge');
+  // 値を読む前に、表の大きさを確かめる（既定値は全ノードに展開されるので、宣言の数で数える）。
+  assertTableSize('ノードの表', nodeElements.length, nodeDecl.list.length + 4);
+  assertTableSize('エッジの表', edgeElements.length, edgeDecl.list.length + 8);
+  const nodeIds = uniqueIds(
+    nodeElements.map((n) => attr(n, 'id')),
+    'n',
+    false,
+  ).ids;
+  for (const [index, n] of nodeElements.entries()) {
+    const id = nodeIds[index] ?? '';
     // 入れ子のノード（階層のグラフ）は読まない。子のノードの数と、親を指す `pid`・`parents` を数える。
     const inner = firstChild(n, 'nodes');
     if (inner !== undefined) nested += countDescendants(inner, 'node');
@@ -160,15 +235,14 @@ export function readGexf(root: Element): RawGraph {
       id,
       ...(label === undefined ? {} : { label }),
       values: readValues(n, nodeDecl, dynamic),
-      ...readTime(n, numeric, onSpells),
+      ...readTime(n, numeric, notes),
     });
   }
 
   const edges: RawEdge[] = [];
   let mutual = 0;
   let invalid = 0;
-  const edgesBlock = firstChild(graph, 'edges');
-  for (const e of edgesBlock === undefined ? [] : childrenNamed(edgesBlock, 'edge')) {
+  for (const e of edgeElements) {
     const source = attr(e, 'source');
     const target = attr(e, 'target');
     if (source === undefined || target === undefined || source === '' || target === '') {
@@ -191,7 +265,7 @@ export function readGexf(root: Element): RawGraph {
       ...(weight === undefined ? {} : { weight }),
       ...(label === undefined ? {} : { label }),
       values: readValues(e, edgeDecl, dynamic),
-      ...readTime(e, numeric, onSpells),
+      ...readTime(e, numeric, notes),
     });
   }
 
@@ -199,7 +273,11 @@ export function readGexf(root: Element): RawGraph {
   const names = new Map([...nodeDecl.list, ...edgeDecl.list].map((a) => [a.key, a.name]));
   for (const [key, count] of dynamic)
     skipped.push({ kind: 'dynamic-value', name: names.get(key) ?? key, count });
-  if (spellCount > 0) skipped.push({ kind: 'spells', count: spellCount });
+  if (notes.spells > 0) skipped.push({ kind: 'spells', count: notes.spells });
+  if (notes.openStart > 0) skipped.push({ kind: 'open-start', count: notes.openStart });
+  if (notes.openEnd > 0) skipped.push({ kind: 'open-end', count: notes.openEnd });
+  if (notes.openApprox > 0) skipped.push({ kind: 'open-approx', count: notes.openApprox });
+  if (notes.unreadable > 0) skipped.push({ kind: 'time-unreadable', count: notes.unreadable });
   if (mutual > 0) skipped.push({ kind: 'mutual', count: mutual });
   if (invalid > 0) skipped.push({ kind: 'invalid-edge', count: invalid });
   if (visual) skipped.push({ kind: 'visual' });
