@@ -10,6 +10,16 @@ import { dataStore } from './dataStore';
 export interface GraphViewState {
   readonly view: GraphViewSettings | null;
   readonly setView: (view: GraphViewSettings | null) => void;
+  /**
+   * 図の全体を枠に収める要求があるか。保存しない。
+   * 【なぜ】読み込みのウィザードがファイルの座標（GEXF・GraphML）を最初の配置にしたとき、配置の計算が
+   *   走らないので、計算の後の「全体を収める」も起きない。図の部品が描けるようになった時点で収めるよう頼む。
+   */
+  readonly fitPending: boolean;
+  /** 図の全体を枠に収めるよう頼む（グラフ図が見えて、ノードが描けるようになったら 1 回だけ行う）。 */
+  readonly requestFit: () => void;
+  /** 要求を済ませたことにする（グラフ図が収めた後に呼ぶ）。 */
+  readonly clearFit: () => void;
 }
 /**
  * グラフ表示設定のストアを作る。
@@ -20,6 +30,13 @@ export function createGraphViewStore() {
     view: null,
     setView: (view) => {
       set({ view });
+    },
+    fitPending: false,
+    requestFit: () => {
+      set({ fitPending: true });
+    },
+    clearFit: () => {
+      set({ fitPending: false });
     },
   }));
 }

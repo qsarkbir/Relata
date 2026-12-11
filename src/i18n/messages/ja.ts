@@ -201,10 +201,12 @@ export const ja = {
   'import.protected.hint':
     "Relata の「CSV出力」で式の保護を付けて書き出した CSV を読み戻すときに選びます。表計算ソフトが「=」などで始まる文字列を式として実行しないよう、書き出し時に先頭へ「'」を付けています。これを外して元の文字列に戻します。",
   'import.columns.topic': '列の対応と型',
-  'import.palladio.legend': '旧 Palladio のプロジェクトから',
-  'import.palladio.file': '旧 Palladio のプロジェクトファイル（.json）',
-  'import.palladio.hint':
-    '旧 Palladio で保存した JSON ファイルから、表と列の設定を読み取ります。結び付けた 2 つの表（関係の表と人物の表など）は、ノード表とエッジ表として読みます。グラフや地図などの画面の設定は読み込みません。',
+  'import.external.legend': '他のツールのファイルから',
+  'import.external.file': '旧 Palladio（.json）、GEXF、GraphML のファイル',
+  'import.external.hint':
+    '旧 Palladio のプロジェクトファイル、Gephi などの GEXF、yEd や NetworkX などの GraphML から、表と列の設定を読み取ります。形式はファイルの中身で見分けます。読み取った表と列の設定は、次の画面でいつも通り直せます。旧 Palladio の結び付けた 2 つの表（関係の表と人物の表など）は、ノード表とエッジ表として読みます。画面の設定や図の見た目は読み込みません。',
+  'import.external.clear': 'このファイルを使わない',
+  'import.external.tooLarge': 'ファイルが大きすぎます（上限 {max} MB）。',
   'import.palladio.loaded.pair':
     '{name} から、ノード表「{nodes}」とエッジ表「{edges}」を読み取りました。',
   'import.palladio.loaded.single': '{name} から、表「{table}」を 1 表として読み取りました。',
@@ -229,8 +231,35 @@ export const ja = {
     '表「{file}」の項目「{field}」の階層の区切り（値は区切らずに読みます）',
   'import.palladio.skipped.non-unique-lookup':
     '表「{file}」の項目「{field}」に同じ値が複数あります（同名異人の可能性）。最初の行を使い、1 表として読みます',
-  'import.palladio.clear': '旧 Palladio のファイルを使わない',
   'import.palladio.failed': '旧 Palladio のプロジェクトファイルとして読めませんでした。',
+  'import.graphfile.failed': 'GEXF・GraphML のファイルとして読めませんでした。',
+  'import.graphfile.loaded':
+    '{name} から、{format} のノード {nodes} 件とエッジ {edges} 件を読み取りました。',
+  'import.graphfile.restored':
+    'Relata で書き出したファイルの元の表記（time_label）から、{tables}の日付を戻しました（暦: {calendar}）。',
+  'import.graphfile.table.node': 'ノード',
+  'import.graphfile.table.edge': 'エッジ',
+  'import.graphfile.positions': 'ファイルの座標をグラフ図の最初の配置に使う（{count} ノード）',
+  'import.graphfile.positions.hint':
+    '座標は固定しません。グラフ図の「配置」で計算し直すと、ファイルの配置は置き換わります。',
+  'import.graphfile.skipped': '読み込まないもの・読み替えたもの（{count} 件）',
+  'import.graphfile.skipped.nested-graph': '入れ子のグラフ（{count} 件）',
+  'import.graphfile.skipped.hyperedge': 'ハイパーエッジ（{count} 件）',
+  'import.graphfile.skipped.port': 'port（{count} 件）',
+  'import.graphfile.skipped.extra-graph':
+    '2 つ目以降のグラフ（{count} 件）。最初のグラフだけを読みます',
+  'import.graphfile.skipped.dynamic-value':
+    '属性「{name}」の時間で変わる値（{count} 件）。最初の値だけを読みます',
+  'import.graphfile.skipped.spells': '複数の期間（{count} 件）。最も広い 1 つの期間にまとめます',
+  'import.graphfile.skipped.numeric-time.year': '数値の時刻。整数を年として読みます',
+  'import.graphfile.skipped.numeric-time.attr':
+    '数値の時刻（小数を含む）。年として読めないので、属性の列にします',
+  'import.graphfile.skipped.visual': '図の見た目（色、大きさ、形、線の太さ）',
+  'import.graphfile.skipped.graph-data': 'グラフ全体の属性「{name}」',
+  'import.graphfile.skipped.mutual': '相互（mutual）のエッジ（{count} 件）。無向として読みます',
+  'import.graphfile.skipped.invalid-edge': '端点の無いエッジ（{count} 件）',
+  'import.graphfile.skipped.time-label':
+    '{table}の元の表記（time_label）から日付を戻せませんでした（まとめたエッジなど）。ISO 8601 の日付（西暦）で読みます',
   'import.mode': '表の形式',
   'import.single': '1表（始点と終点の列）',
   'import.pair': 'ノード表とエッジ表',

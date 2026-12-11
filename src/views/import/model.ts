@@ -195,16 +195,33 @@ export function draftTable(
   return { table, columns, name, ...(encoding === undefined ? {} : { encoding }) };
 }
 
+/** 他のツールのファイルから読み取った、1 列の用途の提案（旧 Palladio、GEXF、GraphML）。 */
+export interface ColumnHint {
+  readonly role?: ColumnRole;
+  readonly type?: ValueType;
+  readonly separator?: string;
+  readonly calendar?: CalendarId;
+}
+/** 他のツールのファイルから読み取った表と、列ごとの提案。 */
+export interface HintedTable {
+  readonly name: string;
+  readonly table: TextTable;
+  readonly hints: readonly ColumnHint[];
+}
+
 /**
- * 旧 Palladio の表（`convertPalladioProject` の結果）を、編集できる表にする（FR-IN-11、D-75）。
+ * 他のツールのファイルから読み取った表を、編集できる表にする（FR-IN-10、FR-IN-11、D-74、D-75）。
  *
- * まず通常の表と同じく見出しと中身から用途と型を推定し（`draftTable`）、そのあと旧 Palladio の
+ * まず通常の表と同じく見出しと中身から用途と型を推定し（`draftTable`）、そのあとファイルの
  * 項目の型や結び付けから分かる提案で上書きする。提案の用途がこの表で使えないときは推定のままにする。
- * @param source - 旧 Palladio の表と列の提案
+ * 旧 Palladio の表（`PalladioTable`）も GEXF・GraphML の表（`GraphFileTable`）も、この形に合う。
+ * @param source - 表と列の提案
  * @param target - 表の対象
  * @returns 編集用の表
  */
-export function draftFromPalladio(source: PalladioTable, target: TableTarget): ImportDraft {
+// 【TS】引数の型は構造で比べる（構造的部分型）。PalladioTable や GraphFileTable は宣言で HintedTable を
+//       名乗っていなくても、同じ形の項目を持つのでそのまま渡せる。
+export function draftFromHints(source: HintedTable, target: TableTarget): ImportDraft {
   const draft = draftTable(source.table, target, source.name);
   const roles = columnRoles(target);
   return {
@@ -212,16 +229,26 @@ export function draftFromPalladio(source: PalladioTable, target: TableTarget): I
     columns: draft.columns.map((column, index) => {
       const hint = source.hints[index];
       if (hint === undefined) return column;
-      // 【TS】includes は配列の要素の型（ColumnRole）の引数を求める。提案の型はその一部なので、そのまま渡せる。
       const role = hint.role !== undefined && roles.includes(hint.role) ? hint.role : column.role;
       return {
         ...column,
         role,
         type: columnType(role, hint.type ?? column.type),
         separator: hint.separator ?? column.separator,
+        calendar: hint.calendar ?? column.calendar,
       };
     }),
   };
+}
+
+/**
+ * 旧 Palladio の表（`convertPalladioProject` の結果）を、編集できる表にする（FR-IN-11、D-75）。
+ * @param source - 旧 Palladio の表と列の提案
+ * @param target - 表の対象
+ * @returns 編集用の表
+ */
+export function draftFromPalladio(source: PalladioTable, target: TableTarget): ImportDraft {
+  return draftFromHints(source, target);
 }
 
 const ATTRIBUTE_ROLES: readonly ColumnRole[] = ['attr', 'sourceAttr', 'targetAttr', 'edgeAttr'];

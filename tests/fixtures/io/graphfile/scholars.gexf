@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 合成の試験データ（FR-IN-10 の E2E 用）。実在の史料ではない。Gephi の書き出しの形に似せている。 -->
+<gexf xmlns="http://gexf.net/1.3" xmlns:viz="http://gexf.net/1.3/viz" version="1.3">
+  <meta lastmodifieddate="2026-12-11">
+    <creator>Gephi 0.10</creator>
+    <description>学者の往来（合成）</description>
+  </meta>
+  <graph defaultedgetype="directed" mode="dynamic" timeformat="date">
+    <attributes class="node" mode="static">
+      <attribute id="type" title="type" type="string"/>
+      <attribute id="city" title="city" type="string"/>
+      <attribute id="modularity" title="Modularity Class" type="integer"/>
+    </attributes>
+    <attributes class="edge" mode="static">
+      <attribute id="kind" title="kind" type="string"/>
+    </attributes>
+    <nodes>
+      <node id="s1" label="ابن خلدون" start="1332-05-27" end="1406-03-17">
+        <attvalues><attvalue for="type" value="scholar"/><attvalue for="city" value="تونس"/><attvalue for="modularity" value="0"/></attvalues>
+        <viz:color r="230" g="159" b="0"/><viz:position x="-120.0" y="80.0" z="0.0"/><viz:size value="12"/>
+      </node>
+      <node id="s2" label="Ibn Battuta" start="1304-02-24" end="1369-01-01">
+        <attvalues><attvalue for="type" value="scholar"/><attvalue for="city" value="Tanger"/><attvalue for="modularity" value="0"/></attvalues>
+        <viz:color r="230" g="159" b="0"/><viz:position x="40.0" y="120.0" z="0.0"/><viz:size value="10"/>
+      </node>
+      <node id="s3" label="Lisan al-Din" start="1313-11-16" end="1374-01-01">
+        <attvalues><attvalue for="type" value="scholar"/><attvalue for="city" value="Granada"/><attvalue for="modularity" value="1"/></attvalues>
+        <viz:color r="86" g="180" b="233"/><viz:position x="160.0" y="-20.0" z="0.0"/><viz:size value="9"/>
+      </node>
+      <node id="p1" label="Fès">
+        <attvalues><attvalue for="type" value="place"/><attvalue for="modularity" value="1"/></attvalues>
+        <viz:color r="86" g="180" b="233"/><viz:position x="0.0" y="-100.0" z="0.0"/><viz:size value="14"/>
+      </node>
+      <node id="p2" label="Cairo">
+        <attvalues><attvalue for="type" value="place"/><attvalue for="modularity" value="0"/></attvalues>
+        <spells><spell start="1300-01-01" end="1350-12-31"/><spell start="1360-01-01" end="1400-12-31"/></spells>
+        <viz:color r="230" g="159" b="0"/><viz:position x="-180.0" y="-60.0" z="0.0"/><viz:size value="14"/>
+      </node>
+    </nodes>
+    <edges>
+      <edge id="e1" source="s1" target="p1" weight="2" label="visited" start="1350-01-01" end="1352-12-31"/>
+      <edge id="e2" source="s2" target="p1" weight="1" label="visited" start="1349-11-08" end="1349-11-08"/>
+      <edge id="e3" source="s3" target="p1" weight="1" label="visited" start="1359-01-01" end="1362-12-31"/>
+      <edge id="e4" source="s1" target="p2" weight="3" label="lived" start="1382-01-01" end="1406-03-17"/>
+      <edge id="e5" source="s1" target="s3" type="undirected" weight="1" label="corresponded">
+        <attvalues><attvalue for="kind" value="letter"/></attvalues>
+      </edge>
+    </edges>
+  </graph>
+</gexf>
