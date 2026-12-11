@@ -21,6 +21,8 @@ interface GroupingSummaryProps {
  * - まとめた地点の数と、元のノードの数。
  * - 地点の無いノードは除き、件数と名前を示す（黙って落とさない。FR-MP-05 と同じ考え方）。
  * - 属性でまとめて座標が食い違った地点は、最も多い座標を使ったことと、その地点の名前を示す。
+ * - 同じ地点の中の関係はエッジにせず、件数を示す（PR #78 の決定、案 A）。
+ * - 「孤立ノードを表示しない」で隠した地点（他の地点との関係が無い地点）の数と、その元のノードの数を示す。
  *
  * 地点の名前・ノードの名前・属性名は利用者の値なので、`<bdi>` で隔離する（NFR-09）。
  *
@@ -54,6 +56,13 @@ export function GroupingSummary({ status }: GroupingSummaryProps) {
       const conflicts = [...groups.values()].filter((g) => g.conflictingPoints > 0);
       const nodeLabel = new Map(dataset.nodes.map((n) => [n.id, n.label]));
       const labelOf = (id: NodeId) => nodeLabel.get(id) ?? id;
+      const hidden = status.result.hiddenIsolated;
+      const hiddenMembers = hidden.reduce((sum, g) => sum + g.members.length, 0);
+      // 【なぜ】隠した地点の中の関係も数える（線にしない関係の総数を示すため）。
+      const internal = [...groups.values(), ...hidden].reduce(
+        (sum, g) => sum + g.internal.count,
+        0,
+      );
       return (
         <div className="build-group-summary" role="status" data-testid="grouping-summary">
           <p>
@@ -62,6 +71,15 @@ export function GroupingSummary({ status }: GroupingSummaryProps) {
               members: nf.format(members),
             })}
           </p>
+          {internal > 0 && <p>{t('build.group.internal', { count: nf.format(internal) })}</p>}
+          {hidden.length > 0 && (
+            <p>
+              {t('build.group.hiddenIsolated', {
+                places: nf.format(hidden.length),
+                members: nf.format(hiddenMembers),
+              })}
+            </p>
+          )}
           {excluded.length > 0 && (
             <>
               <p>
@@ -101,6 +119,9 @@ export function GroupingSummary({ status }: GroupingSummaryProps) {
                     )}
                   </li>
                 ))}
+                {conflicts.length > PREVIEW && (
+                  <li>{t('build.group.more', { count: nf.format(conflicts.length - PREVIEW) })}</li>
+                )}
               </ul>
             </>
           )}
@@ -136,12 +157,16 @@ export function PlaceMembers({ status, nodeId }: PlaceMembersProps) {
   const t = useT();
   const dataset = useData((s) => s.dataset);
   const nf = getNumberFormat(useUi((s) => s.locale));
-  const [expanded, setExpanded] = useState(false);
+  // 【なぜ】「ほか n 件を表示」は地点ごとの状態。別の地点を選び直したら畳んだ状態に戻すため、
+  //   開いた地点の ID を持つ（真偽値だと、前の地点で開いたまま次の地点の全件が出る。PR #78 のレビュー）。
+  const [expandedFor, setExpandedFor] = useState<NodeId | null>(null);
+  const expanded = expandedFor === nodeId;
   if (dataset === null || status.kind !== 'applied') return null;
   const group = status.result.groups.get(nodeId);
   if (group === undefined) return null;
   const byId = new Map(dataset.nodes.map((n) => [n.id, n]));
   const shown = expanded ? group.members : group.members.slice(0, MEMBERS_PREVIEW);
+  const internal = group.internal;
   return (
     <section
       className="evidence"
@@ -173,13 +198,44 @@ export function PlaceMembers({ status, nodeId }: PlaceMembersProps) {
         <button
           type="button"
           onClick={() => {
-            setExpanded(true);
+            setExpandedFor(nodeId);
           }}
         >
           {t('evidence.membersMore', {
             count: nf.format(group.members.length - MEMBERS_PREVIEW),
           })}
         </button>
+      )}
+      {/* 【なぜ】同じ地点の中の関係は線にしない代わりに、件数・重み・根拠の元のエッジ ID をここに示す
+          （PR #78 の決定、案 A）。根拠を黙って落とさない。 */}
+      <p data-testid="place-internal">
+        {internal.count === 0
+          ? t('evidence.internalNone')
+          : t('evidence.internal', {
+              count: nf.format(internal.count),
+              weight: nf.format(internal.weight),
+            })}
+      </p>
+      {internal.edgeIds.length > 0 && (
+        <details>
+          <summary>
+            {t('evidence.internalEdges', { count: nf.format(internal.edgeIds.length) })}
+          </summary>
+          <ul className="evidence-members">
+            {internal.edgeIds.slice(0, MEMBERS_PREVIEW * 2).map((id) => (
+              <li key={id}>
+                <bdi>{id}</bdi>
+              </li>
+            ))}
+            {internal.edgeIds.length > MEMBERS_PREVIEW * 2 && (
+              <li>
+                {t('build.group.more', {
+                  count: nf.format(internal.edgeIds.length - MEMBERS_PREVIEW * 2),
+                })}
+              </li>
+            )}
+          </ul>
+        </details>
       )}
     </section>
   );

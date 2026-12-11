@@ -629,10 +629,11 @@ export function MapView({ active }: Props) {
 
   const hasSelection = area !== null || selected.size > 0 || selectedEdges.size > 0;
   const firstSelected = selected.values().next().value;
+  // 【なぜ】図から外れた地点（エゴなど）も名前で示すため、図に無ければ地点のデータから引く（D-73）。
   const labelOf = (id: NodeId): string =>
     graph.hasNode(id)
       ? graph.getNodeAttribute(id, 'label')
-      : (dataset.nodes.find((n) => n.id === id)?.label ?? id);
+      : (nodeData.nodes.find((n) => n.id === id)?.label ?? id);
   const selectionTitle =
     selected.size === 1 && firstSelected !== undefined
       ? labelOf(firstSelected)

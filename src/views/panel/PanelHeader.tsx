@@ -170,7 +170,7 @@ export function ConditionChips() {
    * @returns チップの文
    */
   const chipText = (f: FilterDef): string => {
-    if (f.kind !== 'time') return plainSummary(t, nf, dataset, f, calendar);
+    if (f.kind !== 'time') return plainSummary(t, nf, dataset, f, calendar, network?.dataset);
     const d = describeTimeFilter(f, dataset, calendar);
     return t('conditions.time', {
       target: t(f.target === 'node' ? 'filter.target.node' : 'filter.target.edge'),

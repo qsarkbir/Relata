@@ -84,12 +84,15 @@ export function MapSelectionCard({
     [dataset],
   );
   const records = useMemo(() => new Map(dataset.edges.map((edge) => [edge.id, edge])), [dataset]);
-  // 【なぜ】地点でまとめたときの地点は元のデータに無いので、名前は図のノードから引く（D-73）。
-  const labelOf = (id: NodeId): string =>
-    labels.get(id) ?? (graph.hasNode(id) ? graph.getNodeAttribute(id, 'label') : id);
   const network = useNetwork();
   const grouping = network?.grouping;
   const nodeData = useNetworkDataset(network) ?? dataset;
+  // 【なぜ】地点でまとめたときの地点は元のデータに無いので、名前は地点のデータから引く（D-73）。
+  //   エゴなどで図から外れた地点も、ID ではなく名前で示す（PR #78 のレビュー）。
+  const labelOf = (id: NodeId): string =>
+    labels.get(id) ??
+    nodeData.nodes.find((n) => n.id === id)?.label ??
+    (graph.hasNode(id) ? graph.getNodeAttribute(id, 'label') : id);
   const endpointsPlaced = (key: string): boolean =>
     placed.has(toNodeId(graph.source(key))) && placed.has(toNodeId(graph.target(key)));
 
@@ -141,7 +144,8 @@ export function MapSelectionCard({
           isVisible={(id) => graph.hasNode(id)}
           unavailableLabel={nodeNote}
           passTypes={viaType === undefined ? [] : [viaType]}
-          typeLabel={(id) => nodeData.nodeTypes.find((type) => type.id === id)?.label ?? id}
+          // 【なぜ】ここで引くのは射影の仲介の型（組織など）なので、元のデータの型から引く（地点のデータには無い）。
+          typeLabel={(id) => dataset.nodeTypes.find((type) => type.id === id)?.label ?? id}
           {...(grouping?.kind === 'applied'
             ? { expand: (id: NodeId) => grouping.result.groups.get(id)?.members ?? [id] }
             : {})}

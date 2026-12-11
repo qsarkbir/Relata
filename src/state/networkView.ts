@@ -153,9 +153,16 @@ function computeNetwork(
   const grouped = grouping.kind === 'applied';
   // 【なぜ】エゴネットワークは、構築・射影・まとめの後のグラフで段数を数える（D-72、D-73）。
   //   中心が無いときの理由を分けるため、データのノードと、射影の前のグラフを手がかりに渡す。
-  //   まとめたときは地点のノードも「データにある」とみなす（他のフィルタで消えたなら `filtered`）。
+  //   まとめたときは、今のまとめ方で作った地点（孤立で隠したものも含む）を「データにある」とみなす
+  //   （孤立で隠れたなら `filtered`）。別の基準の地点や、まとめていないときの地点、まとめているときの元のノードは
+  //   `grouping`（PR #78 のレビュー H-01・M-01）。
+  const places = grouped ? grouping.result.allPlaceIds : null;
   const ego = applyEgo(graph, filter.filters, {
-    inData: (id) => (grouped && isPlaceNodeId(id)) || dataset.nodes.some((n) => n.id === id),
+    inData: (id) => places?.has(id) ?? dataset.nodes.some((n) => n.id === id),
+    otherGrouping: (id) =>
+      places === null
+        ? isPlaceNodeId(id)
+        : !places.has(id) && (isPlaceNodeId(id) || dataset.nodes.some((n) => n.id === id)),
     ...(projection.kind === 'applied' && !grouped ? { inBaseGraph: (id) => base.hasNode(id) } : {}),
   });
   return {
@@ -190,7 +197,6 @@ function computeGrouped(
   for (const n of dataset.nodes) if (!byId.has(n.id)) byId.set(n.id, n);
   const result = groupByPlace(graph, (id) => byId.get(id), groupBy, {
     geoSource,
-    selfLoops: options.selfLoops,
     dropIsolated: !filter.showIsolated,
   });
   // 【なぜ】表示するノードがあるのに 1 つも地点が無いなら、空の図にせず、まとめずに理由を示す。
@@ -267,6 +273,10 @@ export function getVisibleResult(
       // 【なぜ】まとめたときは、地点のノードを元のノードに戻して表・件数に出す（D-73）。
       grouping.kind === 'applied'
         ? (id) => grouping.result.groups.get(id)?.members ?? [id]
+        : undefined,
+      // 【なぜ】地点の中の関係は線にしないが、残った地点の根拠なので表・件数に入れる（PR #78 の決定、案 A）。
+      grouping.kind === 'applied'
+        ? (id) => grouping.result.groups.get(id)?.internal.edgeIds ?? []
         : undefined,
     );
     visibleCache.set(network, result);

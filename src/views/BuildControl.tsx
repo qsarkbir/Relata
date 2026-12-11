@@ -139,7 +139,6 @@ function BuildPanelBody({ dataset, options, titleId }: BodyProps) {
 
   // 地点でまとめる（FR-EX-09、D-73）。選択欄の値は '' ＝まとめない、'geo' ＝座標、'attr:キー' ＝属性。
   const groupBy = options.groupBy;
-  const grouped = network?.grouping.kind === 'applied';
   const groupValue =
     groupBy === undefined ? '' : groupBy.kind === 'geo' ? 'geo' : 'attr:' + groupBy.attr;
   // 【なぜ】日付の属性は地点にならないので選択肢に出さない。同じキーの定義が型ごとにあれば 1 つにする。
@@ -226,8 +225,7 @@ function BuildPanelBody({ dataset, options, titleId }: BodyProps) {
         <Field label={t('graph.selfLoops')} inline>
           <input
             type="checkbox"
-            // 【なぜ】射影しても、地点でまとめるときは同じ地点の中の関係（自己ループ）にこの設定が効く。
-            disabled={projectionApplied && !grouped}
+            disabled={projectionApplied}
             checked={options.selfLoops}
             onChange={(e) => {
               const checked = e.currentTarget.checked;

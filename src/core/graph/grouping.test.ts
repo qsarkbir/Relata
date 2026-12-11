@@ -29,7 +29,7 @@ import {
 const P = toNodeTypeId('person');
 const O = toNodeTypeId('org');
 const GEO = { kind: 'geo' } as const;
-const RUN: GroupingRunOptions = { geoSource: GEO, selfLoops: true };
+const RUN: GroupingRunOptions = { geoSource: GEO };
 
 const text = (v: string | readonly string[]): AttrValue => ({ kind: 'value', value: v });
 
@@ -104,7 +104,8 @@ function group(ds: Dataset, by: GroupBy, run: GroupingRunOptions = RUN) {
 }
 
 const CITY: GroupBy = { kind: 'attr', attr: 'city' };
-const place = (key: string): NodeId => toNodeId('@place:' + JSON.stringify(['a', key]));
+const place = (key: string, attr = 'city'): NodeId =>
+  toNodeId('@place:' + JSON.stringify(['a', attr, key]));
 
 // マグリブの見本と同じ形: 同じ町の人物どうしの関係と、町をまたぐ関係。
 const maghrib = mk(
@@ -161,11 +162,64 @@ describe('groupByPlace（FR-EX-09、D-73）', () => {
     expect(all).not.toContain('e5');
   });
 
-  it('FR-EX-09: 同じ地点の中の関係は自己ループ。自己ループを含めない設定なら除く（FR-GR-02）', () => {
+  it('FR-EX-09: 同じ地点の中の関係はエッジ（自己ループ）にせず、件数・重み・根拠を地点に記録する', () => {
     const f = place('fes');
-    expect(group(maghrib, CITY).graph.hasDirectedEdge(f, f)).toBe(true);
-    const r = group(maghrib, CITY, { ...RUN, selfLoops: false });
+    const r = group(maghrib, CITY);
     expect(r.graph.hasDirectedEdge(f, f)).toBe(false);
+    expect(r.graph.someEdge((_k, _a, s, t) => s === t)).toBe(false);
+    expect(r.groups.get(f)?.internal).toEqual({ count: 1, weight: 1, edgeIds: ['e1'], via: [] });
+    expect(r.groups.get(place('marrakush'))?.internal).toEqual({
+      count: 0,
+      weight: 0,
+      edgeIds: [],
+      via: [],
+    });
+  });
+
+  it('FR-EX-09: まとめる基準が違えば、同じ照合キーでも別の地点の ID にする（PR #78 の H-01）', () => {
+    const ds: Dataset = {
+      ...mk(
+        [
+          { id: 'a', city: text('Fès') },
+          { id: 'b', city: text('Sabta') },
+        ],
+        [['e1', 'a', 'b']],
+      ),
+      schema: [
+        { key: 'city', label: '都市', appliesTo: 'node', valueType: 'string' },
+        { key: 'death', label: '没地', appliesTo: 'node', valueType: 'string' },
+      ],
+    };
+    const withDeath: Dataset = {
+      ...ds,
+      nodes: ds.nodes.map((n) => ({ ...n, attrs: makeAttrs([['death', text('Fès')]]) })),
+    };
+    const byCity = group(ds, CITY);
+    const byDeath = group(withDeath, { kind: 'attr', attr: 'death' });
+    expect([...byCity.groups.keys()]).toContain(place('fes'));
+    expect([...byDeath.groups.keys()]).toEqual([place('fes', 'death')]);
+    expect(place('fes')).not.toBe(place('fes', 'death'));
+    // 座標でまとめるときも、座標の出どころを ID に入れる。
+    const geo = mk([{ id: 'a', at: [34, -5] }], []);
+    const [id] = group(geo, { kind: 'geo' }).groups.keys();
+    expect(id).toBe('@place:' + JSON.stringify(['g', 'geo', 34, -5]));
+  });
+
+  it('FR-EX-09: 無向のエッジの端点は ID の順にし、データの行の順に左右されない（NFR-08）', () => {
+    const ds = mk(
+      [
+        { id: 'a', city: text('Sabta') },
+        { id: 'b', city: text('Fès') },
+      ],
+      [['e1', 'a', 'b']],
+      'undirected',
+    );
+    const r = group(ds, CITY);
+    const [key] = r.graph.edges();
+    expect(key).toBeDefined();
+    if (key === undefined) return;
+    expect(r.graph.source(key)).toBe(place('fes'));
+    expect(r.graph.target(key)).toBe(place('sabta'));
   });
 
   it('FR-EX-09: 座標でまとめるときは、同じ値の座標だけを同じ地点にする', () => {
@@ -235,8 +289,15 @@ describe('groupByPlace（FR-EX-09、D-73）', () => {
       [['e1', 'b', 'c']],
     );
     const r = group(ds, CITY, { ...RUN, dropIsolated: true });
-    expect([...r.groups.keys()]).toEqual([place('sabta')]);
+    // 同じ地点の中の関係（Sabta の b—c）は線にしないので、Sabta も他の地点と関係が無く孤立する。
+    expect([...r.groups.keys()]).toEqual([]);
     expect(r.memberOf.has(toNodeId('a'))).toBe(false);
+    // 隠した地点は、件数と元のノードが分かるよう別に返す。
+    expect(r.hiddenIsolated.map((g) => [g.id, g.members, g.internal.count])).toEqual([
+      [place('fes'), ['a'], 0],
+      [place('sabta'), ['b', 'c'], 1],
+    ]);
+    expect([...r.allPlaceIds]).toEqual([place('fes'), place('sabta')]);
   });
 
   it('FR-EX-09: 射影の後にまとめると、町と町の関係になり、根拠の仲介ノードを保つ（D-73 の順序）', () => {
@@ -261,12 +322,12 @@ describe('groupByPlace（FR-EX-09、D-73）', () => {
     const byId = new Map(ds.nodes.map((n) => [n.id, n]));
     const r = groupByPlace(projected, (id) => byId.get(id), CITY, RUN);
     const fs = r.graph.undirectedEdge(place('fes'), place('sabta'));
-    const ss = r.graph.undirectedEdge(place('sabta'), place('sabta'));
     expect(fs).toBeDefined();
-    expect(ss).toBeDefined();
-    if (fs === undefined || ss === undefined) return;
+    if (fs === undefined) return;
     expect(r.graph.getEdgeAttributes(fs)).toMatchObject({ count: 1, via: ['o1'] });
-    expect(r.graph.getEdgeAttributes(ss)).toMatchObject({ count: 1, via: ['o2'] });
+    // Sabta の中の関係（b—c、仲介 o2）は線にせず、地点に仲介ごと記録する。
+    expect(r.graph.hasUndirectedEdge(place('sabta'), place('sabta'))).toBe(false);
+    expect(r.groups.get(place('sabta'))?.internal).toMatchObject({ count: 1, via: ['o2'] });
   });
 
   it('FR-EX-09: データの行の順を変えても同じ結果になる（NFR-08）', () => {
@@ -317,6 +378,29 @@ describe('placeDataset（FR-EX-09）', () => {
       'lon',
     ]);
   });
+
+  it('FR-EX-09: まとめる属性が座標の属性と同じなら、名前の文字列を入れず数の座標を入れる（PR #78 の M-04）', () => {
+    const ds: Dataset = {
+      ...maghrib,
+      nodes: maghrib.nodes.map((n) =>
+        n.geo?.kind === 'point'
+          ? { ...n, attrs: makeAttrs([['lat', { kind: 'value', value: n.geo.lat }]]) }
+          : n,
+      ),
+      schema: [{ key: 'lat', label: '緯度', appliesTo: 'node', valueType: 'number' }],
+    };
+    const by: GroupBy = { kind: 'attr', attr: 'lat' };
+    const source = { kind: 'attrs', lat: 'lat', lon: 'lon' } as const;
+    const r = group(ds, by, { geoSource: GEO });
+    const out = placeDataset(ds, r, by, '', source);
+    for (const n of out.nodes) {
+      const v = n.attrs.lat;
+      expect(v?.kind === 'value' && typeof v.value === 'number').toBe(true);
+    }
+    const defs = out.schema.filter((d) => d.appliesTo === 'node' && d.key === 'lat');
+    expect(defs).toHaveLength(1);
+    expect(defs[0]?.valueType).toBe('number');
+  });
 });
 
 describe('placeTimeIndex（FR-EX-09、D-73）', () => {
@@ -330,8 +414,11 @@ describe('placeTimeIndex（FR-EX-09、D-73）', () => {
       [['e1', 'a', 'c']],
     );
     const r = group(ds, CITY);
-    const index = placeTimeIndex(buildTimeIndex(ds, { kind: 'span' }, undefined), r);
-    expect(index.nodes).toEqual([
+    const original = buildTimeIndex(ds, { kind: 'span' }, undefined);
+    const index = placeTimeIndex(original, r);
+    // 元のノードの索引は残し（射影の仲介ノードの時期を引けるように）、地点を足す。
+    expect(index.nodes.slice(0, original.nodes.length)).toEqual(original.nodes);
+    expect(index.nodes.slice(original.nodes.length)).toEqual([
       {
         id: place('fes'),
         spans: [

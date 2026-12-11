@@ -25,7 +25,8 @@ export type EgoFilter = Extract<FilterDef, { kind: 'ego' }>;
  *
  * - `center-absent`: 中心が今のグラフに無いので、0 件にした。
  *   `cause` は、`filtered`（他のフィルタや「孤立ノードを表示しない」で消えた）、
- *   `projected`（射影の結果に残らない型。射影先の型でない、など）、`not-in-data`（データに無い）。
+ *   `projected`（射影の結果に残らない型。射影先の型でない、など）、`not-in-data`（データに無い）、
+ *   `grouping`（地点でまとめ方が違う。別の基準の地点、まとめていないときの地点、まとめているときの元のノード。D-73）。
  * - `no-overlap`: 中心はどれもグラフにあるが、複数のエゴの届く範囲に共通のノードが無いので、0 件になった。
  * - `direction-ignored`: 向き（`out`・`in`）を指定したが、グラフに有向のエッジが無いので、
  *   向きを無視して両方の向きでたどった（無向のデータ、射影の後など）。
@@ -36,7 +37,7 @@ export type EgoNote =
   | {
       readonly code: 'center-absent';
       readonly filterId: EgoFilter['id'];
-      readonly cause: 'filtered' | 'projected' | 'not-in-data';
+      readonly cause: 'filtered' | 'projected' | 'not-in-data' | 'grouping';
     }
   | { readonly code: 'no-overlap'; readonly filterId: EgoFilter['id'] }
   | { readonly code: 'direction-ignored'; readonly filterId: EgoFilter['id'] };
@@ -54,6 +55,13 @@ export interface EgoContext {
   readonly inData: (id: NodeId) => boolean;
   /** 射影の前のグラフ（構築の後）にあるか。射影していなければ undefined。 */
   readonly inBaseGraph?: (id: NodeId) => boolean;
+  /**
+   * 今のまとめ方（地点でまとめる。D-73）では中心になれないノードか。別の基準で作った地点、まとめていないときの
+   * 地点、まとめているときの元のノードなら true。省略すれば調べない。
+   * 【なぜ】まとめ方を変えた後に残ったエゴを、「データに無い」「他のフィルタで消えた」と取り違えないため
+   *   （PR #78 のレビュー H-01・M-01）。
+   */
+  readonly otherGrouping?: (id: NodeId) => boolean;
 }
 
 /**
@@ -216,11 +224,12 @@ function intersect(a: ReadonlySet<string>, b: ReadonlySet<string>): Set<string> 
   return out;
 }
 
-// 中心がグラフに無い理由。データに無い → 射影で落ちた → 他のフィルタで消えた、の順に調べる。
+// 中心がグラフに無い理由。まとめ方が違う → データに無い → 射影で落ちた → 他のフィルタで消えた、の順に調べる。
 function absentCause(
   center: NodeId,
   context: EgoContext,
-): 'filtered' | 'projected' | 'not-in-data' {
+): 'filtered' | 'projected' | 'not-in-data' | 'grouping' {
+  if (context.otherGrouping?.(center) === true) return 'grouping';
   if (!context.inData(center)) return 'not-in-data';
   if (context.inBaseGraph?.(center) === true) return 'projected';
   return 'filtered';
@@ -248,6 +257,8 @@ function absentCause(
  * @param egoGraph - `applyEgo` の結果のグラフ
  * @param projected - エゴのグラフが射影の結果か
  * @param expand - グラフのノードを元のノードに戻す関数（地点でまとめたとき。D-73）。省略すればそのまま
+ * @param innerEvidence - グラフのノード（地点）の中の関係の元のエッジ ID を返す関数（地点でまとめたとき）。
+ *   図の線にはしないが、残った地点の根拠として表・件数に入れる（PR #78 の決定、案 A）。省略できる
  * @returns 狭めた結果
  */
 export function egoFilterResult(
@@ -256,30 +267,31 @@ export function egoFilterResult(
   egoGraph: RelataGraph,
   projected: boolean,
   expand?: (id: NodeId) => readonly NodeId[],
+  innerEvidence?: (id: NodeId) => readonly EdgeId[],
 ): FilterResult {
   const endpoints = new Map<EdgeId, readonly [NodeId, NodeId]>();
   for (const e of dataset.edges) endpoints.set(e.id, [e.source, e.target]);
   const nodeIds = new Set<NodeId>();
+  // 根拠の元のエッジ: 図のエッジの `edgeIds` と、地点の中の関係（線にしないもの）。
+  const evidence = new Set<EdgeId>();
   // 【TS】グラフのノードキーは string。NodeId は目印付きの string（ブランド型）なので、元の ID に戻すために変換する。
   egoGraph.forEachNode((key) => {
     const id = toNodeId(key);
     if (expand === undefined) nodeIds.add(id);
     else for (const m of expand(id)) if (base.nodeIds.has(m)) nodeIds.add(m);
+    for (const e of innerEvidence?.(id) ?? []) evidence.add(e);
   });
   egoGraph.forEachEdge((_key, attrs) => {
-    for (const id of attrs.edgeIds) {
-      const ends = endpoints.get(id);
-      if (ends === undefined) continue;
-      if (base.nodeIds.has(ends[0])) nodeIds.add(ends[0]);
-      if (base.nodeIds.has(ends[1])) nodeIds.add(ends[1]);
-    }
+    for (const id of attrs.edgeIds) evidence.add(id);
   });
+  for (const id of evidence) {
+    const ends = endpoints.get(id);
+    if (ends === undefined) continue;
+    if (base.nodeIds.has(ends[0])) nodeIds.add(ends[0]);
+    if (base.nodeIds.has(ends[1])) nodeIds.add(ends[1]);
+  }
   const edgeIds = new Set<EdgeId>();
   if (projected) {
-    const evidence = new Set<EdgeId>();
-    egoGraph.forEachEdge((_key, attrs) => {
-      for (const id of attrs.edgeIds) evidence.add(id);
-    });
     // データの順に入れる（表の順を決定的にする。NFR-08）。
     for (const e of dataset.edges) {
       if (evidence.has(e.id) && base.edgeIds.has(e.id)) edgeIds.add(e.id);

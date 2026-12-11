@@ -496,6 +496,8 @@ export const en = {
     'Nothing is shown: the center node of the ego network does not remain after projection (for example, it is not of the projected type).',
   'ego.note.center-absent.not-in-data':
     'Nothing is shown: the center node of the ego network is not in the data.',
+  'ego.note.center-absent.grouping':
+    'Nothing is shown: the center of the ego network belongs to a different grouping (a place made with another basis, or an original node before grouping). Choose the center again.',
   'ego.note.no-overlap':
     'Nothing is shown: there are several ego network conditions, and their ranges share no node.',
   'ego.note.direction-ignored':
@@ -762,6 +764,8 @@ export const en = {
     'Node metrics and global metrics CSVs become available once the metrics have been calculated.',
   'csv.bom': 'Include UTF-8 BOM',
   'csv.edges': 'Edges CSV',
+  'csv.groupingNote':
+    'While nodes are grouped by place, the node and edge CSV files still contain the original data before grouping (the nodes and edges shown). Values per place are in the node metrics CSV.',
   'csv.failed': 'Could not save CSV. Please try again.',
   'csv.global': 'Global metrics CSV',
   'csv.hint':
@@ -935,11 +939,11 @@ export const en = {
   'build.group.basis.geo': 'coordinates',
   'build.group.typeLabel': 'Place ({basis})',
   'build.group.info':
-    'Nodes tied to the same place are merged into one node, and the relations between two places become one line. The line width (weight) is the number of original relations (or the sum of their weights). Relations within one place become self-loops (following "Include self-loops").',
+    'Nodes tied to the same place are merged into one node, and the relations between two places become one line. The line width (weight) is the number of original relations (or the sum of their weights). Relations within one place are not drawn as lines; their count and evidence are shown in the place details (they are not included in metrics).',
   'build.group.infoAttr':
     'When grouping by an attribute, spelling variants are matched as in search. A place is named after the most common spelling among its nodes. Its coordinates come from its nodes; if they disagree, the most common coordinates are used.',
   'build.group.infoOrder':
-    'The order is: filters → construction → projection → group by place → ego network. Grouping after projecting people gives relations between towns. Switching grouping on or off clears the selection.',
+    'The order is: filters → construction → projection → group by place → ego network. Grouping after projecting people gives relations between towns. Switching grouping on or off, or changing its basis, clears the selection. The center of an ego network made with another grouping can no longer be used, and this is shown.',
   'build.group.infoTime':
     'A place spans from the earliest to the latest date of its nodes. Relations keep their own dates, so playback and metrics over time follow the dates of the original relations.',
   'build.group.applied': 'Grouped into {places} places ({members} original nodes).',
@@ -947,6 +951,10 @@ export const en = {
   'build.group.excludedMultiple':
     'Of these, {count} have two or more different places and were left out.',
   'build.group.excludedList': 'Nodes left out',
+  'build.group.internal':
+    '{count} relations within the same place are not drawn as lines; they are shown in the details of each place (not included in metrics).',
+  'build.group.hiddenIsolated':
+    '{places} places with no relation to other places ({members} original nodes) are hidden because "Show isolated nodes" is off.',
   'build.group.more': 'and {count} more',
   'build.group.conflicts':
     '{count} places have nodes with different coordinates. The most common coordinates are used:',
@@ -958,6 +966,10 @@ export const en = {
   'evidence.members': '{count} original nodes in this place',
   'evidence.membersMore': 'Show {count} more',
   'evidence.placeEdge': 'Relations between places',
+  'evidence.internal':
+    '{count} relations within this place (weight sum {weight}). They are not drawn as lines.',
+  'evidence.internalNone': 'There are no relations within this place.',
+  'evidence.internalEdges': '{count} original edges of the relations within this place',
   'table.placeNote':
     'Nodes are grouped by place, so the node table lists places (and the metrics are per place). To see the original nodes, choose "Do not group" in the construction settings.',
   'build.progress.running': 'Recomputing metrics and layout…',

@@ -80,6 +80,7 @@ function PanelBody({ dataset }: PanelBodyProps) {
         issues={issues}
         missingExcluded={result.missingExcluded}
         egoNotes={network?.egoNotes ?? []}
+        {...(network === null ? {} : { centerData: network.dataset })}
       />
 
       {/* 【TS】`as const satisfies readonly Target[]` は、配列を 'node' | 'edge' のリテラルの並びとして固定し

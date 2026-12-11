@@ -49,6 +49,9 @@ const PLACE_ID_PREFIX = '@place:';
  *
  * 【なぜ】照合キーや座標をそのまま ID にすると、元のノードの ID と重なりうる。頭に `@place:` を付け、
  *   キーは JSON で書いて区切りの衝突を避ける（filter-audit #9 と同じ考え方）。
+ *   キーには、まとめる基準（属性のキー、座標の出どころ）も入れる。出生地でまとめた「فاس」と没地でまとめた
+ *   「فاس」は、元のノードの集まりが違う別の地点なので、同じ ID にしない（エゴの中心などが別の地点に
+ *   すり替わらないように。PR #78 のレビュー H-01）。
  *
  * @param key - 地点のキー（照合キー、または座標の組）
  * @returns まとめたノードの ID
@@ -75,6 +78,23 @@ export function isPlaceNodeId(id: string): boolean {
  */
 export type PlaceExcludeReason = 'missing' | 'multiple';
 
+/**
+ * 同じ地点の中の関係（両端の元のノードが同じ地点にまとまるエッジ）の集計（PR #78 の決定、案 A）。
+ *
+ * 【なぜ】同じ町の人物どうしの関係は、まとめると自己ループになる。自己ループは図を見にくくし、次数・PageRank・
+ *   コミュニティなどの指標も変える。そこでエッジにはせず、地点の詳細として件数と根拠を残す（根拠を黙って落とさない）。
+ */
+export interface PlaceInternal {
+  /** 元の関係の数（`count` の和。集約したエッジは元の行の数を持つ）。 */
+  readonly count: number;
+  /** 重みの和（小さい順に足す。NFR-08）。 */
+  readonly weight: number;
+  /** 根拠の元のエッジ ID（ID の昇順）。 */
+  readonly edgeIds: readonly EdgeId[];
+  /** 射影の後なら、仲介のノード（ID の昇順）。射影していなければ空。 */
+  readonly via: readonly NodeId[];
+}
+
 /** まとめたノード 1 つ（地点）。 */
 export interface PlaceGroup {
   /** まとめたノードの ID（`@place:` で始まる）。 */
@@ -90,6 +110,8 @@ export interface PlaceGroup {
    * 【なぜ】最も多い座標を使うが、黙って選ばず、警告に出す（D-73）。
    */
   readonly conflictingPoints: number;
+  /** 同じ地点の中の関係（エッジにはしない）。 */
+  readonly internal: PlaceInternal;
 }
 
 /** {@link groupByPlace} の入力のうち、元のノードの情報。 */
@@ -103,8 +125,6 @@ export interface PlaceNodeInfo {
 export interface GroupingRunOptions {
   /** 座標の出どころ（地図と共通の設定。D-46）。座標でまとめるとき、地点の座標を決めるときに使う。 */
   readonly geoSource: GeoSource;
-  /** 自己ループ（同じ地点の中の関係）を含めるか（FR-GR-02 の設定）。 */
-  readonly selfLoops: boolean;
   /** true なら、まとめた後に 1 本もエッジを持たない地点を除く（孤立ノードを表示しない。FR-FL-05）。 */
   readonly dropIsolated?: boolean;
 }
@@ -119,6 +139,35 @@ export interface GroupingResult {
   readonly memberOf: ReadonlyMap<NodeId, NodeId>;
   /** まとめから除いたノード（地点が無いもの。ID の昇順）。黙って落とさず件数を示す（D-73）。 */
   readonly excluded: readonly { readonly id: NodeId; readonly reason: PlaceExcludeReason }[];
+  /**
+   * 「孤立ノードを表示しない」で隠した地点（ID の昇順）。他の地点との関係が無い地点（同じ地点の中の関係だけの
+   * 地点を含む）。【なぜ】隠した地点の元のノードは `memberOf` にも `excluded` にも入らないので、
+   * 行方が分かるよう別に返す（PR #78 のレビュー）。
+   */
+  readonly hiddenIsolated: readonly PlaceGroup[];
+  /**
+   * まとめる前のすべての地点の ID（孤立で隠したものも含む）。エゴの中心が「今のまとめ方の地点か」を
+   * 調べるのに使う（PR #78 のレビュー M-01）。
+   */
+  readonly allPlaceIds: ReadonlySet<NodeId>;
+}
+
+/**
+ * まとめる基準を、地点の ID に入れる形にする（属性のキー、または座標の出どころ）。
+ *
+ * @param groupBy - まとめる基準
+ * @param geoSource - 座標の出どころ
+ * @returns ID に入れる値
+ */
+function basisKey(groupBy: GroupBy, geoSource: GeoSource): readonly string[] {
+  switch (groupBy.kind) {
+    case 'attr':
+      return ['a', groupBy.attr];
+    case 'geo':
+      return geoSource.kind === 'geo' ? ['g', 'geo'] : ['g', geoSource.lat, geoSource.lon];
+    default:
+      return assertNever(groupBy, 'GroupBy');
+  }
 }
 
 // 属性の値 1 つを、まとめに使う文字列にする。文字列・数・真偽値だけを使う。
@@ -195,6 +244,14 @@ interface Draft {
   readonly points: Map<string, { readonly point: GeoCoordinate; count: number }>;
 }
 
+/** まとめる途中の、同じ地点の中の関係。 */
+interface InternalDraft {
+  readonly weights: number[];
+  count: number;
+  readonly edgeIds: Set<EdgeId>;
+  readonly via: Set<NodeId>;
+}
+
 /** まとめる途中のエッジ。 */
 interface EdgeDraft {
   readonly source: NodeId;
@@ -222,8 +279,10 @@ function edgeKey(directed: boolean, s: NodeId, t: NodeId): string {
  * 2. 地点ごとに、名前（最も多い元の表記。座標なら「緯度, 経度」）と座標（最も多い座標）を決める。
  * 3. エッジを、端点の地点の組ごとに 1 本にまとめる。重みは元の重みの和（小さい順に足す。NFR-08）、
  *    `count` は和、`edgeIds` は元のエッジの和集合（日付を保つ。再生と時点ごとの指標が使う）、
- *    射影の後なら `via` も和集合。同じ地点の中の関係は自己ループ（`selfLoops` が false なら除く）。
+ *    射影の後なら `via` も和集合。無向のエッジの端点は ID の順に並べる（データの行の順に左右されない。NFR-08）。
+ *    同じ地点の中の関係はエッジにせず、地点の `internal` に集計する（PR #78 の決定、案 A）。
  *    端点の片方でも除いたノードなら、そのエッジは入れない。
+ * 4. 「孤立ノードを表示しない」なら、他の地点との関係が無い地点を隠し、`hiddenIsolated` に返す。
  *
  * 計算量: ノード数 V、エッジ数 E、元のエッジ ID の総数 M に対して O(V log V + E + M log M)
  * （照合キーの計算は名前の長さに比例。並べ替えは ID の順を決めるため）。
@@ -238,7 +297,7 @@ function edgeKey(directed: boolean, s: NodeId, t: NodeId): string {
  * ```ts
  * const byId = new Map(dataset.nodes.map((n) => [n.id, n]));
  * const { graph } = groupByPlace(built, (id) => byId.get(id), { kind: 'attr', attr: 'city' }, {
- *   geoSource: { kind: 'geo' }, selfLoops: true,
+ *   geoSource: { kind: 'geo' },
  * });
  * ```
  */
@@ -250,6 +309,7 @@ export function groupByPlace(
 ): GroupingResult {
   // 1. ノードごとに地点を決める。
   const ids = graph.nodes().map(toNodeId).sort(byId);
+  const basis = basisKey(groupBy, options.geoSource);
   const drafts = new Map<string, Draft>();
   const excluded: { id: NodeId; reason: PlaceExcludeReason }[] = [];
   for (const id of ids) {
@@ -268,7 +328,7 @@ export function groupByPlace(
           excluded.push({ id, reason: p.reason });
           continue;
         }
-        key = JSON.stringify(['a', p.key]);
+        key = JSON.stringify([...basis, p.key]);
         text = p.text;
         break;
       }
@@ -277,7 +337,7 @@ export function groupByPlace(
           excluded.push({ id, reason: 'missing' });
           continue;
         }
-        key = JSON.stringify(['g', point.lat, point.lon]);
+        key = JSON.stringify([...basis, point.lat, point.lon]);
         // 【なぜ】座標だけでは地名が分からないので、座標そのものを名前にする（表示の桁は画面が決めない）。
         text = `${String(point.lat)}, ${String(point.lon)}`;
         break;
@@ -306,7 +366,8 @@ export function groupByPlace(
     RelataEdgeAttributes,
     Record<string, never>
   >({ type: graph.type, multi: false, allowSelfLoops: true });
-  const groupList: PlaceGroup[] = [];
+  // 【TS】`Omit<T, K>` は、型 T から K の項目を除いた型。地点内の関係は手順 3 の後で足す。
+  const groupList: Omit<PlaceGroup, 'internal'>[] = [];
   for (const d of drafts.values()) {
     const counts = new Map([...d.points].map(([k, v]) => [k, v.count]));
     const best = mostFrequent(counts);
@@ -325,19 +386,34 @@ export function groupByPlace(
     for (const m of g.members) memberOf.set(m, g.id);
   }
 
-  // 3. エッジを地点の組ごとにまとめる。
+  // 3. エッジを地点の組ごとにまとめる。同じ地点の中の関係は、エッジにせず地点ごとに集計する。
   const edges = new Map<string, EdgeDraft>();
+  const internals = new Map<NodeId, InternalDraft>();
   graph.forEachEdge((_key, attrs, s, t) => {
     const gs = memberOf.get(toNodeId(s));
     const gt = memberOf.get(toNodeId(t));
     if (gs === undefined || gt === undefined) return;
-    if (gs === gt && !options.selfLoops) return;
+    if (gs === gt) {
+      let d = internals.get(gs);
+      if (d === undefined) {
+        d = { weights: [], count: 0, edgeIds: new Set(), via: new Set() };
+        internals.set(gs, d);
+      }
+      d.weights.push(attrs.weight);
+      d.count += attrs.count;
+      for (const id of attrs.edgeIds) d.edgeIds.add(id);
+      for (const id of attrs.via ?? []) d.via.add(id);
+      return;
+    }
     const k = edgeKey(attrs.directed, gs, gt);
     let e = edges.get(k);
     if (e === undefined) {
+      // 【なぜ】無向のエッジは、端点を ID の順に並べる。最初に出会ったエッジの向きにすると、データの行の順で
+      //   始点・終点が入れ替わる（NFR-08。PR #78 のレビュー）。
+      const [source, target] = attrs.directed || gs <= gt ? [gs, gt] : [gt, gs];
       e = {
-        source: gs,
-        target: gt,
+        source,
+        target,
         directed: attrs.directed,
         weights: [],
         count: 0,
@@ -367,15 +443,43 @@ export function groupByPlace(
     else out.addUndirectedEdgeWithKey(k, e.source, e.target, attrs);
   }
 
+  const full: PlaceGroup[] = groupList.map((g) => {
+    const d = internals.get(g.id);
+    return {
+      ...g,
+      internal:
+        d === undefined
+          ? { count: 0, weight: 0, edgeIds: [], via: [] }
+          : {
+              count: d.count,
+              weight: orderIndependentSum(d.weights),
+              edgeIds: [...d.edgeIds].sort(byId),
+              via: [...d.via].sort(byId),
+            },
+    };
+  });
+
   // 4. 「孤立ノードを表示しない」をまとめた後のグラフにも当てる（射影と同じ。FR-FL-05）。
   if (options.dropIsolated === true) {
     for (const id of out.nodes()) if (out.degree(id) === 0) out.dropNode(id);
   }
   const groups = new Map<NodeId, PlaceGroup>();
-  for (const g of groupList) if (out.hasNode(g.id)) groups.set(g.id, g);
+  const hiddenIsolated: PlaceGroup[] = [];
+  for (const g of full) {
+    if (out.hasNode(g.id)) groups.set(g.id, g);
+    else hiddenIsolated.push(g);
+  }
   // 【なぜ】孤立で除いた地点の元のノードは、どの地点にも属さないことにする（表や件数で数えないため）。
+  //   その数は `hiddenIsolated` で示す。
   for (const [m, g] of memberOf) if (!groups.has(g)) memberOf.delete(m);
-  return { graph: out, groups, memberOf, excluded };
+  return {
+    graph: out,
+    groups,
+    memberOf,
+    excluded,
+    hiddenIsolated,
+    allPlaceIds: new Set(full.map((g) => g.id)),
+  };
 }
 
 /**
@@ -407,16 +511,25 @@ export function placeDataset(
     groupBy.kind === 'attr'
       ? dataset.schema.find((d) => d.appliesTo === 'node' && d.key === groupBy.attr)
       : undefined;
+  const geoAttrs = geoSource.kind === 'attrs' ? geoSource : null;
+  // 【なぜ】まとめる基準の属性が座標の属性（緯度・経度）と同じなら、名前（文字列）を入れず、座標（数）を入れる。
+  //   同じキーに文字列と数を重ねると、値と型の定義（schema）が食い違う（PR #78 のレビュー M-04）。
+  //   その属性の値は座標そのものなので、数として持てば色・数値の割り当ても元のデータと同じに使える。
+  const nameAttr =
+    groupBy.kind === 'attr' &&
+    !(geoAttrs !== null && (groupBy.attr === geoAttrs.lat || groupBy.attr === geoAttrs.lon))
+      ? groupBy.attr
+      : null;
   const nodes: GraphNode[] = [];
   for (const g of result.groups.values()) {
     // 【TS】`Record<string, AttrValue>` は書き換えられる表。組み立て終えてから `Attrs`（読み取り専用）として渡す。
     const attrs: Record<string, AttrValue> = {};
-    if (groupBy.kind === 'attr') attrs[groupBy.attr] = { kind: 'value', value: g.label };
+    if (nameAttr !== null) attrs[nameAttr] = { kind: 'value', value: g.label };
     // 【なぜ】座標の出どころが属性なら、地点のノードにも同じ属性で座標を入れる。地図・地理座標の配置が
     //   出どころを切り替えずにそのまま地点の座標を読めるようにするため（`geo` の出どころなら `geo` を読む）。
-    if (geoSource.kind === 'attrs' && g.point !== null) {
-      attrs[geoSource.lat] = { kind: 'value', value: g.point.lat };
-      attrs[geoSource.lon] = { kind: 'value', value: g.point.lon };
+    if (geoAttrs !== null && g.point !== null) {
+      attrs[geoAttrs.lat] = { kind: 'value', value: g.point.lat };
+      attrs[geoAttrs.lon] = { kind: 'value', value: g.point.lon };
     }
     nodes.push({
       id: g.id,
@@ -428,16 +541,16 @@ export function placeDataset(
   }
   const schema: AttributeDef[] = dataset.schema.filter((d) => d.appliesTo === 'edge');
   const nodeDefs: AttributeDef[] = [];
-  if (groupBy.kind === 'attr') {
+  if (nameAttr !== null) {
     nodeDefs.push({
-      key: groupBy.attr,
-      label: attrDef?.label ?? groupBy.attr,
+      key: nameAttr,
+      label: attrDef?.label ?? nameAttr,
       appliesTo: 'node',
       valueType: 'string',
     });
   }
-  if (geoSource.kind === 'attrs') {
-    for (const key of [geoSource.lat, geoSource.lon]) {
+  if (geoAttrs !== null) {
+    for (const key of [geoAttrs.lat, geoAttrs.lon]) {
       if (nodeDefs.some((d) => d.key === key)) continue;
       const def = dataset.schema.find((d) => d.appliesTo === 'node' && d.key === key);
       nodeDefs.push({ key, label: def?.label ?? key, appliesTo: 'node', valueType: 'number' });
@@ -455,7 +568,7 @@ export function placeDataset(
 }
 
 /**
- * 再生の日付の索引に、まとめたノードの日付の幅を足す（D-73）。
+ * 再生の日付の索引に、まとめたノードの日付の幅を足す（D-73）。元のノードの索引はそのまま残す。
  *
  * まとめたノードの時期は、元のノードの日付の幅の最も早い日〜最も遅い日（元のノードの幅を覆う 1 つの幅）。
  * 開始の不確かさ（`startLatest`）は、元のノードの開始の最も遅い日のうち最も早いもの。
@@ -470,7 +583,9 @@ export function placeDataset(
  */
 export function placeTimeIndex(index: TimeIndex, result: GroupingResult): TimeIndex {
   const spansOf = new Map(index.nodes.map((n) => [n.id, n.spans]));
-  const nodes: { id: string; spans: TimeSpan[] }[] = [];
+  // 【なぜ】元のノードの索引も残す。射影とまとめを併せたとき、仲介のノード（組織など）はエッジの端点として
+  //   元の ID のまま残るので、その時期を引けるようにする（地点の ID は `@place:` で始まり、元の ID と重ならない）。
+  const nodes: { id: string; spans: readonly TimeSpan[] }[] = [...index.nodes];
   for (const g of result.groups.values()) {
     let start = Infinity;
     let end = -Infinity;

@@ -73,6 +73,7 @@ type EgoDef = Extract<FilterDef, { kind: 'ego' }>;
 
 /**
  * エゴネットワークの中心の名前。データに無ければ ID をそのまま出す。
+ * 地点でまとめているときは、まとめた地点（`centerData`）からも名前を引く（D-73。PR #78 のレビュー M-01）。
  * 同じラベルのノードが他にもあれば、ID を添える（例: 「ابن عسكر（n12）」）。
  *
  * 【なぜ】フィルタは中心を ID で持つ（同名異人を取り違えないため）。見せるときだけラベルを引く。
@@ -81,12 +82,20 @@ type EgoDef = Extract<FilterDef, { kind: 'ego' }>;
  * @param t - 翻訳の関数
  * @param dataset - データセット
  * @param f - エゴネットワークのフィルタ
+ * @param centerData - 図のノードのデータ（まとめたときは地点のデータ。`Network.dataset`）。省略できる
  * @returns 中心のノードのラベル（同名があれば ID 付き。無ければ ID）
  */
-export function egoCenterLabel(t: Translate, dataset: Dataset, f: EgoDef): string {
-  const node = dataset.nodes.find((n) => n.id === f.center);
-  if (node === undefined) return f.center;
-  return hasHomonym(dataset, node)
+export function egoCenterLabel(
+  t: Translate,
+  dataset: Dataset,
+  f: EgoDef,
+  centerData?: Dataset,
+): string {
+  const own = dataset.nodes.find((n) => n.id === f.center);
+  const from = own === undefined ? centerData : dataset;
+  const node = own ?? centerData?.nodes.find((n) => n.id === f.center);
+  if (node === undefined || from === undefined) return f.center;
+  return hasHomonym(from, node)
     ? t('filter.ego.nameWithId', { name: node.label, id: node.id })
     : node.label;
 }
@@ -138,6 +147,7 @@ export function egoSummaryParts(
  * @param dataset - データセット
  * @param f - フィルタ
  * @param calendar - 表示の暦
+ * @param centerData - エゴの中心の名前を引く、図のノードのデータ（まとめたときは地点。省略できる）
  * @returns 説明の文
  */
 export function plainSummary(
@@ -146,6 +156,7 @@ export function plainSummary(
   dataset: Dataset,
   f: FilterDef,
   calendar: CalendarDisplay,
+  centerData?: Dataset,
 ): string {
   switch (f.kind) {
     case 'category': {
@@ -225,7 +236,7 @@ export function plainSummary(
     case 'ego': {
       // 【なぜ】チップの文は「エゴ: 名前（2 段）」（D-72）。中心が対象を決めるので、対象の語（ノード）は前に付けない。
       const { key, params } = egoSummaryParts(t, f);
-      return t(key, { ...params, name: egoCenterLabel(t, dataset, f) });
+      return t(key, { ...params, name: egoCenterLabel(t, dataset, f, centerData) });
     }
     default:
       return assertNever(f, 'FilterDef');

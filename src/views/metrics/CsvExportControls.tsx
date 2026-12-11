@@ -4,8 +4,13 @@ import type { FilterState } from '../../core/filter';
 import type { GraphOptions } from '../../core/graph';
 import type { MetricsResult } from '../../core/metrics';
 import { getVisibleResult } from '../../state';
-import { useGeoSource } from '../useNetwork';
-import { downloadCsv, exportDatasetCsv, exportMetricsCsv } from '../../io/export/csv';
+import { useGeoSource, useNetwork } from '../useNetwork';
+import {
+  downloadCsv,
+  exportDatasetCsv,
+  exportMetricsCsv,
+  type GroupingRecord,
+} from '../../io/export/csv';
 import { useT } from '../hooks';
 import { InfoTip } from '../ui/InfoTip';
 
@@ -33,6 +38,16 @@ export function CsvExportControls({
 }: CsvExportControlsProps) {
   const t = useT();
   const geoSource = useGeoSource();
+  const network = useNetwork();
+  const grouping = network?.grouping ?? { kind: 'none' };
+  // 【なぜ】指標の CSV には、まとめる設定が実際に効いたか（効かなければ理由）と座標の出どころを残す
+  //   （D-73。PR #78 のレビュー H-02）。指標は `network.graph` で計算するので、同じ `network` の状態を書く。
+  const groupingRecord: GroupingRecord | undefined =
+    grouping.kind === 'none'
+      ? undefined
+      : grouping.kind === 'applied'
+        ? { applied: true, geoSource }
+        : { applied: false, issue: grouping.issue, geoSource };
   const names = {
     nodes: 'csv.nodes',
     edges: 'csv.edges',
@@ -56,7 +71,11 @@ export function CsvExportControls({
           )[kind],
         );
       else if (result !== null)
-        downloadCsv(exportMetricsCsv(nodeData ?? dataset, result, options, graphOptions)[kind]);
+        downloadCsv(
+          exportMetricsCsv(nodeData ?? dataset, result, options, graphOptions, groupingRecord)[
+            kind
+          ],
+        );
     } catch {
       setFailed(true);
     }
@@ -103,6 +122,13 @@ export function CsvExportControls({
           </button>
         ))}
       </div>
+      {grouping.kind === 'applied' && (
+        // 【なぜ】まとめている間、表のノードは地点の行だが、ノード・エッジの CSV は元の研究データ（まとめる前）を
+        //   書き出す。表と CSV の中身が違うことを、黙らずに示す（PR #78 のレビュー M-03）。
+        <p className="hint" data-testid="csv-grouping-note">
+          {t('csv.groupingNote')}
+        </p>
+      )}
       <div role="alert">{failed ? t('csv.failed') : ''}</div>
     </fieldset>
   );

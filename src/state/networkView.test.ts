@@ -261,16 +261,18 @@ describe('FR-EX-09: 地点でまとめる段（射影の後、エゴの前。D-7
     schema: [{ key: 'city', label: '都市', appliesTo: 'node', valueType: 'string' }],
   };
   const grouping: GraphOptions = { ...projecting, groupBy: { kind: 'attr', attr: 'city' } };
-  const fes = toNodeId('@place:' + JSON.stringify(['a', 'fes']));
-  const sabta = toNodeId('@place:' + JSON.stringify(['a', 'sabta']));
+  const fes = toNodeId('@place:' + JSON.stringify(['a', 'city', 'fes']));
+  const sabta = toNodeId('@place:' + JSON.stringify(['a', 'city', 'sabta']));
 
   it('FR-EX-09: 射影した人物を町でまとめ、表示用のデータに地点を持つ', () => {
     const n = getNetwork(withCity, DEFAULT_FILTER_STATE, grouping);
     expect(n.grouping.kind).toBe('applied');
     expect([...n.graph.nodes()].sort()).toEqual([fes, sabta].sort());
-    // a—b（Fès の中）は自己ループ、b—c は Fès—Sabta。
-    expect(n.graph.hasEdge(fes, fes)).toBe(true);
+    // a—b（Fès の中）は線にせず地点に記録し、b—c は Fès—Sabta の線。
+    expect(n.graph.hasEdge(fes, fes)).toBe(false);
     expect(n.graph.hasEdge(fes, sabta)).toBe(true);
+    if (n.grouping.kind !== 'applied') throw new Error('applied のはず');
+    expect(n.grouping.result.groups.get(fes)?.internal.count).toBe(1);
     expect(n.dataset.nodes.map((x) => x.id).sort()).toEqual([fes, sabta].sort());
     expect(n.dataset).not.toBe(withCity);
     // まとめないときは元のデータセット（同じ参照）。
@@ -329,8 +331,37 @@ describe('FR-EX-09: 地点でまとめる段（射影の後、エゴの前。D-7
     expect([...n.graph.nodes()].sort()).toEqual([fes, sabta].sort());
     expect(n.egoNotes).toEqual([]);
     const r = getVisibleResult(withCity, state, grouping);
-    // 地点の元の人物 a,b,c と、射影の根拠の組織 x,y。
+    // 地点の元の人物 a,b,c と、射影の根拠の組織 x,y（Fès の中の関係 a—b の根拠 x も入る）。
     expect([...r.nodeIds].sort()).toEqual(['a', 'b', 'c', 'x', 'y']);
+  });
+
+  it('FR-EX-09 / PR #78 H-01: 別のまとめ方の地点や元のノードを中心にしたエゴは、理由 grouping で 0 件にする', () => {
+    const egoAt = (center: string): FilterState => ({
+      ...DEFAULT_FILTER_STATE,
+      filters: [
+        {
+          id: toFilterId('ego'),
+          kind: 'ego',
+          center: toNodeId(center),
+          depth: 1,
+          direction: 'both',
+        },
+      ],
+    });
+    const note = [{ code: 'center-absent', filterId: 'ego', cause: 'grouping' }];
+    // 座標でまとめているときに、属性でまとめた地点を中心にする。
+    const byGeo: GraphOptions = { ...projecting, groupBy: { kind: 'geo' } };
+    const stale = getNetwork(withCity, egoAt(fes), byGeo);
+    expect(stale.graph.order).toBe(0);
+    expect(stale.egoNotes).toEqual(note);
+    // まとめているときに、元の人物を中心にする。
+    expect(getNetwork(withCity, egoAt('a'), grouping).egoNotes).toEqual(note);
+    // まとめていないときに、地点を中心にする。
+    expect(getNetwork(withCity, egoAt(fes), projecting).egoNotes).toEqual(note);
+    // データに無い ID は、従来どおり not-in-data。
+    expect(getNetwork(withCity, egoAt('zz'), grouping).egoNotes).toEqual([
+      { code: 'center-absent', filterId: 'ego', cause: 'not-in-data' },
+    ]);
   });
 
   it('FR-EX-09: ノードの表は地点の行にする（getPlaceTableResult）', () => {

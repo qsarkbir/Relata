@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from './fixtures';
 import type { Page } from '@playwright/test';
 import {
+  conditionChips,
   expectCounts,
   openBuildPanel,
   openMainView,
@@ -16,7 +17,7 @@ import {
  * 地点でまとめる（FR-EX-09、D-73）の E2E。
  *
  * 書簡の網: 人物 a〜e と、町の属性「町」（表記の揺れ: Fès と fes、Marrākush と Marrakush）と座標。
- * - a → b、b → a（同じ町 Fès の中。まとめると自己ループ）
+ * - a → b、b → a（同じ町 Fès の中。まとめても線にせず、地点の詳細に件数を示す。PR #78 の決定）
  * - a → c、b → d（Fès → Marrākush が 2 通）、d → a（Marrākush → Fès が 1 通）
  * - e は町も座標も無い（まとめから除いて件数を示す）。e → a は e と一緒に除かれる。
  */
@@ -96,11 +97,15 @@ test.describe('FR-EX-09: 地点でまとめる', () => {
     const panel = await openBuildPanel(page);
     await panel.getByLabel('まとめる基準').selectOption({ label: '町' });
 
-    // 地点は Fès と Marrākush の 2 つ。線は Fès の自己ループ、Fès → Marrākush、Marrākush → Fès の 3 本。
+    // 地点は Fès と Marrākush の 2 つ。線は Fès → Marrākush、Marrākush → Fès の 2 本。
+    // Fès の中の関係（a ⇄ b）は自己ループにせず、件数を示す。
     await expect(graphNodes(page)).toHaveCount(2);
-    await expect(graphEdges(page)).toHaveCount(3);
+    await expect(graphEdges(page)).toHaveCount(2);
     const summary = panel.getByTestId('grouping-summary');
     await expect(summary).toContainText('2 地点にまとめました（元のノード 4 件）。');
+    await expect(summary).toContainText(
+      '同じ地点の中の関係 2 件は、線にせず各地点の詳細に示しました',
+    );
     await expect(summary).toContainText('地点の無いノード 1 件は、図から除きました。');
     await summary.getByText('除いたノード').click();
     await expect(summary.getByText('Ibrāhīm')).toBeVisible();
@@ -114,8 +119,11 @@ test.describe('FR-EX-09: 地点でまとめる', () => {
     await expect(members).toContainText('Aḥmad');
     await expect(members).toContainText('Bakr');
     const neighbors = detail(page).getByRole('region', { name: '隣接ノードと根拠の件数' });
-    // 隣は Marrākush（行きと帰りの 2 本）と、Fès の中の関係（自己ループ）。
-    await expect(neighbors.getByTestId('evidence-neighbor')).toHaveCount(3);
+    // 隣は Marrākush（行きと帰りの 2 本）。Fès の中の関係は、線ではなく地点の詳細に件数を示す。
+    await expect(neighbors.getByTestId('evidence-neighbor')).toHaveCount(2);
+    await expect(detail(page).getByTestId('place-internal')).toContainText(
+      'この地点の中の関係 2 件',
+    );
 
     // 隣の地点への線を選ぶと、元の関係（どの人物の間か）を記録で示す。
     await neighbors
@@ -134,6 +142,29 @@ test.describe('FR-EX-09: 地点でまとめる', () => {
     await panel.getByLabel('まとめる基準').selectOption('');
     await expect(graphNodes(page)).toHaveCount(5);
     await expect(detail(page)).toBeHidden();
+  });
+
+  test('FR-EX-09 / FR-GR-06: 地点を中心にしたエゴは地点の名前で示し、まとめ方を変えると使えないことを示す（PR #78）', async ({
+    page,
+  }) => {
+    await startApp(page);
+    await openProject(page, projectFile());
+    const panel = await openBuildPanel(page);
+    await panel.getByLabel('まとめる基準').selectOption({ label: '町' });
+    await expect(graphNodes(page)).toHaveCount(2);
+
+    await selectBySearch(page, 'Fès');
+    await detail(page).getByRole('button', { name: 'このノードを中心に抜き出す' }).click();
+    // チップは地点の名前（内部の ID ではない）。データに無いという問題も出さない。
+    await expect(conditionChips(page).getByText('エゴ: Fès（1 段）')).toBeVisible();
+    await expect(page.getByText('中心のノードがデータにありません')).toHaveCount(0);
+    await expect(graphNodes(page)).toHaveCount(2);
+
+    // 基準を座標に変えると、前の地点は今のまとめ方に無い。別の地点にすり替えず、0 件と理由を示す。
+    await openBuildPanel(page);
+    await panel.getByLabel('まとめる基準').selectOption('geo');
+    await expect(graphNodes(page)).toHaveCount(0);
+    await expect(page.locator('.view-center-note')).toContainText('違うまとめ方のノード');
   });
 
   test('FR-EX-09: 座標でまとめ、ノードの表は地点の行になる。保存して開き直しても設定が残る（FR-PJ-01）', async ({

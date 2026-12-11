@@ -126,8 +126,14 @@ export function createTimeFadeStore(sources: TimeFadeSources): {
       if (selectFilterState(s) !== selectFilterState(prev)) update();
     }),
     // 【なぜ】グラフの設定は、パンやズームでも変わる。構築の設定が変わったときだけ求め直す。
+    // 【なぜ】座標の出どころが地図の設定に無いときは、グラフの設定の `geoAttrs`（旧版）を読み替える（D-46）。
+    //   その変化でも地点のまとめ方が変わるので求め直す（PR #78 のレビュー）。
     sources.graphView.subscribe((s, prev) => {
-      if (selectGraphOptions(s) !== selectGraphOptions(prev)) update();
+      if (
+        selectGraphOptions(s) !== selectGraphOptions(prev) ||
+        s.view?.geoAttrs !== prev.view?.geoAttrs
+      )
+        update();
     }),
     sources.timeline.subscribe(update),
     ...(sources.map === undefined

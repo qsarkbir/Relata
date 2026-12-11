@@ -850,7 +850,8 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
         ids={selected}
         nodeLabel={nodeLabel}
         passTypes={network?.projection.kind === 'applied' ? [network.projection.options.via] : []}
-        typeLabel={(id) => nodeData.nodeTypes.find((nt) => nt.id === id)?.label ?? id}
+        // 【なぜ】仲介の型（組織など）は元のデータの型。地点のデータには無い（PR #78 のレビュー）。
+        typeLabel={(id) => dataset.nodeTypes.find((nt) => nt.id === id)?.label ?? id}
         isVisible={(id) => graph.hasNode(id)}
         {...(grouping?.kind === 'applied'
           ? { expand: (id: NodeId) => grouping.result.groups.get(id)?.members ?? [id] }
@@ -1043,6 +1044,7 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
         </Field>
         <LayoutMethodControls
           dataset={nodeData}
+          sourceData={dataset}
           graph={graph}
           view={view}
           onChange={(change) => {

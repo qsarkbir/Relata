@@ -90,6 +90,11 @@ describe('ego のフィルタの検査（FR-GR-06、D-72）', () => {
       { kind: 'ego-center-missing', filterId: fid('e'), nodeId: 'nobody' },
     ]);
   });
+
+  it('FR-EX-09 / PR #78 M-01: 地点の中心は元のデータで調べない（まとめた後のグラフで調べる）', () => {
+    const state = st([ego({ center: toNodeId('@place:["a","city","fes"]') })]);
+    expect(checkFilterState(filterDataset(), state)).toEqual([]);
+  });
 });
 
 describe('ego のフィルタと構築の前の絞り込み（D-72。段数の適用は T4-04）', () => {
