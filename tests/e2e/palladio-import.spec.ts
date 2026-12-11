@@ -24,7 +24,7 @@ test('FR-IN-11 / NFR-02: 旧 Palladio のファイルを読み込みのウィザ
   await startApp(page);
   await openImportWizard(page);
   const dialog = page.getByRole('dialog', { name: '表データの読み込み', exact: true });
-  await dialog.getByLabel('旧 Palladio のプロジェクトファイル（.json）').setInputFiles(PALLADIO);
+  await dialog.getByLabel('旧 Palladio（.json）、GEXF、GraphML のファイル').setInputFiles(PALLADIO);
   const summary = dialog.getByTestId('palladio-summary');
   await expect(summary).toContainText('ノード表「Persons」とエッジ表「Relations」');
   // D-75: 画面の設定は変換せず、一覧に出す。

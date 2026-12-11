@@ -205,10 +205,12 @@ export const en = {
   'import.protected.hint':
     'Choose this when importing a CSV that Relata exported with formula protection. To keep spreadsheet software from running text that starts with = and similar characters as a formula, Relata adds a leading apostrophe on export. This option removes it and restores the original text.',
   'import.columns.topic': 'Column mapping and types',
-  'import.palladio.legend': 'From an old Palladio project',
-  'import.palladio.file': 'Old Palladio project file (.json)',
-  'import.palladio.hint':
-    'Reads the tables and column settings from a JSON file saved by the old Palladio. Two linked tables (for example, relations and persons) become the node table and the edge table. View settings such as the graph and the map are not imported.',
+  'import.external.legend': 'From a file of another tool',
+  'import.external.file': 'Old Palladio (.json), GEXF, or GraphML file',
+  'import.external.hint':
+    'Reads tables and column settings from an old Palladio project file, a GEXF file (Gephi and others), or a GraphML file (yEd, NetworkX and others). The format is detected from the file contents. You can adjust the tables and columns on the next screen as usual. Two linked tables of an old Palladio project (for example, relations and persons) become the node table and the edge table. View settings and visual styles are not imported.',
+  'import.external.clear': 'Do not use this file',
+  'import.external.tooLarge': 'The file is too large (limit {max} MB).',
   'import.palladio.loaded.pair':
     'Read the node table “{nodes}” and the edge table “{edges}” from {name}.',
   'import.palladio.loaded.single': 'Read the table “{table}” from {name} as a single table.',
@@ -233,8 +235,50 @@ export const en = {
     'Hierarchy delimiter of field “{field}” in table “{file}” (values are read unsplit)',
   'import.palladio.skipped.non-unique-lookup':
     'Field “{field}” of table “{file}” has repeated values (possibly different people with the same name). The first row is used and the data is read as a single table',
-  'import.palladio.clear': 'Do not use the old Palladio file',
   'import.palladio.failed': 'Could not read the file as an old Palladio project.',
+  'import.graphfile.failed': 'Could not read the file as GEXF or GraphML.',
+  'import.graphfile.loaded': 'Read {nodes} nodes and {edges} edges ({format}) from {name}.',
+  'import.graphfile.restored':
+    'Restored the dates of the {tables} from the original notation (time_label) of a file exported by Relata (calendar: {calendar}).',
+  'import.graphfile.table.node': 'nodes',
+  'import.graphfile.table.edge': 'edges',
+  'import.graphfile.positions':
+    'Use the coordinates in the file as the initial graph layout ({count} nodes)',
+  'import.graphfile.positions.hint':
+    'The coordinates are not pinned. Recomputing the layout of the graph replaces them.',
+  'import.graphfile.skipped': 'Not imported or read differently ({count})',
+  'import.graphfile.skipped.nested-graph': 'Nested graphs ({count})',
+  'import.graphfile.skipped.hyperedge': 'Hyperedges ({count})',
+  'import.graphfile.skipped.port': 'Ports ({count})',
+  'import.graphfile.skipped.extra-graph':
+    'Additional graphs ({count}). Only the first graph is read',
+  'import.graphfile.skipped.dynamic-value':
+    'Time-varying values of attribute “{name}” ({count}). Only the first value is read',
+  'import.graphfile.skipped.spells':
+    'Multiple periods ({count}). Merged into the widest single period',
+  'import.graphfile.skipped.numeric-time.year': 'Numeric times. Integers are read as years',
+  'import.graphfile.skipped.numeric-time.attr':
+    'Numeric times with fractions. They cannot be read as years, so they become attribute columns',
+  'import.graphfile.skipped.visual': 'Visual styles (colour, size, shape, line width)',
+  'import.graphfile.skipped.graph-data': 'Graph-level attribute “{name}”',
+  'import.graphfile.skipped.mutual': 'Mutual edges ({count}). Read as undirected',
+  'import.graphfile.skipped.invalid-edge': 'Edges without endpoints ({count})',
+  'import.graphfile.skipped.time-label':
+    'Could not restore the dates of the {table} from the original notation (time_label), for example because edges were merged. The ISO 8601 dates (Gregorian) are used',
+  'import.graphfile.skipped.open-start':
+    'Periods without a start ({count}). Relata cannot represent them, so these periods are not read',
+  'import.graphfile.skipped.open-end':
+    'Periods without an end ({count}). The end is read as missing (unrecorded)',
+  'import.graphfile.skipped.open-approx':
+    'Open interval bounds that cannot be converted to whole days ({count}; times of day or numeric times). The bounds are included',
+  'import.graphfile.skipped.time-unreadable':
+    'Time descriptions in an unreadable format ({count}; timestamps or intervals). Not read',
+  'import.graphfile.skipped.invalid-directed':
+    'Edges whose direction (directed) is not a boolean ({count}). Read with the default direction of the graph',
+  'import.graphfile.skipped.position-attrs':
+    'Attributes “{names}” used as coordinates. They are set to “Do not use” in the column mapping',
+  'import.graphfile.skipped.edge-id':
+    'Edges with missing or repeated IDs ({count}). New non-conflicting IDs are assigned',
   'import.mode': 'Table structure',
   'import.single': 'Single table (source and target columns)',
   'import.pair': 'Node table and edge table',

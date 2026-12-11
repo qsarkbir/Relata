@@ -413,6 +413,18 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
     wasEmpty.current = { empty: emptyByFilter, dataset };
     if (before.empty && before.dataset === dataset && restored) fit();
   }, [emptyByFilter, restored, dataset, fit]);
+  // 読み込みのウィザードがファイルの座標を最初の配置にしたときの「全体を収める」要求（FR-IN-10）。
+  // 【なぜ】見えていて、枠の大きさを測り終え、ノードが描けるようになってから 1 回だけ行う。隠れている間や
+  //   測る前に収めると、違う枠の大きさで倍率を決めてしまう。
+  const fitPending = useStore(graphViewStore, (s) => s.fitPending);
+  useEffect(() => {
+    if (!fitPending || !active || !hasNodes) return;
+    // 【なぜ】枠の大きさを測る前（既定の大きさ DEFAULT_CANVAS のまま）に収めると、倍率と位置がずれる。
+    if (canvas === DEFAULT_CANVAS || canvas.width <= 0 || canvas.height <= 0) return;
+    graphViewStore.getState().clearFit();
+    // 【なぜ】効果の中で直接 setState しないよう、マイクロタスクに回す（ImportWizard と同じ）。
+    queueMicrotask(fit);
+  }, [fitPending, active, hasNodes, canvas, fit]);
   /** 操作のために計算を中止する。計算中だったら、後でやり直す印を付ける。 */
   const interruptLayout = () => {
     if (busy) interrupted.current = true;
@@ -677,8 +689,12 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
       const width = Math.max(1, Math.round(element.clientWidth));
       const height = Math.max(1, Math.round(element.clientHeight));
       canvasRef.current = { width, height };
+      // 【なぜ】既定の大きさのままの値（DEFAULT_CANVAS）は、同じ大きさを測っても新しい値に替え、
+      //   「測り終えた」ことを見分けられるようにする（読み込み後の全体表示で使う）。
       setCanvas((previous) =>
-        previous.width === width && previous.height === height ? previous : { width, height },
+        previous !== DEFAULT_CANVAS && previous.width === width && previous.height === height
+          ? previous
+          : { width, height },
       );
     });
     observer.observe(element);

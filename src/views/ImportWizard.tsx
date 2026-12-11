@@ -11,14 +11,21 @@ import { projectNoticeStore } from './projectNotice';
 import { Columns } from './import/Columns';
 import { TableInput } from './import/TableInput';
 import { Warnings } from './import/Warnings';
-import { draftFromPalladio, previewImport } from './import/model';
+import { draftFromHints, draftFromPalladio, previewImport } from './import/model';
 import { PalladioSummary } from './import/PalladioSummary';
+import { GraphFileSummary } from './import/GraphFileSummary';
+import { positionsForDataset } from './import/positions';
 import { convertPalladioProject } from '../io/palladio';
 import type { PalladioImport } from '../io/palladio';
+import { GRAPH_FILE_MAX_BYTES, convertGraphFile, isXmlGraphFile } from '../io/graphfile';
+import type { GraphFileImport } from '../io/graphfile';
+import { DEFAULT_GRAPH_VIEW } from '../core/project';
+import { graphViewStore } from '../state/graphViewStore';
 import { palladioHandoffStore } from './palladioHandoff';
 import type { ImportDraft, ImportMode, ImportPreview, WizardWarning } from './import/model';
 import './import/import.css';
 import { InfoTip } from './ui/InfoTip';
+import type { MessageKey, MessageParams } from '../i18n';
 
 const reasonNames = {
   unrecorded: 'filter.missing.unrecorded',
@@ -26,6 +33,17 @@ const reasonNames = {
   illegible: 'filter.missing.illegible',
   'not-applicable': 'filter.missing.not-applicable',
 } as const;
+
+/**
+ * 他のツールのファイルから読み取った表（FR-IN-10、FR-IN-11）。
+ *
+ * - `palladio`: 旧 Palladio のプロジェクトファイル（D-75）
+ * - `graph`: GEXF・GraphML（D-74）
+ */
+// 【TS】判別共用体。`kind` で分けると、`result` の型がそれぞれの変換の結果に絞り込まれる。
+type ExternalFile =
+  | { readonly kind: 'palladio'; readonly fileName: string; readonly result: PalladioImport }
+  | { readonly kind: 'graph'; readonly fileName: string; readonly result: GraphFileImport };
 
 /**
  * 表データを段階的に設定し、検証後にのみプロジェクトを置き換える（FR-IN-01〜07）。
@@ -55,14 +73,19 @@ export function ImportWizard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(false);
-  // 旧 Palladio のファイルから読み取った表（FR-IN-11）。null なら通常の表の入力を使う。
-  const [palladio, setPalladio] = useState<{
-    fileName: string;
-    result: PalladioImport;
+  // 他のツールのファイルから読み取った表（FR-IN-10、FR-IN-11）。null なら通常の表の入力を使う。
+  const [external, setExternal] = useState<ExternalFile | null>(null);
+  // 読めなかったときの見出しと詳しい理由。
+  // 【なぜ】見出しは翻訳キーで持ち、描くときに訳す（言語を切り替えても追従する）。
+  const [externalError, setExternalError] = useState<{
+    title: MessageKey;
+    params?: MessageParams;
+    detail: string;
   } | null>(null);
-  const [palladioError, setPalladioError] = useState('');
-  const palladioInput = useRef<HTMLInputElement>(null);
-  const palladioRead = useRef(0);
+  const externalInput = useRef<HTMLInputElement>(null);
+  const externalRead = useRef(0);
+  // GEXF・GraphML の座標を最初の配置に使うか（R-52。既定は使う）。
+  const [usePositions, setUsePositions] = useState(true);
   const [report, setReport] = useState<{
     dataset: Dataset;
     warnings: readonly WizardWarning[];
@@ -94,9 +117,10 @@ export function ImportWizard() {
     setError('');
     setTitle('');
     setBusy(false);
-    setPalladio(null);
-    setPalladioError('');
-    palladioRead.current++;
+    setExternal(null);
+    setExternalError(null);
+    setUsePositions(true);
+    externalRead.current++;
   };
   /**
    * 旧 Palladio のファイルの中身を、ウィザードの表と列の設定にする（D-75）。
@@ -118,24 +142,80 @@ export function ImportWizard() {
         setSecond(null);
       }
       setTitle(result.title !== '' ? result.title : fileName.replace(/\.json$/iu, ''));
-      setPalladio({ fileName, result });
-      setPalladioError('');
+      setExternal({ kind: 'palladio', fileName, result });
+      setExternalError(null);
     } catch (failure) {
-      setPalladio(null);
+      // 【なぜ】failExternal を呼ばず、状態の更新だけを書く。この関数は「開く」からの受け渡しの効果でも使うので、
+      //   部品の中の関数に頼ると効果の依存が増える（react-hooks/exhaustive-deps）。
+      setExternal(null);
       setFirst(null);
       setSecond(null);
-      setPalladioError(failure instanceof Error ? failure.message : String(failure));
+      setExternalError({
+        title: 'import.palladio.failed',
+        detail: failure instanceof Error ? failure.message : String(failure),
+      });
     }
   };
-  const clearPalladio = (): void => {
-    palladioRead.current++;
-    setPalladio(null);
-    setPalladioError('');
+  /**
+   * GEXF・GraphML の中身を、ウィザードの 2 つの表と列の設定にする（D-74）。
+   * 【なぜ】向きはファイルから決まる（すべて有向、すべて無向、混在）。利用者は次の画面の前に直せる。
+   * @param fileName - ファイル名
+   * @param text - ファイルの中身
+   */
+  const applyGraphFile = (fileName: string, text: string): void => {
+    setPreview(null);
+    try {
+      const result = convertGraphFile(text, fileName);
+      setMode('pair');
+      setFirst(draftFromHints(result.nodes, 'node'));
+      setSecond(draftFromHints(result.edges, 'edge'));
+      setGraphMode(result.graphMode);
+      setTitle(
+        result.title !== '' ? result.title : fileName.replace(/\.(gexf|graphml|xml)$/iu, ''),
+      );
+      setUsePositions(true);
+      setExternal({ kind: 'graph', fileName, result });
+      setExternalError(null);
+    } catch (failure) {
+      failExternal('import.graphfile.failed', failure);
+    }
+  };
+  /**
+   * 読めなかったファイルの理由を示し、読み取った表を捨てる。
+   * @param title - 見出しの翻訳キー
+   * @param failure - 例外、または理由の文字列
+   * @param params - 見出しに差し込む値
+   */
+  const failExternal = (title: MessageKey, failure: unknown, params?: MessageParams): void => {
+    setExternal(null);
+    setFirst(null);
+    setSecond(null);
+    setExternalError({
+      title,
+      ...(params === undefined ? {} : { params }),
+      detail: failure instanceof Error ? failure.message : String(failure),
+    });
+  };
+  /**
+   * 選ばれたファイルの形式を中身で見分けて読む（フェーズ 4 実装方針 §3「拡張子と中身で判定」）。
+   * 【なぜ】拡張子か先頭の `<` で XML とみなし、GEXF か GraphML かは解析した根の要素で決める
+   *   （`isXmlGraphFile`）。それ以外は旧 Palladio の JSON として読む。
+   * @param fileName - ファイル名
+   * @param text - ファイルの中身
+   */
+  const applyExternal = (fileName: string, text: string): void => {
+    if (isXmlGraphFile(fileName, text)) applyGraphFile(fileName, text);
+    else applyPalladio(fileName, text);
+  };
+  const clearExternal = (): void => {
+    externalRead.current++;
+    setExternal(null);
+    setExternalError(null);
     setFirst(null);
     setSecond(null);
     setPreview(null);
     setSession((value) => value + 1);
-    if (palladioInput.current !== null) palladioInput.current.value = '';
+    if (externalInput.current !== null) externalInput.current.value = '';
   };
   const updateFirst = (draft: ImportDraft | null): void => {
     setFirst(draft);
@@ -191,6 +271,18 @@ export function ImportWizard() {
     projectNoticeStore
       .getState()
       .setReport({ source: 'file', title: next.meta.title, warnings: [] });
+    // GEXF・GraphML の座標を、グラフ図の最初の配置にする（R-52）。
+    // 【なぜ】データの置き換えでグラフ図の設定は初期化される（bindGraphViewToData）ので、その後に入れる。
+    //   座標があれば配置の計算は走らないので、全体を枠に収めるよう別に頼む。
+    if (external?.kind === 'graph' && usePositions && external.result.positions.size > 0) {
+      const positions = positionsForDataset(next, external.result.positions);
+      if (positions.length > 0) {
+        graphViewStore
+          .getState()
+          .setView({ ...(graphViewStore.getState().view ?? DEFAULT_GRAPH_VIEW), positions });
+        graphViewStore.getState().requestFit();
+      }
+    }
     setReport({ dataset: next, warnings: preview.warnings });
     close();
   };
@@ -280,61 +372,81 @@ export function ImportWizard() {
               </p>
               <fieldset className="import-palladio">
                 <legend>
-                  {t('import.palladio.legend')}{' '}
-                  <InfoTip topic={t('import.palladio.legend')}>
-                    <p>{t('import.palladio.hint')}</p>
+                  {t('import.external.legend')}{' '}
+                  <InfoTip topic={t('import.external.legend')}>
+                    <p>{t('import.external.hint')}</p>
                   </InfoTip>
                 </legend>
                 <label>
-                  {t('import.palladio.file')}
+                  {t('import.external.file')}
                   <input
-                    ref={palladioInput}
+                    ref={externalInput}
                     type="file"
-                    accept=".json,application/json"
+                    accept=".json,application/json,.gexf,.graphml,.xml,application/xml,text/xml"
                     onChange={(event) => {
                       const picked = event.currentTarget.files?.[0];
                       if (picked === undefined) {
-                        clearPalladio();
+                        clearExternal();
                         return;
                       }
-                      const own = ++palladioRead.current;
+                      const own = ++externalRead.current;
+                      // 【なぜ】前のファイルの表を先に捨てる。読み込みの途中で「列の対応へ」を押して、
+                      //   前のファイルの表のまま進めないようにする（ボタンは表が無い間は押せない）。
+                      setExternal(null);
+                      setExternalError(null);
+                      setFirst(null);
+                      setSecond(null);
+                      setPreview(null);
+                      // 【なぜ】大きすぎるファイルは読み込む前に断る（R-53。Excel と同じ 50 MB）。
+                      if (picked.size > GRAPH_FILE_MAX_BYTES) {
+                        failExternal('import.external.tooLarge', picked.name, {
+                          max: String(GRAPH_FILE_MAX_BYTES / 1024 / 1024),
+                        });
+                        return;
+                      }
                       void picked.text().then(
                         (text) => {
-                          if (own === palladioRead.current) applyPalladio(picked.name, text);
+                          if (own === externalRead.current) applyExternal(picked.name, text);
                         },
                         (failure: unknown) => {
-                          if (own !== palladioRead.current) return;
-                          setPalladio(null);
-                          setPalladioError(
-                            failure instanceof Error ? failure.message : String(failure),
-                          );
+                          if (own === externalRead.current)
+                            failExternal('import.graphfile.failed', failure);
                         },
                       );
                     }}
                   />
                 </label>
-                {palladio !== null && (
+                {external !== null && (
                   <>
-                    <PalladioSummary fileName={palladio.fileName} result={palladio.result} />
-                    <button type="button" onClick={clearPalladio}>
-                      {t('import.palladio.clear')}
+                    {external.kind === 'palladio' ? (
+                      <PalladioSummary fileName={external.fileName} result={external.result} />
+                    ) : (
+                      <GraphFileSummary
+                        fileName={external.fileName}
+                        result={external.result}
+                        usePositions={usePositions}
+                        onUsePositions={setUsePositions}
+                      />
+                    )}
+                    <button type="button" onClick={clearExternal}>
+                      {t('import.external.clear')}
                     </button>
                   </>
                 )}
                 <div role="alert">
-                  {palladioError !== '' && (
+                  {externalError !== null && (
                     <div>
-                      {t('import.palladio.failed')}{' '}
+                      {t(externalError.title, externalError.params)}{' '}
                       <details>
                         <summary>{t('import.details')}</summary>
-                        <bdi>{palladioError}</bdi>
+                        <bdi>{externalError.detail}</bdi>
                       </details>
                     </div>
                   )}
                 </div>
               </fieldset>
-              {/* 【なぜ】旧 Palladio のファイルを使うときは、表の形式はファイルから決まるので選ばせない。 */}
-              {palladio === null && (
+              {/* 【なぜ】他のツールのファイルを使うときは、表の形式はファイルから決まるので選ばせない。 */}
+              {external === null && (
                 <>
                   <label>
                     {t('import.mode')}
@@ -384,7 +496,7 @@ export function ImportWizard() {
                   <option value="mixed">{t('import.mixed')}</option>
                 </select>
               </label>
-              {palladio === null && (
+              {external === null && (
                 <TableInput
                   key={String(session) + mode + 'first'}
                   target={mode === 'single' ? 'single' : 'node'}
@@ -392,7 +504,7 @@ export function ImportWizard() {
                   onReady={updateFirst}
                 />
               )}
-              {palladio === null && mode === 'pair' && (
+              {external === null && mode === 'pair' && (
                 <TableInput
                   key={String(session) + 'edge'}
                   target="edge"
@@ -414,7 +526,9 @@ export function ImportWizard() {
             {step === 'columns' && first !== null && (
               // 【なぜ】変換は描画後に開始するため、その間の設定変更による古い結果の採用を防ぐ。
               <fieldset disabled={busy} aria-label={t('import.step.columns')}>
-                {palladio !== null && <p className="hint">{t('import.palladio.calendar.here')}</p>}
+                {external?.kind === 'palladio' && (
+                  <p className="hint">{t('import.palladio.calendar.here')}</p>
+                )}
                 {mode === 'single' && (
                   <fieldset>
                     <legend>

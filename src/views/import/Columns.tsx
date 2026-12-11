@@ -1,26 +1,11 @@
 import { CALENDAR_IDS, VALUE_TYPES } from '../../core/model';
-import type { CalendarId, ValueType } from '../../core/model';
-import type { MessageKey } from '../../i18n';
+import type { ValueType } from '../../core/model';
 import { useT } from '../hooks';
 import type { ColumnDraft, ImportDraft, TableTarget } from './model';
 import { canUsePossibleSuffix, columnRoles, columnType } from './model';
 import { ROLE_NAMES } from './messages';
 import { InfoTip } from '../ui/InfoTip';
-
-/**
- * 暦の選択肢の表示名の翻訳キー。
- *
- * 【なぜ】選択肢は、暦の一覧（`CALENDAR_IDS`）から作る。暦を足すと、ここに名前を書くまで型検査が通らないので、
- * 選択肢の出し忘れが起きない（T4-02 ですべての暦を実装したので、実装済みの暦の一覧と区別しない）。
- */
-// 【TS】`Record<K, V>` は「キーが K の型、値が V の型のオブジェクト」。K のすべてのキーを書かないとエラーになる。
-const CALENDAR_LABELS: Record<CalendarId, MessageKey> = {
-  gregorian: 'import.gregorian',
-  hijri: 'import.hijri',
-  julian: 'import.julian',
-  'solar-hijri': 'import.solarHijri',
-  rumi: 'import.rumi',
-};
+import { CALENDAR_LABELS } from './calendarLabels';
 
 /** 列の型・暦・区切り・用途の編集。 */
 interface ColumnsProps {
