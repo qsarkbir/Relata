@@ -76,7 +76,8 @@ function ExportBody() {
   const fading = fade.nodes.size > 0 || fade.edges.size > 0;
   const [pngScale, setPngScale] = useState<number>(2);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
-  // 実行中の書き出し（押したボタンの種類）。押したボタンだけを aria-disabled にして、フォーカスを保つ。
+  // 実行中の書き出し（押したボタンの種類）。実行中は書き出しのボタンをすべて aria-disabled にする
+  // （同時には 1 つしか動かせないため。レビュー M-13）。disabled にしないのは、押したボタンのフォーカスを保つため。
   const [active, setActive] = useState<string | null>(null);
   // 失敗の知らせの文言のキー。null なら失敗していない。
   const [failed, setFailed] = useState<MessageKey | null>(null);
@@ -167,7 +168,7 @@ function ExportBody() {
               key={id}
               type="button"
               disabled={target === null || !legendChosen}
-              aria-disabled={active === id}
+              aria-disabled={busy}
               aria-describedby={
                 legendChosen
                   ? undefined
@@ -263,7 +264,7 @@ function ExportBody() {
               key={kind}
               type="button"
               disabled={source === null}
-              aria-disabled={active === kind}
+              aria-disabled={busy}
               onClick={() => {
                 if (source === null) return;
                 const c = choices();
@@ -310,7 +311,7 @@ function ExportBody() {
               key={kind}
               type="button"
               disabled={mapSource === null}
-              aria-disabled={active === kind}
+              aria-disabled={busy}
               onClick={() => {
                 if (mapSource === null) return;
                 const c = choices();
@@ -370,7 +371,7 @@ function ExportBody() {
               key={kind}
               type="button"
               disabled={network === null || network.graph.order === 0}
-              aria-disabled={active === kind}
+              aria-disabled={busy}
               onClick={() => {
                 if (network === null) return;
                 void run(kind, () => {

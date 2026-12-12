@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 // 【なぜ】XML の解析にブラウザの DOMParser を使う。Node には無いので、このファイルだけ jsdom の環境で動かす（R-53）。
 import { describe, expect, it } from 'vitest';
-import { GRAPH_FILE_MAX_CELLS, convertGraphFile, isXmlGraphFile, restoreTimeLabels } from '.';
+import {
+  GRAPH_FILE_MAX_CELLS,
+  convertGraphFile,
+  decodeGraphFileBytes,
+  isXmlGraphFile,
+  restoreTimeLabels,
+} from '.';
 import type { GraphFileImport, GraphFileTable } from '.';
 
 /**
@@ -379,5 +385,41 @@ describe('レビューの指摘への対応（FR-IN-10）', () => {
     const r = gexf('<node id="a" start="-0044-03-15" end="0000-12-31"/>');
     expect(column(r.nodes, 'start')).toEqual(['0045-03-15 BC']);
     expect(column(r.nodes, 'end')).toEqual(['0001-12-31 BC']);
+  });
+});
+
+describe('文字コード（FR-IN-10、D-27。2026-12-12 のレビュー H-06）', () => {
+  // 「東京」の Shift_JIS のバイト列。
+  const sjisTokyo = [0x93, 0x8c, 0x8b, 0x9e];
+  const ascii = (text: string): number[] => Array.from(new TextEncoder().encode(text));
+  const gexf = (encoding: string, label: number[]): Uint8Array =>
+    new Uint8Array([
+      ...ascii(
+        `<?xml version="1.0" encoding="${encoding}"?><gexf><graph><nodes><node id="a" label="`,
+      ),
+      ...label,
+      ...ascii('"/></nodes></graph></gexf>'),
+    ]);
+
+  it('FR-IN-10: 宣言が Shift_JIS なら Shift_JIS で復号し、ラベルが化けない', () => {
+    const text = decodeGraphFileBytes(gexf('Shift_JIS', sjisTokyo));
+    expect(text).toContain('label="東京"');
+    const result = convertGraphFile(text, 'a.gexf');
+    expect(result.nodes.table.rows[0]).toContain('東京');
+  });
+
+  it('FR-IN-10: 宣言が UTF-8 なのに UTF-8 として読めないバイトがあれば、置換文字にせず断る', () => {
+    expect(() => decodeGraphFileBytes(gexf('UTF-8', sjisTokyo))).toThrow(/UTF-8 として読めない/u);
+  });
+
+  it('FR-IN-10: 宣言の無いファイルは UTF-8 で読み、UTF-8 の BOM も受ける', () => {
+    const body = new TextEncoder().encode('<gexf>القاهرة</gexf>');
+    expect(decodeGraphFileBytes(body)).toBe('<gexf>القاهرة</gexf>');
+    expect(decodeGraphFileBytes(new Uint8Array([0xef, 0xbb, 0xbf, ...body]))).toContain('القاهرة');
+  });
+
+  it('FR-IN-10: 未対応の文字コードの宣言と UTF-16 の BOM は断る', () => {
+    expect(() => decodeGraphFileBytes(gexf('windows-1256', ascii('x')))).toThrow(/未対応/u);
+    expect(() => decodeGraphFileBytes(new Uint8Array([0xff, 0xfe, 0x3c, 0x00]))).toThrow(/UTF-16/u);
   });
 });

@@ -1,28 +1,34 @@
 import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_FILTER_STATE } from '../core/filter';
-import type { Dataset, GraphMode } from '../core/model';
+import type { GraphMode } from '../core/model';
 import { MISSING_REASONS, isMissingReason } from '../core/model';
 import type { MissingToken } from '../io/project';
 import { inferColumnType } from '../io/table';
 import { applySnapshot, dataStore, filterStore, uiStore } from '../state';
-import { useData, useT, useUi } from './hooks';
+import { useT, useUi } from './hooks';
 import { ConfirmOpenDialog } from './ConfirmOpenDialog';
 import { projectNoticeStore } from './projectNotice';
 import { Columns } from './import/Columns';
 import { TableInput } from './import/TableInput';
 import { Warnings } from './import/Warnings';
+import { importReportStore } from './import/importReport';
 import { draftFromHints, draftFromPalladio, previewImport } from './import/model';
 import { PalladioSummary } from './import/PalladioSummary';
 import { GraphFileSummary } from './import/GraphFileSummary';
 import { positionsForDataset } from './import/positions';
 import { convertPalladioProject } from '../io/palladio';
 import type { PalladioImport } from '../io/palladio';
-import { GRAPH_FILE_MAX_BYTES, convertGraphFile, isXmlGraphFile } from '../io/graphfile';
+import {
+  GRAPH_FILE_MAX_BYTES,
+  convertGraphFile,
+  decodeGraphFileBytes,
+  isXmlGraphFile,
+} from '../io/graphfile';
 import type { GraphFileImport } from '../io/graphfile';
 import { DEFAULT_GRAPH_VIEW } from '../core/project';
 import { graphViewStore } from '../state/graphViewStore';
 import { palladioHandoffStore } from './palladioHandoff';
-import type { ImportDraft, ImportMode, ImportPreview, WizardWarning } from './import/model';
+import type { ImportDraft, ImportMode, ImportPreview } from './import/model';
 import './import/import.css';
 import { InfoTip } from './ui/InfoTip';
 import type { MessageKey, MessageParams } from '../i18n';
@@ -51,7 +57,6 @@ type ExternalFile =
  */
 export function ImportWizard() {
   const t = useT();
-  const dataset = useData((s) => s.dataset);
   const ref = useRef<HTMLDialogElement>(null);
   // 【なぜ】ウィザードはメニューや空の画面から開く。閉じたら、開く前にフォーカスがあった要素へ戻す。
   const opener = useRef<HTMLElement | null>(null);
@@ -86,10 +91,6 @@ export function ImportWizard() {
   const externalRead = useRef(0);
   // GEXF・GraphML の座標を最初の配置に使うか（R-52。既定は使う）。
   const [usePositions, setUsePositions] = useState(true);
-  const [report, setReport] = useState<{
-    dataset: Dataset;
-    warnings: readonly WizardWarning[];
-  } | null>(null);
   useEffect(() => {
     const dialog = ref.current;
     if (dialog === null) return;
@@ -204,6 +205,12 @@ export function ImportWizard() {
    * @param text - ファイルの中身
    */
   const applyExternal = (fileName: string, text: string): void => {
+    // 【なぜ】ファイルの表は最初の画面からやり直す。途中の検査（check）も無効にする。読み取りの間に
+    //   別の入力で「結果の確認」まで進んでいると、確認の結果だけが消え、「戻る」も「読み込む」も無い
+    //   画面に取り残された（2026-12-12 のレビュー H-08）。
+    attempt.current++;
+    setBusy(false);
+    setStep('files');
     if (isXmlGraphFile(fileName, text)) applyGraphFile(fileName, text);
     else applyPalladio(fileName, text);
   };
@@ -217,11 +224,15 @@ export function ImportWizard() {
     setSession((value) => value + 1);
     if (externalInput.current !== null) externalInput.current.value = '';
   };
+  // 【なぜ】利用者が表を入れたり列の設定を変えたりしたら、読み取り中の他のツールのファイルは捨てる
+  //   （後から届いて、利用者の入れた表を置き換えないように。レビュー H-08）。
   const updateFirst = (draft: ImportDraft | null): void => {
+    externalRead.current++;
     setFirst(draft);
     setPreview(null);
   };
   const updateSecond = (draft: ImportDraft | null): void => {
+    externalRead.current++;
     setSecond(draft);
     setPreview(null);
   };
@@ -260,6 +271,7 @@ export function ImportWizard() {
   };
   const commit = (): void => {
     if (preview?.dataset === null || preview?.dataset === undefined) return;
+    if (preview.dataset.nodes.length === 0) return;
     const next = preview.dataset;
     // 設定とデータを一度に適用し、その後フィルタを初期化する。確認前はどのストアも書き換えない。
     // 【なぜ】display（暦）は渡さない。暦は利用者の表示の好みで、データを替えても保つ（プロジェクトを開くときだけ復元する）。
@@ -283,7 +295,7 @@ export function ImportWizard() {
         graphViewStore.getState().requestFit();
       }
     }
-    setReport({ dataset: next, warnings: preview.warnings });
+    importReportStore.getState().set(next, preview.warnings);
     close();
   };
   const reinfer = (): void => {
@@ -322,12 +334,6 @@ export function ImportWizard() {
   }, [importRequest]);
   return (
     <>
-      {report !== null && report.dataset === dataset && report.warnings.length > 0 && (
-        <details className="import-report">
-          <summary>{t('import.report', { count: String(report.warnings.length) })}</summary>
-          <Warnings warnings={report.warnings} />
-        </details>
-      )}
       <dialog
         ref={ref}
         className="import-dialog"
@@ -404,9 +410,19 @@ export function ImportWizard() {
                         });
                         return;
                       }
-                      void picked.text().then(
-                        (text) => {
-                          if (own === externalRead.current) applyExternal(picked.name, text);
+                      // 【なぜ】`text()` は文字コードの宣言を見ずに UTF-8 で読み、読めないバイトを黙って
+                      //   置換文字にする。バイト列で受けて、宣言に従って厳密に復号する（レビュー H-06）。
+                      void picked.arrayBuffer().then(
+                        (buffer) => {
+                          if (own !== externalRead.current) return;
+                          let text: string;
+                          try {
+                            text = decodeGraphFileBytes(new Uint8Array(buffer));
+                          } catch (failure) {
+                            failExternal('import.graphfile.failed', failure);
+                            return;
+                          }
+                          applyExternal(picked.name, text);
                         },
                         (failure: unknown) => {
                           if (own === externalRead.current)
@@ -671,6 +687,10 @@ export function ImportWizard() {
               <>
                 {preview.dataset === null ? (
                   <p role="alert">{t('import.blocked')}</p>
+                ) : preview.dataset.nodes.length === 0 ? (
+                  // 【なぜ】見出しだけの表は、空のプロジェクトとして確定させない。確定すると今の作業を
+                  //   置き換え、自動保存も空のデータで上書きされる（2026-12-12 のレビュー M-02）。
+                  <p role="alert">{t('import.empty')}</p>
                 ) : (
                   <p>
                     {t('import.result', {
@@ -695,7 +715,7 @@ export function ImportWizard() {
                 </button>
                 <button
                   type="button"
-                  disabled={preview.dataset === null}
+                  disabled={preview.dataset === null || preview.dataset.nodes.length === 0}
                   onClick={() => {
                     if (dataStore.getState().dataset !== null) setConfirm(true);
                     else commit();

@@ -18,6 +18,7 @@ import { ModalDialog } from './ModalDialog';
 import { PROJECT_FILE_INPUT_ID } from './shell/AppMenu';
 import { ConfirmOpenDialog } from './ConfirmOpenDialog';
 import { downloadText, projectFileName } from './projectFile';
+import { localDateString } from './export/exportActions';
 import { openProjectFile } from './projectLoad';
 import { projectNoticeStore } from './projectNotice';
 
@@ -61,7 +62,9 @@ export function ProjectMenu({ onClearAutosave }: ProjectMenuProps) {
     const savedAt = new Date().toISOString();
     // 【なぜ】タイルの URL の鍵は保存しない（D-52）。除いたら、ファイルを渡した先で入れ直しが要ることを知らせる。
     const saved = serializeProjectWithReport(snapshot, savedAt);
-    downloadText(projectFileName(snapshot.dataset.meta.title, savedAt), saved.text);
+    // 【なぜ】ファイル名の日付は利用者の地域の日付にする（図の書き出しと同じ）。保存日時（savedAt）は UTC の
+    //   ままファイルの中に残す。UTC の日付だと、日本では朝 9 時より前の保存が前日の名前になった（レビュー L-02）。
+    downloadText(projectFileName(snapshot.dataset.meta.title, localDateString()), saved.text);
     if (saved.strippedKeys.length > 0)
       projectNoticeStore.getState().show({ kind: 'tile-keys-stripped', names: saved.strippedKeys });
     else if (saved.tileUrlDropped) projectNoticeStore.getState().show({ kind: 'tile-url-dropped' });

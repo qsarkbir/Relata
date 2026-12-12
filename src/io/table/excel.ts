@@ -28,9 +28,11 @@ export const EXCEL_MAX_CELLS = 2_000_000;
  *
  * 【なぜ】1900 年方式の 60 は実在しない 1900-02-29。補正して別の日にせず拒否する。
  * Date を介さないので、タイムゾーンや夏時間による日付のずれもない。
+ * 【なぜ】区切りは `-` にする。`/` は日付の解析（`parseDate`）で併記・範囲の記号なので、
+ * `1900/03/01` は「範囲の記号が 2 つ以上」として拒まれる（2026-12-12 のレビュー H-07）。
  * @param serial - Excel の日付シリアル（整数の日）
  * @param date1904 - 1904 年方式か
- * @returns YYYY/MM/DD。方式の起点より前、存在しない日や時刻つきには RangeError
+ * @returns YYYY-MM-DD（ISO 8601 の暦日の形）。方式の起点より前、存在しない日や時刻つきには RangeError
  */
 export function excelSerialDate(serial: number, date1904 = false): string {
   if (!Number.isSafeInteger(serial) || serial < (date1904 ? 0 : 1) || (!date1904 && serial === 60))
@@ -39,7 +41,7 @@ export function excelSerialDate(serial: number, date1904 = false): string {
   const date = jdnToGregorian(base + serial - (!date1904 && serial > 60 ? 1 : 0));
   // BC を明記し、parseDate の歴史学の年（年 0 なし）に合わせる。
   const year = date.year <= 0 ? `BC${String(1 - date.year)}` : String(date.year);
-  return `${year}/${String(date.month).padStart(2, '0')}/${String(date.day).padStart(2, '0')}`;
+  return `${year}-${String(date.month).padStart(2, '0')}-${String(date.day).padStart(2, '0')}`;
 }
 
 /**

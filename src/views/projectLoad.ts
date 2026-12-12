@@ -138,9 +138,20 @@ function yieldToPaint(): Promise<void> {
 }
 
 /**
+ * ファイルを開く要求の通し番号。新しい要求が始まるたびに 1 増やす。
+ *
+ * 【なぜ】ファイルの読み取りは非同期で、完了の順は始めた順と限らない。先に始めた大きなファイルが
+ * 後から開いたファイルより遅れて読み終わると、利用者が最後に選んだものを古い方で置き換えてしまう
+ * （2026-12-12 のレビュー C-02）。最新の要求だけが反映できるようにする。
+ */
+let latestOpenRequest = 0;
+
+/**
  * 選ばれたファイルを読み込む。読み込み中は進行表示を出す（FR-UI-03）。例外は投げない。
  *
  * 取り消せる区間: ファイルの読み取りと、描画を待つ間。取り消されたら、解析もストアへの反映もしない。
+ * 読み取りの間に新しいファイルを開く要求が始まったとき、または別の道でデータが置き換わったときも、
+ * 取り消されたとみなす（遅れて読み終わった古い要求で、新しい作業を巻き戻さない）。
  * 取り消せない区間: 解析（`parseProject`）とストアへの反映は同期の処理で、始まったら途中で止められない
  * （D-33 (2)）。
  *
@@ -158,7 +169,13 @@ export async function openProjectFile(
   //   「いつも false」と誤って絞り込む。
   const state = { cancelled: false };
   // 【なぜ】関数を通すと、TypeScript は呼ぶたびに値が変わりうるとみなす（上の絞り込みの誤りを避ける）。
-  const isCancelled = (): boolean => state.cancelled;
+  latestOpenRequest += 1;
+  const request = latestOpenRequest;
+  // 【なぜ】読み取りの間に、見本・読み込みのウィザード・自動保存の復元などの別の道でデータが
+  //   置き換わったら、利用者のその後の作業を優先する（見本と自動保存の復元も同じ規則。D-33 (2)）。
+  const before = targets.data.getState().dataset;
+  const isCancelled = (): boolean =>
+    state.cancelled || request !== latestOpenRequest || targets.data.getState().dataset !== before;
   const taskId = ui.getState().startTask({ key: 'project.task.open' }, () => {
     state.cancelled = true;
   });

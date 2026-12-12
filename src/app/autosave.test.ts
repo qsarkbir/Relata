@@ -181,6 +181,27 @@ describe('autosave', () => {
     expect(onProblem.mock.calls).toEqual([['quota']]);
   });
 
+  it('FR-PJ-02: いったん保存に成功した後にまた失敗したら、もう一度知らせる', async () => {
+    let fail = true;
+    const flaky: AutosaveStorage = {
+      ...memory(),
+      save: () =>
+        fail ? Promise.reject(new DOMException('full', 'QuotaExceededError')) : Promise.resolve(),
+    };
+    const { data, onProblem, auto } = setup(flaky);
+    auto.start();
+    const step = async (): Promise<void> => {
+      data.getState().setDataset(sampleDataset());
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    };
+    await step();
+    fail = false;
+    await step();
+    fail = true;
+    await step();
+    expect(onProblem.mock.calls).toEqual([['quota'], ['quota']]);
+  });
+
   it('FR-PJ-02: clear は進行中の保存の完了を待ってから消す', async () => {
     const order: string[] = [];
     let release: () => void = () => undefined;

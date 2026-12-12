@@ -47,6 +47,19 @@ describe('FR-IN-04: Palladio 式の 1 表', () => {
     expect(result.table).toBe(table);
     expect(JSON.stringify(table)).toBe(before);
   });
+  it('FR-IN-05: 欠損の記号が「0」でも、内部の一時の連番と取り違えず、正しい行を読める', () => {
+    // 【なぜ】以前は端点に入れた一時の連番 "0" が欠損の記号と照合され、正しい行が拒まれた（レビュー M-01）。
+    const table = parseTextTable('sender,receiver\nAlice,Bob\nBob,0');
+    const result = importSingleTable(
+      table,
+      { ...mapping, missingTokens: [{ token: '0', reason: 'unrecorded' }] },
+      'directed',
+      '',
+    );
+    // 1 行目は読め、2 行目（受け手が欠損の記号）だけが欠損として断られる。
+    const errors = result.warnings.filter((w) => w.severity === 'error');
+    expect([...new Set(errors.map((w) => w.row))]).toEqual([3]);
+  });
   it('同じ綴りでも型が違えば別ノードにし、同型指定では自己ループと多重エッジを保つ', () => {
     const table = parseTextTable('source,target\nA,A\nA,A');
     expect(importSingleTable(table, mapping).dataset?.nodes).toHaveLength(2);

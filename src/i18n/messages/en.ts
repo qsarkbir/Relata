@@ -362,6 +362,7 @@ export const en = {
   'import.validating': 'Converting tables',
   'import.blocked':
     'Errors prevent importing. Go back and correct the settings or original table. Your current data has not changed.',
+  'import.empty': 'The table has no data rows (0 nodes). Choose a table with rows.',
   'import.result': 'Ready to import {nodes} nodes and {edges} edges.',
   'import.noWarnings': 'No warnings.',
   'import.commit': 'Import this dataset',

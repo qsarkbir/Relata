@@ -9,6 +9,7 @@ import {
   counts,
   loadedNotice,
   openBand,
+  openMissing,
   openPanelTab,
   openTable,
   startApp,
@@ -212,6 +213,24 @@ test('NFR-06: 狭い画面で、下からのシートもお知らせも時間の
   expect(playBox.y + playBox.height).toBeLessThanOrEqual(sheetBox.y + 1);
   expect(await pageHeight(page)).toBeLessThanOrEqual(664);
 });
+
+for (const size of [
+  { width: 320, height: 568 },
+  { width: 390, height: 844 },
+]) {
+  test(`NFR-06 / FR-TB-01: 狭い画面（${String(size.width)}×${String(size.height)}）でも、データ表示のノード表・エッジ表・欠損を押して切り替えられる`, async ({
+    page,
+  }) => {
+    // 【なぜ】以前は小タブが上に浮いた検索の欄の裏に入り、押すと検索の欄に当たった（2026-12-12 のレビュー H-09）。
+    //       Playwright の click は、要素の中心が他の要素に覆われていると押せずに失敗する。
+    await page.setViewportSize(size);
+    await loadSample(page);
+    await openTable(page, 'edge');
+    await openMissing(page);
+    await openTable(page, 'node');
+    expect(await pageHeight(page)).toBeLessThanOrEqual(size.height);
+  });
+}
 
 test('FR-UI-02: 長いタブを下へスクロールすると「先頭へ」が出て、押すと先頭に戻る', async ({
   page,

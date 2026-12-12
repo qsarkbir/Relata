@@ -10,6 +10,7 @@ import { useNetwork } from '../useNetwork';
 import { Icon } from '../ui/icons';
 import { AppMenu } from './AppMenu';
 import { shellStore, useShell } from './shellStore';
+import { isImeComposing } from '../ui/ime';
 
 /** 候補に出すノードの最大件数（方針 §5）。多いと一覧が図を覆い、探すのも難しくなる。 */
 export const MAX_SEARCH_RESULTS = 8;
@@ -169,6 +170,8 @@ export function SearchBox() {
             setQuery(e.currentTarget.value);
           }}
           onKeyDown={(e) => {
+            // 【なぜ】IME の変換中の Enter・上下・Esc は変換の操作。検索や絞り込みに使わない（レビュー M-09）。
+            if (isImeComposing(e)) return;
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               if (optionCount === 0) return;
               e.preventDefault();

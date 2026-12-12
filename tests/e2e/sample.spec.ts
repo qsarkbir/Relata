@@ -143,3 +143,40 @@ test('FR-IN-09: データを開いた後も、メニューと読み込みのウ�
   await (await menuItem(page, 'サンプルを開く…')).click();
   await expect(samples).toBeVisible();
 });
+
+test('FR-UI-03 / FR-IN-09: 見本のダイアログの中から読み込むと、ダイアログの中で取り消せ、今のデータは変わらない', async ({
+  page,
+}) => {
+  // 【なぜ】画面の下の進行表示はモーダルのダイアログの裏にあって押せない（2026-12-12 のレビュー M-14）。
+  await startApp(page);
+  await page
+    .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を読み込む' })
+    .click();
+  await expect(counts(page)).toContainText('/ 219');
+  let release: () => void = () => {
+    /* ルートが登録された後に置き換える。 */
+  };
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let fetched = false;
+  await page.route('**/samples/letters.relata.json', async (route) => {
+    fetched = true;
+    await held;
+    await route.continue().catch(() => undefined);
+  });
+  await (await menuItem(page, 'サンプルを開く…')).click();
+  const samples = page.getByRole('dialog', { name: 'サンプルを開く' });
+  await samples
+    .getByRole('button', { name: 'サンプル「架空の書簡網（チュートリアル用）」を読み込む' })
+    .click();
+  await page
+    .getByRole('dialog', { name: /置き換え/ })
+    .getByRole('button', { name: '開く' })
+    .click();
+  await expect.poll(() => fetched).toBe(true);
+  await samples.getByRole('button', { name: /サンプルデータ.*取り消す/ }).click();
+  release();
+  await expect(samples.getByRole('button', { name: /サンプルデータ.*取り消す/ })).toHaveCount(0);
+  await expect(counts(page)).toContainText('/ 219');
+});

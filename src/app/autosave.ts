@@ -100,6 +100,8 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
   const told = new Set<AutosaveProblem>();
 
   // 【なぜ】失敗は黙らせない。ただし毎回知らせると邪魔なので、種類ごとに一度だけ。動作は続ける。
+  //   保存に成功したら覚えを消す。いったん直った後にまた失敗したら、もう一度知らせる
+  //   （一度知らせた種類を黙らせ続けると、新しい失敗に気づけない。2026-12-12 のレビュー H-02）。
   const problem = (p: AutosaveProblem): void => {
     if (told.has(p)) return;
     told.add(p);
@@ -128,6 +130,7 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
     }
     try {
       await deps.storage.save(text);
+      told.clear();
     } catch (e) {
       problem(classify(e));
     }

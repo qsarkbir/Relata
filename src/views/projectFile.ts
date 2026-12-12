@@ -6,10 +6,10 @@
  * 保存するファイル名を作る。
  *
  * 題名のうち、ASCII の英数字と `-`、`_`、`.`、空白以外は `_` にする。題名が読み取れる文字を含まないとき（アラビア文字や
- * 日本語だけの題名など）は `relata` にする。日付は ISO 8601 の先頭 10 文字。
+ * 日本語だけの題名など）は `relata` にする。日付は渡した文字列の先頭 10 文字（`YYYY-MM-DD`）。
  *
  * @param title - データの題名
- * @param savedAt - 保存日時（ISO 8601）
+ * @param savedAt - 日付（`YYYY-MM-DD` で始まる文字列。画面からは利用者の地域の日付を渡す）
  * @returns 例: `Maghrib-2026-11-19.relata.json`
  */
 export function projectFileName(title: string, savedAt: string): string {

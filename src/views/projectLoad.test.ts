@@ -223,6 +223,59 @@ describe('openProjectFile', () => {
     expect(ui.getState().tasks).toHaveLength(0);
   });
 
+  it('FR-PJ-01: 先に開いたファイルが後から読み終わっても、後に開いたファイルを置き換えない', async () => {
+    const t = targets();
+    const ui = createUiStore();
+    let releaseA: (s: string) => void = () => undefined;
+    const a = openProjectFile(
+      {
+        text: () =>
+          new Promise<string>((resolve) => {
+            releaseA = resolve;
+          }),
+      },
+      ui,
+      t,
+    );
+    const b = await openProjectFile({ text: () => Promise.resolve(validText()) }, ui, t);
+    expect(b?.ok).toBe(true);
+    const shown = t.data.getState().dataset;
+    releaseA(validText());
+    expect(await a).toBeNull();
+    // 【なぜ】同じ中身でも、置き換えが起きれば dataset の参照が変わる。参照が同じなら A は反映されていない。
+    expect(t.data.getState().dataset).toBe(shown);
+    expect(ui.getState().tasks).toHaveLength(0);
+  });
+
+  it('FR-PJ-01: 後に開いたファイルの読み取り中に先のファイルが読み終わっても、先の方は反映しない', async () => {
+    const t = targets();
+    const ui = createUiStore();
+    let releaseA: (s: string) => void = () => undefined;
+    let releaseB: (s: string) => void = () => undefined;
+    const pending = (set: (r: (s: string) => void) => void) => ({
+      text: () =>
+        new Promise<string>((resolve) => {
+          set(resolve);
+        }),
+    });
+    const a = openProjectFile(
+      pending((r) => (releaseA = r)),
+      ui,
+      t,
+    );
+    const b = openProjectFile(
+      pending((r) => (releaseB = r)),
+      ui,
+      t,
+    );
+    releaseA(validText());
+    expect(await a).toBeNull();
+    expect(t.data.getState().dataset).toBeNull();
+    releaseB(validText());
+    expect((await b)?.ok).toBe(true);
+    expect(t.data.getState().dataset).not.toBeNull();
+  });
+
   it('FR-IN-11: 旧 Palladio のファイルは失敗にせず、ウィザードへの案内を出し、今の作業を変えない', async () => {
     const t = targets();
     const ui = createUiStore();

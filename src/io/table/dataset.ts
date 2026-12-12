@@ -111,6 +111,8 @@ export interface TableImportResult {
  * @param edgeMapping - エッジ列の対応
  * @param graphMode - グラフの向き
  * @param title - 題名
+ * @param options - 内部の呼び出し用。`endpointsChecked` が true なら、エッジの端点の列を欠損の記号と照合しない
+ *   （1 表の読み込みが、元の値で照合した後に一時の連番を端点に入れて呼ぶため）
  * @returns データ、警告、修正用の元表
  */
 export function importTables(
@@ -120,6 +122,7 @@ export function importTables(
   edgeMapping: TableMapping,
   graphMode: GraphMode = 'directed',
   title = '',
+  options: { readonly endpointsChecked?: boolean } = {},
 ): TableImportResult {
   const warnings: ImportWarning[] = [];
   const nodes: GraphNode[] = [];
@@ -385,7 +388,9 @@ export function importTables(
         });
       } else {
         const resolve = (field: 'source' | 'target'): NodeId | undefined => {
-          if (isMissingToken(cell(field))) {
+          // 【なぜ】1 表の読み込みの一時の連番（"0"、"1"…）を、利用者の欠損の記号（"0" など）と
+          //   照合しない。照合すると、正しい行が「欠損」として拒まれる（2026-12-12 のレビュー M-01）。
+          if (options.endpointsChecked !== true && isMissingToken(cell(field))) {
             warn('invalid-value', `${field} の値が欠損です。`, 'error', field);
             return undefined;
           }

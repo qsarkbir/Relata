@@ -295,6 +295,8 @@ export function importSingleTable(
     edgeMapping,
     graphMode,
     title,
+    // 端点の欠損の記号は、上で元の値（ラベルか ID）に対して照合済み。
+    { endpointsChecked: true },
   );
   for (const warning of converted.warnings) warnings.push({ ...warning, table: 'single' });
   if (converted.dataset === null || warnings.some((warning) => warning.severity === 'error'))

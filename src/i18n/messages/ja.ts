@@ -357,6 +357,7 @@ export const ja = {
   'import.validating': '表を変換しています',
   'import.blocked':
     'エラーがあるため読み込みを確定できません。戻って設定または元の表を修正してください。現在のデータは変更されていません。',
+  'import.empty': 'データの行がありません（ノード 0 件）。行のある表を選んでください。',
   'import.result': 'ノード {nodes} 件、エッジ {edges} 件を読み込めます。',
   'import.noWarnings': '警告はありません。',
   'import.commit': 'このデータを読み込む',

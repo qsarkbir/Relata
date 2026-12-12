@@ -26,6 +26,25 @@
   padding-inline-start: calc(var(--rl-panel-width) + 16px);
   min-block-size: calc(var(--rl-panel-top-height, 108px) + 12px);
 }
+/* 【なぜ】狭い画面（720px 未満）では、検索の欄（上から 10〜54px）と「グラフ｜地図｜データ」
+   （62〜100px）が全幅で上に浮かぶ。見出しをその下から始めないと、小タブ（ノード表・エッジ表・欠損）が
+   検索の欄の裏に入って押せない（2026-12-12 のレビュー H-09。NFR-06）。右の余白も、切り替えが右上に
+   無いので詰める。 */
+.app[data-narrow='true'] .data-head {
+  flex-shrink: 0;
+  padding-block-start: 108px;
+  padding-inline: 12px;
+}
+/* 背の低い画面（320×568 など）では、見出しと表が入りきらない。見出しを縮めて表と重ねず、
+   データ表示の全体を縦にスクロールさせる（表は少なくとも 3 行ほどの高さを保つ）。 */
+.app[data-narrow='true'] .data-view {
+  --data-gutter: 12px;
+  overflow-y: auto;
+}
+.app[data-narrow='true'] .data-body {
+  flex-shrink: 0;
+  min-block-size: 220px;
+}
 .shell-segmented {
   padding: 3px;
   border: var(--rl-border-width) solid var(--rl-border-float);
