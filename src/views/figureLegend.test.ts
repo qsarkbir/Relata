@@ -32,7 +32,12 @@ function graph(directed: boolean, undirected = false): RelataGraph {
   if (undirected) g.addUndirectedEdgeWithKey('e2', 'b', 'a', { ...base, directed: false });
   return g;
 }
-const noLegends: EncodingLegends = { size: null, width: null, color: { kind: 'nodeType' } };
+const noLegends: EncodingLegends = {
+  size: null,
+  sizePending: false,
+  width: null,
+  color: { kind: 'nodeType' },
+};
 const positions = new Map([
   [toNodeId('a'), { x: 0, y: 0 }],
   [toNodeId('b'), { x: 100, y: 0 }],
@@ -291,7 +296,12 @@ describe('FR-MT-06: コミュニティの凡例', () => {
   it('FR-MT-06: 「コミュニティ n」と、9 番目以降の数を出す', () => {
     const spec = buildFigureLegend(
       input({
-        legends: { size: null, width: null, color: { kind: 'community', legend, pending: false } },
+        legends: {
+          size: null,
+          sizePending: false,
+          width: null,
+          color: { kind: 'community', legend, pending: false },
+        },
       }),
     );
     expect(labels(spec)).toEqual(
@@ -306,10 +316,49 @@ describe('FR-MT-06: コミュニティの凡例', () => {
   it('FR-MT-06: 計算中は「計算中」だけを出す', () => {
     const spec = buildFigureLegend(
       input({
-        legends: { size: null, width: null, color: { kind: 'community', legend, pending: true } },
+        legends: {
+          size: null,
+          sizePending: false,
+          width: null,
+          color: { kind: 'community', legend, pending: true },
+        },
       }),
     );
     expect(labels(spec)).toContain('legend.communityPending');
     expect(labels(spec)).not.toContain('legend.communityNumber{"n":"1"}');
+  });
+});
+
+describe('FR-VG-03: 中心性の大きさの凡例（D-81）', () => {
+  const settings = {
+    ...DEFAULT_ENCODING,
+    nodeSize: {
+      ...DEFAULT_ENCODING.nodeSize,
+      source: { kind: 'metric' as const, metric: 'betweenness.value' },
+    },
+  };
+  it('FR-VG-03: 見出しは中心性の名前で、計算中は「計算中」を出す', () => {
+    const spec = buildFigureLegend(
+      input({ settings, legends: { ...noLegends, sizePending: true } }),
+    );
+    expect(labels(spec)).toEqual(
+      expect.arrayContaining([
+        'legend.nodeSize{"name":"metrics.betweenness"}',
+        'legend.communityPending',
+      ]),
+    );
+  });
+  it('FR-VG-03: 有向の近接中心性は「入」の名前にする', () => {
+    const closeness = {
+      ...settings,
+      nodeSize: {
+        ...settings.nodeSize,
+        source: { kind: 'metric' as const, metric: 'closeness.value' },
+      },
+    };
+    const spec = buildFigureLegend(
+      input({ settings: closeness, legends: { ...noLegends, sizePending: true } }, graph(true)),
+    );
+    expect(labels(spec)).toContain('legend.nodeSize{"name":"metrics.inCloseness"}');
   });
 });

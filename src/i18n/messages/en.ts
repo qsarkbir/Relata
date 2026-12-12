@@ -39,7 +39,7 @@ export const en = {
   'graph.triangle': 'Triangle',
   'graph.diamond': 'Diamond',
   'graph.numericHint':
-    'Multivalue numeric attributes use their sum. Category colors use the complete dataset and remain stable under filtering.',
+    'Multivalue numeric attributes use their sum. Category colors use the complete dataset and remain stable under filtering. Betweenness, closeness and eigenvector centrality (HITS when directed) are the same values as in Metrics and are recalculated when the filter changes. Choosing one also adds its column to the table.',
   'graph.invalidEncoding': 'Use finite nonnegative values with minimum no greater than maximum.',
   'graph.highlightLegend':
     'Incoming edges are vermilion, outgoing edges blue, and loops, undirected or two-selected-end edges purple.',

@@ -5,6 +5,20 @@ import { metricColumns } from '../metrics/columns';
 /** 指標の列のキーの接頭辞（方針 §8.2。属性の列 `attr:` と衝突しない）。 */
 export const METRIC_COLUMN_PREFIX = 'metric:';
 
+/**
+ * 表に出す指標の値を、有効数字 6 桁に丸める（指標タブの全体の指標と同じ桁。D-81）。
+ *
+ * 【なぜ】中心性は浮動小数点の計算の誤差で `0.6000000000000001` のような末尾が付く。表のセルは数を全桁で
+ * 出す（属性の値を丸めないため）ので、指標の列だけここで丸める。整数（次数、k-core など）は丸めない。
+ * 並べ替えは丸める前の値で行う（`sortKey`）。
+ *
+ * @param v - 有限な値
+ * @returns 表に出す値
+ */
+export function shownValue(v: number): number {
+  return Number.isInteger(v) ? v : Number(v.toPrecision(6));
+}
+
 /** 同じ計算結果なら同じ列の配列を返す（表の並べ替えと描画で使い回す）。 */
 const cache = new WeakMap<MetricsResult, readonly TableColumn[]>();
 
@@ -34,7 +48,7 @@ export function metricTableColumns(result: MetricsResult): readonly TableColumn[
       const v = valueOf(column.values, row);
       return v === null
         ? { kind: 'missing', reason: null }
-        : { kind: 'values', items: [{ kind: 'number', value: v }] };
+        : { kind: 'values', items: [{ kind: 'number', value: shownValue(v) }] };
     };
     return {
       key: METRIC_COLUMN_PREFIX + column.id,

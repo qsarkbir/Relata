@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MetricsResult } from '../../core/metrics';
 import type { GraphNode } from '../../core/model';
 import { toNodeId } from '../../core/model';
-import { METRIC_COLUMN_PREFIX, metricTableColumns } from './metricColumns';
+import { METRIC_COLUMN_PREFIX, metricTableColumns, shownValue } from './metricColumns';
 
 const result: MetricsResult = {
   kind: 'directed',
@@ -48,5 +48,13 @@ describe('決定 Q2: ノードごとの指標をデータ表示の表の列に�
 
   it('FR-MT-04: 同じ計算結果なら同じ列の配列を返す（表の並べ替えで使い回す）', () => {
     expect(metricTableColumns(result)).toBe(metricTableColumns(result));
+  });
+});
+
+describe('D-81: 表の指標の値の桁', () => {
+  it('FR-MT-04: 小数は有効数字 6 桁に丸め、整数は丸めない', () => {
+    expect(shownValue(0.6000000000000001)).toBe(0.6);
+    expect(shownValue(1 / 3)).toBe(0.333333);
+    expect(shownValue(12345678)).toBe(12345678);
   });
 });

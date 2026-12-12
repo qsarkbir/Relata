@@ -80,3 +80,55 @@ describe('FR-MT-06: コミュニティの色', () => {
     expect(legends.color.kind === 'community' && legends.color.pending).toBe(true);
   });
 });
+
+describe('FR-VG-03: 中心性でノードの大きさを決める（D-81）', () => {
+  const settings = {
+    ...DEFAULT_ENCODING,
+    nodeSize: {
+      source: { kind: 'metric' as const, metric: 'betweenness.value' },
+      scale: 'linear' as const,
+      min: 2,
+      max: 10,
+    },
+  };
+  it('FR-VG-03: 中心性の値で大きさを決め、値の無いノードは欠損にする', () => {
+    const values = new Map([
+      ['a', 0],
+      ['b', 0.5],
+      ['c', 1],
+    ]);
+    const { encoding, legends } = graphEncodingWithLegends(
+      dataset,
+      graph(),
+      settings,
+      null,
+      values,
+    );
+    const s = (id: string) => encoding.sizes?.get(toNodeId(id));
+    expect(s('a')).toEqual({ size: 2, missing: false });
+    expect(s('b')).toEqual({ size: 6, missing: false });
+    expect(s('c')).toEqual({ size: 10, missing: false });
+    // 計算できなかったノード（値が無い）は 0 と偽らず、欠損として最小の大きさにする。
+    expect(s('d')).toEqual({ size: 2, missing: true });
+    expect(legends.sizePending).toBe(false);
+    expect(legends.size?.missingCount).toBe(1);
+  });
+  it('FR-VG-03: 計算中（値が null）は一定の大きさで描き、凡例は計算中を示す', () => {
+    const { encoding, legends } = graphEncodingWithLegends(dataset, graph(), settings, null, null);
+    for (const id of ['a', 'b', 'c', 'd'])
+      expect(encoding.sizes?.get(toNodeId(id))).toEqual({ size: 6, missing: false });
+    expect(legends.sizePending).toBe(true);
+    expect(legends.size).toBeNull();
+  });
+  it('FR-VG-03: 次数はこれまでどおりグラフから数え、計算中にならない', () => {
+    const degree = {
+      ...settings,
+      nodeSize: { ...settings.nodeSize, source: { kind: 'metric' as const, metric: 'degree' } },
+    };
+    const { encoding, legends } = graphEncodingWithLegends(dataset, graph(), degree);
+    expect(legends.sizePending).toBe(false);
+    // a と d は次数 1、b と c は次数 2（線形の目盛りは 0 から。1 は中ほど）。
+    expect(encoding.sizes?.get(toNodeId('a'))?.size).toBe(6);
+    expect(encoding.sizes?.get(toNodeId('b'))?.size).toBe(10);
+  });
+});

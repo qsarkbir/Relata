@@ -14,7 +14,9 @@ import {
   selectGraphOptions,
   type MetricsView,
 } from '../../state';
+import type { EncodingSettings } from '../../core/encode';
 import { useData, useFilter } from '../hooks';
+import { centralityValuesOf, isCentralitySizeMetric } from './sizeMetrics';
 import { useGeoSource } from '../useNetwork';
 
 /** 今のデータと絞り込みに対応する指標の状態。 */
@@ -114,4 +116,26 @@ export function useCommunityValues(): ReadonlyMap<string, number> | null {
   // 【なぜ】中止や Worker の失敗のときは結果が null でも「計算中」ではない。空の写像で「値なし」にする。
   if (phase === 'error' || phase === 'cancelled') return NO_COMMUNITIES;
   return communityValuesOf(result);
+}
+
+/** 計算できなかったときの中心性の値（空）。null（計算中）と区別する。 */
+const NO_SIZE_VALUES: ReadonlyMap<string, number> = new Map();
+
+/**
+ * 今のデータと絞り込みに対応する、大きさに使う中心性の値（FR-VG-03、D-81）。
+ *
+ * 【なぜ】コミュニティの番号（`useCommunityValues`）と同じく、図、凡例、書き出しが同じ値を使い、前の絞り込みで
+ * 計算した値は使わない。大きさが中心性でなければ null を返し、指標の計算が終わっても図を描き直さない。
+ *
+ * @param settings - 図の見た目の割り当て
+ * @returns 値の写像。中心性でない、または計算中なら null。失敗・中止したときは空の写像
+ */
+export function useSizeMetricValues(
+  settings: EncodingSettings,
+): ReadonlyMap<string, number> | null {
+  const { phase, result } = useCurrentMetrics();
+  const source = settings.nodeSize.source;
+  if (source.kind !== 'metric' || !isCentralitySizeMetric(source.metric)) return null;
+  if (phase === 'error' || phase === 'cancelled') return NO_SIZE_VALUES;
+  return centralityValuesOf(result, source.metric);
 }

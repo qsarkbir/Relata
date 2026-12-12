@@ -1,16 +1,18 @@
 import type { EncodingSettings } from '../../core/encode';
 import type { Dataset } from '../../core/model';
 import type { MessageKey, MessageParams } from '../../i18n';
+import { sizeMetricLabel } from '../metrics/sizeMetrics';
 
 /** 翻訳の関数の型。 */
 type Translate = (key: MessageKey, params?: MessageParams) => string;
 
-/** 割り当ての元にできる指標（EncodingControls の選択肢と同じ）。 */
-const METRIC_KEYS: Readonly<Record<string, MessageKey>> = {
-  degree: 'graph.degree',
-  inDegree: 'graph.inDegree',
-  outDegree: 'graph.outDegree',
-};
+/**
+ * 割り当ての元にできる指標の名前（EncodingControls の選択肢と同じ。中心性を含む。D-81）。
+ *
+ * @param id - 指標の ID
+ * @returns メッセージのキー（知らない ID なら次数）
+ */
+const metricKey = (id: string): MessageKey => sizeMetricLabel(id) ?? 'graph.degree';
 
 /**
  * 属性のキーから、データの列の名前を引く。
@@ -42,7 +44,7 @@ export function encodingSummaryParts(
       ? t('summary.constant')
       : size.kind === 'attr'
         ? attrName(dataset, size.attr)
-        : t(METRIC_KEYS[size.metric] ?? 'graph.degree');
+        : t(metricKey(size.metric));
   const color = encoding.nodeColor;
   const colorText =
     color.kind === 'nodeType'
@@ -51,7 +53,7 @@ export function encodingSummaryParts(
         ? attrName(dataset, color.attr)
         : color.kind === 'community'
           ? t('graph.community')
-          : t(METRIC_KEYS[color.metric] ?? 'graph.degree');
+          : t(metricKey(color.metric));
   return [t('summary.size', { value: sizeText }), t('summary.color', { value: colorText })];
 }
 

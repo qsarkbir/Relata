@@ -51,7 +51,7 @@ import { MapSelectionCard } from './MapSelectionCard';
 import { MapUnplaced } from './MapUnplaced';
 import { BundlingStatus } from './BundlingControls';
 import { graphEncodingWithLegends } from './graphEncoding';
-import { useCommunityValues } from './metrics/useCurrentMetrics';
+import { useCommunityValues, useSizeMetricValues } from './metrics/useCurrentMetrics';
 import { setMapFigureSource } from './figureExport';
 import { buildFigureLegend } from './figureLegend';
 import type { Scene } from '../render';
@@ -185,12 +185,14 @@ export function MapView({ active }: Props) {
   // 【なぜ】色を「コミュニティ」にしたときだけ番号を使う（グラフ図と同じ）。
   const communityValues = useCommunityValues();
   const communities = map.encoding.nodeColor.kind === 'community' ? communityValues : null;
+  // 大きさを中心性にしたときだけ、その値を使う（D-81）。
+  const sizeValues = useSizeMetricValues(map.encoding);
   const encodingWithLegends = useMemo(
     () =>
       nodeData === null || graph === null
         ? null
-        : graphEncodingWithLegends(nodeData, graph, map.encoding, communities),
-    [nodeData, graph, map.encoding, communities],
+        : graphEncodingWithLegends(nodeData, graph, map.encoding, communities, sizeValues),
+    [nodeData, graph, map.encoding, communities, sizeValues],
   );
   const encoding = encodingWithLegends?.encoding ?? null;
   const selectedEdgeList = useMemo(
