@@ -6,7 +6,7 @@
 /// <reference lib="dom" />
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from './fixtures';
-import { openExportDialog, openProject, startApp } from './support';
+import { openExportDialog, openProject, startApp, waitForMapTiles } from './support';
 
 test.use({ locale: 'ja-JP' });
 
@@ -171,17 +171,8 @@ test.describe('FR-OUT-09: 凡例と出典表記だけの書き出し', () => {
     await startApp(page);
     await openProject(page, mapProject('osm'));
     await expect(page.locator('.map-engine canvas')).toHaveCount(2);
-    // 初めの描画のタイルの要求が出そろうまで待ってから数える（遅れて届く要求を、書き出しのせいと誤らない）。
-    let last = -1;
-    await expect
-      .poll(async () => {
-        const now = tiles.length;
-        const stable = now > 0 && now === last;
-        last = now;
-        await page.waitForTimeout(250);
-        return stable;
-      })
-      .toBe(true);
+    // 画面が頼んだタイルを読み終えてから数える（分かれて届く後の組を、書き出しのせいと誤らない）。
+    await waitForMapTiles(page);
     const dialog = await openExportDialog(page);
     const before = tiles.length;
     await dialog

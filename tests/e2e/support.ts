@@ -634,3 +634,17 @@ export async function calendarValue(page: Page): Promise<string> {
 export async function expectFilterChips(page: Page, n: number): Promise<void> {
   await expect(page.locator('.panel-chip-list .cond-chip[data-kind="filter"]')).toHaveCount(n);
 }
+
+/**
+ * 地図が表示中のタイルを読み終えて静止するまで待つ（地図の枠の `aria-busy` が false になる）。
+ *
+ * 【なぜ】MapLibre は画像の要求を同時に 16 件までしか出さず、残りは前の要求が返ってから出すので、
+ * タイルの要求は 2 回以上に分かれて届く（間が 1 秒を超えることもある）。「要求の数がしばらく変わらない」
+ * ことで終わりを推し量ると、後の組を取りこぼす。地図の部品が MapLibre の `idle` を `aria-busy` で
+ * 外に見せているので、それを待つ。
+ *
+ * @param page - ページ
+ */
+export async function waitForMapTiles(page: Page): Promise<void> {
+  await expect(page.locator('.map-engine')).toHaveAttribute('aria-busy', 'false');
+}
