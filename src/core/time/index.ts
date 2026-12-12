@@ -67,6 +67,7 @@ export {
   pausePlayback,
   clearTime,
   tickTime,
+  advancePlayback,
   stepTime,
   binIndexOfTime,
   setTimeMode,
@@ -82,4 +83,5 @@ export type {
   TimeState,
   TimeAxis,
   TimeWindow,
+  PlaybackAdvance,
 } from './playback';

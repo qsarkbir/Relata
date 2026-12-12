@@ -808,17 +808,21 @@ export function networkLayers(
     const getAreaColor = (area: Area): Color => withAlpha(areaColor(area), getLevel(area.pick.id));
     const nextParticles: [number, number][] = [];
     const particleCache = new Map<string, Particle>();
-    for (const [id, progress] of frame?.particles ?? []) {
+    for (const [id, progresses] of frame?.particles ?? []) {
       const route = routes.get(id);
       if (route === undefined) continue;
-      const cached = previousParticles.get(id);
-      const position =
-        cached?.route === route && cached.progress === progress
-          ? cached.position
-          : particleAt(route, progress);
-      if (position === undefined) continue;
-      particleCache.set(id, { route, progress, position });
-      nextParticles.push(position);
+      for (const [i, progress] of progresses.entries()) {
+        // 同じエッジの何番目の粒子か（新しく出発した順）をキーに含め、止まっている粒子の位置を使い回す。
+        const key = `${id}\u0000${String(i)}`;
+        const cached = previousParticles.get(key);
+        const position =
+          cached?.route === route && cached.progress === progress
+            ? cached.position
+            : particleAt(route, progress);
+        if (position === undefined) continue;
+        particleCache.set(key, { route, progress, position });
+        nextParticles.push(position);
+      }
     }
     previousParticles = particleCache;
     particles = retainRows(particles, nextParticles);

@@ -63,10 +63,12 @@ export interface MapPlaybackFrame {
   /** 累積次数から決めた当日の半径（px）。省略時は通常の見た目の大きさ。 */
   readonly radii: ReadonlyMap<NodeId, number>;
   /**
-   * 粒子を描く有向エッジと、その経路上の進み具合（0〜1）。キーはグラフのエッジのキー。
-   * 終わりのある期間の途中にあるエッジだけが入る（開始前・終了後・終わりが欠損のものは入らない）。
+   * 粒子を描く有向エッジと、その経路上の進み具合（0〜1）の並び。キーはグラフのエッジのキー。
+   * 元の関係（日付の幅）ごとに 1 つの粒子で、新しく出発した順に最大 {@link MAX_PARTICLES_PER_EDGE} 個。
+   * 終わりのある関係で、移動の途中にあり、移動窓から消えていないものだけが入る。
    */
-  readonly particles: ReadonlyMap<string, number>;
+  // 【TS】`readonly number[]` は書き換えられない配列。受け取った側が並びを変えないことを型で約束する。
+  readonly particles: ReadonlyMap<string, readonly number[]>;
 }
 
 /** 選択の詳細が読む、その時点の地図の濃さ。 */
@@ -231,6 +233,14 @@ export function constantTripDays(
   return settings.particleSeconds * speed * meanYearDays(calendar);
 }
 
+/**
+ * 1 本のエッジに同時に描く粒子の上限（PR #82 のレビュー M-02。利用者の決定）。
+ *
+ * 【なぜ】地点でまとめた（T4-09）エッジや、書簡の多い組では、1 本に何百もの関係が重なりうる。
+ * すべて描くと粒子が線のように連なって読めず、描く数も増える（NFR-05）。新しく出発した順に残す。
+ */
+export const MAX_PARTICLES_PER_EDGE = 10;
+
 /** 地図の移動窓からの退出を滑らかにする日数は、窓幅の 10%、最大 30 日。 */
 const EXIT_FRACTION = 0.1;
 const MAX_EXIT_DAYS = 30;
@@ -276,7 +286,8 @@ export function degreeRadius(
 /**
  * 共有の時刻を地図の当日の表示に変える。元のエッジが複数あれば最も濃い 1 件の表示を使う。
  *
- * 計算量は O(V + S + V log E)。V は地図のノード数、S は日付の幅の数（エッジ側を含む）。
+ * 計算量は O(V + S + P log P + V log E)。V は地図のノード数、S は日付の幅の数（エッジ側を含む）、
+ * P は移動中の粒子の数（エッジごとに出発の順に並べる）。
  * ノードの退出判定とエッジの濃さは幅を 1 回ずつ走査し、累積次数は各ノードで区切りと日を二分探索する。
  * 毎コマ、絞り込み後の索引から計算し直す（前のコマとの差分では更新しない）。
  *
@@ -300,7 +311,7 @@ export function mapPlaybackFrame(
   const opacity = new Map<string, number>();
   const fadedNodes = new Set<NodeId>();
   const radii = new Map<NodeId, number>();
-  const particles = new Map<string, number>();
+  const particles = new Map<string, readonly number[]>();
   const exitDays = Math.min(
     MAX_EXIT_DAYS,
     Math.max(1, (window.to - window.from + 1) * EXIT_FRACTION),
@@ -315,30 +326,39 @@ export function mapPlaybackFrame(
     }
     // 同じ図のエッジに複数の根拠があるときは、最も濃いものを採る（どれか 1 つが見えていれば見せる）。
     let level = 0;
-    // 粒子は、いま進行中の期間のうち最も新しく始まった（同時なら早く終わる）ものを 1 つ選ぶ。
-    let activeTrip: TimeSpan | undefined;
+    // 【なぜ】粒子は元の関係ごとに出す（PR #82 のレビュー M-02）。1 本に 1 つだけにすると、同じ組の次の
+    //   書簡が出発するたびに、移動中の粒子が送り手の側へ戻って見える（粒子を一定の速さにすると特に目立つ）。
+    const trips: { readonly start: number; readonly end: number; readonly progress: number }[] = [];
     for (const span of edge.spans) {
-      level = Math.max(level, spanOpacity(span, window, exitDays));
+      const spanLevel = spanOpacity(span, window, exitDays);
+      level = Math.max(level, spanLevel);
       if (
-        settings.particles &&
-        edge.directed &&
+        !settings.particles ||
+        !edge.directed ||
         // 【なぜ】「一定」でも、終わりが欠損の関係には出さない。「日付の幅」と同じ対象にして、
         //   進み方を切り替えたときに粒子の出る関係が増減しないようにする（D-56 の対象の規則を保つ）。
-        Number.isFinite(span.end) &&
-        span.start <= window.to &&
-        tripEnd(span, tripDays) >= window.to &&
-        (activeTrip === undefined ||
-          span.start > activeTrip.start ||
-          (span.start === activeTrip.start && span.end < activeTrip.end))
+        !Number.isFinite(span.end) ||
+        span.start > window.to ||
+        // 【なぜ】移動窓から出て線が消えた関係の粒子は描かない（PR #82 のレビュー M-03）。「一定」では
+        //   着くまでの日数が関係の日付の幅より長いことがあり、消えた線の上を粒子が動き続けてしまう。
+        spanLevel === 0
       )
-        activeTrip = span;
+        continue;
+      const end = tripEnd(span, tripDays);
+      if (end < window.to) continue;
+      trips.push({
+        start: span.start,
+        end,
+        progress: span.start === end ? 1 : (window.to - span.start) / (end - span.start),
+      });
     }
     if (level < 1) opacity.set(edge.id, level);
-    if (activeTrip !== undefined) {
-      const end = tripEnd(activeTrip, tripDays);
+    if (trips.length > 0) {
+      // 新しく出発した順（同時なら先に着く順）。上限を超えた古い粒子は描かない。
+      trips.sort((x, y) => y.start - x.start || x.end - y.end);
       particles.set(
         edge.id,
-        activeTrip.start === end ? 1 : (window.to - activeTrip.start) / (end - activeTrip.start),
+        trips.slice(0, MAX_PARTICLES_PER_EDGE).map((trip) => trip.progress),
       );
     }
   }

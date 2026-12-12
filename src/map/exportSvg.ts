@@ -552,12 +552,16 @@ function buildShapes(
       }
 
     if (frame !== null)
-      for (const [id, progress] of frame.particles) {
+      for (const [id, progresses] of frame.particles) {
         const route = routes.get(id);
-        const at = route === undefined ? undefined : particleAt(route, progress);
-        if (at === undefined) continue;
-        const p = move({ x: at[0], y: at[1] });
-        if (p.x >= 0 && p.x <= width && p.y >= 0 && p.y <= height) particles.push(p);
+        if (route === undefined) continue;
+        // 同じエッジの粒子は、関係ごとに 1 つずつ（画面の `map-particles` と同じ）。
+        for (const progress of progresses) {
+          const at = particleAt(route, progress);
+          if (at === undefined) continue;
+          const p = move({ x: at[0], y: at[1] });
+          if (p.x >= 0 && p.x <= width && p.y >= 0 && p.y <= height) particles.push(p);
+        }
       }
   }
 

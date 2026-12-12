@@ -250,7 +250,7 @@ describe('FR-MP-02: Web メルカトルの地図のシーン', () => {
       opacity: new Map([['ba', 0]]),
       fadedNodes: new Set(),
       radii,
-      particles: new Map([['ab', 0.5]]),
+      particles: new Map([['ab', [0.5]]]),
     });
     const particleLayer = layers.find(
       (layer) => layer instanceof Layer && layer.id === 'map-particles',

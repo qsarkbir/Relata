@@ -259,7 +259,7 @@ describe('FR-OUT-06: 地図の SVG の中身', () => {
       opacity: new Map(),
       fadedNodes: new Set<never>(),
       radii: new Map(),
-      particles: new Map([['ab', 0.5]]),
+      particles: new Map([['ab', [0.5]]]),
     };
     const figure = buildMapFigure(input({ frame }), { title: 'Map', land });
     expect(figure.svg).toContain('id="particles"');

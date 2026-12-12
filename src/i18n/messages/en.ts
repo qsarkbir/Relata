@@ -1365,7 +1365,7 @@ export const en = {
   'map.playback.seconds': 'Time to arrive',
   'map.playback.secondsValue': '{seconds} s',
   'map.playback.info':
-    'With "Follow the date range", a particle moves from sender to recipient over the date range of the relation. A letter dated to the day passes in an instant, while one dated only to the year takes about a year, so differences in speed reflect how uncertain the dates are, not how fast anything travelled. With "Constant", each particle leaves at the start of its date range and reaches the recipient in the chosen time, whatever the playback speed. Exported figures draw the particles where they are on screen.',
+    'With "Follow the date range", a particle moves from sender to recipient over the date range of the relation. A letter dated to the day passes in an instant, while one dated only to the year takes about a year, so differences in speed reflect how uncertain the dates are, not how fast anything travelled. With "Constant", each particle leaves at the start of its date range and reaches the recipient in the chosen time, whatever the playback speed. The playback speed sets how many years of data the trip covers, so changing the speed also moves particles that are under way. When playback stops at the end of the timeline, particles still under way stop there too. Each relation has its own particle (up to 10 per line, newest first), and particles are not drawn for relations whose line has faded out of the moving window. Exported figures draw the particles where they are on screen.',
   'map.playback.degree': 'Size nodes by cumulative degree',
   'map.playback.outside': 'This selection is outside the current playback time.',
   'map.geo.note':
