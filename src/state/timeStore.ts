@@ -10,7 +10,7 @@ import {
   setTimeWindowYears,
   startPlayback,
   stepTime,
-  tickTime,
+  advancePlayback,
 } from '../core/time';
 import type {
   TimeAxis,
@@ -111,7 +111,11 @@ export function createTimeStore(getAxis: () => TimeAxis | null) {
   return createStore<TimeStoreState>()((set, get) => {
     // 【TS】`(f: (s: TimeState) => TimeState)` は「状態を受けて新しい状態を返す関数」を受ける型。
     //   返した状態が同じ参照なら何も入れ替えない（購読者を無駄に起こさない）。
-    const update = (f: (s: TimeState) => TimeState): void => {
+    // 時刻に足していない端数の日数（advancePlayback）。時計のコマ以外の操作（再生の開始、移動、
+    // 速度の変更など）で 0 に戻す。【なぜ】前の再生の端数を、別の時刻からの再生に持ち越さないため。
+    let carryDays = 0;
+    const update = (f: (s: TimeState) => TimeState, fromClock = false): void => {
+      if (!fromClock) carryDays = 0;
       const before = get();
       const after = f(before);
       if (after === before) return;
@@ -136,7 +140,11 @@ export function createTimeStore(getAxis: () => TimeAxis | null) {
         update((s) => (s.playing ? pausePlayback(s) : startPlayback(s, getAxis())));
       },
       tick: (dtMs) => {
-        update((s) => tickTime(s, dtMs, getAxis()));
+        update((s) => {
+          const r = advancePlayback(s, dtMs, getAxis(), carryDays);
+          carryDays = r.carryDays;
+          return r.state;
+        }, true);
       },
       step: (direction) => {
         update((s) => stepTime(s, direction, getAxis()));

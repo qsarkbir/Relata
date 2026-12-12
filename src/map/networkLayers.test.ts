@@ -144,8 +144,8 @@ it('NFR-05: 半径の更新は変化のあったノードと経路だけを差�
     fadedNodes: new Set<SceneNode['id']>(),
     radii: new Map(),
     particles: new Map([
-      ['ab', 0.4],
-      ['cd', 0.4],
+      ['ab', [0.4]],
+      ['cd', [0.4]],
     ]),
   };
   const draw = networkLayers(0);
@@ -203,8 +203,8 @@ it('FR-MP-03: 粒子の端点・丸めの超過・長さが 0 の経路', () => 
         fadedNodes: new Set(),
         radii: new Map(),
         particles: new Map([
-          ['ab', progress],
-          ['cc', progress],
+          ['ab', [progress]],
+          ['cc', [progress]],
         ]),
       }),
       'map-particles',

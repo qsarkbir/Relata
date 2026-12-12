@@ -3,6 +3,7 @@ import { gregorianToJdn } from './calendars';
 import { binDayRange } from './bins';
 import {
   DEFAULT_TIME_SETTINGS,
+  advancePlayback,
   binIndexOfTime,
   clearTime,
   makeTimeAxis,
@@ -151,5 +152,51 @@ describe('FR-TM-03: 時刻の指定と窓', () => {
     expect(setTimeSpeed(idle, 10)).toBe(idle);
     expect(setTimeWindowYears(idle, 25).windowYears).toBe(25);
     expect(setTimeWindowYears(idle, 10)).toBe(idle);
+  });
+});
+
+describe('FR-TM-02: 端数を繰り越す再生の時計（advancePlayback）', () => {
+  const made = makeTimeAxis('gregorian', [{ earliest: 0, latest: 10_000_000 }]);
+  if (made === null) throw new Error('軸を作れない');
+  const axis = made;
+  /**
+   * 毎秒 hz コマで seconds 秒ぶん進め、進んだ日数を返す。
+   *
+   * @param hz - 1 秒のコマの数
+   * @param speed - 再生の速度（年/秒）
+   * @param seconds - 再生する秒数
+   * @returns 進んだ日数
+   */
+  const run = (hz: number, speed: TimeState['speed'], seconds: number): number => {
+    let state: TimeState = { ...DEFAULT_TIME_SETTINGS, at: 0, speed, playing: true };
+    let carry = 0;
+    for (let i = 0; i < hz * seconds; i++) {
+      const r = advancePlayback(state, 1000 / hz, axis, carry);
+      state = r.state;
+      carry = r.carryDays;
+    }
+    return state.at ?? 0;
+  };
+
+  it('FR-TM-02: 画面の書き換えの速さによらず、1 秒に進む年数が設定どおり（誤差 1 日以内）', () => {
+    for (const hz of [30, 60, 120, 144, 240])
+      for (const speed of [1, 5, 10, 25, 50, 100] as const) {
+        const expected = 10 * speed * 365.2425;
+        expect(Math.abs(run(hz, speed, 10) - expected)).toBeLessThanOrEqual(1);
+      }
+  });
+
+  it('FR-TM-02: 1 日に満たない経過は繰り越し、積もったら進む。終わりで止まる', () => {
+    const p: TimeState = { ...DEFAULT_TIME_SETTINGS, at: 0, speed: 1, playing: true };
+    const first = advancePlayback(p, 1, axis, 0);
+    expect(first.state).toBe(p);
+    expect(first.carryDays).toBeCloseTo(365.2425 / 1000);
+    expect(advancePlayback(p, 1, axis, 0.9995).state.at).toBe(1);
+    const end = advancePlayback({ ...p, at: axis.max - 1 }, 1000, axis, 0);
+    expect(end).toEqual({ state: { ...p, at: axis.max, playing: false }, carryDays: 0 });
+    // 壊れた繰り越しは 0 として扱う。止まっているときや不正な経過では何もしない。
+    expect(advancePlayback(p, 1, axis, 5).carryDays).toBeCloseTo(365.2425 / 1000);
+    expect(advancePlayback({ ...p, playing: false }, 1000, axis, 0.5).state.at).toBe(0);
+    expect(advancePlayback(p, Number.NaN, axis, 0.5)).toEqual({ state: p, carryDays: 0.5 });
   });
 });

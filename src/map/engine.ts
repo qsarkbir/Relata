@@ -73,6 +73,7 @@ import { timeWindowOf, type TimeSettings } from '../core/time';
 import {
   indexMapPlayback,
   degreeRadius,
+  constantTripDays,
   mapPlaybackFrame,
   sameMapTime,
   type MapPlaybackFrame,
@@ -489,7 +490,17 @@ export function createMapEngine(
     const previous = frame;
     frame =
       window !== null && playback !== null && timeIndex !== null
-        ? mapPlaybackFrame(timeIndex, window, playback.settings, radius, previous)
+        ? mapPlaybackFrame(
+            timeIndex,
+            window,
+            playback.settings,
+            radius,
+            previous,
+            // 「一定」の粒子は、再生の速度からデータの日数に直す（FR-EX-11）。書き出しもこのコマを使う。
+            time === null
+              ? null
+              : constantTripDays(playback.settings, time.speed, playback.calendar),
+          )
         : null;
     const bundle = network.bundled;
     let weightsChanged = false;
@@ -816,7 +827,7 @@ export function createMapEngine(
       scheduleLabels();
     },
     setTime(next) {
-      if (sameMapTime(time, next)) return;
+      if (sameMapTime(time, next, playback?.settings.particlePace === 'constant')) return;
       time = next;
       refresh();
     },

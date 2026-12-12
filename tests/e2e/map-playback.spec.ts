@@ -185,6 +185,52 @@ test('FR-MP-03・FR-TM-03: 年表を動かすと地図で関係が現れ、粒�
   });
 });
 
+test('FR-EX-11: 粒子の速さを一定にすると、日付の幅の始まりから決めた時間で着き、保存される', async ({
+  page,
+}) => {
+  await startApp(page);
+  await openProject(page, project());
+  await expect(page.locator('#deckgl-overlay')).toBeVisible();
+  const slider = page.getByRole('slider', { name: 'Time', exact: true });
+  const note = page.getByTestId('time-state');
+  // 「journey」は 1501〜1504 年。日付の幅なら 1502 年末には中ほどより先（受け手の側）にいる。
+  await slider.fill('2');
+  await expect(note).toContainText('1502');
+  await expect.poll(async () => (await mapMarks(page)).travel[0]).toBeGreaterThan(0);
+
+  await page.getByRole('button', { name: 'Display settings', exact: true }).click();
+  const pace = page.getByLabel('Particle speed');
+  await expect(pace).toHaveValue('span');
+  // 秒数の欄は「一定」のときだけ出す。
+  await expect(page.getByLabel('Time to arrive')).toHaveCount(0);
+  await pace.selectOption('constant');
+  // 既定の 1.5 秒・10 年/秒なら 15 年で着くので、1502 年末はまだ送り手の側にいる。
+  await expect.poll(async () => (await mapMarks(page)).travel[0]).toBeLessThan(0);
+  const slow = (await mapMarks(page)).travel[0] ?? 0;
+  const seconds = page.getByLabel('Time to arrive');
+  await expect(seconds).toHaveValue('1.5');
+  await seconds.selectOption('0.5');
+  // 0.5 秒（5 年）では同じ時刻でもより先に進む。
+  await expect
+    .poll(async () => (await mapMarks(page)).travel[0] ?? -Infinity)
+    .toBeGreaterThan(slow);
+
+  // 1504 年末: 日付の幅（1504 年 1 月 1 日に着く）では消えているが、一定（5 年）ではまだ動いている。
+  await slider.fill('4');
+  await expect(note).toContainText('1504');
+  await expect.poll(async () => (await mapMarks(page)).travel[0]).toBeGreaterThan(0);
+  await pace.selectOption('span');
+  await expect.poll(async () => (await mapMarks(page)).travel).toEqual([]);
+  await pace.selectOption('constant');
+
+  const download = page.waitForEvent('download');
+  await saveProjectFile(page);
+  const saved: unknown = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
+  expect(saved).toMatchObject({
+    view: { map: { playback: { particlePace: 'constant', particleSeconds: 0.5 } } },
+  });
+});
+
 test('FR-MP-03: 半径が変わるコマでも無関係な点と線の濃さが更新される', async ({ page }) => {
   await startApp(page);
   await openProject(page, project({ simultaneousPaint: true }));

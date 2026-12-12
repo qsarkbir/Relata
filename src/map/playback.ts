@@ -5,6 +5,7 @@ import type { TimeIndex, TimeSpan } from '../core/filter';
 import type { RelataGraph } from '../core/graph';
 import { toNodeId, type NodeId } from '../core/model';
 import type { MapPlaybackSettings } from '../core/project';
+import { meanYearDays } from '../core/time';
 import type { DisplayCalendarId, TimeAxis, TimeSettings, TimeWindow } from '../core/time';
 
 // 【TS】`Pick<ReadonlySet<NodeId>, 'has'>` は「`has` だけを持つ Set」の型。この索引は「座標があるか」を
@@ -62,10 +63,12 @@ export interface MapPlaybackFrame {
   /** 累積次数から決めた当日の半径（px）。省略時は通常の見た目の大きさ。 */
   readonly radii: ReadonlyMap<NodeId, number>;
   /**
-   * 粒子を描く有向エッジと、その経路上の進み具合（0〜1）。キーはグラフのエッジのキー。
-   * 終わりのある期間の途中にあるエッジだけが入る（開始前・終了後・終わりが欠損のものは入らない）。
+   * 粒子を描く有向エッジと、その経路上の進み具合（0〜1）の並び。キーはグラフのエッジのキー。
+   * 元の関係（日付の幅）ごとに 1 つの粒子で、新しく出発した順に最大 {@link MAX_PARTICLES_PER_EDGE} 個。
+   * 終わりのある関係で、移動の途中にあり、移動窓から消えていないものだけが入る。
    */
-  readonly particles: ReadonlyMap<string, number>;
+  // 【TS】`readonly number[]` は書き換えられない配列。受け取った側が並びを変えないことを型で約束する。
+  readonly particles: ReadonlyMap<string, readonly number[]>;
 }
 
 /** 選択の詳細が読む、その時点の地図の濃さ。 */
@@ -180,18 +183,63 @@ export function indexMapPlayback(
 }
 
 /**
- * 同じ時刻のコマか。速度は時計が次の時刻を求めるときだけ使う。
+ * 同じ時刻のコマか。速度は、ふだんは時計が次の時刻を求めるときだけ使う。
+ *
+ * 粒子の進み方が「一定」（FR-EX-11）のときは、粒子が着くまでのデータの日数が速度で決まるので、
+ * 速度が変われば止まっている時刻でも粒子の位置が変わる。そのときだけ速度も比べる。
+ *
  * @param previous - 前に描いた時間の状態
  * @param next - 新しい時間の状態
- * @returns 時刻・方式・窓の幅が同じとき true
+ * @param speedMatters - 速度で絵が変わるか（粒子の進み方が「一定」のとき true）
+ * @returns 時刻・方式・窓の幅（と、必要なら速度）が同じとき true
  */
-export function sameMapTime(previous: TimeSettings | null, next: TimeSettings): boolean {
+export function sameMapTime(
+  previous: TimeSettings | null,
+  next: TimeSettings,
+  speedMatters = false,
+): boolean {
   return (
     previous?.at === next.at &&
     previous.mode === next.mode &&
-    previous.windowYears === next.windowYears
+    previous.windowYears === next.windowYears &&
+    (!speedMatters || previous.speed === next.speed)
   );
 }
+
+/**
+ * 粒子の進み方が「一定」のときに、粒子が送り手から受け手へ着くまでのデータの日数を求める（FR-EX-11、D-76）。
+ *
+ * 再生の実時間の秒数 × 速度（年/秒）× 1 年の平均の日数。再生中の画面と、止めて書き出す PNG・SVG は、
+ * どちらもこの日数で進み具合を出すので、同じ時刻なら同じ位置に描かれる（D-76 の「書き出しは再生の速さから
+ * データの時間に直して同じ位置に描く」）。
+ *
+ * 【歴史の事情】1 年の日数は、年表の区切りを数える暦の平均で換算する（ヒジュラ暦の 1 年は約 354 日）。
+ * 再生の時計（`tickTime`）と同じ換算にするため。そうしないと、ヒジュラ暦の年表で粒子が決めた秒数で着かない。
+ *
+ * @param settings - 地図の再生中の表示の設定
+ * @param speed - 再生の速度（年/秒）
+ * @param calendar - 年表の区切りを数える暦
+ * @returns 日数。進み方が「日付の幅」なら null
+ * @example
+ * // 1.5 秒・10 年/秒・西暦なら、約 5,478 日（15 年）で着く
+ * constantTripDays({ ...settings, particlePace: 'constant', particleSeconds: 1.5 }, 10, 'gregorian');
+ */
+export function constantTripDays(
+  settings: MapPlaybackSettings,
+  speed: number,
+  calendar: DisplayCalendarId,
+): number | null {
+  if (settings.particlePace === 'span') return null;
+  return settings.particleSeconds * speed * meanYearDays(calendar);
+}
+
+/**
+ * 1 本のエッジに同時に描く粒子の上限（PR #82 のレビュー M-02。利用者の決定）。
+ *
+ * 【なぜ】地点でまとめた（T4-09）エッジや、書簡の多い組では、1 本に何百もの関係が重なりうる。
+ * すべて描くと粒子が線のように連なって読めず、描く数も増える（NFR-05）。新しく出発した順に残す。
+ */
+export const MAX_PARTICLES_PER_EDGE = 10;
 
 /** 地図の移動窓からの退出を滑らかにする日数は、窓幅の 10%、最大 30 日。 */
 const EXIT_FRACTION = 0.1;
@@ -238,7 +286,8 @@ export function degreeRadius(
 /**
  * 共有の時刻を地図の当日の表示に変える。元のエッジが複数あれば最も濃い 1 件の表示を使う。
  *
- * 計算量は O(V + S + V log E)。V は地図のノード数、S は日付の幅の数（エッジ側を含む）。
+ * 計算量は O(V + S + P log P + V log E)。V は地図のノード数、S は日付の幅の数（エッジ側を含む）、
+ * P は移動中の粒子の数（エッジごとに出発の順に並べる）。
  * ノードの退出判定とエッジの濃さは幅を 1 回ずつ走査し、累積次数は各ノードで区切りと日を二分探索する。
  * 毎コマ、絞り込み後の索引から計算し直す（前のコマとの差分では更新しない）。
  *
@@ -247,6 +296,8 @@ export function degreeRadius(
  * @param settings - 粒子と累積次数を使うか
  * @param radius - 全期間に固定した次数の目盛り
  * @param previous - 前のコマ。変わらなかった属性を使い回すために使う
+ * @param tripDays - 粒子の進み方が「一定」のとき、着くまでのデータの日数（{@link constantTripDays}）。
+ *   null か省略なら、日付の幅の間に動く（D-56）
  * @returns 色・半径・粒子に渡す当日の値
  */
 export function mapPlaybackFrame(
@@ -255,11 +306,12 @@ export function mapPlaybackFrame(
   settings: MapPlaybackSettings,
   radius: (degree: number) => number,
   previous?: MapPlaybackFrame | null,
+  tripDays?: number | null,
 ): MapPlaybackFrame {
   const opacity = new Map<string, number>();
   const fadedNodes = new Set<NodeId>();
   const radii = new Map<NodeId, number>();
-  const particles = new Map<string, number>();
+  const particles = new Map<string, readonly number[]>();
   const exitDays = Math.min(
     MAX_EXIT_DAYS,
     Math.max(1, (window.to - window.from + 1) * EXIT_FRACTION),
@@ -274,30 +326,41 @@ export function mapPlaybackFrame(
     }
     // 同じ図のエッジに複数の根拠があるときは、最も濃いものを採る（どれか 1 つが見えていれば見せる）。
     let level = 0;
-    // 粒子は、いま進行中の期間のうち最も新しく始まった（同時なら早く終わる）ものを 1 つ選ぶ。
-    let activeTrip: TimeSpan | undefined;
+    // 【なぜ】粒子は元の関係ごとに出す（PR #82 のレビュー M-02）。1 本に 1 つだけにすると、同じ組の次の
+    //   書簡が出発するたびに、移動中の粒子が送り手の側へ戻って見える（粒子を一定の速さにすると特に目立つ）。
+    const trips: { readonly start: number; readonly end: number; readonly progress: number }[] = [];
     for (const span of edge.spans) {
-      level = Math.max(level, spanOpacity(span, window, exitDays));
+      const spanLevel = spanOpacity(span, window, exitDays);
+      level = Math.max(level, spanLevel);
       if (
-        settings.particles &&
-        edge.directed &&
-        Number.isFinite(span.end) &&
-        span.start <= window.to &&
-        span.end >= window.to &&
-        (activeTrip === undefined ||
-          span.start > activeTrip.start ||
-          (span.start === activeTrip.start && span.end < activeTrip.end))
+        !settings.particles ||
+        !edge.directed ||
+        // 【なぜ】「一定」でも、終わりが欠損の関係には出さない。「日付の幅」と同じ対象にして、
+        //   進み方を切り替えたときに粒子の出る関係が増減しないようにする（D-56 の対象の規則を保つ）。
+        !Number.isFinite(span.end) ||
+        span.start > window.to ||
+        // 【なぜ】移動窓から出て線が消えた関係の粒子は描かない（PR #82 のレビュー M-03）。「一定」では
+        //   着くまでの日数が関係の日付の幅より長いことがあり、消えた線の上を粒子が動き続けてしまう。
+        spanLevel === 0
       )
-        activeTrip = span;
+        continue;
+      const end = tripEnd(span, tripDays);
+      if (end < window.to) continue;
+      trips.push({
+        start: span.start,
+        end,
+        progress: span.start === end ? 1 : (window.to - span.start) / (end - span.start),
+      });
     }
     if (level < 1) opacity.set(edge.id, level);
-    if (activeTrip !== undefined)
+    if (trips.length > 0) {
+      // 新しく出発した順（同時なら先に着く順）。上限を超えた古い粒子は描かない。
+      trips.sort((x, y) => y.start - x.start || x.end - y.end);
       particles.set(
         edge.id,
-        activeTrip.start === activeTrip.end
-          ? 1
-          : (window.to - activeTrip.start) / (activeTrip.end - activeTrip.start),
+        trips.slice(0, MAX_PARTICLES_PER_EDGE).map((trip) => trip.progress),
       );
+    }
   }
   // 累積次数: 各ノードで、当日を含む区切りを二分探索し、その区切りの中で当日までに現れた関係を数える。
   if (settings.cumulativeDegree)
@@ -313,6 +376,20 @@ export function mapPlaybackFrame(
     radii: reuseMap(previous?.radii, radii),
     particles,
   };
+}
+
+/**
+ * 粒子が受け手に着く日。「日付の幅」なら幅の終わり、「一定」なら始まりから決めた日数の後。
+ *
+ * @param span - 関係の日付の幅
+ * @param tripDays - 「一定」のときの日数。null・省略なら「日付の幅」
+ * @returns 着く日（通日。「一定」では小数になりうる）
+ */
+function tripEnd(span: TimeSpan, tripDays: number | null | undefined): number {
+  // 【なぜ】日数が 0 以下や有限でない値なら、壊れた値で粒子が消えたり止まったりしないよう、幅の終わりに戻す。
+  return typeof tripDays === 'number' && tripDays > 0 && Number.isFinite(tripDays)
+    ? span.start + tripDays
+    : span.end;
 }
 
 // 【なぜ】変わらない属性には同じ参照を返し、WebGL のバッファを更新しない（毎コマ新しい Map を作っても、

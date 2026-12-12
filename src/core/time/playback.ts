@@ -227,6 +227,7 @@ export function clearTime(state: TimeState): TimeState {
  * 経過した時間だけ時刻を進める。終わりに着いたら、そこで止まる（繰り返さない）。
  *
  * 1 回に 1 日以上は進める。速度が遅くコマの間隔が短いとき、整数に丸めて 0 日になり、止まって見えるのを避ける。
+ * 丸めの誤差がコマごとに積み重なるので、画面の再生の時計は端数を繰り越す {@link advancePlayback} を使う。
  *
  * @param state - 今の状態
  * @param dtMs - 前の呼び出しからの経過時間（ミリ秒）。0 以下や有限でない値は無視する
@@ -240,6 +241,53 @@ export function tickTime(state: TimeState, dtMs: number, axis: TimeAxis | null):
   const next = start + days;
   if (next >= axis.max) return { ...state, at: axis.max, playing: false };
   return { ...state, at: next };
+}
+
+/** {@link advancePlayback} の結果。 */
+export interface PlaybackAdvance {
+  /** 新しい状態。進まなかったときは渡した状態と同じ参照。 */
+  readonly state: TimeState;
+  /** まだ時刻に足していない端数の日数（0 以上 1 未満）。次の呼び出しに渡す。 */
+  readonly carryDays: number;
+}
+
+/**
+ * 経過した時間だけ時刻を進め、整数に満たない端数の日数を次のコマへ繰り越す（FR-TM-02）。
+ *
+ * 【なぜ】時刻は通日の整数なので、1 コマごとに日数を丸めると、丸めの誤差がコマの数だけ積み重なる。
+ * 例えば 1 年/秒・毎秒 240 コマでは 1 コマ 1.52 日を 2 日に丸め、再生が約 31% 速くなる。
+ * 端数を捨てずに繰り越せば、どの画面の書き換えの速さでも、1 秒に進む年数が設定どおりになる
+ * （粒子の速さを一定にしたとき、粒子が決めた秒数で着くためにも要る。FR-EX-11）。
+ * 繰り越しがあるので、遅い速度でも止まって見えることはない（数コマに 1 日ずつ進む）。
+ *
+ * 計算量は O(1)。
+ *
+ * @param state - 今の状態
+ * @param dtMs - 前の呼び出しからの経過時間（ミリ秒）。0 以下や有限でない値は無視する
+ * @param axis - 軸。null なら何もしない
+ * @param carryDays - 前の呼び出しが返した端数の日数（再生の始めは 0）
+ * @returns 新しい状態と、次に繰り越す端数
+ * @example
+ * let carry = 0;
+ * const r = advancePlayback(state, 16.7, axis, carry);
+ * carry = r.carryDays;
+ */
+export function advancePlayback(
+  state: TimeState,
+  dtMs: number,
+  axis: TimeAxis | null,
+  carryDays: number,
+): PlaybackAdvance {
+  if (!state.playing || axis === null || !(dtMs > 0) || !Number.isFinite(dtMs))
+    return { state, carryDays };
+  // 壊れた繰り越し（負・1 以上・有限でない）は 0 からやり直す。
+  const carry = carryDays >= 0 && carryDays < 1 ? carryDays : 0;
+  const exact = (dtMs / 1000) * state.speed * meanYearDays(axis.calendar) + carry;
+  const days = Math.floor(exact);
+  if (days === 0) return { state, carryDays: exact };
+  const next = (state.at ?? axis.min) + days;
+  if (next >= axis.max) return { state: { ...state, at: axis.max, playing: false }, carryDays: 0 };
+  return { state: { ...state, at: next }, carryDays: exact - days };
 }
 
 /**
