@@ -409,6 +409,8 @@ export const en = {
   'import.warning.invalid-coordinate':
     'Invalid coordinates. Check latitude, longitude and missing reasons.',
   'import.warning.date-warning': 'Check the date range or parallel dates.',
+  'import.warning.directed-ignored':
+    'The direction column is not used. To use the direction of each row, choose Per edge.',
   'import.warning.excel-cell':
     'An Excel cell could not be converted. The original value is retained.',
   'import.warning.attribute-conflict':
@@ -747,8 +749,10 @@ export const en = {
   'project.autosave.serialize': 'Could not build the autosave content. Use Save to keep a file.',
   'project.autosave.stopped':
     'The stored autosave was made by a newer version of the app. Autosave is stopped so that it is not overwritten. Update the app.',
+  'project.autosave.conflict':
+    'Another tab updated the autosave, so autosave is stopped in this tab (so that the other tab’s work is not overwritten). Use Save to keep this tab’s work in a file.',
   'project.otherTab':
-    'This app is also open in another tab. Only the autosave of the tab you changed last is kept.',
+    'This app is also open in another tab. If another tab autosaves later, changes in this tab are not autosaved and you will be told.',
   'project.confirm.title': 'Replace the current data?',
   'project.confirm.body': 'Opening {file} replaces the data that is open now.',
   'project.confirm.saveHint':

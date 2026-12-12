@@ -38,6 +38,7 @@ export const WARNING_NAMES: Readonly<Record<string, MessageKey>> = {
   'invalid-certainty': 'import.warning.invalid-certainty',
   'invalid-coordinate': 'import.warning.invalid-coordinate',
   'date-warning': 'import.warning.date-warning',
+  'directed-ignored': 'import.warning.directed-ignored',
   'excel-cell': 'import.warning.excel-cell',
   'attribute-conflict': 'import.warning.attribute-conflict',
   'label-conflict': 'import.warning.label-conflict',

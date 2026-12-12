@@ -597,6 +597,30 @@ export function parseProject(
   if (savedAt !== undefined && typeof savedAt !== 'string')
     return failure('broken', 'savedAt', '文字列が必要です');
 
+  const datasetIssues = checkDataset(dataset.value);
+  // 【なぜ】ID の重複は開かない（2026-12-12 のレビュー H-03、利用者の決定）。以前は警告にして先に出た
+  //   ものを使った（D-22）が、表は両方の行を、エッジ表の名前は後の行を出すなど、ビューによって別の
+  //   データを示した。Relata が書いたファイルでは起きず、手で編集したファイルでだけ起きる。
+  const duplicate = datasetIssues.find(
+    (issue) =>
+      issue.code === 'duplicate-node-id' ||
+      issue.code === 'duplicate-edge-id' ||
+      issue.code === 'duplicate-node-type-id',
+  );
+  if (duplicate !== undefined && 'owner' in duplicate) {
+    const where =
+      duplicate.code === 'duplicate-node-id'
+        ? 'dataset.nodes'
+        : duplicate.code === 'duplicate-edge-id'
+          ? 'dataset.edges'
+          : 'dataset.nodeTypes';
+    return failure(
+      'broken',
+      where,
+      `ID「${String(duplicate.owner.id)}」が重複しています。ID は 1 つずつにしてください`,
+    );
+  }
+
   const warnings: ProjectWarning[] = [
     ...unknownFields(data, TOP_KEYS, ''),
     ...(viewRaw === undefined ? [] : unknownFields(viewRaw, PROJECT_VIEW_KEYS, 'view.')),
@@ -626,7 +650,7 @@ export function parseProject(
     ...(isPlainObject(displayRaw) ? unknownFields(displayRaw, ['calendar'], 'view.display.') : []),
     ...positionWarnings,
     ...viewWarnings,
-    ...checkDataset(dataset.value).map((issue): ProjectWarning => ({ source: 'dataset', issue })),
+    ...datasetIssues.map((issue): ProjectWarning => ({ source: 'dataset', issue })),
     ...checkFilterState(dataset.value, filter).map((issue): ProjectWarning => ({
       source: 'filter',
       issue,

@@ -88,7 +88,8 @@ export interface ImportWarning {
     | 'invalid-date'
     | 'invalid-certainty'
     | 'invalid-coordinate'
-    | 'date-warning';
+    | 'date-warning'
+    | 'directed-ignored';
   readonly severity: 'warning' | 'error';
   readonly message: string;
 }
@@ -135,6 +136,20 @@ export function importTables(
   const schema: AttributeDef[] = [];
   const tables = { node: nodeTable, edge: edgeTable };
 
+  // 【なぜ】向きの列は、向きが「エッジごとに指定」（mixed）のときだけ読む。「有向」「無向」のときは黙って無視すると、
+  //   `directed=false` の行も有向として読み込まれ、気づけない（2026-12-12 のレビュー H-04、利用者の決定）。
+  //   列の対応を変えずに済むよう、エラーではなく警告にする（「エッジごとに指定」に変えれば列が効く）。
+  const directedColumn = edgeMapping.fields.directed;
+  if (directedColumn !== undefined && graphMode !== 'mixed')
+    warnings.push({
+      table: 'edge',
+      ...(edgeTable.headers[directedColumn] === undefined
+        ? {}
+        : { column: edgeTable.headers[directedColumn] }),
+      code: 'directed-ignored',
+      severity: 'warning',
+      message: `グラフの種類が「${graphMode === 'directed' ? '有向' : '無向'}」なので、向きの列を使わず、すべてのエッジを${graphMode === 'directed' ? '有向' : '無向'}として読みます。`,
+    });
   for (const [table, mapping] of [
     [nodeTable, nodeMapping],
     [edgeTable, edgeMapping],

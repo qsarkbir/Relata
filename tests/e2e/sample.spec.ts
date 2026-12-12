@@ -8,6 +8,7 @@ import {
   closeMenu,
   menuItem,
   openImportWizard,
+  timeBand,
 } from './support';
 test.use({ locale: 'ja-JP' });
 
@@ -111,6 +112,10 @@ test('FR-IN-09 / UC-3: 架空の書簡網のサンプルを 1 クリックで開
   await expect(loadedNotice(page)).toContainText('A Fictional Correspondence Network');
   await expect(counts(page)).toContainText('/ 38');
   await expect(counts(page)).toContainText('/ 320');
+  // FR-TM-01: 人物に日付が無く書簡にだけあるので、年表の対象はエッジになり、最初から再生できる
+  //   （2026-12-12 のレビュー M-08）。
+  await expect(timeBand(page)).not.toContainText('日付がないため');
+  await expect(timeBand(page).getByRole('button', { name: '再生', exact: true })).toBeEnabled();
 });
 
 test('FR-IN-09: データを開いた後も、メニューと読み込みのウィザードから見本を開け、置き換えの前に確かめる', async ({

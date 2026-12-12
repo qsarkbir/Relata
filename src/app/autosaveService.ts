@@ -22,6 +22,7 @@ const PROBLEM_NOTICE: Readonly<Record<AutosaveProblem, ProjectNotice>> = {
   quota: { kind: 'autosave-quota' },
   serialize: { kind: 'autosave-serialize' },
   stopped: { kind: 'autosave-stopped' },
+  conflict: { kind: 'autosave-conflict' },
 };
 
 /**

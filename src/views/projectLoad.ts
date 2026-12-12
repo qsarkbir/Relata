@@ -88,10 +88,15 @@ export function loadProjectText(
   }
   // 【なぜ】ファイルの背景が利用者のタイルなら、開いた人が許すまで地図を読まない（D-51 補足。mapGate）。
   // データを入れる前に決める（入れた直後の描画で、待ちが間に合わないことが無いように）。
-  mapGateStore.getState().release();
+  // 自動保存の復元では、前のページで許さないまま閉じたときだけ、もう一度待つ（レビュー H-01）。
+  //   覚えは release で消えるので、release の前に確かめる。
   const tiles = result.value.view.map;
+  const customHost = tiles?.background === 'custom' ? tileHost(tiles.customTiles.url) : null;
   const host =
-    source === 'file' && tiles?.background === 'custom' ? tileHost(tiles.customTiles.url) : null;
+    customHost !== null && (source === 'file' || mapGateStore.getState().heldBefore(customHost))
+      ? customHost
+      : null;
+  mapGateStore.getState().release();
   if (host !== null) mapGateStore.getState().holdFor(host, result.value.dataset);
   applySnapshot(result.value, targets.data, targets.filter, {
     ...(targets.graph === undefined ? {} : { graph: targets.graph }),
