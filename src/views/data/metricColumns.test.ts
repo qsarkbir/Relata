@@ -32,7 +32,7 @@ describe('決定 Q2: ノードごとの指標をデータ表示の表の列に�
     expect(degree).toMatchObject({ numeric: true, defaultVisible: false });
     expect(degree?.cell(node('b'))).toEqual({
       kind: 'values',
-      items: [{ kind: 'number', value: 2 }],
+      items: [{ kind: 'number', value: 2, significantDigits: 6 }],
     });
     expect(degree?.sortKey(node('a'))).toBe(1);
   });
@@ -48,5 +48,24 @@ describe('決定 Q2: ノードごとの指標をデータ表示の表の列に�
 
   it('FR-MT-04: 同じ計算結果なら同じ列の配列を返す（表の並べ替えで使い回す）', () => {
     expect(metricTableColumns(result)).toBe(metricTableColumns(result));
+  });
+});
+
+describe('D-81: 表の指標の値の桁', () => {
+  it('FR-MT-04: セルの値は丸めず、表示の有効桁数（6）を添える（レビュー C-02）', () => {
+    const r: MetricsResult = {
+      kind: 'undirected',
+      nodeIds: ['a'],
+      global: {},
+      notes: [],
+      node: { betweenness: { ok: true, value: [0.6000000000000001] } },
+    };
+    const col = metricTableColumns(r).find(
+      (c) => c.key === `${METRIC_COLUMN_PREFIX}betweenness.value`,
+    );
+    expect(col?.cell(node('a'))).toEqual({
+      kind: 'values',
+      items: [{ kind: 'number', value: 0.6000000000000001, significantDigits: 6 }],
+    });
   });
 });

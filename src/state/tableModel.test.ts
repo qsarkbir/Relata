@@ -8,6 +8,7 @@ import {
   getTableColumns,
   getTableRows,
   pageCount,
+  toggledColumns,
   visibleColumns,
 } from './tableModel';
 import { TABLE_PAGE_SIZE } from './tableModel';
@@ -104,6 +105,35 @@ describe('表の列とセル', () => {
     const columns = getTableColumns(dataset, 'node');
     expect(visibleColumns(columns, ['label', 'attr:gone']).map((c) => c.key)).toEqual(['label']);
     expect(visibleColumns(columns, [])).toEqual([]);
+  });
+
+  it('FR-TB-01: 列を切り替えても、今の表に無い列（計算中の指標）の選択は残す（PR #83 のレビュー M-02）', () => {
+    const columns = getTableColumns(dataset, 'node');
+    const shown = new Set(['label', 'id']);
+    // 既定の列＋足した列のとき: 足した指標の列は、計算中で表に無くても残る。
+    expect(
+      toggledColumns(
+        columns,
+        shown,
+        { columns: null, extraColumns: ['metric:betweenness.value'] },
+        'id',
+        false,
+      ),
+    ).toEqual(['label', 'metric:betweenness.value']);
+    // 明示の一覧のとき: 一覧にある無い列を残す。
+    expect(
+      toggledColumns(columns, shown, { columns: ['label', 'id', 'metric:x'] }, 'time', true),
+    ).toEqual(['label', 'id', 'time', 'metric:x']);
+  });
+
+  it('FR-TB-01: 既定の列に「足した列」を加え、今の表に無い足した列は出さない（D-81 の補足）', () => {
+    const columns = getTableColumns(dataset, 'node');
+    const keys = visibleColumns(columns, null, ['id', 'metric:betweenness.value']).map(
+      (c) => c.key,
+    );
+    expect(keys).toContain('label');
+    expect(keys).toContain('id');
+    expect(keys).not.toContain('metric:betweenness.value');
   });
 
   it('FR-DM-04: 欠損は理由つきで、属性が無い行は理由の無い欠損（当てはまらない）', () => {

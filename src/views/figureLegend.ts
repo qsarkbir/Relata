@@ -27,6 +27,7 @@ import type {
 } from '../render';
 import type { MessageKey, MessageParams } from '../i18n';
 import type { EncodingLegends } from './graphEncoding';
+import { sizeMetricLabel } from './metrics/sizeMetrics';
 
 // 【TS】`MessageKey` は辞書のキーの文字列リテラルの共用体。存在しないキーを渡すと型エラーになる。
 /** 翻訳関数。 */
@@ -152,8 +153,12 @@ export function nodeLegendItems(input: NodeLegendInput): LegendItemSpec[] {
     items.push({ label, fill: NEUTRAL, mark: 'none', bold: true });
   };
   const attrName = (key: string): string => dataset.schema.find((a) => a.key === key)?.label ?? key;
-  const metricName = (id: string): string =>
-    id === 'degree' || id === 'inDegree' || id === 'outDegree' ? t(`graph.${id}`) : id;
+  // 【なぜ】指標の名前は大きさの選択肢と同じ表から引く（中心性を含む。D-81）。近接中心性は、有向なら
+  //   「入」を付けた名前にする（表の列の名前と同じ）。
+  const metricName = (id: string): string => {
+    const key = sizeMetricLabel(id, graph.type);
+    return key === null ? id : t(key);
+  };
   // --- 色（と型の形） ---
   const typesInGraph = new Set(graph.mapNodes((_, a) => a.type));
   const usedTypes = dataset.nodeTypes.filter((ty) => typesInGraph.has(ty.id));
@@ -236,10 +241,22 @@ export function nodeLegendItems(input: NodeLegendInput): LegendItemSpec[] {
 
   // --- 大きさ ---
   const source = settings.nodeSize.source;
-  if (source.kind !== 'constant' && legends.size !== null) {
+  if (legends.sizeOverride === 'cumulativeDegree' && legends.size !== null) {
+    // 地図の再生中は、大きさの設定に関わらず累積次数で描いている（D-56。PR #83 のレビュー M-01）。
+    heading(t('legend.nodeSize', { name: t('legend.cumulativeDegree') }));
+    items.push(...sizeItems(legends.size, f));
+  } else if (
+    source.kind !== 'constant' &&
+    (legends.size !== null || legends.sizeUnavailable !== null)
+  ) {
     const name = source.kind === 'attr' ? attrName(source.attr) : metricName(source.metric);
     heading(t('legend.nodeSize', { name }));
-    items.push(...sizeItems(legends.size, f));
+    // 中心性の計算中・計算できなかったときは、一定の大きさで描いている（D-81）。目盛りの代わりに理由を出す。
+    if (legends.sizeUnavailable === 'pending')
+      items.push({ label: t('legend.communityPending'), fill: NEUTRAL });
+    else if (legends.sizeUnavailable === 'failed')
+      items.push({ label: t('legend.sizeFailed'), fill: NEUTRAL });
+    else if (legends.size !== null) items.push(...sizeItems(legends.size, f));
   }
   return items;
 }

@@ -31,6 +31,15 @@ export interface TableTargetSettings {
    * 【なぜ】null と空配列を区別する。null は「利用者はまだ選んでいない」、空配列は「すべて外した」。
    */
   readonly columns: readonly string[] | null;
+  /**
+   * `columns` が null（既定の列）のときに、既定に足して出す列のキー（D-81 の補足）。
+   *
+   * 【なぜ】大きさに選んだ中心性の列を表に足すとき、既定の列を明示の一覧に置き換えると、その時点のデータで
+   * 決めた既定の列（値のある属性など）が固まってしまう（地点でまとめた表と元の表で既定の列が違う。PR #83 の
+   * レビュー M-03）。「既定の列＋足した列」のまま持てば、表のデータが変わっても既定の列はそのデータで決まる。
+   * 任意の項目なので、ファイルの版は上げない（古い版は無視して既定の列だけを出す。D-24）。
+   */
+  readonly extraColumns?: readonly string[];
 }
 
 /** 表ビューの設定。 */
@@ -144,20 +153,26 @@ function parseTarget(x: unknown): TableTargetSettings {
     (s.direction === 'asc' || s.direction === 'desc')
   )
     sort = { column: s.column, direction: s.direction };
-  const c = get('columns');
-  let columns: string[] | null = null;
-  if (Array.isArray(c)) {
-    const seen = new Set<string>();
-    for (const key of c) {
-      // 【なぜ】壊れた要素だけ捨てる。列の選択 1 つのために、プロジェクト全体を開けなくしない。
-      if (typeof key === 'string' && key !== '' && key.length <= 1000 && !seen.has(key)) {
-        seen.add(key);
-        if (seen.size >= 10000) break;
-      }
+  const columns = parseKeys(get('columns'));
+  const extra = parseKeys(get('extraColumns'));
+  // 【なぜ】足した列は、既定の列（columns が null）のときだけ意味を持つ。空なら書かない。
+  return columns === null && extra !== null && extra.length > 0
+    ? { sort, columns, extraColumns: extra }
+    : { sort, columns };
+}
+
+// 列のキーの一覧を読む。配列でなければ null。
+function parseKeys(c: unknown): string[] | null {
+  if (!Array.isArray(c)) return null;
+  const seen = new Set<string>();
+  for (const key of c) {
+    // 【なぜ】壊れた要素だけ捨てる。列の選択 1 つのために、プロジェクト全体を開けなくしない。
+    if (typeof key === 'string' && key !== '' && key.length <= 1000 && !seen.has(key)) {
+      seen.add(key);
+      if (seen.size >= 10000) break;
     }
-    columns = [...seen];
   }
-  return { sort, columns };
+  return [...seen];
 }
 
 /**

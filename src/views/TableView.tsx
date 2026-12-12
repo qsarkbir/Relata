@@ -17,6 +17,7 @@ import {
   selectFilterState,
   selectRow,
   selectionStore,
+  toggledColumns,
   visibleColumns,
   workspaceStore,
 } from '../state';
@@ -62,6 +63,20 @@ function plainNumber(locale: string, value: number): string {
   return f.format(value);
 }
 
+// 【なぜ】指標の列は、有効桁数に丸めて出す（`0.6000000000000001` の末尾の誤差を見せない。D-81）。丸めるのは
+//   表示だけで、セルの値は丸めない（PR #83 のレビュー C-02）。整数は丸めない（大きな次数の桁を落とさない）。
+const roundedNumbers = new Map<string, Intl.NumberFormat>();
+function roundedNumber(locale: string, value: number, digits: number): string {
+  if (Number.isInteger(value)) return plainNumber(locale, value);
+  const id = `${locale}:${String(digits)}`;
+  let f = roundedNumbers.get(id);
+  if (f === undefined) {
+    f = new Intl.NumberFormat(locale, { useGrouping: false, maximumSignificantDigits: digits });
+    roundedNumbers.set(id, f);
+  }
+  return f.format(value);
+}
+
 /**
  * セルの値 1 つを、画面に出す文字列にする。表示と title（省略時の全体）で同じ整形を使う。
  * @param item - セルの値
@@ -75,7 +90,9 @@ function itemText(item: CellItem, locale: string, t: (key: MessageKey) => string
     case 'date':
       return item.text;
     case 'number':
-      return plainNumber(locale, item.value);
+      return item.significantDigits === undefined
+        ? plainNumber(locale, item.value)
+        : roundedNumber(locale, item.value, item.significantDigits);
     case 'boolean':
       return t(item.value ? 'table.bool.true' : 'table.bool.false');
     default:
@@ -201,6 +218,10 @@ export function TableView({ embedded = false }: { readonly embedded?: boolean })
     const next = { ...settings, ...change };
     patchTable(target === 'node' ? { node: next } : { edge: next });
   };
+  // 設定を丸ごと置き換える（「足した列」`extraColumns` を消すときに使う。マージでは項目を消せないため）。
+  const replaceTarget = (next: typeof settings) => {
+    patchTable(target === 'node' ? { node: next } : { edge: next });
+  };
 
   const visible =
     dataset === null ? null : getVisibleResult(dataset, filters, graphOptions, geoSource);
@@ -222,7 +243,7 @@ export function TableView({ embedded = false }: { readonly embedded?: boolean })
       tableData === null ? NO_COLUMNS : [...getTableColumns(tableData, target), ...metricCols],
     [tableData, target, metricCols],
   );
-  const shown = visibleColumns(columns, settings.columns);
+  const shown = visibleColumns(columns, settings.columns, settings.extraColumns);
   // 【なぜ】行の配列は同じ入力なら同じものを使う。下の「行の集合が変わったら先頭ページへ」の比較が、
   //   指標の列で並べたとき（state 側で使い回さない）にも、描画のたびに空振りしないようにする。
   const sort = settings.sort;
@@ -304,11 +325,11 @@ export function TableView({ embedded = false }: { readonly embedded?: boolean })
     setPage(0);
   };
   const toggleColumn = (key: string, on: boolean) => {
-    // 列の順は、データの列の順に保つ（選ぶだけで並べ替えない）。
-    const keys = new Set(chosenKeys);
-    if (on) keys.add(key);
-    else keys.delete(key);
-    patchTarget({ columns: columns.filter((c) => keys.has(c.key)).map((c) => c.key) });
+    // 列の順は、データの列の順に保つ（選ぶだけで並べ替えない）。列を明示の一覧にしたので、「足した列」は消す。
+    replaceTarget({
+      sort: settings.sort,
+      columns: toggledColumns(columns, chosenKeys, settings, key, on),
+    });
   };
   const switchTarget = (next: TableTarget) => {
     if (next === target) return;
@@ -529,7 +550,8 @@ export function TableView({ embedded = false }: { readonly embedded?: boolean })
             <button
               type="button"
               onClick={() => {
-                patchTarget({ columns: DEFAULT_TABLE_VIEW[target].columns });
+                // 既定に戻すときは、足した列（D-81 の補足）も消す。
+                replaceTarget({ sort: settings.sort, columns: DEFAULT_TABLE_VIEW[target].columns });
               }}
             >
               {t('table.columns.reset')}

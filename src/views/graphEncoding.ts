@@ -17,10 +17,24 @@ import { getAttr, toNodeId, toEdgeId } from '../core/model';
 import type { Dataset, Missing, NodeId } from '../core/model';
 import type { RelataGraph } from '../core/graph';
 import type { SceneEncoding } from '../render';
+import { isCentralitySizeMetric } from './metrics/sizeMetrics';
 /** 凡例を作るための、割り当ての要約（書き出しの凡例。FR-OUT-07）。 */
 export interface EncodingLegends {
-  /** 大きさの凡例。定数のときは null。 */
+  /** 大きさの凡例。定数のとき、中心性の計算中のときは null。 */
   readonly size: ScaleLegend | null;
+  /**
+   * 大きさを中心性にしていて、その値が無いときの理由（D-81）。`pending` は計算中、`failed` は計算できなかった
+   * （中止、失敗、収束しない、そのグラフの種類に無い指標）。どちらも一定の大きさで描き、凡例に理由を出す。
+   * 値があれば null。
+   *
+   * 【なぜ】計算できなかったことを「欠損」（破線）として描かない。史料に記録が無いことと、指標を計算できなかった
+   * ことは研究上まったく違うので、混同させない（PR #83 のレビュー C-01）。
+   */
+  readonly sizeUnavailable: 'pending' | 'failed' | null;
+  /**
+   * 大きさの設定の代わりに描いている値。地図の再生中の累積次数（D-56）のときだけ。凡例の見出しと要約に使う。
+   */
+  readonly sizeOverride?: 'cumulativeDegree';
   /** エッジの太さの凡例。定数のときは null。 */
   readonly width: ScaleLegend | null;
   /** 色の凡例。型の色のときは `nodeType`。 */
@@ -38,11 +52,18 @@ export interface EncodingLegends {
 export type CommunityValues = ReadonlyMap<string, number> | null;
 
 /**
+ * 大きさに使う中心性の値（ノード ID → 値）。指標の計算の結果から作る（D-81）。
+ * まだ計算が終わっていなければ null。大きさが中心性でないときは使わない。
+ */
+export type SizeMetricValues = ReadonlyMap<string, number> | null;
+
+/**
  * UIの割当設定を、現在のグラフの数値と元データからシーンへ接続する。
  * @param dataset - 元データ。カテゴリの色の基準集合もここから求める
  * @param graph - 絞り込みと集計後のグラフ
  * @param settings - 保存可能な見た目設定
  * @param communities - コミュニティの番号（色を「コミュニティ」にしたときだけ使う）。計算中は null
+ * @param sizeValues - 大きさに使う中心性の値（大きさを中心性にしたときだけ使う）。計算中は null
  * @returns シーンへ渡すサイズ・色・形・太さ
  */
 export function graphEncoding(
@@ -50,8 +71,9 @@ export function graphEncoding(
   graph: RelataGraph,
   settings: EncodingSettings,
   communities: CommunityValues = null,
+  sizeValues: SizeMetricValues = null,
 ): SceneEncoding {
-  return graphEncodingWithLegends(dataset, graph, settings, communities).encoding;
+  return graphEncodingWithLegends(dataset, graph, settings, communities, sizeValues).encoding;
 }
 
 /**
@@ -63,6 +85,7 @@ export function graphEncoding(
  * @param graph - 絞り込みと集計後のグラフ
  * @param settings - 保存可能な見た目設定
  * @param communities - コミュニティの番号（色を「コミュニティ」にしたときだけ使う）。計算中は null
+ * @param sizeValues - 大きさに使う中心性の値（大きさを中心性にしたときだけ使う）。計算中は null
  * @returns シーンの割り当てと、凡例の要約
  */
 export function graphEncodingWithLegends(
@@ -70,6 +93,7 @@ export function graphEncodingWithLegends(
   graph: RelataGraph,
   settings: EncodingSettings,
   communities: CommunityValues = null,
+  sizeValues: SizeMetricValues = null,
 ): { readonly encoding: SceneEncoding; readonly legends: EncodingLegends } {
   const styles = typeStyles(dataset.nodeTypes, settings.nodeShape);
   const ids = graph.nodes().map(toNodeId);
@@ -78,6 +102,9 @@ export function graphEncodingWithLegends(
     new Map<NodeId, number | Missing>(
       ids.map((id) => {
         if (kind === 'metric') {
+          // 中心性は指標の Worker の結果から取る。値の無いノード（計算できなかった等）は欠損にする（0 と偽らない）。
+          if (isCentralitySizeMetric(key))
+            return [id, sizeValues?.get(id) ?? { kind: 'missing', reason: 'unrecorded' }];
           const value =
             key === 'degree'
               ? graph.degree(id)
@@ -106,12 +133,24 @@ export function graphEncodingWithLegends(
       }),
     );
   const source = settings.nodeSize.source;
+  // 【なぜ】中心性の計算中・計算できなかったときは、一定の大きさで描き、凡例に理由を出す（D-81）。全ノードを
+  //   欠損として最小の大きさ・欠損の印（破線）で描くと、データに欠けがあるように見えてしまうため。
+  const centrality = source.kind === 'metric' && isCentralitySizeMetric(source.metric);
+  // 空の写像は「計算できなかった」（`centralityValuesOf`、`useSizeMetricValues`）。
+  const sizeUnavailable: EncodingLegends['sizeUnavailable'] = !centrality
+    ? null
+    : sizeValues === null
+      ? 'pending'
+      : sizeValues.size === 0 && ids.length > 0
+        ? 'failed'
+        : null;
+  const sizePending = sizeUnavailable !== null;
   const sizes = encodeNodeSizes(
     ids,
-    source.kind === 'constant'
+    source.kind === 'constant' || sizePending
       ? new Map()
       : numeric(source.kind, source.kind === 'attr' ? source.attr : source.metric),
-    settings.nodeSize,
+    sizePending ? { ...settings.nodeSize, source: { kind: 'constant' } } : settings.nodeSize,
   );
   const widths = encodeEdgeWidths(
     graph.mapEdges((id, { weight, count, missingWeightCount }) => ({
@@ -173,6 +212,6 @@ export function graphEncodingWithLegends(
       widths: widths.widths,
       ...(colors === undefined ? {} : { colors }),
     },
-    legends: { size: sizes.legend, width: widths.legend, color: colorLegend },
+    legends: { size: sizes.legend, sizeUnavailable, width: widths.legend, color: colorLegend },
   };
 }

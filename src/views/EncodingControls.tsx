@@ -5,6 +5,14 @@ import type { EncodingSettings } from '../core/encode';
 import type { Dataset } from '../core/model';
 import { NODE_SHAPES } from '../core/model';
 import { useT } from './hooks';
+import { showMetricColumn } from './data/showMetricColumn';
+import {
+  DEGREE_SIZE_METRICS,
+  isCentralitySizeMetric,
+  sizeMetricLabel,
+  sizeMetricOptions,
+} from './metrics/sizeMetrics';
+import { useNetwork } from './useNetwork';
 /** 見た目操作の入力。 */
 interface Props {
   readonly dataset: Dataset;
@@ -25,8 +33,12 @@ export function EncodingControls({ dataset, settings, onChange, showShape = true
     setInvalid(!result.ok);
     if (result.ok) onChange(result.value);
   };
-  const metrics = ['degree', 'inDegree', 'outDegree'] as const;
+  const metrics = DEGREE_SIZE_METRICS;
+  // 【なぜ】中心性の選択肢はグラフの種類で変わる（有向なら近接の入・出と HITS。D-30、D-81）。
+  const kind = useNetwork()?.graph.type ?? 'undirected';
+  const sizeOptions = sizeMetricOptions(kind);
   const sizeSource = settings.nodeSize.source;
+  const sizeLabel = sizeSource.kind === 'metric' ? sizeMetricLabel(sizeSource.metric) : null;
   const sizeValue =
     sizeSource.kind === 'constant'
       ? 'constant'
@@ -59,14 +71,24 @@ export function EncodingControls({ dataset, settings, onChange, showShape = true
                   ? { kind: 'attr' as const, attr: value.slice(5) }
                   : { kind: 'metric' as const, metric: value.slice(7) };
             update({ ...settings, nodeSize: { ...settings.nodeSize, source } });
+            // 中心性を選んだら、その列を表にも出す（D-81。2026-12-12 の利用者の決定）。
+            if (source.kind === 'metric' && isCentralitySizeMetric(source.metric))
+              showMetricColumn(source.metric);
           }}
         >
           <option value="constant">{t('graph.constant')}</option>
-          {metrics.map((metric) => (
-            <option key={metric} value={'metric:' + metric}>
-              {t(`graph.${metric}`)}
+          {sizeOptions.map((option) => (
+            <option key={option.id} value={'metric:' + option.id}>
+              {t(option.label)}
             </option>
           ))}
+          {/* 【なぜ】保存した指標が今のグラフの種類に無い（無向で HITS など）ときも、選択中の値として出す。
+              選択欄が空に見えないようにする。値は欠損になり、凡例に「値なし」が出る。 */}
+          {sizeSource.kind === 'metric' && !sizeOptions.some((o) => o.id === sizeSource.metric) && (
+            <option value={sizeValue}>
+              {sizeLabel === null ? sizeSource.metric : t(sizeLabel)}
+            </option>
+          )}
           {dataset.schema
             .filter((a) => a.appliesTo === 'node' && a.valueType === 'number')
             .map((a) => (

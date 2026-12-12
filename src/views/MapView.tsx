@@ -51,7 +51,8 @@ import { MapSelectionCard } from './MapSelectionCard';
 import { MapUnplaced } from './MapUnplaced';
 import { BundlingStatus } from './BundlingControls';
 import { graphEncodingWithLegends } from './graphEncoding';
-import { useCommunityValues } from './metrics/useCurrentMetrics';
+import { cumulativeDegreeLegends, useCumulativeDegreeMax } from './mapCumulativeDegree';
+import { useCommunityValues, useSizeMetricValues } from './metrics/useCurrentMetrics';
 import { setMapFigureSource } from './figureExport';
 import { buildFigureLegend } from './figureLegend';
 import type { Scene } from '../render';
@@ -185,13 +186,20 @@ export function MapView({ active }: Props) {
   // 【なぜ】色を「コミュニティ」にしたときだけ番号を使う（グラフ図と同じ）。
   const communityValues = useCommunityValues();
   const communities = map.encoding.nodeColor.kind === 'community' ? communityValues : null;
-  const encodingWithLegends = useMemo(
-    () =>
-      nodeData === null || graph === null
-        ? null
-        : graphEncodingWithLegends(nodeData, graph, map.encoding, communities),
-    [nodeData, graph, map.encoding, communities],
-  );
+  // 大きさを中心性にしたときだけ、その値を使う（D-81）。
+  const sizeValues = useSizeMetricValues(map.encoding);
+  // 再生中に累積次数で大きさを描いているときは、凡例（画面と書き出し）と要約を累積次数にする（PR #83 のレビュー M-01）。
+  const cumulativeMax = useCumulativeDegreeMax(nodeData, graph, map.playback.cumulativeDegree);
+  const encodingWithLegends = useMemo(() => {
+    if (nodeData === null || graph === null) return null;
+    const result = graphEncodingWithLegends(nodeData, graph, map.encoding, communities, sizeValues);
+    return cumulativeMax === null
+      ? result
+      : {
+          ...result,
+          legends: cumulativeDegreeLegends(result.legends, map.encoding.nodeSize, cumulativeMax),
+        };
+  }, [nodeData, graph, map.encoding, communities, sizeValues, cumulativeMax]);
   const encoding = encodingWithLegends?.encoding ?? null;
   const selectedEdgeList = useMemo(
     () => (graph === null ? [] : selectedGraphEdges(graph, selectedEdges)),
@@ -664,7 +672,10 @@ export function MapView({ active }: Props) {
             : 'summary.background.simple',
       ),
     }),
-    ...encodingSummaryParts(t, nodeData, map.encoding),
+    ...encodingSummaryParts(t, nodeData, map.encoding, {
+      kind: graph.type,
+      cumulativeDegree: cumulativeMax !== null,
+    }),
     bundlingSummaryPart(t, map.bundling.enabled),
   ].join(' · ');
   const zoomOff = status === 'ready' ? null : t('map.loading');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseWorkspace } from './tableView';
+import { parseTableView, parseWorkspace } from './tableView';
 
 describe('view.workspace.timeMetric（D-57 補足、FR-MT-07）', () => {
   it('FR-MT-07: 時点ごとの指標の列とタブを読み、形の崩れた列は捨てる（版を上げない）', () => {
@@ -36,5 +36,24 @@ describe('view.workspace の読み替え（D-44 補足、D-48 改訂）', () => 
     expect(r.ok && r.value).toMatchObject({ mainView: 'data', dataTab: 'missing' });
     const bad = parseWorkspace({ mainView: 'split', dataTab: 'chart' });
     expect(bad.ok && bad.value).toMatchObject({ mainView: 'graph', dataTab: 'table' });
+  });
+});
+
+describe('view.table の足した列（D-81 の補足）', () => {
+  it('FR-TB-01: 既定の列のときだけ extraColumns を読み、壊れた要素と重複は捨てる（版を上げない）', () => {
+    const r = parseTableView({
+      node: {
+        columns: null,
+        extraColumns: ['metric:betweenness.value', 3, '', 'metric:betweenness.value'],
+      },
+      edge: { columns: ['label'], extraColumns: ['x'] },
+    });
+    expect(r.ok && r.value.node).toEqual({
+      sort: null,
+      columns: null,
+      extraColumns: ['metric:betweenness.value'],
+    });
+    // 列を明示しているときは、足した列は意味を持たないので読まない。
+    expect(r.ok && r.value.edge).toEqual({ sort: null, columns: ['label'] });
   });
 });

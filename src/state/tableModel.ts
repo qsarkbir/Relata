@@ -23,7 +23,10 @@ import type { Locale, MessageKey } from '../i18n';
 // 【TS】判別共用体。`kind` で、持つ項目が決まる。
 export type CellItem =
   | { readonly kind: 'text'; readonly text: string }
-  | { readonly kind: 'number'; readonly value: number }
+  /**
+   * 数。`significantDigits` があれば、画面ではその有効桁数に丸めて出す（値そのものは丸めない。指標の列。D-81）。
+   */
+  | { readonly kind: 'number'; readonly value: number; readonly significantDigits?: number }
   | { readonly kind: 'boolean'; readonly value: boolean }
   /** 日付と期間。`text` は入力どおりの表記（暦の換算は表示の暦の切り替えで別に扱う）。 */
   | { readonly kind: 'date'; readonly text: string; readonly certainty?: Certainty };
@@ -402,18 +405,59 @@ function buildEdgeColumns(dataset: Dataset): readonly TableColumn[] {
  *
  * @param columns - 列の一覧
  * @param chosen - 利用者が選んだ列のキー（表示する順）。null なら既定
+ * @param extra - 既定のときに足して出す列のキー（`TableTargetSettings.extraColumns`）
  * @returns 表示する列
  */
 export function visibleColumns(
   columns: readonly TableColumn[],
   chosen: readonly string[] | null,
+  extra: readonly string[] = [],
 ): readonly TableColumn[] {
-  if (chosen === null) return columns.filter((c) => c.defaultVisible);
+  if (chosen === null) {
+    // 既定の列に、足した列（D-81 の補足）を加える。今の表に無い列（計算中の指標など）は出さない。
+    const added = new Set(extra);
+    return columns.filter((c) => c.defaultVisible || added.has(c.key));
+  }
   const byKey = new Map(columns.map((c) => [c.key, c]));
   return chosen.flatMap((key) => {
     const c = byKey.get(key);
     return c === undefined ? [] : [c];
   });
+}
+
+/**
+ * 列の表示・非表示を切り替えた後の、表示する列のキーの一覧を作る。
+ *
+ * 列の順は、データの列の順に保つ（選ぶだけで並べ替えない）。今の表に無い列（計算中の指標、地点でまとめている間の
+ * 元の属性など）の選択は捨てずに後ろに残す。
+ * 【なぜ】指標の計算中に列を変えると、大きさに選んで足した中心性の列が消えてしまうため（PR #83 のレビュー M-02）。
+ *
+ * @param columns - 今の表の列
+ * @param shown - 今表示している列のキー
+ * @param settings - 今の設定（保存してある選択と足した列）
+ * @param settings.columns - 保存してある選択
+ * @param settings.extraColumns - 足した列
+ * @param key - 切り替える列のキー
+ * @param on - 表示するなら true
+ * @returns 表示する列のキー
+ */
+export function toggledColumns(
+  columns: readonly TableColumn[],
+  shown: ReadonlySet<string>,
+  settings: {
+    readonly columns: readonly string[] | null;
+    readonly extraColumns?: readonly string[];
+  },
+  key: string,
+  on: boolean,
+): string[] {
+  const keys = new Set(shown);
+  if (on) keys.add(key);
+  else keys.delete(key);
+  const available = new Set(columns.map((c) => c.key));
+  const saved = settings.columns ?? settings.extraColumns ?? [];
+  const kept = saved.filter((k) => !available.has(k));
+  return [...columns.filter((c) => keys.has(c.key)).map((c) => c.key), ...kept];
 }
 
 const collators = new Map<string, Intl.Collator>();

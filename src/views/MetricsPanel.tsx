@@ -8,9 +8,10 @@ import {
   type MetricsResult,
 } from '../core/metrics/types';
 import { metricsController } from '../state';
-import { getTableColumns, workspaceStore } from '../state';
-import { useData, useT, useUi, useWorkspaceView } from './hooks';
+import { workspaceStore } from '../state';
+import { useData, useT, useUi } from './hooks';
 import { metricTableColumns } from './data/metricColumns';
+import { showNodeColumns } from './data/showMetricColumn';
 import { Icon } from './ui/icons';
 import { useNetwork } from './useNetwork';
 import { InfoTip } from './ui/InfoTip';
@@ -138,7 +139,6 @@ function MetricResults({ result }: { readonly result: MetricsResult }) {
   const t = useT();
   const locale = useUi((s) => s.locale);
   const dataset = useData((s) => s.dataset);
-  const table = useWorkspaceView((s) => s.table);
   const projected = useNetwork()?.projection.kind === 'applied';
   const nf = useMemo(
     () => new Intl.NumberFormat(locale, { maximumSignificantDigits: 6 }),
@@ -153,16 +153,9 @@ function MetricResults({ result }: { readonly result: MetricsResult }) {
   const openTable = () => {
     if (dataset === null) return;
     const ws = workspaceStore.getState();
-    const base = getTableColumns(dataset, 'node');
-    const current = table.node.columns ?? base.filter((c) => c.defaultVisible).map((c) => c.key);
-    const metricKeys = metricTableColumns(result).map((c) => c.key);
-    ws.patchTable({
-      target: 'node',
-      node: {
-        ...table.node,
-        columns: [...current, ...metricKeys.filter((k) => !current.includes(k))],
-      },
-    });
+    // 【なぜ】既定の列を明示の一覧に固めず、足した列として加える（D-81 の補足。PR #83 のレビュー M-03）。
+    showNodeColumns(metricTableColumns(result).map((c) => c.key));
+    ws.patchTable({ target: 'node' });
     ws.patchWorkspace({ mainView: 'data', dataTab: 'table' });
   };
   return (

@@ -110,6 +110,7 @@ export {
   getTableColumns,
   getTableRows,
   pageCount,
+  toggledColumns,
   visibleColumns,
 } from './tableModel';
 export type { CellItem, ColumnHeader, TableCell, TableColumn, TableItem } from './tableModel';
