@@ -885,7 +885,7 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
   const typeName = selectedId === undefined || selected.size > 1 ? null : nodeTypeLabel(selectedId);
   const summary = [
     t('summary.layout', { value: layoutName(t, view.layout) }),
-    ...encodingSummaryParts(t, nodeData, view.encoding),
+    ...encodingSummaryParts(t, nodeData, view.encoding, { kind: graph.type }),
     bundlingSummaryPart(t, bundlingSettings.enabled),
   ].join(' · ');
   const zoomOff = hasNodes ? null : t('graph.zoomDisabled');

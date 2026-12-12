@@ -669,6 +669,8 @@ export const en = {
   'legend.title': 'Legend',
   'legend.nodeType': 'Node type',
   'legend.nodeColor': 'Node colour ({name})',
+  'legend.cumulativeDegree': 'Cumulative degree',
+  'legend.sizeFailed': 'Could not be calculated (shown at a constant size)',
   'legend.nodeSize': 'Node size ({name})',
   'legend.edgeWidth': 'Edge width (weight)',
   'legend.edges': 'Edges',

@@ -4,7 +4,7 @@ import { parseEncodingSettings } from '../core/encode';
 import type { EncodingSettings } from '../core/encode';
 import type { Dataset } from '../core/model';
 import { NODE_SHAPES } from '../core/model';
-import { useData, useT } from './hooks';
+import { useT } from './hooks';
 import { showMetricColumn } from './data/showMetricColumn';
 import {
   DEGREE_SIZE_METRICS,
@@ -34,7 +34,6 @@ export function EncodingControls({ dataset, settings, onChange, showShape = true
     if (result.ok) onChange(result.value);
   };
   const metrics = DEGREE_SIZE_METRICS;
-  const original = useData((s) => s.dataset);
   // 【なぜ】中心性の選択肢はグラフの種類で変わる（有向なら近接の入・出と HITS。D-30、D-81）。
   const kind = useNetwork()?.graph.type ?? 'undirected';
   const sizeOptions = sizeMetricOptions(kind);
@@ -73,12 +72,8 @@ export function EncodingControls({ dataset, settings, onChange, showShape = true
                   : { kind: 'metric' as const, metric: value.slice(7) };
             update({ ...settings, nodeSize: { ...settings.nodeSize, source } });
             // 中心性を選んだら、その列を表にも出す（D-81。2026-12-12 の利用者の決定）。
-            if (
-              source.kind === 'metric' &&
-              isCentralitySizeMetric(source.metric) &&
-              original !== null
-            )
-              showMetricColumn(original, source.metric);
+            if (source.kind === 'metric' && isCentralitySizeMetric(source.metric))
+              showMetricColumn(source.metric);
           }}
         >
           <option value="constant">{t('graph.constant')}</option>

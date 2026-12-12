@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MetricsResult } from '../../core/metrics';
 import type { GraphNode } from '../../core/model';
 import { toNodeId } from '../../core/model';
-import { METRIC_COLUMN_PREFIX, metricTableColumns, shownValue } from './metricColumns';
+import { METRIC_COLUMN_PREFIX, metricTableColumns } from './metricColumns';
 
 const result: MetricsResult = {
   kind: 'directed',
@@ -32,7 +32,7 @@ describe('決定 Q2: ノードごとの指標をデータ表示の表の列に�
     expect(degree).toMatchObject({ numeric: true, defaultVisible: false });
     expect(degree?.cell(node('b'))).toEqual({
       kind: 'values',
-      items: [{ kind: 'number', value: 2 }],
+      items: [{ kind: 'number', value: 2, significantDigits: 6 }],
     });
     expect(degree?.sortKey(node('a'))).toBe(1);
   });
@@ -52,9 +52,20 @@ describe('決定 Q2: ノードごとの指標をデータ表示の表の列に�
 });
 
 describe('D-81: 表の指標の値の桁', () => {
-  it('FR-MT-04: 小数は有効数字 6 桁に丸め、整数は丸めない', () => {
-    expect(shownValue(0.6000000000000001)).toBe(0.6);
-    expect(shownValue(1 / 3)).toBe(0.333333);
-    expect(shownValue(12345678)).toBe(12345678);
+  it('FR-MT-04: セルの値は丸めず、表示の有効桁数（6）を添える（レビュー C-02）', () => {
+    const r: MetricsResult = {
+      kind: 'undirected',
+      nodeIds: ['a'],
+      global: {},
+      notes: [],
+      node: { betweenness: { ok: true, value: [0.6000000000000001] } },
+    };
+    const col = metricTableColumns(r).find(
+      (c) => c.key === `${METRIC_COLUMN_PREFIX}betweenness.value`,
+    );
+    expect(col?.cell(node('a'))).toEqual({
+      kind: 'values',
+      items: [{ kind: 'number', value: 0.6000000000000001, significantDigits: 6 }],
+    });
   });
 });

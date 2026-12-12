@@ -652,6 +652,8 @@ export const ja = {
   'legend.title': '凡例',
   'legend.nodeType': 'ノードの型',
   'legend.nodeColor': 'ノードの色（{name}）',
+  'legend.cumulativeDegree': '累積次数',
+  'legend.sizeFailed': '計算できませんでした（一定の大きさで表示）',
   'legend.nodeSize': 'ノードの大きさ（{name}）',
   'legend.edgeWidth': 'エッジの太さ（重み）',
   'legend.edges': 'エッジ',

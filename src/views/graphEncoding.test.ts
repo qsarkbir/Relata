@@ -110,15 +110,27 @@ describe('FR-VG-03: 中心性でノードの大きさを決める（D-81）', ()
     expect(s('c')).toEqual({ size: 10, missing: false });
     // 計算できなかったノード（値が無い）は 0 と偽らず、欠損として最小の大きさにする。
     expect(s('d')).toEqual({ size: 2, missing: true });
-    expect(legends.sizePending).toBe(false);
+    expect(legends.sizeUnavailable).toBeNull();
     expect(legends.size?.missingCount).toBe(1);
   });
   it('FR-VG-03: 計算中（値が null）は一定の大きさで描き、凡例は計算中を示す', () => {
     const { encoding, legends } = graphEncodingWithLegends(dataset, graph(), settings, null, null);
     for (const id of ['a', 'b', 'c', 'd'])
       expect(encoding.sizes?.get(toNodeId(id))).toEqual({ size: 6, missing: false });
-    expect(legends.sizePending).toBe(true);
+    expect(legends.sizeUnavailable).toBe('pending');
     expect(legends.size).toBeNull();
+  });
+  it('FR-VG-03: 計算できなかった（空の写像）ときは欠損（破線）にせず一定の大きさで描き、凡例は理由を示す', () => {
+    const { encoding, legends } = graphEncodingWithLegends(
+      dataset,
+      graph(),
+      settings,
+      null,
+      new Map(),
+    );
+    for (const id of ['a', 'b', 'c', 'd'])
+      expect(encoding.sizes?.get(toNodeId(id))).toEqual({ size: 6, missing: false });
+    expect(legends.sizeUnavailable).toBe('failed');
   });
   it('FR-VG-03: 次数はこれまでどおりグラフから数え、計算中にならない', () => {
     const degree = {
@@ -126,7 +138,7 @@ describe('FR-VG-03: 中心性でノードの大きさを決める（D-81）', ()
       nodeSize: { ...settings.nodeSize, source: { kind: 'metric' as const, metric: 'degree' } },
     };
     const { encoding, legends } = graphEncodingWithLegends(dataset, graph(), degree);
-    expect(legends.sizePending).toBe(false);
+    expect(legends.sizeUnavailable).toBeNull();
     // a と d は次数 1、b と c は次数 2（線形の目盛りは 0 から。1 は中ほど）。
     expect(encoding.sizes?.get(toNodeId('a'))?.size).toBe(6);
     expect(encoding.sizes?.get(toNodeId('b'))?.size).toBe(10);

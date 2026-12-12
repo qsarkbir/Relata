@@ -241,12 +241,22 @@ export function nodeLegendItems(input: NodeLegendInput): LegendItemSpec[] {
 
   // --- 大きさ ---
   const source = settings.nodeSize.source;
-  if (source.kind !== 'constant' && (legends.size !== null || legends.sizePending)) {
+  if (legends.sizeOverride === 'cumulativeDegree' && legends.size !== null) {
+    // 地図の再生中は、大きさの設定に関わらず累積次数で描いている（D-56。PR #83 のレビュー M-01）。
+    heading(t('legend.nodeSize', { name: t('legend.cumulativeDegree') }));
+    items.push(...sizeItems(legends.size, f));
+  } else if (
+    source.kind !== 'constant' &&
+    (legends.size !== null || legends.sizeUnavailable !== null)
+  ) {
     const name = source.kind === 'attr' ? attrName(source.attr) : metricName(source.metric);
     heading(t('legend.nodeSize', { name }));
-    // 中心性の計算中は、一定の大きさで描いている（D-81）。目盛りの代わりに「計算中」を出す。
-    if (legends.size === null) items.push({ label: t('legend.communityPending'), fill: NEUTRAL });
-    else items.push(...sizeItems(legends.size, f));
+    // 中心性の計算中・計算できなかったときは、一定の大きさで描いている（D-81）。目盛りの代わりに理由を出す。
+    if (legends.sizeUnavailable === 'pending')
+      items.push({ label: t('legend.communityPending'), fill: NEUTRAL });
+    else if (legends.sizeUnavailable === 'failed')
+      items.push({ label: t('legend.sizeFailed'), fill: NEUTRAL });
+    else if (legends.size !== null) items.push(...sizeItems(legends.size, f));
   }
   return items;
 }

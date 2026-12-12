@@ -22,8 +22,19 @@ import { isCentralitySizeMetric } from './metrics/sizeMetrics';
 export interface EncodingLegends {
   /** 大きさの凡例。定数のとき、中心性の計算中のときは null。 */
   readonly size: ScaleLegend | null;
-  /** 大きさを中心性にしていて、その計算がまだ終わっていないなら true（凡例に「計算中」を出す。D-81）。 */
-  readonly sizePending: boolean;
+  /**
+   * 大きさを中心性にしていて、その値が無いときの理由（D-81）。`pending` は計算中、`failed` は計算できなかった
+   * （中止、失敗、収束しない、そのグラフの種類に無い指標）。どちらも一定の大きさで描き、凡例に理由を出す。
+   * 値があれば null。
+   *
+   * 【なぜ】計算できなかったことを「欠損」（破線）として描かない。史料に記録が無いことと、指標を計算できなかった
+   * ことは研究上まったく違うので、混同させない（PR #83 のレビュー C-01）。
+   */
+  readonly sizeUnavailable: 'pending' | 'failed' | null;
+  /**
+   * 大きさの設定の代わりに描いている値。地図の再生中の累積次数（D-56）のときだけ。凡例の見出しと要約に使う。
+   */
+  readonly sizeOverride?: 'cumulativeDegree';
   /** エッジの太さの凡例。定数のときは null。 */
   readonly width: ScaleLegend | null;
   /** 色の凡例。型の色のときは `nodeType`。 */
@@ -122,10 +133,18 @@ export function graphEncodingWithLegends(
       }),
     );
   const source = settings.nodeSize.source;
-  // 【なぜ】中心性の計算中（値が null）は、一定の大きさで描き、凡例に「計算中」を出す（D-81）。全ノードを
-  //   欠損として最小の大きさ・欠損の印で描くと、データに欠けがあるように見えてしまうため。
-  const sizePending =
-    source.kind === 'metric' && isCentralitySizeMetric(source.metric) && sizeValues === null;
+  // 【なぜ】中心性の計算中・計算できなかったときは、一定の大きさで描き、凡例に理由を出す（D-81）。全ノードを
+  //   欠損として最小の大きさ・欠損の印（破線）で描くと、データに欠けがあるように見えてしまうため。
+  const centrality = source.kind === 'metric' && isCentralitySizeMetric(source.metric);
+  // 空の写像は「計算できなかった」（`centralityValuesOf`、`useSizeMetricValues`）。
+  const sizeUnavailable: EncodingLegends['sizeUnavailable'] = !centrality
+    ? null
+    : sizeValues === null
+      ? 'pending'
+      : sizeValues.size === 0 && ids.length > 0
+        ? 'failed'
+        : null;
+  const sizePending = sizeUnavailable !== null;
   const sizes = encodeNodeSizes(
     ids,
     source.kind === 'constant' || sizePending
@@ -193,6 +212,6 @@ export function graphEncodingWithLegends(
       widths: widths.widths,
       ...(colors === undefined ? {} : { colors }),
     },
-    legends: { size: sizes.legend, sizePending, width: widths.legend, color: colorLegend },
+    legends: { size: sizes.legend, sizeUnavailable, width: widths.legend, color: colorLegend },
   };
 }

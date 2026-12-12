@@ -34,7 +34,7 @@ function graph(directed: boolean, undirected = false): RelataGraph {
 }
 const noLegends: EncodingLegends = {
   size: null,
-  sizePending: false,
+  sizeUnavailable: null,
   width: null,
   color: { kind: 'nodeType' },
 };
@@ -298,7 +298,7 @@ describe('FR-MT-06: コミュニティの凡例', () => {
       input({
         legends: {
           size: null,
-          sizePending: false,
+          sizeUnavailable: null,
           width: null,
           color: { kind: 'community', legend, pending: false },
         },
@@ -318,7 +318,7 @@ describe('FR-MT-06: コミュニティの凡例', () => {
       input({
         legends: {
           size: null,
-          sizePending: false,
+          sizeUnavailable: null,
           width: null,
           color: { kind: 'community', legend, pending: true },
         },
@@ -339,7 +339,7 @@ describe('FR-VG-03: 中心性の大きさの凡例（D-81）', () => {
   };
   it('FR-VG-03: 見出しは中心性の名前で、計算中は「計算中」を出す', () => {
     const spec = buildFigureLegend(
-      input({ settings, legends: { ...noLegends, sizePending: true } }),
+      input({ settings, legends: { ...noLegends, sizeUnavailable: 'pending' } }),
     );
     expect(labels(spec)).toEqual(
       expect.arrayContaining([
@@ -347,6 +347,31 @@ describe('FR-VG-03: 中心性の大きさの凡例（D-81）', () => {
         'legend.communityPending',
       ]),
     );
+  });
+  it('FR-VG-03: 計算できなかったときは「計算できませんでした」を出し、欠損とは書かない', () => {
+    const spec = buildFigureLegend(
+      input({ settings, legends: { ...noLegends, sizeUnavailable: 'failed' } }),
+    );
+    expect(labels(spec)).toContain('legend.sizeFailed');
+    expect(labels(spec)).not.toContain('legend.missing.nodeValue');
+  });
+  it('FR-VG-03 / D-56: 地図の再生中の累積次数は、見出しを累積次数にする（レビュー M-01）', () => {
+    const scale = {
+      kind: 'sqrt' as const,
+      domain: { min: 0, max: 4 },
+      range: { min: 2, max: 10 },
+      negativeCount: 0,
+      missingCount: 0,
+      ticks: [{ value: 4, size: 10 }],
+    };
+    const spec = buildFigureLegend(
+      input({
+        settings,
+        legends: { ...noLegends, size: scale, sizeOverride: 'cumulativeDegree' },
+      }),
+    );
+    expect(labels(spec)).toContain('legend.nodeSize{"name":"legend.cumulativeDegree"}');
+    expect(labels(spec)).not.toContain('legend.nodeSize{"name":"metrics.betweenness"}');
   });
   it('FR-VG-03: 有向の近接中心性は「入」の名前にする', () => {
     const closeness = {
@@ -357,7 +382,10 @@ describe('FR-VG-03: 中心性の大きさの凡例（D-81）', () => {
       },
     };
     const spec = buildFigureLegend(
-      input({ settings: closeness, legends: { ...noLegends, sizePending: true } }, graph(true)),
+      input(
+        { settings: closeness, legends: { ...noLegends, sizeUnavailable: 'pending' } },
+        graph(true),
+      ),
     );
     expect(labels(spec)).toContain('legend.nodeSize{"name":"metrics.inCloseness"}');
   });
