@@ -69,6 +69,27 @@ function ok(text: string, migrations?: Migrations, version?: number) {
   return r;
 }
 
+describe('ID の重複（2026-12-12 のレビュー H-03）', () => {
+  it('FR-PJ-01 / FR-DM-01: ノードやエッジの ID が重複したファイルは、警告で済ませず開かない', () => {
+    const dupNode = mutated((o) => {
+      const nodes = sub(o, 'dataset').nodes;
+      if (!Array.isArray(nodes)) throw new Error('nodes が配列ではない');
+      const first: unknown = nodes[0];
+      if (!isPlainObject(first)) throw new Error('ノードがオブジェクトではない');
+      nodes.push({ ...first, label: '別の名前' });
+    });
+    expect(failed(dupNode)).toEqual({ kind: 'broken', path: 'dataset.nodes' });
+    const dupEdge = mutated((o) => {
+      const edges = sub(o, 'dataset').edges;
+      if (!Array.isArray(edges)) throw new Error('edges が配列ではない');
+      const first: unknown = edges[0];
+      if (!isPlainObject(first)) throw new Error('エッジがオブジェクトではない');
+      edges.push({ ...first });
+    });
+    expect(failed(dupEdge)).toEqual({ kind: 'broken', path: 'dataset.edges' });
+  });
+});
+
 describe('プロジェクトの往復', () => {
   it('FR-PJ-01（データとフィルタ）: 保存して読み込み直すと元に戻り、警告は無い', () => {
     // 前提: 元のデータが問題を持たない

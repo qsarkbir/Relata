@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { SSF, utils, write } from 'xlsx';
+import { gregorianToJdn, parseDate } from '../../core/time';
 import {
   EXCEL_MAX_BYTES,
   excelSerialDate,
@@ -18,13 +19,25 @@ const tools: SheetTools = {
 };
 
 it('FR-IN-02: シリアル値の起点、架空の閏日、時刻を検査する', () => {
-  expect(excelSerialDate(1)).toBe('1900/01/01');
-  expect(excelSerialDate(59)).toBe('1900/02/28');
-  expect(excelSerialDate(61)).toBe('1900/03/01');
-  expect(excelSerialDate(0, true)).toBe('1904/01/01');
+  expect(excelSerialDate(1)).toBe('1900-01-01');
+  expect(excelSerialDate(59)).toBe('1900-02-28');
+  expect(excelSerialDate(61)).toBe('1900-03-01');
+  expect(excelSerialDate(0, true)).toBe('1904-01-01');
   expect(() => excelSerialDate(-1, true)).toThrow(RangeError);
   for (const value of [-1, 0, 60, 1.5, Infinity])
     expect(() => excelSerialDate(value)).toThrow(RangeError);
+});
+
+it('FR-IN-02 / FR-TM-01: Excel の日付から作った文字列は、日付の解析でそのまま 1 日として読める', () => {
+  // 【なぜ】以前は 1900/03/01 の形で、`/` が併記・範囲の記号として拒まれていた（2026-12-12 のレビュー H-07）。
+  for (const [serial, jdn] of [
+    [61, gregorianToJdn(1900, 3, 1)],
+    [45292, gregorianToJdn(2024, 1, 1)],
+  ] as const) {
+    const parsed = parseDate(excelSerialDate(serial));
+    expect(parsed.ok && parsed.value.earliest).toBe(jdn);
+    expect(parsed.ok && parsed.value.latest).toBe(jdn);
+  }
 });
 
 it('FR-IN-02: 実際の xlsx バイトからシートを選び、文字・空欄・日付を保つ', async () => {
@@ -49,7 +62,7 @@ it('FR-IN-02: 実際の xlsx バイトからシートを選び、文字・空欄
   expect(excel.sheets).toEqual(['人物', 'その他']);
   const table = excel.readSheet('人物');
   expect(table.rows).toEqual([
-    ['محمد', '1900/03/01', ''],
+    ['محمد', '1900-03-01', ''],
     ['東京', '60', '□'],
   ]);
   expect(table.warnings[0]).toMatchObject({ code: 'excel-cell', row: 3 });
@@ -66,7 +79,7 @@ it('FR-IN-02: 1904 年起点のブックを Date を介さず換算する', asyn
   const bytes: unknown = write(book, { type: 'array', bookType: 'xlsx' });
   if (!(bytes instanceof ArrayBuffer)) throw new Error('fixture bytes');
   expect((await openExcel(new Uint8Array(bytes))).readSheet('sheet').rows).toEqual([
-    ['1904/01/01'],
+    ['1904-01-01'],
   ]);
 });
 

@@ -29,6 +29,27 @@ export function resolveSource(
   return resolveTimelineSource(timelineSourceOptions(dataset, target), settings[target]);
 }
 
+/**
+ * 年表の対象を、日付のある方に合わせる。
+ *
+ * 今の対象に日付が無く、もう一方にあるときだけ、もう一方に替える。どちらにもある、どちらにも無いときは
+ * 今の対象のまま（利用者の選んだ対象を保つ）。
+ *
+ * 【なぜ】既定の対象はノード。エッジにだけ日付があるデータ（書簡の網など）でも、最初に
+ * 「日付がないため、再生できません」と出て、データの不備と誤解されやすかった（2026-12-12 のレビュー M-08、
+ * 利用者の決定）。データを読み込んだとき（年表の設定を保存していないファイルを含む）に使う。
+ *
+ * @param dataset - データセット
+ * @param settings - 年表の設定（出どころは選び直しに戻したもの）
+ * @returns 対象を合わせた設定。変えないときは同じ参照
+ */
+export function withDatedTarget(dataset: Dataset, settings: TimelineSettings): TimelineSettings {
+  const other = settings.target === 'node' ? 'edge' : 'node';
+  if (resolveSource(dataset, settings, settings.target) !== undefined) return settings;
+  if (resolveSource(dataset, settings, other) === undefined) return settings;
+  return { ...settings, target: other };
+}
+
 let spanCache: { dataset: Dataset; timeline: TimelineSettings; index: TimeIndex } | null = null;
 
 /**

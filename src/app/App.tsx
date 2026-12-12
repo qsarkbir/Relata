@@ -5,6 +5,7 @@ import { ExportMenu } from '../views/export/ExportMenu';
 import { SampleCard, SamplesDialog } from '../views/SampleCard';
 import { ProjectMenu } from '../views/ProjectMenu';
 import { ImportWizard } from '../views/ImportWizard';
+import { ImportReport } from '../views/import/ImportReport';
 import { ProjectNotice } from '../views/ProjectNoticePanel';
 import { TaskPanel } from '../views/TaskPanel';
 import { LeftPanel } from '../views/panel/LeftPanel';
@@ -95,6 +96,7 @@ export function App() {
             浮かべるが、狭い画面では図と帯の間に並べ、帯の操作を覆わないようにする（shell.css）。 */}
         <div className="shell-notices">
           <ProjectNotice />
+          <ImportReport />
         </div>
         <TimeBand />
       </div>

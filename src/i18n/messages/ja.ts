@@ -357,6 +357,7 @@ export const ja = {
   'import.validating': '表を変換しています',
   'import.blocked':
     'エラーがあるため読み込みを確定できません。戻って設定または元の表を修正してください。現在のデータは変更されていません。',
+  'import.empty': 'データの行がありません（ノード 0 件）。行のある表を選んでください。',
   'import.result': 'ノード {nodes} 件、エッジ {edges} 件を読み込めます。',
   'import.noWarnings': '警告はありません。',
   'import.commit': 'このデータを読み込む',
@@ -401,6 +402,8 @@ export const ja = {
   'import.warning.invalid-date': '日付を解析できません。暦や書式を確認してください。',
   'import.warning.invalid-coordinate': '座標が不正です。緯度・経度と欠損の理由を確認してください。',
   'import.warning.date-warning': '日付の範囲または併記を確認してください。',
+  'import.warning.directed-ignored':
+    '向きの列は使っていません。行ごとの向きを使うには、向きを「エッジごとに指定」にしてください。',
   'import.warning.excel-cell': 'Excelのセルを変換できません。元の値は保持しています。',
   'import.warning.attribute-conflict': '同じノードの属性が競合しています。先の値を保持します。',
   'import.warning.label-conflict': '同じIDの表示名が競合しています。先の値を保持します。',
@@ -728,8 +731,10 @@ export const ja = {
     '自動保存の内容を作れませんでした。「保存」でファイルに残してください。',
   'project.autosave.stopped':
     '保存されていた自動保存は、このアプリより新しい版のものです。上書きしないよう、自動保存を止めました。アプリを更新してください。',
+  'project.autosave.conflict':
+    '別のタブが自動保存を更新したため、このタブの自動保存を止めました（別のタブの作業を上書きしないため）。このタブの作業は「保存」でファイルに残してください。',
   'project.otherTab':
-    'このアプリは別のタブでも開かれています。自動保存は、最後に変更したタブのものだけが残ります。',
+    'このアプリは別のタブでも開かれています。別のタブが後から自動保存したときは、このタブの変更は自動保存せず、お知らせします。',
   'project.confirm.title': '今のデータを置き換えますか',
   'project.confirm.body': 'ファイル {file} を開くと、いま開いているデータは置き換わります。',
   'project.confirm.saveHint':

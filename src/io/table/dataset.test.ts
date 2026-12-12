@@ -102,6 +102,18 @@ describe('FR-IN-03: 2 表を Dataset にする', () => {
 });
 
 describe('FR-IN-05 / FR-IN-06 / FR-IN-07: 値と警告', () => {
+  it('FR-IN-06: 向きが「エッジごと」でないのに向きの列があれば、無視することを警告する（レビュー H-04）', () => {
+    const edges = parseTextTable('source,target,directed\n1,2,false');
+    const mapping = { fields: { source: 0, target: 1, directed: 2 }, attributes: [] };
+    for (const mode of ['directed', 'undirected'] as const) {
+      const result = importTables(nodes, edges, nodeMapping, mapping, mode);
+      expect(result.dataset).not.toBeNull();
+      expect(result.warnings).toMatchObject([
+        { code: 'directed-ignored', severity: 'warning', column: 'directed', table: 'edge' },
+      ]);
+    }
+    expect(importTables(nodes, edges, nodeMapping, mapping, 'mixed').warnings).toEqual([]);
+  });
   it('型、複数値、欠損、暦、座標、混在方向と重みを保つ', () => {
     const table = parseTextTable(
       'id,label,type,lat,lon,start,end,note\n1,A,p,35,139,1050,〔欠〕,□\n2,B,p,,,,,x',

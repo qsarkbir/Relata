@@ -12,6 +12,7 @@ import { GeoSourceControls, GeoSourceInfo } from './GeoSourceControls';
 import { useMapView, useT } from './hooks';
 import { PanelSection } from './ui/CollapsibleSection';
 import { Field } from './ui/Field';
+import { isImeComposing } from './ui/ime';
 import { tRich } from './richText';
 
 /** {@link MapSettings} の props。 */
@@ -73,7 +74,8 @@ export function MapSettings({ dataset, nodeData, geoAttrs, bundlingView }: Props
     if (attrDraft !== map.customTiles.attribution) patchCustomTiles({ attribution: attrDraft });
   };
   const commitOnEnter = (commit: () => void) => (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') commit();
+    // 変換を確定する Enter で、入力途中の URL を確定しない。
+    if (e.key === 'Enter' && !isImeComposing(e)) commit();
   };
 
   return (

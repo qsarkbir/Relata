@@ -10,7 +10,7 @@ import { toGraphFileImport } from './tables';
 import type { GraphFileImport } from './types';
 import { parseXml } from './xml';
 
-export { GRAPH_FILE_MAX_BYTES, GRAPH_FILE_MAX_CELLS } from './xml';
+export { GRAPH_FILE_MAX_BYTES, GRAPH_FILE_MAX_CELLS, decodeGraphFileBytes } from './xml';
 export { restoreTimeLabels } from './restore';
 export type {
   GraphFileColumnHint,

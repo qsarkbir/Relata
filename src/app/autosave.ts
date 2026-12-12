@@ -29,7 +29,9 @@ export type AutosaveProblem =
   /** 保存する文字列を作れなかった。 */
   | 'serialize'
   /** 保存してあったものがこのアプリより新しい版なので、自動保存を止めた。 */
-  | 'stopped';
+  | 'stopped'
+  /** 別のタブが後から自動保存したので、このタブの自動保存を止めた（上書きしない）。 */
+  | 'conflict';
 
 /** createAutosave の部品。 */
 export interface AutosaveDeps {
@@ -98,8 +100,16 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
   let stopped = false;
   let applying = false;
   const told = new Set<AutosaveProblem>();
+  // 【なぜ】このタブが最後に見た保存の中身（復元で読んだもの、このタブが書いたもの）。undefined は「まだ
+  //   知らない」（読めなかったときなど）で、そのときは照合しない。書く前に保存先を読み、ここと違えば、
+  //   別のタブが後から保存したとみなして上書きしない（2026-12-12 のレビュー C-01、利用者の決定）。
+  //   以前は「最後に変更したタブのものだけが残る」と知らせるだけで、別のタブの作業を黙って上書きした。
+  let lastSeen: string | null | undefined;
+  const isStopped = (): boolean => stopped;
 
   // 【なぜ】失敗は黙らせない。ただし毎回知らせると邪魔なので、種類ごとに一度だけ。動作は続ける。
+  //   保存に成功したら覚えを消す。いったん直った後にまた失敗したら、もう一度知らせる
+  //   （一度知らせた種類を黙らせ続けると、新しい失敗に気づけない。2026-12-12 のレビュー H-02）。
   const problem = (p: AutosaveProblem): void => {
     if (told.has(p)) return;
     told.add(p);
@@ -126,8 +136,26 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
       problem('serialize');
       return;
     }
+    // 別のタブが後から保存していないかを確かめる。保存先が空（消した後）なら上書きしてよい。
+    //   読めないときは確かめずに書く（書く方の失敗として知らせる）。
+    if (lastSeen !== undefined) {
+      const current = await deps.storage.load().catch(() => null);
+      // 【なぜ】関数を通して読む。await の間に変わりうる値を、TypeScript が「false のまま」と誤って絞り込むため。
+      if (isStopped()) return;
+      if (current !== null && current !== lastSeen) {
+        // 【なぜ】以後このタブは書かない。書き直せば、別のタブの作業を消してしまう。
+        //   このタブの作業は「保存」でファイルに残してもらう。待っている保存も捨てる。
+        stopped = true;
+        clearTimeout(timer);
+        timer = undefined;
+        problem('conflict');
+        return;
+      }
+    }
     try {
       await deps.storage.save(text);
+      lastSeen = text;
+      told.clear();
     } catch (e) {
       problem(classify(e));
     }
@@ -164,6 +192,8 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
           problem('unavailable');
           return;
         }
+        // 保存先の今の中身を覚える（適用しないときも。照合の基準にする）。
+        lastSeen = text;
         if (text === null) return;
         // 【なぜ】読み取りの間に利用者がファイルを開いていたら、その作業を優先する（D-33 (2)）。
         if (data.getState().dataset !== before) return;
@@ -252,6 +282,7 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
       }
       try {
         await deps.storage.clear();
+        lastSeen = null;
         return true;
       } catch {
         return false;

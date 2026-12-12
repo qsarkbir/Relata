@@ -12,6 +12,15 @@ it('FR-IN-05: 列全体を検査し、年だけの列は数値を優先する', 
   expect(inferColumnType(['1650-01-01'])).toBe('date');
   expect(inferColumnType(['1', 'abc'])).toBe('string');
 });
+it('FR-IN-05: 数値で原文が失われる値（先頭の 0、大きすぎる整数、0 になる小数）があれば文字列を提案する', () => {
+  // 【なぜ】以前は `001` と `1` が同じ値になり、警告なしに保存された（2026-12-12 のレビュー H-05）。
+  expect(inferColumnType(['001', '1'])).toBe('string');
+  expect(inferColumnType(['-01.5'])).toBe('string');
+  expect(inferColumnType(['9007199254740993'])).toBe('string');
+  expect(inferColumnType(['1e-400'])).toBe('string');
+  // 失われない値は今までどおり数値。
+  expect(inferColumnType(['0', '0.5', '10', '9007199254740991', '1e308'])).toBe('number');
+});
 it('FR-IN-05 / FR-IN-07: 欠損理由、複数値、列のヒジュラ暦を保つ', () => {
   expect(
     convertCell('〔欠〕', { type: 'date', missingTokens: [{ token: '〔欠〕', reason: 'lost' }] })

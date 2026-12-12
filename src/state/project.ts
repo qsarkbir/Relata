@@ -13,7 +13,8 @@ import type { MapViewState } from './mapViewStore';
 import { geoSourceToSave, isDefaultMapView } from './mapViewStore';
 import type { TimelineViewState } from './timelineStore';
 import { isDefaultTimeline } from './timelineStore';
-import { DEFAULT_TABLE_VIEW, DEFAULT_WORKSPACE } from '../core/project';
+import { DEFAULT_TABLE_VIEW, DEFAULT_TIMELINE, DEFAULT_WORKSPACE } from '../core/project';
+import { withDatedTarget } from './timeAxis';
 import type { DisplayState } from './displayStore';
 import { DEFAULT_CALENDAR_DISPLAY, isDefaultTimeSettings } from '../core/time';
 import type { TimeStoreState } from './timeStore';
@@ -149,7 +150,11 @@ export function applySnapshot(
   targets.display
     ?.getState()
     .setCalendar(snapshot.view.display?.calendar ?? DEFAULT_CALENDAR_DISPLAY);
-  targets.timeline?.getState().reset(snapshot.view.timeline);
+  // 【なぜ】年表の設定を保存していないファイルは、既定の対象（ノード）に日付が無く、エッジにあれば
+  //   エッジにする（withDatedTarget。レビュー M-08）。保存した設定は、利用者の選んだものとしてそのまま使う。
+  targets.timeline
+    ?.getState()
+    .reset(snapshot.view.timeline ?? withDatedTarget(snapshot.dataset, DEFAULT_TIMELINE));
   targets.time?.getState().reset(snapshot.view.time);
   // 【なぜ】項目が無いファイル（版 2 以前）は既定に戻す（前のプロジェクトの背景や表示範囲を残さない）。
   targets.map?.getState().reset({

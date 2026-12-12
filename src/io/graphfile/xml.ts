@@ -14,6 +14,73 @@
 export const GRAPH_FILE_MAX_BYTES = 50 * 1024 * 1024;
 
 /**
+ * XML の宣言（`<?xml … encoding="…"?>`）に書ける文字コードの名前と、`TextDecoder` のラベルの対応。
+ *
+ * 【なぜ】読み込める文字コードは表の読み込みと同じ UTF-8 と Shift_JIS だけ（D-27、FR-IN-01）。
+ * 宣言の名前は書き手によって揺れる（`UTF8`、`Shift-JIS`、`Windows-31J` など）ので、小文字にして引く。
+ */
+const XML_ENCODINGS: Readonly<Record<string, string>> = {
+  'utf-8': 'utf-8',
+  utf8: 'utf-8',
+  shift_jis: 'shift_jis',
+  'shift-jis': 'shift_jis',
+  sjis: 'shift_jis',
+  'x-sjis': 'shift_jis',
+  'windows-31j': 'shift_jis',
+  cp932: 'shift_jis',
+  ms_kanji: 'shift_jis',
+};
+
+/**
+ * GEXF・GraphML・旧 Palladio の JSON のファイルのバイト列を、文字列に復号する。
+ *
+ * 手順: (1) UTF-16/32 の BOM は断る。(2) UTF-8 の BOM があれば UTF-8。(3) 先頭の XML の宣言に
+ * `encoding` があれば、その文字コード（UTF-8 か Shift_JIS だけ）。(4) 無ければ UTF-8（XML と JSON の既定）。
+ * どの場合も、ファイル全体を厳密に（`fatal: true`）復号し、読めなければ断る。計算量はバイト数 n に O(n)。
+ *
+ * 【なぜ】`File.text()` は宣言を見ずに常に UTF-8 として読み、読めないバイトを黙って置換文字（�）に
+ * する。Shift_JIS の GEXF の人名や地名が、警告なしに「����」で取り込まれてしまう（2026-12-12 の
+ * レビュー H-06）。史料の固有名詞を壊して保存しないよう、復号できなければ読み込みを止める。
+ *
+ * @param bytes - ファイルの全バイト
+ * @returns 復号した文字列
+ * @throws Error - 未対応の文字コード、宣言の文字コードで読めないとき（利用者に見せる日本語の説明つき）
+ */
+export function decodeGraphFileBytes(bytes: Uint8Array): string {
+  const unsupportedBom =
+    (bytes[0] === 0xff && bytes[1] === 0xfe) ||
+    (bytes[0] === 0xfe && bytes[1] === 0xff) ||
+    (bytes[0] === 0 && bytes[1] === 0 && bytes[2] === 0xfe && bytes[3] === 0xff);
+  if (unsupportedBom)
+    throw new Error('UTF-16/32 のファイルは未対応です。UTF-8 で保存してください。');
+  const utf8Bom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+  // 【なぜ】宣言は先頭にあり、ASCII の文字だけで書かれる（UTF-8 と Shift_JIS では ASCII の範囲が同じ）。
+  //   先頭の 256 バイトだけを latin1 で読んで探す（多バイト文字の途中で切れても ASCII の部分は崩れない）。
+  const head = new TextDecoder('latin1').decode(bytes.subarray(0, 256));
+  const declared = utf8Bom
+    ? undefined
+    : /^\s*<\?xml[^>]*?\bencoding\s*=\s*["']([^"']+)["']/u.exec(head)?.[1];
+  let label = 'utf-8';
+  if (declared !== undefined) {
+    const known = XML_ENCODINGS[declared.trim().toLowerCase()];
+    if (known === undefined)
+      throw new Error(
+        `文字コード ${declared} のファイルは未対応です。UTF-8 で保存し直してください（読み込めるのは UTF-8 と Shift_JIS）。`,
+      );
+    label = known;
+  }
+  try {
+    return new TextDecoder(label, { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error(
+      label === 'utf-8'
+        ? 'UTF-8 として読めない文字を含みます。文字コードを確かめ、UTF-8 で保存し直してください。'
+        : `宣言された文字コード（${declared ?? label}）として読めない文字を含みます。`,
+    );
+  }
+}
+
+/**
  * XML の文字列を解析し、根の要素を返す。
  *
  * @param text - XML の文字列

@@ -4,6 +4,7 @@ import { DEFAULT_TIMELINE } from '../core/project';
 import type { TimelineSettings } from '../core/project';
 import type { DataState } from './dataStore';
 import { dataStore } from './dataStore';
+import { withDatedTarget } from './timeAxis';
 
 /**
  * 年表の、保存する設定のストア（R-23、D-35、D-42）。
@@ -80,10 +81,12 @@ export function bindTimelineToData(
 ): () => void {
   return data.subscribe((s, prev) => {
     // 【なぜ】出どころの属性名は前のデータのもの。プロジェクトを開くときは applySnapshot が置き直す。
+    //   対象は、今の対象に日付が無く、もう一方にあるときだけ替える（withDatedTarget。レビュー M-08）。
     if (s.dataset !== prev.dataset) {
       const t = timeline.getState().timeline;
-      if (t.node !== null || t.edge !== null)
-        timeline.getState().reset({ ...t, node: null, edge: null });
+      const cleared = t.node !== null || t.edge !== null ? { ...t, node: null, edge: null } : t;
+      const next = s.dataset === null ? cleared : withDatedTarget(s.dataset, cleared);
+      if (next !== t) timeline.getState().reset(next);
     }
   });
 }

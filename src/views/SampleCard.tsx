@@ -36,6 +36,11 @@ interface SampleGalleryProps {
   readonly heading?: boolean;
   /** 見本を開き終えたときに呼ぶ（ダイアログを閉じるため）。 */
   readonly onOpened?: () => void;
+  /**
+   * 読み込み中の見本の隣に「取り消す」を出すか。モーダルのダイアログの中で使うときは true にする
+   * （画面の下の進行表示はダイアログの裏にあって押せないため）。
+   */
+  readonly inlineCancel?: boolean;
 }
 
 /**
@@ -51,11 +56,16 @@ interface SampleGalleryProps {
  * @param props - 見出しの有無と、開き終えたときの処理
  * @returns 見本のカードの並び
  */
-export function SampleGallery({ heading = true, onOpened }: SampleGalleryProps) {
+export function SampleGallery({
+  heading = true,
+  onOpened,
+  inlineCancel = false,
+}: SampleGalleryProps) {
   const t = useT();
   const locale = useUi((s) => s.locale);
   const hasData = useData((s) => s.dataset !== null);
-  const [loading, setLoading] = useState(false);
+  // 読み込み中の見本の id。null なら読み込んでいない。
+  const [loading, setLoading] = useState<Sample['id'] | null>(null);
   // 取得に失敗した見本の id。
   const [failed, setFailed] = useState<Sample['id'] | null>(null);
   // 置き換えの確認を待っている見本。
@@ -72,7 +82,7 @@ export function SampleGallery({ heading = true, onOpened }: SampleGalleryProps) 
     abort.current?.abort();
     abort.current = controller;
     const before = dataStore.getState().dataset;
-    setLoading(true);
+    setLoading(sample.id);
     setFailed(null);
     const task = uiStore.getState().startTask({ key: 'sample.task' }, () => {
       controller.abort();
@@ -92,7 +102,7 @@ export function SampleGallery({ heading = true, onOpened }: SampleGalleryProps) 
       if (!controller.signal.aborted) setFailed(sample.id);
     } finally {
       uiStore.getState().endTask(task);
-      setLoading(false);
+      setLoading(null);
     }
   };
   return (
@@ -148,7 +158,7 @@ export function SampleGallery({ heading = true, onOpened }: SampleGalleryProps) 
                 <button
                   type="button"
                   className="rl-primary"
-                  disabled={loading}
+                  disabled={loading !== null}
                   aria-label={t('sample.open', { name })}
                   onClick={() => {
                     if (hasData) setConfirm(sample);
@@ -157,6 +167,20 @@ export function SampleGallery({ heading = true, onOpened }: SampleGalleryProps) 
                 >
                   {t('sample.openShort')}
                 </button>
+                {/* 【なぜ】見本のダイアログ（モーダル）の中から読み込むと、画面の下の進行表示の「取り消す」は
+                    ダイアログの裏にあって押せない（モーダルの外は操作できない）。ダイアログの中では、
+                    押したボタンの隣にも「取り消す」を出す（2026-12-12 のレビュー M-14）。 */}
+                {inlineCancel && loading === sample.id && (
+                  <button
+                    type="button"
+                    aria-label={t('tasks.cancelLabel', { label: t('sample.task') })}
+                    onClick={() => {
+                      abort.current?.abort();
+                    }}
+                  >
+                    {t('tasks.cancel')}
+                  </button>
+                )}
               </div>
               <div role="alert">{failed === sample.id && <p>{t('sample.error')}</p>}</div>
             </article>
@@ -198,6 +222,7 @@ export function SamplesDialog() {
     <ModalDialog id="samples" title={t('sample.dialog.title')} className="samples-dialog">
       <SampleGallery
         heading={false}
+        inlineCancel
         onOpened={() => {
           uiStore.getState().setOpenDialog(null);
         }}

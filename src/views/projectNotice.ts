@@ -39,6 +39,8 @@ export type ProjectNotice =
   | { readonly kind: 'autosave-serialize' }
   /** 自動保存がこのアプリより新しい版だったので、自動保存を止めた（上書きしない）。 */
   | { readonly kind: 'autosave-stopped' }
+  /** 別のタブが後から自動保存したので、このタブの自動保存を止めた（C-01）。 */
+  | { readonly kind: 'autosave-conflict' }
   /** 自動保存を消した。 */
   | { readonly kind: 'autosave-cleared' }
   /** 自動保存を消せなかった。 */

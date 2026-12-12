@@ -168,7 +168,28 @@ function convertWithTokens(
 }
 
 /**
+ * 数値として読むと、原文の情報が失われる値かを調べる。
+ *
+ * 対象: 先頭の 0（`001`、`-01.5`。識別の番号や史料の番号に多い）、安全に表せる範囲（±2^53−1）を
+ * 超える整数（`9007199254740993` が `…992` になる）、0 でない値が 0 になるもの（`1e-400`）。
+ *
+ * @param text - セルの原文（数値として読める形であること）
+ * @returns 失われるなら true
+ */
+function numberLosesText(text: string): boolean {
+  const trimmed = text.trim();
+  if (/^[+-]?0\d/u.test(trimmed)) return true;
+  const value = Number(trimmed);
+  if (/^[+-]?\d+$/u.test(trimmed) && !Number.isSafeInteger(value)) return true;
+  return value === 0 && /[1-9]/u.test(trimmed.replace(/e.*$/iu, ''));
+}
+
+/**
  * 欠損を除く全セルに合う型を提案する。年だけの数値は数値を優先し、日付への変更は利用者が行う。
+ *
+ * 数値として読める列でも、1 つでも原文の情報が失われる値（先頭の 0、大きすぎる整数など。
+ * `numberLosesText`）があれば、文字列を提案する（2026-12-12 のレビュー H-05、利用者の決定）。
+ * 以前は数値を提案し、`001` と `1` が同じ値になって、確定と自動保存まで警告が出なかった。
  * @param cells - 列のセル全体
  * @param missingTokens - 欠損を表す記号
  * @returns 提案する列の型。カテゴリは意味の判断が必要なので利用者が指定する
@@ -182,7 +203,15 @@ export function inferColumnType(
   const values = cells.filter((c) => matchMissingToken(c, tokens) === undefined);
   if (values.length === 0) return 'string';
   for (const type of ['boolean', 'number', 'date'] as const) {
-    if (values.every((c) => convertWithTokens(c, { type }, tokens).ok)) return type;
+    if (values.every((c) => convertWithTokens(c, { type }, tokens).ok)) {
+      // 【なぜ】数値で失われる値があれば、日付も試さずに文字列にする（`001` は日付の 1 年としても読めてしまう）。
+      if (
+        type === 'number' &&
+        values.some((c) => numberValue(c) !== undefined && numberLosesText(c))
+      )
+        return 'string';
+      return type;
+    }
   }
   return 'string';
 }

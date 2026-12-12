@@ -181,6 +181,69 @@ describe('autosave', () => {
     expect(onProblem.mock.calls).toEqual([['quota']]);
   });
 
+  it('FR-PJ-02: 別のタブが後から自動保存していたら上書きせず、このタブの自動保存を止めて知らせる', async () => {
+    // 【なぜ】2 つのタブが同じ保存先を共有する（レビュー C-01）。
+    const mem = memory();
+    const a = setup(mem);
+    const b = setup(mem);
+    await a.auto.restore();
+    await b.auto.restore();
+    a.auto.start();
+    b.auto.start();
+    a.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    const fromA = mem.value;
+    expect(fromA).not.toBeNull();
+    // タブ B は A の保存を知らないまま変更する → A の保存を上書きしない。
+    b.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(mem.value).toBe(fromA);
+    expect(b.onProblem.mock.calls).toEqual([['conflict']]);
+    // A は自分の保存の上に、続けて保存できる。
+    a.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(mem.saves).toBe(2);
+    expect(a.onProblem).not.toHaveBeenCalled();
+    // B は止まったまま（以後も書かない）。
+    b.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(mem.saves).toBe(2);
+  });
+
+  it('FR-PJ-02: 保存先が空（消した後）なら、別のタブがあっても保存する', async () => {
+    const mem = memory();
+    mem.value = 'old';
+    const a = setup(mem);
+    await a.auto.restore();
+    a.auto.start();
+    mem.value = null;
+    a.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(mem.saves).toBe(1);
+    expect(a.onProblem).not.toHaveBeenCalledWith('conflict');
+  });
+
+  it('FR-PJ-02: いったん保存に成功した後にまた失敗したら、もう一度知らせる', async () => {
+    let fail = true;
+    const flaky: AutosaveStorage = {
+      ...memory(),
+      save: () =>
+        fail ? Promise.reject(new DOMException('full', 'QuotaExceededError')) : Promise.resolve(),
+    };
+    const { data, onProblem, auto } = setup(flaky);
+    auto.start();
+    const step = async (): Promise<void> => {
+      data.getState().setDataset(sampleDataset());
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    };
+    await step();
+    fail = false;
+    await step();
+    fail = true;
+    await step();
+    expect(onProblem.mock.calls).toEqual([['quota'], ['quota']]);
+  });
+
   it('FR-PJ-02: clear は進行中の保存の完了を待ってから消す', async () => {
     const order: string[] = [];
     let release: () => void = () => undefined;

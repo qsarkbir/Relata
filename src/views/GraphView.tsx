@@ -61,6 +61,7 @@ import { useNetwork, useNetworkDataset } from './useNetwork';
 import { clientToSvg, useRangeSelect } from './useRangeSelect';
 import { RangeSelectSummary } from './RangeSelectSummary';
 import { EgoControl } from './EgoControl';
+import { visibleArea } from './shell/visibleArea';
 import { egoDirectionAvailable } from './egoDirection';
 import { egoNoteText } from './filter/egoNotes';
 import { NeighborEvidence, SelectedEdges } from './ProjectionEvidence';
@@ -152,7 +153,12 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
   const displaySlot = useShell((s) => s.slots['display-graph']);
   const detailSlot = useShell((s) => s.slots['detail-graph']);
   const displayOpen = useUi((s) => s.panelOpen && s.panelTab === 'display');
-  const insets = useVisibleInsets();
+  const {
+    top: insetTop,
+    right: insetRight,
+    bottom: insetBottom,
+    left: insetLeft,
+  } = useVisibleInsets();
   const cardTitle = useRef<HTMLHeadingElement>(null);
   const [highlight, setHighlight] = useState<'both' | 'in' | 'out'>('both');
   const [busy, setBusy] = useState(false);
@@ -376,14 +382,19 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
    * 【なぜ】0 件の図は余白だけなので、収める倍率が巨大になり、フィルタを解除した後も残ってしまう。
    */
   // 【なぜ】全体表示は「見える範囲」（パネルと浮いた操作部を除いた範囲）に収める（D-62）。
-  //   見える範囲が狭すぎる（窓が小さい）ときは、枠の全体を使う。
-  const visible = useMemo(() => {
-    const width = canvas.width - insets.left - insets.right;
-    const height = canvas.height - insets.top - insets.bottom;
-    return width >= 160 && height >= 120
-      ? { x: insets.left, y: insets.top, width, height }
-      : { x: 0, y: 0, width: canvas.width, height: canvas.height };
-  }, [canvas, insets.left, insets.right, insets.top, insets.bottom]);
+  //   見える範囲が狭すぎる（窓が小さい）ときも、枠の全体には戻さない。以前は枠の全体に戻していたため、
+  //   小さなスマートフォンでは、ほとんどのノードが上の検索やズームの裏に置かれた（2026-12-12 の
+  //   レビュー H-10）。足りない分だけ差し引きを減らし（上と左から）、最小の幅と高さを確保する。
+  const visible = useMemo(
+    () =>
+      visibleArea(canvas, {
+        top: insetTop,
+        right: insetRight,
+        bottom: insetBottom,
+        left: insetLeft,
+      }),
+    [canvas, insetTop, insetRight, insetBottom, insetLeft],
+  );
   const visibleRef = useRef(visible);
   useEffect(() => {
     visibleRef.current = visible;

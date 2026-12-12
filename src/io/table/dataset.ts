@@ -88,7 +88,8 @@ export interface ImportWarning {
     | 'invalid-date'
     | 'invalid-certainty'
     | 'invalid-coordinate'
-    | 'date-warning';
+    | 'date-warning'
+    | 'directed-ignored';
   readonly severity: 'warning' | 'error';
   readonly message: string;
 }
@@ -111,6 +112,8 @@ export interface TableImportResult {
  * @param edgeMapping - エッジ列の対応
  * @param graphMode - グラフの向き
  * @param title - 題名
+ * @param options - 内部の呼び出し用。`endpointsChecked` が true なら、エッジの端点の列を欠損の記号と照合しない
+ *   （1 表の読み込みが、元の値で照合した後に一時の連番を端点に入れて呼ぶため）
  * @returns データ、警告、修正用の元表
  */
 export function importTables(
@@ -120,6 +123,7 @@ export function importTables(
   edgeMapping: TableMapping,
   graphMode: GraphMode = 'directed',
   title = '',
+  options: { readonly endpointsChecked?: boolean } = {},
 ): TableImportResult {
   const warnings: ImportWarning[] = [];
   const nodes: GraphNode[] = [];
@@ -132,6 +136,20 @@ export function importTables(
   const schema: AttributeDef[] = [];
   const tables = { node: nodeTable, edge: edgeTable };
 
+  // 【なぜ】向きの列は、向きが「エッジごとに指定」（mixed）のときだけ読む。「有向」「無向」のときは黙って無視すると、
+  //   `directed=false` の行も有向として読み込まれ、気づけない（2026-12-12 のレビュー H-04、利用者の決定）。
+  //   列の対応を変えずに済むよう、エラーではなく警告にする（「エッジごとに指定」に変えれば列が効く）。
+  const directedColumn = edgeMapping.fields.directed;
+  if (directedColumn !== undefined && graphMode !== 'mixed')
+    warnings.push({
+      table: 'edge',
+      ...(edgeTable.headers[directedColumn] === undefined
+        ? {}
+        : { column: edgeTable.headers[directedColumn] }),
+      code: 'directed-ignored',
+      severity: 'warning',
+      message: `グラフの種類が「${graphMode === 'directed' ? '有向' : '無向'}」なので、向きの列を使わず、すべてのエッジを${graphMode === 'directed' ? '有向' : '無向'}として読みます。`,
+    });
   for (const [table, mapping] of [
     [nodeTable, nodeMapping],
     [edgeTable, edgeMapping],
@@ -385,7 +403,9 @@ export function importTables(
         });
       } else {
         const resolve = (field: 'source' | 'target'): NodeId | undefined => {
-          if (isMissingToken(cell(field))) {
+          // 【なぜ】1 表の読み込みの一時の連番（"0"、"1"…）を、利用者の欠損の記号（"0" など）と
+          //   照合しない。照合すると、正しい行が「欠損」として拒まれる（2026-12-12 のレビュー M-01）。
+          if (options.endpointsChecked !== true && isMissingToken(cell(field))) {
             warn('invalid-value', `${field} の値が欠損です。`, 'error', field);
             return undefined;
           }

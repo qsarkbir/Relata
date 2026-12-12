@@ -204,7 +204,7 @@ test.describe('D-51 補足: 利用者のタイルのファイルは、開いた�
     await expect(page.locator('.map-overlay-key bdi')).toHaveText('access_token');
   });
 
-  test('NFR-02: 自動保存からの復元（利用者自身の作業）は、そのまま地図を読む', async ({
+  test('NFR-02: 許した後の自動保存からの復元（利用者自身の作業）は、そのまま地図を読む', async ({
     page,
     context,
   }) => {
@@ -218,6 +218,28 @@ test.describe('D-51 補足: 利用者のタイルのファイルは、開いた�
     const rs = record(page);
     await page.reload();
     await expect(page.getByTestId('map-gate')).toHaveCount(0);
+    await expect.poll(() => tilesOf(rs, CUSTOM_HOST).length).toBeGreaterThan(0);
+  });
+
+  test('NFR-02: 許さないまま閉じた custom のファイルは、自動保存から復元しても、押すまでそのホストへ要求しない', async ({
+    page,
+    context,
+  }) => {
+    // 【なぜ】以前は復元のときに待たず、開いた人が許していないタイルを読んでいた（2026-12-12 のレビュー H-01）。
+    await context.route(`https://${CUSTOM_HOST}/**`, (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: solidTilePng(90, 170, 110) }),
+    );
+    await startApp(page);
+    await openProject(page, project('geo', custom));
+    await expect(page.getByTestId('map-gate')).toBeVisible();
+    await waitForAutosave(page, (s) => JSON.stringify(s.view).includes('"mainView":"map"'));
+    const rs = record(page);
+    await page.reload();
+    const gate = page.getByTestId('map-gate');
+    await expect(gate).toContainText(CUSTOM_HOST);
+    await page.waitForTimeout(800);
+    expect(tilesOf(rs, CUSTOM_HOST)).toEqual([]);
+    await gate.getByRole('button', { name: '地図を表示する' }).click();
     await expect.poll(() => tilesOf(rs, CUSTOM_HOST).length).toBeGreaterThan(0);
   });
 });

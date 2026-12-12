@@ -495,13 +495,9 @@
   margin-inline: 0;
   margin-block: 4px;
 }
-.import-report {
-  position: absolute;
-  inset-block-start: 64px;
-  inset-inline-start: calc(50% + var(--shell-left) / 2);
-  transform: translateX(-50%);
-  z-index: 19;
-  max-inline-size: min(560px, 90vw);
+/* 表の読み込みの警告。ほかのお知らせと同じ欄（.shell-notices）に並ぶ（レビュー M-06）。 */
+.shell-notices > .import-report {
+  margin: 0;
   padding: 8px 12px;
   background: var(--rl-surface);
   border: var(--rl-border-width) solid var(--rl-border-float);
@@ -649,6 +645,7 @@
   .shell-summary {
     display: none;
   }
+
   /* 【なぜ】狭い画面では、お知らせを浮かべず、図と時間の帯の間に並べる。浮かべると、シートの上に
      残った狭い高さで、広げた帯（年表のタブや再生）を覆って押せなくなる（2026-12-03 の CI）。
      並べると図の高さが減り、帯は中でスクロールする。長いお知らせは、お知らせの中でスクロールする。 */
