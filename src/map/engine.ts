@@ -565,6 +565,22 @@ export function createMapEngine(
   };
   let attribution = showAttribution();
 
+  // 表示中のタイルを読んでいる間は、枠に `aria-busy="true"` を付ける（読み終えて静止したら false）。
+  // 【なぜ】MapLibre は画像の要求を同時に 16 件までしか出さず、残りは前の要求が返るのを待ってから出す。
+  //   そのため要求は 2 回以上に分かれて届き、間が 1 秒を超えることもある。E2E が「要求の数がしばらく
+  //   変わらない」ことで読み込みの終わりを推し量ると、後の組を取りこぼす（地図の書き出しの E2E が時々
+  //   落ちた原因）。MapLibre 自身の `idle`（タイルを読み終え、動きもフェードも終わった）を外から見える
+  //   形にして、テストはそれを待つ。`aria-busy` は「中身を更新中」を支援技術に伝える属性で、意味も合う。
+  container.setAttribute('aria-busy', 'true');
+  const markBusy = (): void => {
+    container.setAttribute('aria-busy', 'true');
+  };
+  map.on('dataloading', markBusy);
+  map.on('movestart', markBusy);
+  map.on('idle', () => {
+    container.setAttribute('aria-busy', 'false');
+  });
+
   // 呼ぶ側の操作による動きは通知しない（戻ってきて循環するのを避ける）。
   let silent = false;
   const listeners = new Set<ViewportListener>();
@@ -666,9 +682,17 @@ export function createMapEngine(
   const isTiled = (kind: BackgroundKind): boolean => kind === 'osm' || kind === 'custom';
   // 待っている間に `destroy()` されたら、待ちを失敗にして終わらせる。
   const pendingCaptures = new Set<(error: Error) => void>();
-  // MapLibre の今の canvas を、次の描画のイベントの中で 2D の canvas に写し、同じ瞬間の写しと対で返す。
-  // 【なぜ】`preserveDrawingBuffer` が false なので、描画の直後でないと読めない。写しも同じイベントの中で
-  // 取らないと、待つ間のパン・ズーム・背景の切り替えで、タイルの画像と点・線・帰属表示がずれる。10 秒で諦める。
+  // MapLibre の今の canvas を、表示中のタイルを読み終えた描画の直後（`idle`）に 2D の canvas に写し、
+  // 同じ瞬間の写しと対で返す。
+  // 【なぜ】`preserveDrawingBuffer` が false なので、描画の直後でないと読めない。MapLibre は `render` を
+  //   出した同じ処理の中で、読み残しも動きもフェードも無ければ `idle` を出すので、`idle` の中ではまだ
+  //   その描画を読める。写しも同じイベントの中で取らないと、待つ間のパン・ズーム・背景の切り替えで、
+  //   タイルの画像と点・線・帰属表示がずれる。
+  // 【なぜ】以前は次の `render` で写していたため、タイルの要求が分かれて届く途中（D-51 補足の (4) で新しく
+  //   取りには行かないが、画面が既に頼んだ分は届く）だと、欠けたタイルやフェード途中の半透明のタイルが
+  //   画像に入ることがあった。待つのは画面が既に頼んだタイルだけで、要求は増やさない。
+  // 読み込みが終わらない（遅い回線、再生で描き直しが続く）ときは 5 秒で待つのをやめ、次の描画を写す。
+  // それでも描画が来なければ 10 秒で諦める。
   const captureTiles = (): Promise<{ tiles: CanvasImageSource; snapshot: MapFigureInput }> =>
     new Promise((resolve, reject) => {
       if (destroyed) {
@@ -677,6 +701,8 @@ export function createMapEngine(
       }
       const settle = (): void => {
         window.clearTimeout(timer);
+        window.clearTimeout(fallback);
+        map.off('idle', onRender);
         map.off('render', onRender);
         pendingCaptures.delete(fail);
       };
@@ -687,6 +713,11 @@ export function createMapEngine(
       const timer = window.setTimeout(() => {
         fail(new Error('tile capture timeout'));
       }, 10_000);
+      const fallback = window.setTimeout(() => {
+        map.off('idle', onRender);
+        map.on('render', onRender);
+        map.triggerRepaint();
+      }, 5_000);
       const onRender = (): void => {
         try {
           const source = map.getCanvas();
@@ -704,7 +735,8 @@ export function createMapEngine(
         }
       };
       pendingCaptures.add(fail);
-      map.on('render', onRender);
+      // 読み終えて静止していれば、描き直した直後にすぐ `idle` が来る（待たずに写せる）。
+      map.on('idle', onRender);
       map.triggerRepaint();
     });
 

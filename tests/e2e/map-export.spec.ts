@@ -6,9 +6,9 @@
  */
 /// <reference lib="dom" />
 import { readFileSync } from 'node:fs';
-import { expect, siteHost, test, type Page } from './fixtures';
+import { expect, siteHost, solidTilePng, test, type Page } from './fixtures';
 import { gregorianToJdn } from '../../src/core/time';
-import { openExportDialog, openProject, startApp, menuItem } from './support';
+import { openExportDialog, openProject, startApp, menuItem, waitForMapTiles } from './support';
 
 test.use({ locale: 'ja-JP' });
 
@@ -72,21 +72,6 @@ function project({ background, unplaced = false }: Options) {
 async function waitForMap(page: Page): Promise<void> {
   await expect(page.locator('.map-engine canvas')).toHaveCount(2);
   await expect(page.locator('.relata-map-labels text')).toHaveCount(2);
-}
-
-/** タイルの要求の数が落ち着くまで待ち、その数を返す。 */
-async function settledTileCount(page: Page, requests: string[]): Promise<number> {
-  let last = -1;
-  await expect
-    .poll(async () => {
-      const now = requests.length;
-      const stable = now > 0 && now === last;
-      last = now;
-      await page.waitForTimeout(250);
-      return stable;
-    })
-    .toBe(true);
-  return requests.length;
 }
 
 /** PNG の幅と高さ（IHDR）。 */
@@ -198,7 +183,9 @@ test.describe('FR-OUT-06: 地図の書き出し', () => {
     await startApp(page);
     await openProject(page, project({ background: 'osm' }));
     await waitForMap(page);
-    const before = await settledTileCount(page, tiles);
+    // 画面が頼んだタイルを読み終えてから数える（分かれて届く後の組を、書き出しのせいと誤らない）。
+    await waitForMapTiles(page);
+    const before = tiles.length;
     expect(before).toBeGreaterThan(0);
     const dialog = await openExportDialog(page);
     // タイルの背景のときの注意（今のタイルを拡大する。新しく取りに行かない）を示す。
@@ -224,6 +211,46 @@ test.describe('FR-OUT-06: 地図の書き出し', () => {
       height: 24 * scale,
     };
     expect(await pixelStats(page, file.data, corner, 'dark')).toBeGreaterThan(40);
+  });
+
+  test('FR-OUT-06: タイルを読み込んでいる途中で書き出しても、読み終えるのを待ち、タイルの欠けない画像になる', async ({
+    page,
+  }) => {
+    // タイルの応答を止めておき、書き出しのボタンを押してから返す（読み込みの途中で書き出す状況を作る）。
+    // 【なぜ】以前は押した直後の描画を写したので、届いていないタイルが画像から欠けた。今は MapLibre が
+    //   読み終えて静止する（`idle`）のを待ってから写す。
+    // 止めている応答の続き。`release` で一度に全部を返し、それより後の要求は止めない。
+    const held: (() => void)[] = [];
+    let open = false;
+    const release = (): void => {
+      open = true;
+      for (const resume of held.splice(0)) resume();
+    };
+    const stubTile = solidTilePng(...OSM_STUB_RGB);
+    // 【なぜ】ページの route は、fixtures の context の route より先に効く。
+    await page.route('https://tile.openstreetmap.org/**', async (route) => {
+      if (!open)
+        await new Promise<void>((resume) => {
+          held.push(resume);
+        });
+      await route.fulfill({ status: 200, contentType: 'image/png', body: stubTile });
+    });
+    await startApp(page);
+    await openProject(page, project({ background: 'osm' }));
+    await waitForMap(page);
+    await expect(page.locator('.map-engine')).toHaveAttribute('aria-busy', 'true');
+    const dialog = await openExportDialog(page);
+    await dialog.getByRole('checkbox', { name: /凡例を入れる/u }).uncheck();
+    await dialog.getByRole('checkbox', { name: /出典表記を入れる/u }).uncheck();
+    const downloading = page.waitForEvent('download');
+    await dialog.getByRole('button', { name: '地図の PNG', exact: true }).click();
+    release();
+    const download = await downloading;
+    const data = readFileSync(await download.path());
+    const { width, height } = pngSize(data);
+    // ほぼ全面がタイルの色（点・線・文字・帰属表示の分だけ欠ける）。読み終える前に写すと 0 に近い。
+    const stub = await pixelStats(page, data, { x: 0, y: 0, width, height }, 'stub');
+    expect(stub).toBeGreaterThan(width * height * 0.9);
   });
 
   test('FR-OUT-06・NFR-02: タイル背景の PNG の書き出しでは、陸地のデータ（land-50m.geojson）を要求しない', async ({
