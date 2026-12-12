@@ -63,10 +63,49 @@ export interface MapViewport {
   readonly zoom: number;
 }
 
-/** 再生中の表示（FR-MP-03）。 */
+/**
+ * 粒子の進み方の一覧（FR-EX-11、D-76）。
+ *
+ * - `span`: エッジの日付の幅の間に、送り手から受け手へ動く（D-56。既定）
+ * - `constant`: 日付の幅の始まりに出発し、再生の実時間で決まった秒数（`particleSeconds`）で受け手に着く
+ *
+ * 【歴史の事情】史料の日付は日・月・年・「頃」と精度が混ざる。`span` では、日まで分かる書簡は一瞬で、
+ * 年だけ分かる書簡は約 1 年かけて動くので、日付の不確かさの違いが「移動の速さ」の違いに見えてしまう。
+ * `constant` は、すべての粒子を同じ速さで動かして、その読み違いを避ける。
+ */
+export const PARTICLE_PACES = ['span', 'constant'] as const;
+/** 粒子の進み方。 */
+export type ParticlePace = (typeof PARTICLE_PACES)[number];
+
+/**
+ * 粒子の進み方が `constant` のときに、送り手から受け手へ着くまでの再生の秒数の選択肢（0.5〜5 秒。D-76）。
+ *
+ * 【なぜ】任意の小数ではなく選択肢にする。再生の速さ（`TIME_SPEEDS`）や移動窓の幅と同じく、
+ * 選んだ値を保存して開き直したときに、同じ図になるようにするため（NFR-08）。
+ */
+export const PARTICLE_SECONDS = [0.5, 1, 1.5, 2, 3, 5] as const;
+/** 粒子が着くまでの再生の秒数。 */
+export type ParticleSeconds = (typeof PARTICLE_SECONDS)[number];
+
+/**
+ * 値が粒子の秒数の選択肢かを判定する型ガード。
+ *
+ * @param v - 判定する値（保存ファイルから読んだ値、画面の選択肢の値など）
+ * @returns 選択肢なら true
+ */
+// 【TS】`v is ParticleSeconds` は型ガード。true を返した分岐では、v を選択肢の数の和集合として扱える。
+export function isParticleSeconds(v: unknown): v is ParticleSeconds {
+  return PARTICLE_SECONDS.some((s) => s === v);
+}
+
+/** 再生中の表示（FR-MP-03、FR-EX-11）。 */
 export interface MapPlaybackSettings {
   /** 送り手から受け手へ動く粒子を出すか。 */
   readonly particles: boolean;
+  /** 粒子の進み方（FR-EX-11）。 */
+  readonly particlePace: ParticlePace;
+  /** `particlePace` が `constant` のとき、受け手に着くまでの再生の秒数。 */
+  readonly particleSeconds: ParticleSeconds;
   /** 時刻までの累積の次数でノードの大きさを変えるか。 */
   readonly cumulativeDegree: boolean;
 }
@@ -99,7 +138,7 @@ export const DEFAULT_MAP_VIEW: MapViewSettings = {
   direction: 'arrow',
   encoding: { ...DEFAULT_ENCODING, nodeShape: { kind: 'constant', shape: 'circle' } },
   labels: 'selected',
-  playback: { particles: true, cumulativeDegree: true },
+  playback: { particles: true, particlePace: 'span', particleSeconds: 1.5, cumulativeDegree: true },
   bundling: DEFAULT_BUNDLING_VIEW,
 };
 
@@ -221,6 +260,21 @@ export function parseMapViewDetailed(x: unknown): ParseResult<ParsedMapView> {
     if (v !== undefined) reset.push(`playback.${k}`);
     return DEFAULT_MAP_VIEW.playback[k];
   };
+  // T4-10 より前に保存したファイルには、粒子の進み方の項目が無い。無ければ既定（日付の幅）で、
+  //   これまでと同じ見た目になる（任意の項目。版は上げない）。
+  const particlePace = oneOf(
+    own(pb, 'particlePace'),
+    PARTICLE_PACES,
+    DEFAULT_MAP_VIEW.playback.particlePace,
+    'playback.particlePace',
+    reset,
+  );
+  const rawSeconds = own(pb, 'particleSeconds');
+  const particleSeconds = isParticleSeconds(rawSeconds)
+    ? rawSeconds
+    : DEFAULT_MAP_VIEW.playback.particleSeconds;
+  if (rawSeconds !== undefined && !isParticleSeconds(rawSeconds))
+    reset.push('playback.particleSeconds');
   const rawBundling = own(x, 'bundling');
   const bundling = rawBundling === undefined ? undefined : parseBundlingView(rawBundling);
   if (bundling !== undefined && !bundling.ok) reset.push('bundling');
@@ -261,7 +315,12 @@ export function parseMapViewDetailed(x: unknown): ParseResult<ParsedMapView> {
         ? { ...encoding.value, nodeShape: DEFAULT_MAP_VIEW.encoding.nodeShape }
         : DEFAULT_MAP_VIEW.encoding,
     labels: oneOf(own(x, 'labels'), MAP_LABELS, DEFAULT_MAP_VIEW.labels, 'labels', reset),
-    playback: { particles: bool('particles'), cumulativeDegree: bool('cumulativeDegree') },
+    playback: {
+      particles: bool('particles'),
+      particlePace,
+      particleSeconds,
+      cumulativeDegree: bool('cumulativeDegree'),
+    },
     bundling: bundling?.ok === true ? bundling.value : DEFAULT_BUNDLING_VIEW,
   };
   return { ok: true, value: { value, reset } };

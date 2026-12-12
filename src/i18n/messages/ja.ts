@@ -1323,6 +1323,13 @@ export const ja = {
   'map.labels.none': '表示しない',
   'map.playback.title': '再生中の表示',
   'map.playback.particles': '移動する粒子を表示',
+  'map.playback.pace': '粒子の速さ',
+  'map.playback.pace.span': '日付の幅に合わせる',
+  'map.playback.pace.constant': '一定',
+  'map.playback.seconds': '着くまでの時間',
+  'map.playback.secondsValue': '{seconds} 秒',
+  'map.playback.info':
+    '「日付の幅に合わせる」では、粒子は関係の日付の幅の間に送り手から受け手へ動きます。日まで分かる書簡は一瞬で、年だけ分かる書簡は約 1 年かけて動くので、速さの違いは移動の速さではなく日付の不確かさの違いです。「一定」では、日付の幅の始まりに出発し、再生の速さによらず決めた時間で受け手に着きます。止めて書き出す図にも、画面と同じ位置に描きます。',
   'map.playback.degree': '累積次数でノードの大きさを変える',
   'map.playback.outside': '選んだものは現在の再生時刻の外にあります。',
   'map.geo.note':

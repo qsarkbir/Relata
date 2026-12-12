@@ -44,6 +44,9 @@ export {
   MAP_EDGE_SHAPES,
   MAP_LABELS,
   MAP_ZOOM_MAX,
+  PARTICLE_PACES,
+  PARTICLE_SECONDS,
+  isParticleSeconds,
   parseMapView,
   parseMapViewDetailed,
   parseRemovedParams,
@@ -58,6 +61,8 @@ export type {
   MapViewport,
   MapViewSettings,
   ParsedMapView,
+  ParticlePace,
+  ParticleSeconds,
 } from './mapView';
 export { parseGeoSource, resolveGeoSource } from './geoSource';
 export { DEFAULT_METRICS_VIEW, isDefaultMetricsView, parseMetricsView } from './metricsView';

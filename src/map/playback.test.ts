@@ -3,8 +3,26 @@ import { describe, expect, it } from 'vitest';
 import { buildTimeIndex } from '../core/filter';
 import type { RelataGraph } from '../core/graph';
 import { toEdgeId, toNodeId, toNodeTypeId, type Dataset, type FuzzyDate } from '../core/model';
-import { DEFAULT_TIME_SETTINGS, makeTimeAxis } from '../core/time';
-import { degreeRadius, indexMapPlayback, mapPlaybackFrame, sameMapTime } from './playback';
+import { DEFAULT_MAP_VIEW, type MapPlaybackSettings } from '../core/project';
+import { DEFAULT_TIME_SETTINGS, makeTimeAxis, meanYearDays } from '../core/time';
+import {
+  constantTripDays,
+  degreeRadius,
+  indexMapPlayback,
+  mapPlaybackFrame,
+  sameMapTime,
+} from './playback';
+
+/**
+ * 既定の再生中の表示（粒子は日付の幅）に、指定した項目だけを上書きする。
+ *
+ * @param patch - 上書きする項目
+ * @returns 再生中の表示の設定
+ */
+const settings = (patch: Partial<MapPlaybackSettings> = {}): MapPlaybackSettings => ({
+  ...DEFAULT_MAP_VIEW.playback,
+  ...patch,
+});
 
 const a = toNodeId('a');
 const b = toNodeId('b');
@@ -110,8 +128,21 @@ function setup() {
     min: 2,
     max: 14,
   });
-  const frame = (to: number, from = -Infinity, particles = true, degree = true) =>
-    mapPlaybackFrame(index, { from, to }, { particles, cumulativeDegree: degree }, scale);
+  const frame = (
+    to: number,
+    from = -Infinity,
+    particles = true,
+    degree = true,
+    tripDays: number | null = null,
+  ) =>
+    mapPlaybackFrame(
+      index,
+      { from, to },
+      settings({ particles, cumulativeDegree: degree }),
+      scale,
+      null,
+      tripDays,
+    );
   return { frame, index, dates, graph, axis };
 }
 
@@ -160,7 +191,12 @@ function miniSetup(
   const dates = buildTimeIndex(dataset, { kind: 'span' }, { kind: 'span' });
   const index = indexMapPlayback(graph, new Set([a, b]), dates, null);
   const frame = (to: number, from = -Infinity) =>
-    mapPlaybackFrame(index, { from, to }, { particles: false, cumulativeDegree: false }, () => 0);
+    mapPlaybackFrame(
+      index,
+      { from, to },
+      settings({ particles: false, cumulativeDegree: false }),
+      () => 0,
+    );
   return { frame };
 }
 
@@ -241,12 +277,7 @@ describe('FR-MP-03・FR-TM-03: 地図の時間アニメーション', () => {
       },
       axis,
     );
-    const frame = mapPlaybackFrame(
-      index,
-      { from: 130, to: 140 },
-      { particles: true, cumulativeDegree: true },
-      (degree) => degree,
-    );
+    const frame = mapPlaybackFrame(index, { from: 130, to: 140 }, settings(), (degree) => degree);
     expect(index.nodes.has(c)).toBe(false);
     expect(frame.fadedNodes.has(c)).toBe(false);
     expect(frame.opacity.has('inferred')).toBe(false);
@@ -274,5 +305,50 @@ describe('FR-MP-03・FR-TM-03: 地図の時間アニメーション', () => {
     expect(frame(90, -Infinity, false, false).particles.size).toBe(0);
     expect(frame(90, -Infinity, false, false).radii.size).toBe(0);
     expect(frame(200).radii.has(d)).toBe(false);
+  });
+});
+
+describe('FR-EX-11: 粒子の速さを一定に', () => {
+  it('FR-EX-11: 一定では、日付の幅の始まりに出発し、決めた日数で受け手に着く', () => {
+    const { frame } = setup();
+    // 「fuzzy」は 80〜100 日の幅。日付の幅なら 90 日で半分だが、一定（10 日）なら 90 日で着く。
+    expect(frame(85, -Infinity, true, true, 10).particles.get('aggregate')).toBe(0.5);
+    expect(frame(90, -Infinity, true, true, 10).particles.get('aggregate')).toBe(1);
+    expect(frame(91, -Infinity, true, true, 10).particles.has('aggregate')).toBe(false);
+    expect(frame(91).particles.get('aggregate')).toBeCloseTo(0.55);
+    // 1 日だけの「exact」（110 日）は、日付の幅なら当日だけ受け手に出るが、一定なら 10 日かけて動く。
+    expect(frame(110, -Infinity, true, true, 10).particles.get('exact')).toBe(0);
+    expect(frame(115, -Infinity, true, true, 10).particles.get('exact')).toBe(0.5);
+    expect(frame(120, -Infinity, true, true, 10).particles.get('exact')).toBe(1);
+    expect(frame(121, -Infinity, true, true, 10).particles.has('exact')).toBe(false);
+    expect(frame(115).particles.has('exact')).toBe(false);
+  });
+
+  it('FR-EX-11: 一定でも、終わりが欠けた関係・無向の関係・粒子を切った設定には出さない', () => {
+    const { frame } = setup();
+    expect(frame(185, -Infinity, true, true, 10).particles.has('aggregate')).toBe(false);
+    expect(frame(85, -Infinity, true, true, 10).particles.has('projected')).toBe(false);
+    expect(frame(85, -Infinity, false, true, 10).particles.size).toBe(0);
+  });
+
+  it('FR-EX-11: 日数が壊れた値（0 以下・有限でない）なら、日付の幅に戻す', () => {
+    const { frame } = setup();
+    for (const days of [0, -5, Number.NaN, Infinity])
+      expect(frame(90, -Infinity, true, true, days).particles.get('aggregate')).toBe(0.5);
+  });
+
+  it('FR-EX-11: 着くまでの日数は、秒数 × 速度 × 区切りの暦の 1 年の日数', () => {
+    const constant = settings({ particlePace: 'constant', particleSeconds: 1.5 });
+    expect(constantTripDays(settings(), 10, 'gregorian')).toBeNull();
+    expect(constantTripDays(constant, 10, 'gregorian')).toBeCloseTo(1.5 * 10 * 365.2425);
+    // ヒジュラ暦の年表では、再生の時計と同じ平均の年（約 354.4 日）で換算する。
+    expect(constantTripDays(constant, 10, 'hijri')).toBeCloseTo(1.5 * 10 * meanYearDays('hijri'));
+  });
+
+  it('FR-EX-11: 一定のときは、速度が変わると止まっている時刻でもコマを作り直す', () => {
+    const time = { ...DEFAULT_TIME_SETTINGS, at: 150, speed: 5 } as const;
+    expect(sameMapTime(time, { ...time, speed: 25 }, true)).toBe(false);
+    expect(sameMapTime(time, { ...time }, true)).toBe(true);
+    expect(sameMapTime(time, { ...time, speed: 25 }, false)).toBe(true);
   });
 });

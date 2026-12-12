@@ -87,6 +87,8 @@ export function isDefaultMapView(m: MapViewSettings): boolean {
     JSON.stringify(m.encoding) === JSON.stringify(d.encoding) &&
     m.labels === d.labels &&
     m.playback.particles === d.playback.particles &&
+    m.playback.particlePace === d.playback.particlePace &&
+    m.playback.particleSeconds === d.playback.particleSeconds &&
     m.playback.cumulativeDegree === d.playback.cumulativeDegree &&
     isDefaultBundlingView(m.bundling)
   );

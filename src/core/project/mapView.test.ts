@@ -30,7 +30,12 @@ describe('view.map（D-59、FR-MP-01）', () => {
         edgeWidth: { ...DEFAULT_MAP_VIEW.encoding.edgeWidth, scale: 'log' },
       },
       labels: 'none',
-      playback: { particles: false, cumulativeDegree: true },
+      playback: {
+        particles: false,
+        particlePace: 'constant',
+        particleSeconds: 3,
+        cumulativeDegree: true,
+      },
       bundling: {
         enabled: true,
         strength: 0.8,
@@ -93,6 +98,23 @@ describe('view.map の既定に戻した項目と removedParams（D-24、D-52）
     expect(detailed({ viewport: null, customTiles: { url: '', attribution: '' } }).reset).toEqual(
       [],
     );
+  });
+  it('FR-EX-11: 粒子の進み方と秒数が無いファイル（T4-10 より前）は、日付の幅と既定の秒数で読む', () => {
+    const r = parseMapView({ playback: { particles: true, cumulativeDegree: false } });
+    expect(r.ok && r.value.playback).toEqual({
+      particles: true,
+      particlePace: 'span',
+      particleSeconds: 1.5,
+      cumulativeDegree: false,
+    });
+  });
+  it('FR-EX-11: 読めない進み方と、選択肢にない秒数は既定に戻し、パスを返す', () => {
+    const r = detailed({ playback: { particlePace: 'fast', particleSeconds: 7 } });
+    expect(r.value.playback).toEqual(DEFAULT_MAP_VIEW.playback);
+    expect([...r.reset].sort()).toEqual(['playback.particlePace', 'playback.particleSeconds']);
+    expect(detailed({ playback: { particleSeconds: '1.5' } }).reset).toEqual([
+      'playback.particleSeconds',
+    ]);
   });
   it('FR-MP-01: 読めずに既定へ戻した項目のパスを返す', () => {
     const r = detailed({

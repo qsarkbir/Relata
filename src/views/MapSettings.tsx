@@ -3,13 +3,22 @@ import type { KeyboardEvent } from 'react';
 import { checkTileUrl, TILE_PLACEHOLDERS } from '../core/geo';
 import type { TileUrlProblem } from '../core/geo';
 import type { Dataset } from '../core/model';
-import { MAP_BACKGROUNDS, MAP_EDGE_DIRECTIONS, MAP_EDGE_SHAPES, MAP_LABELS } from '../core/project';
+import {
+  isParticleSeconds,
+  MAP_BACKGROUNDS,
+  MAP_EDGE_DIRECTIONS,
+  MAP_EDGE_SHAPES,
+  MAP_LABELS,
+  PARTICLE_PACES,
+  PARTICLE_SECONDS,
+} from '../core/project';
 import type { GraphViewSettings, MapBackground } from '../core/project';
 import { mapBundlingController, mapViewStore, type BundlingView } from '../state';
 import { BundlingControls, BundlingInfo } from './BundlingControls';
 import { EncodingControls } from './EncodingControls';
 import { GeoSourceControls, GeoSourceInfo } from './GeoSourceControls';
-import { useMapView, useT } from './hooks';
+import { useMapView, useT, useUi } from './hooks';
+import { getNumberFormat } from './intl';
 import { PanelSection } from './ui/CollapsibleSection';
 import { Field } from './ui/Field';
 import { isImeComposing } from './ui/ime';
@@ -54,6 +63,7 @@ function tileProblemOf(url: string): TileUrlProblem | 'empty' | null {
 //       旧版の読み替え元の値を、型を書き写さずにそのまま受け渡すために使う。
 export function MapSettings({ dataset, nodeData, geoAttrs, bundlingView }: Props) {
   const t = useT();
+  const locale = useUi((s) => s.locale);
   const map = useMapView((s) => s.map);
   const { patchMap, patchCustomTiles } = mapViewStore.getState();
   const [urlDraft, setUrlDraft] = useState(map.customTiles.url);
@@ -237,7 +247,11 @@ export function MapSettings({ dataset, nodeData, geoAttrs, bundlingView }: Props
           </select>
         </Field>
       </PanelSection>
-      <PanelSection title={t('map.playback.title')} id="display-map-playback">
+      <PanelSection
+        title={t('map.playback.title')}
+        id="display-map-playback"
+        info={<p>{t('map.playback.info')}</p>}
+      >
         <Field label={t('map.playback.particles')} inline>
           <input
             type="checkbox"
@@ -247,6 +261,47 @@ export function MapSettings({ dataset, nodeData, geoAttrs, bundlingView }: Props
             }}
           />
         </Field>
+        {/* 粒子の速さ（FR-EX-11、D-76）。粒子を出さないときは選べないようにする（値は残す）。 */}
+        <Field label={t('map.playback.pace')}>
+          <select
+            value={map.playback.particlePace}
+            disabled={!map.playback.particles}
+            onChange={(e) => {
+              const particlePace = PARTICLE_PACES.find((pace) => pace === e.currentTarget.value);
+              if (particlePace !== undefined)
+                patchMap({ playback: { ...map.playback, particlePace } });
+            }}
+          >
+            {PARTICLE_PACES.map((pace) => (
+              <option key={pace} value={pace}>
+                {t(`map.playback.pace.${pace}`)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {/* 【なぜ】秒数は「一定」のときだけ意味を持つので、そのときだけ出す（使われない欄で迷わせない）。 */}
+        {map.playback.particlePace === 'constant' && (
+          <Field label={t('map.playback.seconds')}>
+            <select
+              value={String(map.playback.particleSeconds)}
+              disabled={!map.playback.particles}
+              onChange={(e) => {
+                // 選択肢の値は文字列なので、数に直してから選択肢かを確かめる。
+                const particleSeconds = Number(e.currentTarget.value);
+                if (isParticleSeconds(particleSeconds))
+                  patchMap({ playback: { ...map.playback, particleSeconds } });
+              }}
+            >
+              {PARTICLE_SECONDS.map((seconds) => (
+                <option key={seconds} value={String(seconds)}>
+                  {t('map.playback.secondsValue', {
+                    seconds: getNumberFormat(locale).format(seconds),
+                  })}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         <Field label={t('map.playback.degree')} inline>
           <input
             type="checkbox"
