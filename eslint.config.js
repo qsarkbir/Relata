@@ -696,7 +696,13 @@ export default defineConfig(
   // tests/ の .ts と、テストツールの設定ファイルは tsconfig.test.json（T0-08）に含まれる。
   // projectService がそれを見つけて型情報を使う。層の境界の規則は src/ の各層にだけ掛かり、tests/ には掛からない。
   {
-    files: ['vite.config.ts', 'vitest.config.ts', 'playwright.config.ts', 'tests/**/*.ts'],
+    files: [
+      'vite.config.ts',
+      'vitest.config.ts',
+      'playwright.config.ts',
+      'tests/**/*.ts',
+      'scripts/**/*.ts',
+    ],
     languageOptions: { globals: globals.node },
   },
   // 【なぜ】E2E の spec は、`test` を '@playwright/test' から直接 import せず、tests/e2e/fixtures.ts から import する。

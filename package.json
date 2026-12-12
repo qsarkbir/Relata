@@ -9,6 +9,8 @@
   },
   "scripts": {
     "sample:generate": "node scripts/generate-sample.mjs",
+    "i18n:export": "node scripts/i18n-review.mjs export",
+    "i18n:import": "node scripts/i18n-review.mjs import",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
