@@ -788,7 +788,7 @@ try {
     }
   }
 
-  // 【なぜ】DOM の型を持たない tsconfig.core.json が、core の DOM の型の使用を止めることも確かめる。
+  // 【なぜ】DOM の型を持たない config/tsconfig.core.json が、core の DOM の型の使用を止めることも確かめる。
   {
     seq++;
     const path = writeProbe('src/core/__lint_probe__.ts', [
@@ -799,7 +799,7 @@ try {
     try {
       execFileSync(
         process.execPath,
-        [resolve(root, 'node_modules/typescript/bin/tsc'), '-p', 'tsconfig.core.json'],
+        [resolve(root, 'node_modules/typescript/bin/tsc'), '-p', 'config/tsconfig.core.json'],
         { cwd: root, encoding: 'utf8', stdio: 'pipe' },
       );
     } catch (e) {
@@ -821,7 +821,7 @@ try {
     }
   }
 
-  // 【なぜ】DOM の型を持たない tsconfig.worker.json が、worker の DOM の型の使用を止めることも確かめる
+  // 【なぜ】DOM の型を持たない config/tsconfig.worker.json が、worker の DOM の型の使用を止めることも確かめる
   // （core の検査と同じ考え方。self は WebWorker の型にあるので通る）。
   {
     seq++;
@@ -834,7 +834,7 @@ try {
     try {
       execFileSync(
         process.execPath,
-        [resolve(root, 'node_modules/typescript/bin/tsc'), '-p', 'tsconfig.worker.json'],
+        [resolve(root, 'node_modules/typescript/bin/tsc'), '-p', 'config/tsconfig.worker.json'],
         { cwd: root, encoding: 'utf8', stdio: 'pipe' },
       );
     } catch (e) {
