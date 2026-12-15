@@ -24,6 +24,13 @@ $env:RELATA_E2E_PORT = '4194'
 npm exec -- playwright test --config playwright.performance.config.ts
 ```
 
+2026-12-15 から設定は `config/` にある（設計書 §4.2）。今の構成では次のどちらかで同じ測定をする（性能測定の設定は、`RELATA_E2E_PORT` を指定しなければ 4194 を使う）。
+
+```powershell
+npm run test:performance
+# または npm exec -- playwright test --config config/playwright.performance.config.ts
+```
+
 通常CIはこの測定を実行しない。`performance-results/results.json`のJSON添付に再描画・指標の時間、パンのフレーム間隔と目標達成判定を残す。機種、OS、ブラウザ、描画条件も結果に併記する。閾値の成否はJSONの判定を見る。テストの成功は操作と測定の完走を意味し、性能目標の達成を意味しない。
 
 初期配置は保存済みの固定座標、ラベルは選択中のみ。NFR-04は1000ノード/5000エッジから半数の型へ絞り込み、操作開始から画面確認までを測る。指標はdebounce時間を含む。NFR-03/05は2000/8000と5000/20000で、指標を取消後にキーでパンを30回行う。ズームや別の配置・全ラベルでの性能、実際の表示装置での描画フレームを保証する測定ではない。
@@ -35,6 +42,14 @@ $env:RELATA_E2E_PORT = '4195'
 npm exec -- playwright test --config playwright.browsers.config.ts --project chrome --project edge --output test-results/chrome-edge
 # Firefox/WebKitを未導入なら先に npm exec -- playwright install firefox webkit
 npm exec -- playwright test --config playwright.browsers.config.ts --project firefox --project webkit --output test-results/firefox-webkit
+```
+
+2026-12-15 から設定は `config/` にある（設計書 §4.2）。今の構成では次のように実行する（`--` の後ろは Playwright にそのまま渡る）。
+
+```powershell
+$env:RELATA_E2E_PORT = '4195'
+npm run test:browsers -- --project chrome --project edge --output test-results/chrome-edge
+npm run test:browsers -- --project firefox --project webkit --output test-results/firefox-webkit
 ```
 
 Chrome/Edgeはインストール済み製品版を使う。Firefox/WebKitはPlaywright同梱エンジンであり、WebKit成功を実機Safariの確認と同一視しない。性能測定と同時に実行しない。ブラウザ群を並行実行する場合は、上記のように記録の出力先を分ける。各結果にはバージョンを残す。

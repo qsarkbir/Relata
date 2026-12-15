@@ -20,6 +20,7 @@
 - `upstream/`: 旧 Palladio のソース（参照専用）。**変更しない。ビルドにも含めない。**
 - `src/core/`: 純粋な TypeScript。**DOM、React、ブラウザ API を import しない。**
 - `src/render/`: React に依存しない。
+- `config/`: 用途別の TypeScript の設定（`tsconfig.*.json`）と、通常の E2E 以外の Playwright の設定（複数ブラウザ、性能測定）。**新しい用途別の設定はここに置く。** ルートには、ツールやエディタが自動で探す設定（`tsconfig.json`、`eslint.config.js`、`vite.config.ts`、`vitest.config.ts`、`playwright.config.ts`、`package.json`、ドットファイル）だけを残す。`config/` の中の相対パスは `config/` から数える（`../src` など）。
 - 詳細は `docs/design.md` §4.2。
 
 ## コマンド
@@ -27,6 +28,8 @@
 - `npm run build`: 静的ファイルを `dist/` に出力
 - `npm test`: 単体テスト（Vitest）
 - `npm run test:e2e`: E2E テスト（Playwright）
+- `npm run test:browsers`: Chrome、Edge、Firefox、WebKit での E2E（手元の確認用。CI では動かさない）
+- `npm run test:performance`: 性能測定（手元の確認用。CI では動かさない。結果は `performance-results/`）
 - `npm run typecheck`: 型検査
 - `npm run lint`: ESLint
 - `npm run format:check`: 整形の検査（Prettier）

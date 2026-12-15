@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
 
 /** 既定は固定。並行するworktreeの検証では専用ポートを指定し、別のビルドを試さないようにする。 */
@@ -20,12 +21,21 @@ const BASE_URL = `http://localhost:${PORT}/Relata/`;
 const SKIP_BUILD = !!process.env.E2E_SKIP_BUILD;
 
 /**
+ * リポジトリのルート（この設定ファイルの場所）を、絶対パスで表したもの。
+ * 【なぜ】Playwright は testDir や webServer.cwd を「読み込んだ設定ファイルの場所」から解決する。
+ * config/ の設定（複数ブラウザ、性能測定）がこの設定を取り込んで使うと、相対パスは config/ から
+ * 解決されてしまう。この設定ファイル自身の場所（import.meta.url）から絶対パスにしておけば、
+ * どこから取り込まれても同じ場所を指す。fileURLToPath は Windows のドライブ名も正しく扱う。
+ */
+const ROOT_DIR = fileURLToPath(new URL('.', import.meta.url));
+
+/**
  * Playwright（E2E テスト）の設定。
  *
  * 設計書 §14 に従い、対象は Chromium だけにする。
  */
 export default defineConfig({
-  testDir: './tests/e2e',
+  testDir: fileURLToPath(new URL('./tests/e2e', import.meta.url)),
   // 【なぜ】リトライは 0。不安定なテストを「再試行で通ったこと」にして隠さない。
   retries: 0,
   // 【なぜ】CI で test.only の書き忘れがあれば失敗にする。
@@ -44,6 +54,7 @@ export default defineConfig({
       ? `npm run preview -- --port ${PORT} --strictPort`
       : `npm run build && npm run preview -- --port ${PORT} --strictPort`,
     url: BASE_URL,
+    cwd: ROOT_DIR,
     reuseExistingServer: !process.env.CI && !process.env.RELATA_E2E_PORT,
     timeout: 120_000,
   },

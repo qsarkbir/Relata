@@ -7,7 +7,7 @@
   "compilerOptions": {
     "noEmit": true,
     "composite": true,
-    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.core.tsbuildinfo",
+    "tsBuildInfoFile": "../node_modules/.tmp/tsconfig.core.tsbuildinfo",
 
     "target": "ES2022",
     // 【なぜ】DOM を入れない。ES2022 の組み込みだけを使える。
@@ -31,5 +31,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["src/core"]
+  "include": ["../src/core"]
 }

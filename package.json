@@ -19,7 +19,9 @@
     "format:check": "prettier --check .",
     "test": "vitest run --coverage",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:browsers": "playwright test --config config/playwright.browsers.config.ts",
+    "test:performance": "playwright test --config config/playwright.performance.config.ts"
   },
   "dependencies": {
     "@deck.gl/core": "~9.4.2",

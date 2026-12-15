@@ -16,7 +16,7 @@ model: sonnet
 
 ## 担当範囲（書き込んでよい場所）
 - `tests/`（`tests/fixtures/<担当>/` は各担当のもの）、`.github/workflows/`。要件 ID つきのテストと回帰テストは `tests/unit/` と `tests/regression/` に置き、実装担当の `*.test.ts` は書き換えない（設計書 §16.1）
-- 共通の設定ファイル（`tsconfig*.json`、`eslint.config.js`、`vite.config.ts`、`vitest.config.ts`、`playwright.config.ts`、`.prettierrc`、`.prettierignore`）。ただし統括役が指示したときだけ変える（設計書 §16.1）
+- 共通の設定ファイル（`tsconfig.json`、`config/` の中のすべて（`tsconfig.*.json`、`playwright.browsers.config.ts`、`playwright.performance.config.ts`）、`eslint.config.js`、`vite.config.ts`、`vitest.config.ts`、`playwright.config.ts`、`.prettierrc`、`.prettierignore`）。ただし統括役が指示したときだけ変える（設計書 §16.1）
 
 ## 守ること
 - 設計書 §16.4 の「してはいけないこと」を守る（コミット、push、ブランチの切り替え、担当範囲の外の変更をしない）。他のエージェントと同じフォルダで作業するときは、§16.4 の範囲を絞った確認を使い、`npm test` と `npm run lint` を実行しない。
