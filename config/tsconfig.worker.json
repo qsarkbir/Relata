@@ -9,7 +9,7 @@
   "compilerOptions": {
     "noEmit": true,
     "composite": true,
-    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.worker.tsbuildinfo",
+    "tsBuildInfoFile": "../node_modules/.tmp/tsconfig.worker.tsbuildinfo",
 
     "target": "ES2022",
     // 【なぜ】DOM を入れず、Worker のグローバル（self、postMessage など）の型を与える。
@@ -34,5 +34,5 @@
     "noUnusedParameters": true
   },
   // 【なぜ】render/bundling は、まだ無くてもよい（無い場所の指定は何も含めないだけ）。
-  "include": ["src/**/*.worker.ts", "src/core", "src/render/bundling"]
+  "include": ["../src/**/*.worker.ts", "../src/core", "../src/render/bundling"]
 }

@@ -1,5 +1,7 @@
 {
-  // 【なぜ】このファイルは「参照の束ね役」だけにする。実際の設定は用途別に分ける。
+  // 【なぜ】このファイルは「参照の束ね役」だけにする。実際の設定は用途別に分け、config/ に置く。
+  //   このファイルだけはルートに残す。tsc -b とエディタ（VS Code など）は、ルートの tsconfig.json を
+  //   自動で探し、references をたどって各ファイルの属する設定を見つけるため（設計書 §4.2）。
   //   - tsconfig.core.json : src/core/ だけを、DOM の型なしで検査する（core が DOM に触れたら止める）
   //   - tsconfig.app.json  : ブラウザで動く src/ 以下（DOM と JSX を使う）
   //   - tsconfig.node.json : Node.js で動く設定ファイル（vite.config.ts）
@@ -17,10 +19,10 @@
   //   *.client.ts は画面側で動くので、tsconfig.app.json で検査する。
   "files": [],
   "references": [
-    { "path": "./tsconfig.core.json" },
-    { "path": "./tsconfig.worker.json" },
-    { "path": "./tsconfig.app.json" },
-    { "path": "./tsconfig.node.json" },
-    { "path": "./tsconfig.test.json" }
+    { "path": "./config/tsconfig.core.json" },
+    { "path": "./config/tsconfig.worker.json" },
+    { "path": "./config/tsconfig.app.json" },
+    { "path": "./config/tsconfig.node.json" },
+    { "path": "./config/tsconfig.test.json" }
   ]
 }
