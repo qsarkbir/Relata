@@ -698,3 +698,35 @@ describe('D-83: PR #86 の 5 回目のレビュー', () => {
     expect(ambiguous.map((w) => w.row)).toEqual([4]);
   });
 });
+
+describe('D-83: PR #86 の 6 回目のレビュー', () => {
+  const run = (rows: readonly string[]) =>
+    importTables(
+      parseTextTable('id,label,type\n2,B,person'),
+      parseTextTable(`st,source,target\n${rows.join('\n')}`),
+      nodeMapping,
+      { fields: { sourceType: 0, source: 1, target: 2 }, attributes: [] },
+    );
+  it('FR-IN-06: 仮のノードの曖昧さで読み込まない行の型は、別のエッジの行き先に使わない', () => {
+    const rows = ['place:Z,2', 'org:Z,2', 'org:X,Z', 'place:X,2', 'person:2,X'].map((r) =>
+      r.replace(':', ','),
+    );
+    // 行の順を逆にしても同じ結果になる。
+    for (const order of [rows, [...rows].reverse()]) {
+      const result = run(order);
+      const dataset = result.dataset;
+      // org:X → Z だけが曖昧で落ち、person:2 → X は place:X につながる。
+      expect(dataset?.edges).toHaveLength(4);
+      expect(result.warnings.filter((w) => w.code === 'ambiguous-node')).toHaveLength(1);
+      expect(dataset?.nodes.some((n) => n.type === 'org' && n.label === 'X')).toBe(false);
+      const x = dataset?.nodes.find((n) => n.label === 'X');
+      expect(x?.type).toBe('place');
+    }
+  });
+  it('FR-IN-06: 読み込まない行の型で誤接続しない（型の候補が無ければノード表の型にする）', () => {
+    const result = run(['place,Z,2', 'org,Z,2', 'org,X,Z', 'person,2,X']);
+    expect(result.dataset?.edges).toHaveLength(3);
+    const x = result.dataset?.nodes.find((n) => n.label === 'X');
+    expect(x?.type).toBe('person');
+  });
+});

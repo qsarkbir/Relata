@@ -335,7 +335,7 @@ export function importTables(
       text.trim() !== '' && matchMissingToken(text, compiledMissing) !== undefined;
     if (target === 'edge') {
       // 型つきの端点のうち、ノード表に無い値を先に数える（値 → 仮のノードの型）。型なしの端点を、行の順に
-      // よらずに解決するため（上の resolve を参照）。計算量 O(エッジ表の行数)。
+      // よらずに解決するため（上の resolve を参照）。
       // 【なぜ】仮のノードの既定の型は、ノード表を読み終えた時点の型だけから決める。エッジ表の途中で
       //   型つきの仮のノードが型を増やしても、同じ型なしの端点が別の仮のノードに分かれないように（PR #86 のレビュー）。
       nodeTableOnlyType = types.size === 1 ? [...types.keys()][0] : undefined;
@@ -348,6 +348,13 @@ export function importTables(
         raw.trim() === '' ||
         (options.endpointsChecked !== true && isMissingToken(raw)) ||
         (typeIndex === undefined && (references.get(keyOf(raw))?.length ?? 0) > 1);
+      // 行ごとに、型つきの端点のうちノード表に無いもの（仮のノードの候補 [値, 型]）と、
+      // ノード表に無い型なしの端点の値（仮のノードの型の数しだいで曖昧になる）を集める。
+      interface Candidate {
+        readonly typedKeys: readonly (readonly [string, string])[];
+        readonly untypedKeys: readonly string[];
+      }
+      const candidates: Candidate[] = [];
       for (const [index, row] of table.rows.entries()) {
         if (options.skipEdgeRows?.has(index + 2) === true) continue;
         const sourceColumn = mapping.fields.source;
@@ -359,22 +366,78 @@ export function importTables(
           unusable(row[targetColumn] ?? '', mapping.fields.targetType)
         )
           continue;
+        const typedKeys: (readonly [string, string])[] = [];
+        const untypedKeys: string[] = [];
         for (const [field, typeField] of [
           ['source', 'sourceType'],
           ['target', 'targetType'],
         ] as const) {
           const column = mapping.fields[field];
+          if (column === undefined) continue;
+          const key = keyOf(row[column] ?? '');
           const typeIndex = mapping.fields[typeField];
-          if (column === undefined || typeIndex === undefined) continue;
-          const raw = row[column] ?? '';
-          const key = keyOf(raw);
+          if (typeIndex === undefined) {
+            if ((references.get(key)?.length ?? 0) === 0) untypedKeys.push(key);
+            continue;
+          }
           const typeText = (row[typeIndex] ?? '').trim() || 'default';
-          if (typedReferences.has(JSON.stringify([typeText, key]))) continue;
-          const set = placeholderTypes.get(key) ?? new Set<string>();
-          set.add(typeText);
-          placeholderTypes.set(key, set);
+          if (!typedReferences.has(JSON.stringify([typeText, key])))
+            typedKeys.push([key, typeText]);
         }
+        candidates.push({ typedKeys, untypedKeys });
       }
+      // 仮のノードの型を数えてよい行（読み込むと決まった行）を、少しずつ決めていく。
+      // 【なぜ】仮のノードどうしで曖昧になって読み込まない行の型を、別のエッジの行き先の判定に使わない
+      //   （PR #86 のレビュー）。行の順にはよらない。
+      //   1. ノード表に無い型なしの端点を持たない行は、必ず読み込むので、その型を数える（確定の型）。
+      //   2. 残りの行は、型なしの端点の値が確定の型で 2 つ以上なら、読み込まないと決まる（除く）。
+      //      まだ除いていない行まで含めても型が 1 つ以下なら、読み込むと決まる（その型を確定に足す）。
+      //   3. どちらとも決まらない行（互いに依存する行）が残れば、最後にその型も数える。
+      // 計算量: 1 回の走査が O(行数)。決まる行が無くなるまで繰り返すので、最悪 O(行数²)（ふつうは数回）。
+      const settledTypes = new Map<string, Set<string>>();
+      // 除いていない行の型（値 → 型 → 行の数）。行を除くと減らす。
+      const possibleTypes = new Map<string, Map<string, number>>();
+      const addTypes = (candidate: Candidate, into: Map<string, Set<string>>): void => {
+        for (const [key, typeText] of candidate.typedKeys) {
+          const set = into.get(key) ?? new Set<string>();
+          set.add(typeText);
+          into.set(key, set);
+        }
+      };
+      let pending: Candidate[] = [];
+      for (const candidate of candidates) {
+        for (const [key, typeText] of candidate.typedKeys) {
+          const counts = possibleTypes.get(key) ?? new Map<string, number>();
+          counts.set(typeText, (counts.get(typeText) ?? 0) + 1);
+          possibleTypes.set(key, counts);
+        }
+        if (candidate.untypedKeys.length === 0) addTypes(candidate, settledTypes);
+        else pending.push(candidate);
+      }
+      for (let changed = true; changed && pending.length > 0;) {
+        changed = false;
+        const next: Candidate[] = [];
+        for (const candidate of pending) {
+          if (candidate.untypedKeys.some((key) => (settledTypes.get(key)?.size ?? 0) > 1)) {
+            // 読み込まないと決まった行: その型を候補から外す。
+            for (const [key, typeText] of candidate.typedKeys) {
+              const counts = possibleTypes.get(key);
+              const count = counts?.get(typeText) ?? 0;
+              if (count <= 1) counts?.delete(typeText);
+              else counts?.set(typeText, count - 1);
+            }
+            changed = true;
+          } else if (
+            candidate.untypedKeys.every((key) => (possibleTypes.get(key)?.size ?? 0) <= 1)
+          ) {
+            addTypes(candidate, settledTypes);
+            changed = true;
+          } else next.push(candidate);
+        }
+        pending = next;
+      }
+      for (const candidate of pending) addTypes(candidate, settledTypes);
+      for (const [key, set] of settledTypes) placeholderTypes.set(key, set);
     }
     for (const [index, row] of table.rows.entries()) {
       const rowNumber = index + 2;
