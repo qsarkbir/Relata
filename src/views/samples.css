@@ -1,86 +1,97 @@
-/* 見本のカード（FR-IN-09）。空の画面と「サンプルを開く」のダイアログで使う。値は tokens.css の --rl-… から取る。 */
+/*
+ * 見本の一覧（FR-IN-09。UI 改善 第二弾 §6.2）。空の画面と「サンプルを開く」のダイアログで使う。
+ * 値は tokens.css の --rl-… から取る。
+ *
+ * 【なぜ】縦長のカードを横に並べると、高さをそろえるための空白が生まれ、スマートフォンでは 2 つ目まで
+ * スクロールが要った。横長の行を縦に並べ、説明は「詳細」の中に畳む。カードや影は重ねない（§5.4）。
+ */
 .samples {
   text-align: start;
 }
 .samples > h3 {
-  margin: 20px 0 12px;
+  margin: 20px 0 8px;
   font-size: var(--rl-font-md);
   text-align: center;
 }
-/* 【なぜ】幅があれば 2 枚を横に並べ、狭ければ縦に積む（見本を足しても同じ規則で並ぶ）。 */
-.sample-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: 12px;
-}
-.sample-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px;
-  background: var(--rl-surface);
-  border: var(--rl-border-width) solid var(--rl-border);
-  border-radius: var(--rl-radius-float);
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
-}
-.sample-card:hover,
-.sample-card:focus-within {
-  border-color: var(--rl-accent);
-  box-shadow: var(--rl-shadow);
-}
-.sample-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.sample-list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.sample-badge {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--rl-selected);
-  color: var(--rl-accent);
-  font-size: var(--rl-font-xs);
+.sample-item {
+  display: grid;
+  grid-template-columns: 96px 1fr auto;
+  gap: 4px 14px;
+  align-items: start;
+  padding-block: 14px;
+  border-block-end: var(--rl-border-width) solid var(--rl-divider);
+}
+.sample-item:first-child {
+  padding-block-start: 2px;
+}
+.sample-item:last-child {
+  border-block-end: 0;
+  padding-block-end: 2px;
+}
+.sample-thumb {
+  display: block;
+  inline-size: 96px;
+  block-size: 72px;
+  border: var(--rl-border-width) solid var(--rl-border-panel);
+  border-radius: var(--rl-radius);
+  background: var(--rl-canvas);
+}
+.sample-main {
+  min-inline-size: 0;
+}
+.samples .sample-main p {
+  margin: 0;
+}
+.sample-meta {
+  color: var(--rl-text-muted);
+  font-size: 12.5px;
+}
+/* 架空のデータは、史実と取り違えないよう、文字の色と太さを変えて目立たせる（色だけに頼らず語でも示す）。 */
+.sample-fictional {
+  color: var(--rl-warn-text);
   font-weight: 600;
 }
-/* 架空のデータは、史実と取り違えないよう、色を変えて目立たせる。 */
-.sample-badge[data-badge='sample.badge.fictional'] {
-  background: var(--rl-warn-surface);
-  color: var(--rl-warn-text);
+.sample-name {
+  margin: 1px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
 }
-.sample-card h4 {
-  margin: 0;
-  font-size: var(--rl-font-md);
+.sample-size {
+  color: var(--rl-text-muted);
+  font-size: 12.5px;
 }
-.shell-empty .sample-card p {
-  margin: 0;
+.sample-details {
+  margin-block-start: 2px;
 }
-.sample-card p {
-  margin: 0;
+.sample-details > summary {
+  margin-inline-start: -6px;
+  min-block-size: 28px;
+  color: var(--rl-accent);
+  font-size: 12.5px;
 }
 .sample-subtitle {
   color: var(--rl-text-muted);
-  font-size: var(--rl-font-xs);
-  font-style: italic;
+  font-size: var(--rl-font-sm);
 }
 .sample-description {
-  flex: 1 1 auto;
+  margin-block-start: 6px !important;
   font-size: var(--rl-font-sm);
   line-height: 1.6;
-}
-.shell-empty .sample-description {
-  color: var(--rl-text);
 }
 .sample-tables {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
+  margin-block-start: 8px;
   color: var(--rl-text-muted);
-  font-size: var(--rl-font-xs);
+  font-size: var(--rl-font-sm);
 }
 .sample-tables a {
   display: inline-flex;
@@ -94,15 +105,68 @@
 }
 .sample-actions {
   display: flex;
-  justify-content: flex-end;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  padding-block-start: 18px;
 }
-.sample-card [role='alert'] p {
+.sample-actions button {
+  min-block-size: 34px;
+  min-inline-size: 72px;
+}
+.sample-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--rl-text-muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.sample-loading .icon {
+  inline-size: 16px;
+  block-size: 16px;
+  animation: rl-spin 0.9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sample-loading .icon {
+    animation: none;
+  }
+}
+.sample-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-block-start: 8px;
   color: var(--rl-danger);
   font-size: var(--rl-font-sm);
 }
-.samples-dialog {
-  inline-size: min(48rem, calc(100vw - 32px));
+/* 狭い画面: 図を小さくし、「開く」は名前の下に回す（1 列。§8）。 */
+@media (max-width: 479.98px) {
+  .sample-item {
+    grid-template-columns: 64px 1fr;
+  }
+  .sample-thumb {
+    inline-size: 64px;
+    block-size: 48px;
+  }
+  .sample-actions {
+    grid-column: 2;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    padding-block-start: 4px;
+  }
+}
+@media (pointer: coarse) {
+  .sample-actions button {
+    min-block-size: 44px;
+  }
 }
 .import-sample-hint {
   margin-block: 0 12px;
+}
+.shell-empty .samples {
+  max-inline-size: 560px;
+  margin-inline: auto;
 }
