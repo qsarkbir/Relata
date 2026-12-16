@@ -457,7 +457,9 @@ export function importTables(
           const before = set.size;
           set.add(typeText);
           settledTypes.set(key, set);
-          if (set.size !== before) enqueue(key);
+          // 【なぜ】判定が見るのは候補が 1 つ以下か 2 つ以上かだけ。それが変わるときだけ見直す。数が変わるたびに
+          //   積むと、同じ値を参照する行が何度も積まれ、メモリが尽きる（PR #86 のレビュー）。
+          if (before <= 1 && set.size > 1) enqueue(key);
         }
       };
       const drop = (candidate: Candidate): void => {
@@ -466,7 +468,7 @@ export function importTables(
           const counts = possibleTypes.get(key);
           const before = counts?.size ?? 0;
           exclude({ ...candidate, typedKeys: [[key, typeText]] });
-          if ((counts?.size ?? 0) !== before) enqueue(key);
+          if (before > 1 && (counts?.size ?? 0) <= 1) enqueue(key);
         }
       };
       // 2. 待ち行列が空になるまで、確定・除外を判定する。各行は、参照する値の候補の数が変わるたびに再判定する。

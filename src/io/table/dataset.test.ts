@@ -855,3 +855,20 @@ describe('D-83: PR #86 の 9 回目のレビュー', () => {
     expect(elapsed).toBeLessThan(5000);
   });
 });
+
+describe('D-83: PR #86 の 10 回目のレビュー', () => {
+  it('NFR-03: 型の異なる自己ループが多くても、判定の条件が変わるときだけ見直す', () => {
+    const rows = ['e,place,X,2'];
+    for (let i = 0; i < 19000; i += 1) rows.push(`e${String(i)},org-${String(i)},X,X`);
+    const started = performance.now();
+    const result = importTables(
+      parseTextTable('id,label,type\n2,B,person'),
+      parseTextTable(`id,sourceType,source,target\n${rows.join('\n')}`),
+      nodeMapping,
+      { fields: { id: 0, sourceType: 1, source: 2, target: 3 }, attributes: [] },
+    );
+    // 自己ループは互いに依存して型が決まらないので読み込まず、place:X → 2 だけが残る。
+    expect(result.dataset?.edges).toHaveLength(1);
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
+});
