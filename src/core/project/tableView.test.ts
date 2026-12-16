@@ -57,3 +57,17 @@ describe('view.table の足した列（D-81 の補足）', () => {
     expect(r.ok && r.value.edge).toEqual({ sort: null, columns: ['label'] });
   });
 });
+
+describe('表の「問題のある行だけ」（D-83）', () => {
+  it('FR-TB-01: issuesOnly は true のときだけ読み、往復で同じ形に戻す', () => {
+    const r = parseTableView({
+      target: 'edge',
+      edge: { sort: null, columns: null, issuesOnly: true },
+    });
+    expect(r.ok && r.value.edge).toEqual({ sort: null, columns: null, issuesOnly: true });
+    for (const x of [false, 'true', 1]) {
+      const other = parseTableView({ node: { sort: null, columns: null, issuesOnly: x } });
+      expect(other.ok && 'issuesOnly' in other.value.node).toBe(false);
+    }
+  });
+});

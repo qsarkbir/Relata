@@ -55,6 +55,9 @@ export type {
 } from './graph';
 export { NODE_SHAPES, VALUE_TYPES, GRAPH_MODES } from './graph';
 
+export type { DataIssue, DataIssueSeverity } from './issues';
+export { DATA_ISSUE_SEVERITIES, issueOwners } from './issues';
+
 export type { ParseResult } from './parse';
 export {
   parseDataset,

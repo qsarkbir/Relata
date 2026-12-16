@@ -25,6 +25,7 @@ import {
   type NodeType,
 } from './graph';
 import { toEdgeId, toNodeId, toNodeTypeId } from './ids';
+import { DATA_ISSUE_SEVERITIES, type DataIssue } from './issues';
 import { CALENDAR_IDS, type CalendarId, type TimeSpan } from './time';
 import {
   isCertainty,
@@ -410,6 +411,47 @@ function parseEdge(x: unknown, path: string): ParseResult<GraphEdge> {
   });
 }
 
+// DataIssue（読み込み時の問題。D-83）を組み立てる。持ち主の ID が実在するかは checkDataset が見る。
+//
+function parseIssue(x: unknown, path: string): ParseResult<DataIssue> {
+  const o = needObject(x, path);
+  if (!o.ok) return o;
+  const entity = needOneOf(get(o.value, 'entity'), child(path, 'entity'), [
+    'node',
+    'edge',
+  ] as const);
+  if (!entity.ok) return entity;
+  const id = needString(get(o.value, 'id'), child(path, 'id'), true);
+  if (!id.ok) return id;
+  const code = needString(get(o.value, 'code'), child(path, 'code'), true);
+  if (!code.ok) return code;
+  const severity = needOneOf(
+    get(o.value, 'severity'),
+    child(path, 'severity'),
+    DATA_ISSUE_SEVERITIES,
+  );
+  if (!severity.ok) return severity;
+  const row = optional(get(o.value, 'row'), child(path, 'row'), needNumber);
+  if (!row.ok) return row;
+  const column = optional(get(o.value, 'column'), child(path, 'column'), needString);
+  if (!column.ok) return column;
+  const message = needString(get(o.value, 'message'), child(path, 'message'));
+  if (!message.ok) return message;
+  const rest = {
+    code: code.value,
+    severity: severity.value,
+    ...(row.value !== undefined && { row: row.value }),
+    ...(column.value !== undefined && { column: column.value }),
+    message: message.value,
+  };
+  // 【なぜ】entity ごとに ID の型（NodeId／EdgeId）を付け分ける。判別共用体の組み立てなので分岐する。
+  return ok(
+    entity.value === 'node'
+      ? { entity: 'node', id: toNodeId(id.value), ...rest }
+      : { entity: 'edge', id: toEdgeId(id.value), ...rest },
+  );
+}
+
 // AttributeDef を組み立てる。
 //
 function parseAttributeDef(x: unknown, path: string): ParseResult<AttributeDef> {
@@ -481,6 +523,11 @@ export function parseDataset(x: unknown): ParseResult<Dataset> {
   if (!title.ok) return title;
   const source = optional(get(meta.value, 'source'), 'meta.source', needString);
   if (!source.ok) return source;
+  // 読み込み時の問題（D-83）は任意。古い版のファイルには無い。
+  const rawIssues = get(o.value, 'issues');
+  const issues =
+    rawIssues === undefined ? ok(undefined) : parseArray(rawIssues, 'issues', parseIssue);
+  if (!issues.ok) return issues;
   return ok({
     graphMode: graphMode.value,
     nodeTypes: nodeTypes.value,
@@ -488,6 +535,7 @@ export function parseDataset(x: unknown): ParseResult<Dataset> {
     edges: edges.value,
     schema: schema.value,
     meta: { title: title.value, ...(source.value !== undefined && { source: source.value }) },
+    ...(issues.value !== undefined && issues.value.length > 0 && { issues: issues.value }),
   });
 }
 

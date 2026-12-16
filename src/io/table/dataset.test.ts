@@ -31,7 +31,7 @@ it('FR-IN-05 / FR-IN-07: 特殊列ごとの暦と座標の欠損理由を保持�
   expect(parseDataset(result.dataset).ok).toBe(true);
 });
 
-it('FR-IN-06: 片側だけの座標欠損と異なる欠損理由を拒否し、列数警告を重複させない', () => {
+it('FR-IN-06: 片側だけの座標欠損と異なる欠損理由は位置を持たずに読み、列数警告を重複させない', () => {
   for (const coords of ['□,0', '□,〔欠〕']) {
     const result = importTables(
       parseTextTable(`name,lat,lon\nA,${coords}`),
@@ -46,8 +46,12 @@ it('FR-IN-06: 片側だけの座標欠損と異なる欠損理由を拒否し、
       },
       edgeMapping,
     );
-    expect(result.dataset).toBeNull();
+    // D-83: 読み込んだうえで、位置を持たないノードに問題を付ける。
+    expect(result.dataset?.nodes[0]?.geo).toBeUndefined();
     expect(result.warnings[0]?.code).toBe('invalid-coordinate');
+    expect(result.dataset?.issues).toMatchObject([
+      { entity: 'node', code: 'invalid-coordinate', severity: 'error', row: 2 },
+    ]);
   }
   const result = importTables(
     parseTextTable('name\nA,extra'),
@@ -151,7 +155,7 @@ describe('FR-IN-05 / FR-IN-06 / FR-IN-07: 値と警告', () => {
     expect(attrs && getAttr(attrs, '__proto__')).toEqual({ kind: 'missing', reason: 'illegible' });
     expect(parseDataset(result.dataset).ok).toBe(true);
   });
-  it('不正な行を黙って捨てず、元表とすべての問題を返し Dataset を公開しない', () => {
+  it('FR-IN-06: 不正な行を黙って捨てず、読み込んだうえで元表とすべての問題を返す', () => {
     const nodeTable = parseTextTable(
       'id,label,type,lat,lon,start\n1,A,p,999,0,not-date\n1,B,p,0,0,1650',
     );
@@ -162,8 +166,12 @@ describe('FR-IN-05 / FR-IN-06 / FR-IN-07: 値と警告', () => {
       { fields: { ...nodeMapping.fields, lat: 3, lon: 4, start: 5 }, attributes: [] },
       { fields: { ...edgeMapping.fields, weight: 2 }, attributes: [] },
     );
-    expect(result.dataset).toBeNull();
+    // D-83: 読み込める行は読み込み、問題をノードとエッジに付ける。
+    expect(result.dataset?.nodes.map((n) => n.label)).toEqual(['A', 'absent']);
+    expect(result.dataset?.edges).toHaveLength(1);
+    expect(result.dataset?.edges[0]?.weight).toBe(1);
     expect(result.tables).toEqual({ node: nodeTable, edge: edgeTable });
+    expect(parseDataset(result.dataset).ok).toBe(true);
     expect(result.warnings.map((w) => w.code)).toEqual(
       expect.arrayContaining([
         'invalid-date',
@@ -175,7 +183,7 @@ describe('FR-IN-05 / FR-IN-06 / FR-IN-07: 値と警告', () => {
     );
     expect(result.warnings.every((w) => w.row !== undefined)).toBe(true);
   });
-  it('空 ID、型に合わない属性、列数の違い、重複エッジを報告する', () => {
+  it('FR-IN-06: 空 ID、型に合わない属性、列数の違い、重複エッジを報告する', () => {
     const result = importTables(
       parseTextTable('id,label,type\n,A,p\n2,B,p'),
       parseTextTable('source,target,id\n2,2,e\n2,2,e\n2'),
@@ -185,10 +193,17 @@ describe('FR-IN-05 / FR-IN-06 / FR-IN-07: 値と警告', () => {
         attributes: [{ column: 0, key: 'bad', label: 'bad', type: 'boolean' }],
       },
     );
-    expect(result.dataset).toBeNull();
     expect(result.warnings.map((w) => w.code)).toEqual(
       expect.arrayContaining(['invalid-value', 'column-count', 'duplicate-id']),
     );
+    // 空 ID のノードは読まない。重複したエッジ ID には重ならない ID を付けて読む。
+    expect(result.dataset?.nodes.map((n) => n.label)).toEqual(['B']);
+    expect(result.dataset?.edges.map((e) => e.id)).toEqual(['e', 'row-3']);
+    // 型に合わない属性（真偽値の列の「2」）は欠損（記載なし）として持つ。
+    expect(getAttr(result.dataset?.edges[0]?.attrs ?? {}, 'bad')).toEqual({
+      kind: 'missing',
+      reason: 'unrecorded',
+    });
   });
   it('列の対応が不正な場合は明示的に拒否する', () => {
     expect(() =>
@@ -230,11 +245,13 @@ it('FR-IN-06: ラベルとIDが空でも同じ行の属性・日付・座標の�
     },
     edgeMapping,
   );
-  expect(result.dataset).toBeNull();
+  // ラベルも ID も空なので、ノードにはならない（問題は一覧にだけ出て、持ち主を持たない）。
+  expect(result.dataset?.nodes).toEqual([]);
   expect(result.warnings.map((w) => w.code)).toEqual(
     expect.arrayContaining(['invalid-value', 'invalid-date', 'invalid-coordinate']),
   );
   expect(result.warnings.filter((w) => w.code === 'invalid-value')).toHaveLength(3);
+  expect(result.warnings.every((w) => w.owner === undefined)).toBe(true);
 });
 it('FR-IN-05: 異なる暦の期間をJDNで比較して逆転を警告する', () => {
   const result = importTables(
@@ -253,16 +270,18 @@ it('FR-IN-05: 異なる暦の期間をJDNで比較して逆転を警告する', 
   expect(result.dataset).not.toBeNull();
   expect(result.warnings).toMatchObject([{ code: 'date-warning', severity: 'warning' }]);
 });
-it('FR-IN-02 / FR-IN-06: Excelセルの警告があれば元表を保持してDatasetを公開しない', () => {
+it('FR-IN-02 / FR-IN-06: Excelセルの警告は、その行のノードの問題として読み込む', () => {
   // 【TS】as const で警告コードの文字列リテラルを保つ。
   const table = {
     ...nodes,
     warnings: [{ code: 'excel-cell', row: 2, message: '未計算の数式' }],
   } as const;
   const result = importTables(table, parseTextTable('source,target'), nodeMapping, edgeMapping);
-  expect(result.dataset).toBeNull();
   expect(result.tables.node).toBe(table);
   expect(result.warnings).toMatchObject([{ code: 'excel-cell', severity: 'error', row: 2 }]);
+  expect(result.dataset?.issues).toMatchObject([
+    { entity: 'node', id: result.dataset?.nodes[0]?.id, code: 'excel-cell' },
+  ]);
 });
 it('FR-IN-06: 重みは空欄だけを1に補い、欠損記号を数値として扱わない', () => {
   for (const weight of ['', '□']) {
@@ -276,8 +295,9 @@ it('FR-IN-06: 重みは空欄だけを1に補い、欠損記号を数値とし�
         missingTokens: [{ token: '□', reason: 'lost' }],
       },
     );
-    if (weight === '') expect(result.dataset?.edges[0]?.weight).toBe(1);
-    else expect(result.dataset).toBeNull();
+    expect(result.dataset?.edges[0]?.weight).toBe(1);
+    // 欠損の記号は数値として読まず、問題として知らせる（重みは 1 として読み込む。D-83）。
+    expect(result.warnings.length).toBe(weight === '' ? 0 : 1);
   }
 });
 
@@ -287,13 +307,13 @@ it('FR-IN-07: 数値形式の欠損記号も重みの欠損として検出する
     attributes: [],
     missingTokens: [{ token: '0', reason: 'lost' }],
   });
-  expect(result.dataset).toBeNull();
+  expect(result.dataset?.edges[0]?.weight).toBe(1);
   expect(result.warnings).toMatchObject([{ code: 'invalid-value', severity: 'error' }]);
 });
 
 describe('FR-IN-07: 2表のラベル・ID・端点の列の欠損記号', () => {
   const lost = [{ token: '〔欠〕', reason: 'lost' as const }];
-  it('FR-IN-07: ラベルが欠損記号のノードを実在の名前にせず、行ごとにエラーにする', () => {
+  it('FR-IN-07: ラベルが欠損記号のノードを実在の名前にせず、行ごとに問題にして読まない', () => {
     // 【なぜ】ID 列が無いとラベルから ID を作る。欠損記号を名前とみなすと、不明の人物が 1 つに合流する。
     const result = importTables(
       parseTextTable('label,type\n〔欠〕,person\n〔欠〕,person\nA,person'),
@@ -301,24 +321,28 @@ describe('FR-IN-07: 2表のラベル・ID・端点の列の欠損記号', () => 
       { fields: { label: 0, type: 1 }, attributes: [], missingTokens: lost },
       { ...edgeMapping, missingTokens: lost },
     );
-    expect(result.dataset).toBeNull();
-    const labelErrors = result.warnings.filter((w) => w.message === 'ノードのラベルが欠損です。');
+    expect(result.dataset?.nodes.map((n) => n.label)).toEqual(['A']);
+    const labelErrors = result.warnings.filter((w) => w.message.startsWith('ラベルが欠損の記号'));
     expect(labelErrors.map((w) => [w.table, w.row, w.severity])).toEqual([
       ['node', 2, 'error'],
       ['node', 3, 'error'],
     ]);
     expect(result.warnings.some((w) => w.code === 'merged-label')).toBe(false);
   });
-  it('FR-IN-07: 指定した ID 列の値が欠損記号ならエラーにする', () => {
+  it('FR-IN-07: 指定した ID 列の値が欠損記号なら、その行を読まずに問題にする', () => {
     const result = importTables(
       parseTextTable('id,label,type\n〔欠〕,A,person\n2,B,person'),
       parseTextTable('source,target\n2,2'),
       { ...nodeMapping, missingTokens: lost },
       edgeMapping,
     );
-    expect(result.dataset).toBeNull();
+    expect(result.dataset?.nodes.map((n) => n.label)).toEqual(['B']);
     expect(result.warnings).toContainEqual(
-      expect.objectContaining({ table: 'node', row: 2, message: '指定した ID 列の値が欠損です。' }),
+      expect.objectContaining({
+        table: 'node',
+        row: 2,
+        message: 'ID 列の値「〔欠〕」が欠損の記号なので、この行は読み込みません。',
+      }),
     );
   });
   it('FR-IN-07: 端点が欠損記号なら、参照先が無いではなく欠損として報告する', () => {
@@ -326,13 +350,13 @@ describe('FR-IN-07: 2表のラベル・ID・端点の列の欠損記号', () => 
       ...edgeMapping,
       missingTokens: lost,
     });
-    expect(result.dataset).toBeNull();
+    expect(result.dataset?.edges).toEqual([]);
     expect(result.warnings).toEqual([
       expect.objectContaining({
         table: 'edge',
         row: 2,
         code: 'invalid-value',
-        message: 'target の値が欠損です。',
+        message: '終点の値「〔欠〕」が欠損の記号なので、このエッジは読み込みません。',
         severity: 'error',
       }),
     ]);
@@ -448,5 +472,403 @@ describe('FR-DM-06: 確からしさの列', () => {
       'possible',
     ]);
     expect(result.dataset?.edges.map((e) => e.certainty)).toEqual([undefined, undefined]);
+  });
+});
+
+describe('D-83: 参照切れのエッジを読み込んだうえで問題にする', () => {
+  it('FR-IN-06: ノード表に無い値は仮のノードを作ってつなぎ、ノードとエッジに問題を付ける', () => {
+    // Programming Historian の見本（ノード表に無い「Gestapo」を 2 回参照する）を縮めたもの。
+    const result = importTables(
+      parseTextTable('Person,Gender\nRita,2\nLeo,1'),
+      parseTextTable('Giver,Recipient\nLeo,Rita\nGestapo,Rita\nGestapo,Leo'),
+      {
+        fields: { label: 0 },
+        attributes: [{ column: 1, key: 'gender', label: 'Gender', type: 'number' }],
+      },
+      edgeMapping,
+    );
+    const dataset = result.dataset;
+    expect(dataset?.nodes.map((n) => n.label)).toEqual(['Rita', 'Leo', 'Gestapo']);
+    expect(dataset?.edges).toHaveLength(3);
+    const gestapo = dataset?.nodes[2];
+    // 仮のノードは、ノード表の唯一の型を持ち、属性は欠損（記載なし）。
+    expect(gestapo?.type).toBe(dataset?.nodes[0]?.type);
+    expect(getAttr(gestapo?.attrs ?? {}, 'gender')).toEqual({
+      kind: 'missing',
+      reason: 'unrecorded',
+    });
+    // 問題: 仮のノードに 1 件、参照したエッジ 2 本に 1 件ずつ。
+    const issues = dataset?.issues ?? [];
+    expect(issues.filter((i) => i.entity === 'node').map((i) => i.id)).toEqual([gestapo?.id]);
+    expect(issues.filter((i) => i.entity === 'edge').map((i) => i.id)).toEqual(['row-3', 'row-4']);
+    expect(issues.every((i) => i.code === 'unknown-node' && i.column === 'Giver')).toBe(true);
+    expect(parseDataset(dataset).ok).toBe(true);
+    expect(parseDataset(dataset).ok && parseDataset(dataset)).toMatchObject({
+      value: { issues: dataset?.issues },
+    });
+  });
+  it('FR-IN-06: 端点が空のエッジは読まず、持ち主の無い問題として知らせる', () => {
+    const result = importTables(
+      nodes,
+      parseTextTable('source,target\n1,\n1,2'),
+      nodeMapping,
+      edgeMapping,
+    );
+    expect(result.dataset?.edges).toHaveLength(1);
+    expect(result.dataset?.issues).toBeUndefined();
+    expect(result.warnings).toMatchObject([
+      { code: 'invalid-value', row: 2, message: '終点が空なので、このエッジは読み込みません。' },
+    ]);
+  });
+});
+
+describe('D-83: PR #86 のレビューで直した、部分的な読み込みで値を失う場合', () => {
+  it('FR-IN-06: 仮のノードは型なしの参照の候補にならず、後の正しいエッジを落とさない', () => {
+    const result = importTables(
+      parseTextTable('id,label,type\n1,A,person\n2,B,person'),
+      parseTextTable('source,target,st\n1,2,place\n2,1,person'),
+      nodeMapping,
+      { fields: { source: 0, target: 1, sourceType: 2 }, attributes: [] },
+    );
+    // 1 行目は始点が仮の place:1。2 行目の終点 1 は、ノード表の person:1 だけに当たる。
+    expect(result.dataset?.edges).toHaveLength(2);
+    expect(result.warnings.some((w) => w.code === 'ambiguous-node')).toBe(false);
+  });
+  it('FR-IN-06: 補う エッジ ID は、後の行が明示した ID と重ならない', () => {
+    const result = importTables(
+      nodes,
+      parseTextTable('source,target,id\n1,2,\n1,2,row-2'),
+      nodeMapping,
+      {
+        fields: { ...edgeMapping.fields, id: 2 },
+        attributes: [],
+      },
+    );
+    expect(result.dataset?.edges.map((e) => e.id)).toEqual(['row-2-2', 'row-2']);
+  });
+  it('FR-IN-06: 期間として持てない値は、元の値と列名を問題の説明に残す', () => {
+    const result = importTables(
+      parseTextTable('name,from,to\nA,〜1739,1742'),
+      parseTextTable('source,target'),
+      { fields: { label: 0, start: 1, end: 2 }, attributes: [] },
+      edgeMapping,
+    );
+    expect(result.dataset?.nodes[0]?.time).toBeUndefined();
+    const messages = (result.dataset?.issues ?? []).map((i) => i.message);
+    expect(messages.some((m) => m.includes('from') && m.includes('〜1739'))).toBe(true);
+    expect(messages.some((m) => m.includes('to') && m.includes('1742'))).toBe(true);
+  });
+});
+
+describe('D-83: PR #86 の 2 回目のレビュー', () => {
+  it('FR-IN-06: 型の異なる仮のノードが複数あれば、型なしの端点を行の順で決めず曖昧として知らせる', () => {
+    for (const order of ['place,X,2\norg,X,2', 'org,X,2\nplace,X,2']) {
+      const result = importTables(
+        parseTextTable('id,label,type\n2,B,person'),
+        parseTextTable(`st,source,target\n${order}\nperson,2,X`),
+        nodeMapping,
+        { fields: { sourceType: 0, source: 1, target: 2 }, attributes: [] },
+      );
+      expect(result.dataset?.edges).toHaveLength(2);
+      expect(result.warnings).toContainEqual(
+        expect.objectContaining({ code: 'ambiguous-node', row: 4 }),
+      );
+    }
+  });
+  it('FR-IN-07: 期間を持てないとき、終了の欠損の記号も元の値と列名を残す', () => {
+    const result = importTables(
+      parseTextTable('name,from,to\nA,〜1739,□\nB,〜1739,'),
+      parseTextTable('source,target'),
+      {
+        fields: { label: 0, start: 1, end: 2 },
+        attributes: [],
+        missingTokens: [{ token: '□', reason: 'illegible' }],
+      },
+      edgeMapping,
+    );
+    const messages = (result.dataset?.issues ?? []).map((i) => i.message);
+    expect(messages.some((m) => m.includes('to') && m.includes('「□」'))).toBe(true);
+    // 空欄の終了は知らせない（行ごとに出すと警告があふれる）。
+    expect(result.warnings.filter((w) => w.row === 3)).toHaveLength(1);
+  });
+});
+
+describe('D-83: PR #86 の 3 回目のレビュー', () => {
+  it('FR-IN-06: 型なしの端点は、後の行の型つきの候補も見て、全 6 通りの行の順で曖昧として知らせる', () => {
+    const rows = ['place,X,2', 'org,X,2', 'person,2,X'];
+    const orders = [
+      [0, 1, 2],
+      [0, 2, 1],
+      [1, 0, 2],
+      [1, 2, 0],
+      [2, 0, 1],
+      [2, 1, 0],
+    ];
+    for (const order of orders) {
+      const body = order.map((i) => rows[i]).join('\n');
+      const result = importTables(
+        parseTextTable('id,label,type\n2,B,person'),
+        parseTextTable(`st,source,target\n${body}`),
+        nodeMapping,
+        { fields: { sourceType: 0, source: 1, target: 2 }, attributes: [] },
+      );
+      // 型なしの X を含む行（person,2,X）は、表の何行目にあっても曖昧として読み込まない。
+      const row = order.indexOf(2) + 2;
+      expect(result.dataset?.edges).toHaveLength(2);
+      expect(result.warnings).toContainEqual(
+        expect.objectContaining({ code: 'ambiguous-node', row }),
+      );
+      expect(result.warnings.filter((w) => w.code === 'ambiguous-node')).toHaveLength(1);
+    }
+  });
+  it('FR-IN-07: 開始が空欄や欠損の記号でも、終了の欠損の記号を元の値と列名とともに残す', () => {
+    for (const start of ['', '〔欠〕']) {
+      const result = importTables(
+        parseTextTable(`name,from,to\nA,${start},□`),
+        parseTextTable('source,target'),
+        {
+          fields: { label: 0, start: 1, end: 2 },
+          attributes: [],
+          missingTokens: [
+            { token: '□', reason: 'illegible' },
+            { token: '〔欠〕', reason: 'lost' },
+          ],
+        },
+        edgeMapping,
+      );
+      const messages = (result.dataset?.issues ?? []).map((i) => i.message);
+      expect(messages.some((m) => m.includes('to') && m.includes('「□」'))).toBe(true);
+    }
+  });
+});
+
+describe('D-83: PR #86 の 4 回目のレビュー', () => {
+  it('FR-IN-06: 端点が空欄や欠損の記号で読み込まない行の型は、型なしの端点の候補に数えない', () => {
+    for (const blank of ['', '□']) {
+      const result = importTables(
+        parseTextTable('id,label,type\n2,B,person'),
+        parseTextTable(`st,source,target\nplace,X,2\nperson,2,X\norg,X,${blank}`),
+        nodeMapping,
+        {
+          fields: { sourceType: 0, source: 1, target: 2 },
+          attributes: [],
+          missingTokens: [{ token: '□', reason: 'illegible' }],
+        },
+      );
+      expect(result.dataset?.edges).toHaveLength(2);
+      expect(result.warnings.some((w) => w.code === 'ambiguous-node')).toBe(false);
+    }
+  });
+  it('FR-IN-06: 型なしの端点の仮のノードの型は、ノード表の型だけで決め、行の途中で変わらない', () => {
+    const result = importTables(
+      parseTextTable('id,label,type\n2,B,person'),
+      parseTextTable('st,source,target\nperson,2,Y\nplace,X,2\nperson,2,Y'),
+      nodeMapping,
+      { fields: { sourceType: 0, source: 1, target: 2 }, attributes: [] },
+    );
+    const edges = result.dataset?.edges ?? [];
+    expect(edges).toHaveLength(3);
+    expect(edges[0]?.target).toBe(edges[2]?.target);
+    const y = result.dataset?.nodes.find((n) => n.id === edges[0]?.target);
+    expect(y?.type).toBe('person');
+  });
+});
+
+describe('D-83: PR #86 の 5 回目のレビュー', () => {
+  it('FR-IN-06: 読み込まない行からは仮のノードを作らない', () => {
+    const result = importTables(
+      parseTextTable('id,label,type'),
+      parseTextTable('source,target\nphantom,'),
+      nodeMapping,
+      edgeMapping,
+    );
+    expect(result.dataset?.nodes).toHaveLength(0);
+    expect(result.dataset?.edges).toHaveLength(0);
+    expect(result.warnings.some((w) => w.code === 'unknown-node')).toBe(false);
+  });
+  it('FR-IN-06: ノード表だけで曖昧と決まる行の型は、型なしの端点の候補に数えない', () => {
+    const result = importTables(
+      parseTextTable('id,label,type\n2,B,person\n3,C,person\n3,D,org'),
+      parseTextTable('st,source,target\nplace,X,2\nperson,2,X\norg,X,3'),
+      nodeMapping,
+      { fields: { sourceType: 0, source: 1, target: 2 }, attributes: [] },
+    );
+    expect(result.dataset?.edges).toHaveLength(2);
+    const ambiguous = result.warnings.filter((w) => w.code === 'ambiguous-node');
+    expect(ambiguous.map((w) => w.row)).toEqual([4]);
+  });
+});
+
+describe('D-83: PR #86 の 6 回目のレビュー', () => {
+  const run = (rows: readonly string[]) =>
+    importTables(
+      parseTextTable('id,label,type\n2,B,person'),
+      parseTextTable(`st,source,target\n${rows.join('\n')}`),
+      nodeMapping,
+      { fields: { sourceType: 0, source: 1, target: 2 }, attributes: [] },
+    );
+  it('FR-IN-06: 仮のノードの曖昧さで読み込まない行の型は、別のエッジの行き先に使わない', () => {
+    const rows = ['place:Z,2', 'org:Z,2', 'org:X,Z', 'place:X,2', 'person:2,X'].map((r) =>
+      r.replace(':', ','),
+    );
+    // 行の順を逆にしても同じ結果になる。
+    for (const order of [rows, [...rows].reverse()]) {
+      const result = run(order);
+      const dataset = result.dataset;
+      // org:X → Z だけが曖昧で落ち、person:2 → X は place:X につながる。
+      expect(dataset?.edges).toHaveLength(4);
+      expect(result.warnings.filter((w) => w.code === 'ambiguous-node')).toHaveLength(1);
+      expect(dataset?.nodes.some((n) => n.type === 'org' && n.label === 'X')).toBe(false);
+      const x = dataset?.nodes.find((n) => n.label === 'X');
+      expect(x?.type).toBe('place');
+    }
+  });
+  it('FR-IN-06: 読み込まない行の型で誤接続しない（型の候補が無ければノード表の型にする）', () => {
+    const result = run(['place,Z,2', 'org,Z,2', 'org,X,Z', 'person,2,X']);
+    expect(result.dataset?.edges).toHaveLength(3);
+    const x = result.dataset?.nodes.find((n) => n.label === 'X');
+    expect(x?.type).toBe('person');
+  });
+});
+
+describe('D-83: PR #86 の 7 回目のレビュー', () => {
+  const rows = [
+    'place,X,2',
+    'place,Y,2',
+    'place,T,2',
+    'org,X,Y',
+    'org,Y,X',
+    'org,T,X',
+    'org,T,Y',
+    'org,W,T',
+    'person,2,W',
+  ];
+  const run = (body: readonly string[]) =>
+    importTables(
+      parseTextTable('id,label,type\n2,B,person'),
+      parseTextTable(`sourceType,source,target\n${body.join('\n')}`),
+      nodeMapping,
+      { fields: { sourceType: 0, source: 1, target: 2 }, attributes: [] },
+    );
+  it('FR-IN-06: 型の候補が互いに依存して決まらない行は読み込まず、その型を循環の外の端点に使わない', () => {
+    for (const order of [rows, [...rows].reverse()]) {
+      const result = run(order);
+      const dataset = result.dataset;
+      // 循環の 2 行（org,X,Y と org,Y,X）と、T が曖昧になる org,W,T を読み込まない。
+      expect(dataset?.edges).toHaveLength(6);
+      const w = dataset?.nodes.find((n) => n.label === 'W');
+      expect(w?.type).toBe('person');
+      expect(dataset?.nodes.some((n) => n.type === 'org' && n.label === 'W')).toBe(false);
+    }
+  });
+  it('FR-IN-06: 読み込まない行の型で、循環の外のエッジを曖昧として落とさない', () => {
+    const result = run([...rows, 'place,W,2']);
+    expect(result.dataset?.edges).toHaveLength(7);
+    const w = result.dataset?.nodes.find((n) => n.label === 'W');
+    expect(w?.type).toBe('place');
+  });
+});
+
+describe('D-83: PR #86 の 8 回目のレビュー', () => {
+  const run = (body: readonly string[], withId = false) =>
+    importTables(
+      parseTextTable('id,label,type\n2,B,person'),
+      parseTextTable(`${withId ? 'id,' : ''}sourceType,source,target\n${body.join('\n')}`),
+      nodeMapping,
+      {
+        fields: withId
+          ? { id: 0, sourceType: 1, source: 2, target: 3 }
+          : { sourceType: 0, source: 1, target: 2 },
+        attributes: [],
+      },
+    );
+  it('FR-IN-06: 上流の循環を先に除き、下流の循環は改めて判定する', () => {
+    const rows = [
+      'place,U,2',
+      'place,T,2',
+      'org,U,U',
+      'org,T,U',
+      'place,X,T',
+      'place,Y,T',
+      'org,X,Y',
+      'org,Y,X',
+      'person,2,Y',
+    ];
+    for (const order of [rows, [...rows].reverse()]) {
+      const result = run(order);
+      const edges = result.dataset?.edges ?? [];
+      const nodes = result.dataset?.nodes ?? [];
+      const label = (id: string | undefined) => {
+        const node = nodes.find((n) => n.id === id);
+        return node === undefined ? '' : `${node.type}:${node.label}`;
+      };
+      const pairs = edges.map((e) => `${label(e.source)}>${label(e.target)}`).sort();
+      // 落ちるのは org,U,U（循環）と place,X,T・place,Y,T（T が曖昧）の 3 行。
+      expect(pairs).toEqual(
+        [
+          'org:T>place:U',
+          'org:X>org:Y',
+          'org:Y>org:X',
+          'person:B>org:Y',
+          'place:T>person:B',
+          'place:U>person:B',
+        ].sort(),
+      );
+    }
+  });
+  it('NFR-03: 同じ値を参照する行が多くても、依存を行どうしで全展開しない', () => {
+    const rows = ['e0,place,X,2'];
+    for (let i = 1; i <= 14000; i += 1) rows.push(`e${String(i)},org,X,X`);
+    const started = performance.now();
+    const result = run(rows, true);
+    expect(result.dataset?.edges).toHaveLength(1);
+    expect(performance.now() - started).toBeLessThan(10000);
+  });
+});
+
+describe('D-83: PR #86 の 9 回目のレビュー', () => {
+  it('NFR-03: 循環が長く連鎖する表（19,204 行）も、上流から順に短い時間で片付ける', () => {
+    const rows: string[] = [];
+    let n = 0;
+    const add = (type: string, source: string, target: string): void => {
+      rows.push(`e${String(n)},${type},${source},${target}`);
+      n += 1;
+    };
+    for (let i = 0; i <= 3200; i += 1) {
+      add('place', `K${String(i)}`, '2');
+      for (let j = 0; j < 3; j += 1) add('org', `K${String(i)}`, `K${String(i)}`);
+      if (i >= 1) for (let j = 0; j < 2; j += 1) add('org', `K${String(i)}`, `K${String(i - 1)}`);
+    }
+    expect(rows).toHaveLength(19204);
+    const started = performance.now();
+    const result = importTables(
+      parseTextTable('id,label,type\n2,B,person'),
+      parseTextTable(`id,sourceType,source,target\n${rows.join('\n')}`),
+      nodeMapping,
+      { fields: { id: 0, sourceType: 1, source: 2, target: 3 }, attributes: [] },
+    );
+    const elapsed = performance.now() - started;
+    // ノードは person:2、place:K0〜K3200、奇数の i の org:Ki（1,600 件）。上流の K0 の循環を除くと K1 の org が確定し、
+    // K1 の循環と K2 → K1 が曖昧で落ち、次は K2 の循環が上流になる、を繰り返す。
+    expect(result.dataset?.nodes).toHaveLength(4802);
+    expect(result.dataset?.edges).toHaveLength(6401);
+    expect(elapsed).toBeLessThan(5000);
+  });
+});
+
+describe('D-83: PR #86 の 10 回目のレビュー', () => {
+  it('NFR-03: 型の異なる自己ループが多くても、判定の条件が変わるときだけ見直す', () => {
+    const rows = ['e,place,X,2'];
+    for (let i = 0; i < 19000; i += 1) rows.push(`e${String(i)},org-${String(i)},X,X`);
+    const started = performance.now();
+    const result = importTables(
+      parseTextTable('id,label,type\n2,B,person'),
+      parseTextTable(`id,sourceType,source,target\n${rows.join('\n')}`),
+      nodeMapping,
+      { fields: { id: 0, sourceType: 1, source: 2, target: 3 }, attributes: [] },
+    );
+    // 自己ループは互いに依存して型が決まらないので読み込まず、place:X → 2 だけが残る。
+    expect(result.dataset?.edges).toHaveLength(1);
+    expect(performance.now() - started).toBeLessThan(5000);
   });
 });

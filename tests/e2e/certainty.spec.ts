@@ -179,6 +179,8 @@ test.describe('FR-DM-06: 確からしさ（日本語）', () => {
     await dialog.getByRole('button', { name: JA.read }).click();
     await dialog.getByRole('button', { name: JA.next, exact: true }).click();
     await dialog.getByRole('button', { name: JA.validate, exact: true }).click();
+    // 問題の一覧は畳んである（D-83）。開いて確かめる。
+    await dialog.getByText('問題の一覧（2 件）').click();
     const warning = dialog.getByRole('listitem').filter({ hasText: 'レコード 2' });
     await expect(warning).toContainText('certainty');
     await expect(warning).toContainText('確からしさを読めない値です');

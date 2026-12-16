@@ -702,7 +702,27 @@ export function ImportWizard() {
                 {preview.warnings.length === 0 ? (
                   <p>{t('import.noWarnings')}</p>
                 ) : (
-                  <Warnings warnings={preview.warnings} />
+                  // 【なぜ】問題があっても読み込める（D-83）。長い一覧は畳み、件数と、読み込んだ後に表で
+                  //   確かめられることを先に示す（2026-12-16 の利用者の指示）。
+                  <>
+                    <p>
+                      {t('import.issuesSummary', {
+                        count: String(preview.warnings.length),
+                        errors: String(
+                          preview.warnings.filter((w) => w.severity === 'error').length,
+                        ),
+                        warnings: String(
+                          preview.warnings.filter((w) => w.severity === 'warning').length,
+                        ),
+                      })}
+                    </p>
+                    <details className="import-issues">
+                      <summary>
+                        {t('import.issuesList', { count: String(preview.warnings.length) })}
+                      </summary>
+                      <Warnings warnings={preview.warnings} />
+                    </details>
+                  </>
                 )}
                 <button
                   type="button"

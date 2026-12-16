@@ -7,7 +7,9 @@ import {
   attrColumnKey,
   getTableColumns,
   getTableRows,
+  issueRowCount,
   pageCount,
+  rowIssues,
   toggledColumns,
   visibleColumns,
 } from './tableModel';
@@ -183,5 +185,57 @@ describe('表の列とセル', () => {
     expect(pageCount(TABLE_PAGE_SIZE)).toBe(1);
     expect(pageCount(TABLE_PAGE_SIZE + 1)).toBe(2);
     expect(pageCount(5000)).toBe(Math.ceil(5000 / TABLE_PAGE_SIZE));
+  });
+});
+
+describe('読み込み時の問題（D-83）', () => {
+  const first = must(dataset.nodes[0]);
+  const edge = must(dataset.edges[0]);
+  // 【TS】スプレッドで元のデータを書き換えずに、問題だけを足した新しいデータを作る。
+  const withIssues: Dataset = {
+    ...dataset,
+    issues: [
+      {
+        entity: 'node',
+        id: first.id,
+        code: 'unknown-node',
+        severity: 'error',
+        message: '仮のノード',
+      },
+      { entity: 'edge', id: edge.id, code: 'invalid-date', severity: 'error', message: '日付' },
+      { entity: 'edge', id: edge.id, code: 'invalid-value', severity: 'error', message: '重み' },
+    ],
+  };
+  const result = applyFilters(withIssues, { ...DEFAULT_FILTER_STATE, showIsolated: true });
+
+  it('FR-IN-06 / FR-TB-01: 「問題のある行だけ」で、問題を持つノードとエッジだけを出す', () => {
+    expect(getTableRows(withIssues, result, 'node', null, 'ja', [], true).map((r) => r.id)).toEqual(
+      [first.id],
+    );
+    expect(getTableRows(withIssues, result, 'edge', null, 'ja', [], true).map((r) => r.id)).toEqual(
+      [edge.id],
+    );
+    // 切り替えを使わなければ、すべての行。
+    expect(getTableRows(withIssues, result, 'node', null, 'ja')).toHaveLength(
+      withIssues.nodes.length,
+    );
+    expect(issueRowCount(withIssues, 'edge')).toBe(1);
+    expect(issueRowCount(dataset, 'node')).toBe(0);
+  });
+
+  it('FR-IN-06 / FR-TB-01: 「問題」の列は、問題があるときだけ既定で出し、説明を並べる', () => {
+    const column = must(getTableColumns(withIssues, 'edge').find((c) => c.key === 'issues'));
+    expect(column.defaultVisible).toBe(true);
+    expect(column.cell(edge)).toEqual({
+      kind: 'values',
+      items: [
+        { kind: 'text', text: '日付' },
+        { kind: 'text', text: '重み' },
+      ],
+    });
+    expect(column.sortKey(edge)).toBe(2);
+    expect(rowIssues(withIssues, 'node', first.id)).toHaveLength(1);
+    const plain = must(getTableColumns(dataset, 'edge').find((c) => c.key === 'issues'));
+    expect(plain.defaultVisible).toBe(false);
   });
 });

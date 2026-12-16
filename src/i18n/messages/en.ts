@@ -317,7 +317,7 @@ export const en = {
     'These are the types given to nodes from the source and target columns. Use the same type when both are the same kind of node, such as letter senders and recipients. Without an ID column, nodes with the same type and label are merged (people with the same name cannot be told apart).',
   'import.missing': 'Missing tokens and reasons',
   'import.missingHint':
-    'Empty cells are treated as missing (not recorded). If your sources use marks such as 〔欠〕 or □ for lost or illegible text, add each mark with its reason (lost, illegible, etc.). A mark counts as missing only on an exact match. A mark in a label, ID, source or target column makes that row an error.',
+    'Empty cells are treated as missing (not recorded). If your sources use marks such as 〔欠〕 or □ for lost or illegible text, add each mark with its reason (lost, illegible, etc.). A mark counts as missing only on an exact match. A row with a mark in a label, ID, source or target column is not imported and is reported as an issue.',
   'import.token': 'Token',
   'import.reason': 'Reason',
   'import.remove': 'Remove',
@@ -361,14 +361,16 @@ export const en = {
   'import.validate': 'Convert and review',
   'import.validating': 'Converting tables',
   'import.blocked':
-    'Errors prevent importing. Go back and correct the settings or original table. Your current data has not changed.',
+    'The data could not be imported. Go back and check the settings or original table. Your current data has not changed.',
   'import.empty': 'The table has no data rows (0 nodes). Choose a table with rows.',
   'import.result': 'Ready to import {nodes} nodes and {edges} edges.',
   'import.noWarnings': 'No warnings.',
+  'import.issuesSummary':
+    'There are {count} issues ({errors} errors, {warnings} warnings). Rows with issues are imported as far as possible. After importing, you can show only the rows with issues in the table.',
+  'import.issuesList': 'List of issues ({count})',
   'import.commit': 'Import this dataset',
   'import.mappingError':
     'Check the column mapping: required columns, duplicate roles or attribute keys, types and missing tokens.',
-  'import.report': 'Table import warnings: {count}',
   'import.error': 'Error',
   'import.warning': 'Warning',
   'import.wholeFile': 'Whole file',
@@ -378,7 +380,7 @@ export const en = {
   'import.role.ignore': 'Ignore',
   'import.role.attr': 'Attribute',
   'import.role.id': 'ID',
-  'import.role.label': 'Node label',
+  'import.role.label': 'Label',
   'import.role.type': 'Node type',
   'import.role.source': 'Source',
   'import.role.target': 'Target',
@@ -399,15 +401,17 @@ export const en = {
   'import.role.edgeAttr': 'Edge attribute',
   'import.warning.column-count':
     'Row length differs from the header. The original row is retained.',
-  'import.warning.invalid-value': 'A value does not match the column type.',
+  'import.warning.invalid-value': 'A value could not be read, or a row could not be imported.',
   'import.warning.duplicate-id': 'An ID is blank or duplicated.',
   'import.warning.merged-label':
     'Nodes of the same type and name were merged. Use ID columns to distinguish namesakes.',
-  'import.warning.unknown-node': 'A referenced node does not exist.',
+  'import.warning.unknown-node':
+    'A referenced node is not in the node table (a placeholder node was created).',
   'import.warning.ambiguous-node': 'A reference matches multiple types. Specify the type column.',
-  'import.warning.invalid-date': 'A date could not be parsed. Check its calendar and format.',
+  'import.warning.invalid-date':
+    'A date could not be parsed (imported without the date). Check its calendar and format.',
   'import.warning.invalid-coordinate':
-    'Invalid coordinates. Check latitude, longitude and missing reasons.',
+    'Invalid coordinates (imported without a position). Check latitude, longitude and missing reasons.',
   'import.warning.date-warning': 'Check the date range or parallel dates.',
   'import.warning.directed-ignored':
     'The direction column is not used. To use the direction of each row, choose Per edge.',
@@ -1192,10 +1196,10 @@ export const en = {
   'table.col.type': 'Type',
   'table.col.time': 'Period',
   'table.col.certainty': 'Certainty',
-  'table.col.source': 'From',
-  'table.col.target': 'To',
-  'table.col.sourceId': 'From (ID)',
-  'table.col.targetId': 'To (ID)',
+  'table.col.source': 'Source',
+  'table.col.target': 'Target',
+  'table.col.sourceId': 'Source ID',
+  'table.col.targetId': 'Target ID',
   'table.col.relation': 'Relation',
   'table.col.weight': 'Weight',
   'table.col.directed': 'Directed',
@@ -1209,6 +1213,15 @@ export const en = {
   'table.range': '{from}–{to} of {total}',
   'table.page': 'Page {page} of {pages}',
   'table.ofAll': '{total} in all',
+  'table.col.issues': 'Issues',
+  'table.issuesOnly.node': 'Only nodes with issues ({count})',
+  'table.issuesOnly.edge': 'Only edges with issues ({count})',
+  'issues.notice.label': 'Data issues',
+  'issues.notice.errors': 'This data has issues ({errors} errors, {warnings} warnings).',
+  'issues.notice.warnings': 'This data has points to check ({warnings} warnings).',
+  'issues.notice.rows': 'Affected: {nodes} nodes, {edges} edges.',
+  'issues.notice.showInTable': 'Show in table',
+  'issues.notice.details': 'List ({count})',
   'table.page.prev': 'Previous page',
   'table.page.next': 'Next page',
   'table.pager': 'Pagination',
@@ -1367,7 +1380,7 @@ export const en = {
   'map.playback.seconds': 'Time to arrive',
   'map.playback.secondsValue': '{seconds} s',
   'map.playback.info':
-    'With "Follow the date range", a particle moves from sender to recipient over the date range of the relation. A letter dated to the day passes in an instant, while one dated only to the year takes about a year, so differences in speed reflect how uncertain the dates are, not how fast anything travelled. With "Constant", each particle leaves at the start of its date range and reaches the recipient in the chosen time, whatever the playback speed. The playback speed sets how many years of data the trip covers, so changing the speed also moves particles that are under way. When playback stops at the end of the timeline, particles still under way stop there too. Each relation has its own particle (up to 10 per line, newest first), and particles are not drawn for relations whose line has faded out of the moving window. Exported figures draw the particles where they are on screen.',
+    'With "Follow the date range", a particle moves from the source to the target over the date range of the relation. A letter dated to the day passes in an instant, while one dated only to the year takes about a year, so differences in speed reflect how uncertain the dates are, not how fast anything travelled. With "Constant", each particle leaves at the start of its date range and reaches the target in the chosen time, whatever the playback speed. The playback speed sets how many years of data the trip covers, so changing the speed also moves particles that are under way. When playback stops at the end of the timeline, particles still under way stop there too. Each relation has its own particle (up to 10 per line, newest first), and particles are not drawn for relations whose line has faded out of the moving window. Exported figures draw the particles where they are on screen.',
   'map.playback.degree': 'Size nodes by cumulative degree',
   'map.playback.outside': 'This selection is outside the current playback time.',
   'map.geo.note':

@@ -54,11 +54,15 @@ it('FR-IN-03 / FR-IN-05: 2表の列を対応づけて方向・重みを保つ', 
   expect(result.settings.encoding).toBe('shift_jis');
   expect(result.dataset && checkDataset(result.dataset)).toEqual([]);
 });
-it('FR-IN-06: 参照のない行や不正日付を捨てずエラーにする', () => {
+it('FR-IN-06: 参照のない行や不正日付を捨てず、読み込んだうえで問題にする', () => {
   const nodes = draftTable(parseTextTable('id,label,start\n1,A,invalid'), 'node', 'nodes');
   const edges = draftTable(parseTextTable('source,target\n1,absent'), 'edge', 'edges');
   const result = previewImport('pair', nodes, edges, '', '', 'directed', [], 'Pair');
-  expect(result.dataset).toBeNull();
+  // D-83: 「absent」は仮のノードとして読み込み、ノードとエッジに問題を付ける。
+  expect(result.dataset?.nodes.map((node) => node.label)).toEqual(['A', 'absent']);
+  expect(result.dataset?.issues?.map((issue) => issue.code)).toEqual(
+    expect.arrayContaining(['invalid-date', 'unknown-node']),
+  );
   expect(result.warnings.map((item) => item.code)).toEqual(
     expect.arrayContaining(['invalid-date', 'unknown-node']),
   );

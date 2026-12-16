@@ -40,6 +40,12 @@ export interface TableTargetSettings {
    * 任意の項目なので、ファイルの版は上げない（古い版は無視して既定の列だけを出す。D-24）。
    */
   readonly extraColumns?: readonly string[];
+  /**
+   * 読み込み時の問題（D-83）を持つ行だけを出すか。無ければ出さない（すべての行）。
+   * 【なぜ】並べ替えと同じ「表の見せ方」の設定として持ち、フィルタ（FilterState）には入れない。図や件数を変えず、
+   * 表の中で問題のある行を抜き出すだけのため。任意の項目なので、ファイルの版は上げない（D-24）。
+   */
+  readonly issuesOnly?: boolean;
 }
 
 /** 表ビューの設定。 */
@@ -156,9 +162,12 @@ function parseTarget(x: unknown): TableTargetSettings {
   const columns = parseKeys(get('columns'));
   const extra = parseKeys(get('extraColumns'));
   // 【なぜ】足した列は、既定の列（columns が null）のときだけ意味を持つ。空なら書かない。
-  return columns === null && extra !== null && extra.length > 0
-    ? { sort, columns, extraColumns: extra }
-    : { sort, columns };
+  const base: TableTargetSettings =
+    columns === null && extra !== null && extra.length > 0
+      ? { sort, columns, extraColumns: extra }
+      : { sort, columns };
+  // 「問題のある行だけ」は true のときだけ書く（往復で同じ形に戻すため）。
+  return get('issuesOnly') === true ? { ...base, issuesOnly: true } : base;
 }
 
 // 列のキーの一覧を読む。配列でなければ null。

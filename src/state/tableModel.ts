@@ -13,7 +13,8 @@ import type {
   MissingReason,
   TimeValue,
 } from '../core/model';
-import { attrValues, getAttr, isMissing } from '../core/model';
+import { attrValues, getAttr, isMissing, issueOwners } from '../core/model';
+import type { DataIssue } from '../core/model';
 import type { AttrValue, Attrs } from '../core/model';
 import type { SortDirection, TableSort, TableTarget } from '../core/project';
 import { matchKey } from '../core/text';
@@ -245,6 +246,77 @@ function attrColumns(
   return result;
 }
 
+// 行（ノードかエッジ）の ID から、その行の問題（D-83）を引く表。データセットごとに 1 回だけ作る。
+const issueCache = new WeakMap<Dataset, Map<string, DataIssue[]>>();
+
+// 【なぜ】ノードとエッジの ID は名前空間が違うので（ノードは型の接頭辞つき）、1 つの表でも衝突しないが、
+//   念のため entity を鍵に含める。
+function issueKey(entity: TableTarget, id: string): string {
+  return `${entity}\u0000${id}`;
+}
+
+function issuesByRow(dataset: Dataset): Map<string, DataIssue[]> {
+  let map = issueCache.get(dataset);
+  if (map === undefined) {
+    map = new Map();
+    for (const issue of dataset.issues ?? []) {
+      const key = issueKey(issue.entity, issue.id);
+      const list = map.get(key) ?? [];
+      list.push(issue);
+      map.set(key, list);
+    }
+    issueCache.set(dataset, map);
+  }
+  return map;
+}
+
+/**
+ * 行（ノードかエッジ）の読み込み時の問題（D-83）を返す。
+ *
+ * @param dataset - データセット
+ * @param target - ノード表かエッジ表か
+ * @param id - 行の ID
+ * @returns 問題の一覧（無ければ空配列）
+ */
+export function rowIssues(dataset: Dataset, target: TableTarget, id: string): readonly DataIssue[] {
+  return issuesByRow(dataset).get(issueKey(target, id)) ?? [];
+}
+
+/**
+ * 問題のある行の数を数える（「問題のある行だけ」の切り替えに件数を添えるため）。
+ *
+ * 計算量: O(問題の数)。
+ *
+ * @param dataset - データセット
+ * @param target - ノード表かエッジ表か
+ * @returns 問題を持つノードまたはエッジの数
+ */
+export function issueRowCount(dataset: Dataset, target: TableTarget): number {
+  const owners = issueOwners(dataset.issues);
+  return target === 'node' ? owners.nodes.size : owners.edges.size;
+}
+
+// 「問題」の列（D-83）。読み込み時の問題の説明を、複数あれば並べて出す。問題の数で並べ替える。
+function issueColumn<R extends TableItem>(dataset: Dataset, target: TableTarget): ColumnDef<R> {
+  const hasIssues = (dataset.issues ?? []).some((i) => i.entity === target);
+  return {
+    key: 'issues',
+    header: { kind: 'message', key: 'table.col.issues' },
+    numeric: false,
+    defaultVisible: hasIssues,
+    cell: (r: R) => {
+      const list = rowIssues(dataset, target, r.id);
+      return list.length === 0
+        ? ABSENT
+        : { kind: 'values', items: list.map((i) => ({ kind: 'text', text: i.message })) };
+    },
+    sortKey: (r: R) => {
+      const count = rowIssues(dataset, target, r.id).length;
+      return count === 0 ? null : count;
+    },
+  };
+}
+
 function buildNodeColumns(dataset: Dataset): readonly TableColumn[] {
   const typeLabel = new Map(dataset.nodeTypes.map((t) => [t.id, t.label]));
   const hasTime = dataset.nodes.some((n) => n.time !== undefined);
@@ -290,6 +362,7 @@ function buildNodeColumns(dataset: Dataset): readonly TableColumn[] {
       cell: (r: GraphNode) => certaintyCell(r.certainty),
       sortKey: (r: GraphNode) => certaintyRank(r.certainty),
     },
+    issueColumn<GraphNode>(dataset, 'node'),
   ];
   return [
     ...defs.map((d) => adapt(d, isNodeRow)),
@@ -390,6 +463,7 @@ function buildEdgeColumns(dataset: Dataset): readonly TableColumn[] {
       cell: (r: GraphEdge) => text(r.target),
       sortKey: (r: GraphEdge) => r.target,
     },
+    issueColumn<GraphEdge>(dataset, 'edge'),
   ];
   return [
     ...defs.map((d) => adapt(d, isEdgeRow)),
@@ -508,6 +582,7 @@ const rowCache = new WeakMap<FilterResult, Map<string, readonly TableItem[]>>();
  * @param sort - 並べ替え。null か、実在しない列ならデータの順
  * @param locale - 文字の比較に使う言語
  * @param extra - データの外から足す列（指標の列。方針 §3.6）。並べ替えの候補に含める
+ * @param issuesOnly - true なら、読み込み時の問題（D-83）を持つ行だけを返す
  * @returns 表に出す行
  */
 export function getTableRows(
@@ -517,6 +592,7 @@ export function getTableRows(
   sort: TableSort | null,
   locale: Locale,
   extra: readonly TableColumn[] = [],
+  issuesOnly = false,
 ): readonly TableItem[] {
   const column =
     sort === null
@@ -527,7 +603,7 @@ export function getTableRows(
   // 【なぜ】足した列（指標）は計算のたびに作り直されるので、使い回しの鍵に列の配列そのものを使えない。
   //   足した列で並べるときは使い回さない（O(n log n) で、ページ送りのたびの並べ直しは小さい）。
   const fromExtra = column !== undefined && extra.includes(column);
-  const cacheKey = JSON.stringify([target, column?.key ?? null, direction, locale]);
+  const cacheKey = JSON.stringify([target, column?.key ?? null, direction, locale, issuesOnly]);
   let byKey = rowCache.get(result);
   if (byKey === undefined) {
     byKey = new Map();
@@ -536,10 +612,17 @@ export function getTableRows(
   const cached = fromExtra ? undefined : byKey.get(cacheKey);
   // 【なぜ】データセットが違えば、同じ FilterResult は来ない（結果は dataset ごとに作る）。
   if (cached !== undefined) return cached;
+  // 【なぜ】「問題のある行だけ」（D-83）は、絞り込み後の行をさらに表の中だけで絞る。図や件数は変えない
+  //   （並べ替えと同じ表の見せ方の設定で、フィルタではない。設計書 D-83 の理由を参照）。
+  const owners = issuesOnly ? issueOwners(dataset.issues) : null;
   const rows: readonly TableItem[] =
     target === 'node'
-      ? dataset.nodes.filter((n) => result.nodeIds.has(n.id))
-      : dataset.edges.filter((e) => result.edgeIds.has(e.id));
+      ? dataset.nodes.filter(
+          (n) => result.nodeIds.has(n.id) && (owners === null || owners.nodes.has(n.id)),
+        )
+      : dataset.edges.filter(
+          (e) => result.edgeIds.has(e.id) && (owners === null || owners.edges.has(e.id)),
+        );
   let sorted: readonly TableItem[] = rows;
   if (column !== undefined) {
     // 鍵と照合キーは行ごとに 1 回だけ作る（比較のたびに作らない）。

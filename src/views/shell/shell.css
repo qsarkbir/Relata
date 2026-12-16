@@ -495,15 +495,17 @@
   margin-inline: 0;
   margin-block: 4px;
 }
-/* 表の読み込みの警告。ほかのお知らせと同じ欄（.shell-notices）に並ぶ（レビュー M-06）。 */
-.shell-notices > .import-report {
-  margin: 0;
-  padding: 8px 12px;
-  background: var(--rl-surface);
-  border: var(--rl-border-width) solid var(--rl-border-float);
-  border-radius: var(--rl-radius-float);
-  box-shadow: var(--rl-shadow);
-  font-size: var(--rl-font-sm);
+/* データの問題の知らせ（D-83）。ほかのお知らせと同じ欄（.shell-notices）に並ぶ（レビュー M-06）。 */
+.data-issue-notice[data-has-errors='true'] {
+  /* 色だけで伝えない: 見出しの文言（エラー n 件）と太い枠線も使う。 */
+  border-inline-start: 6px solid var(--rl-danger);
+}
+.data-issue-details {
+  flex-basis: 100%;
+}
+.data-issue-details .import-warning-list {
+  max-block-size: 30dvh;
+  overflow-y: auto;
 }
 
 /* ---- 帯の上の中央: 進行表示と取り消し（FR-UI-03） ---- */

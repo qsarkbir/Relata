@@ -3,7 +3,7 @@ import { useGeoSource, useGraphOptions, useNetwork, useNetworkDataset } from './
 import type { MouseEvent } from 'react';
 import { assertNever } from '../core/util/assertNever';
 import { DEFAULT_TABLE_VIEW } from '../core/project';
-import type { TableTarget } from '../core/project';
+import type { TableTarget, TableTargetSettings } from '../core/project';
 import {
   TABLE_PAGE_SIZE,
   firstSelectedIndex,
@@ -11,6 +11,7 @@ import {
   getVisibleResult,
   getTableColumns,
   getTableRows,
+  issueRowCount,
   isEdgeItem,
   isRowSelected,
   pageCount,
@@ -161,7 +162,7 @@ function cellTitle(cell: TableCell, locale: string, t: (key: MessageKey) => stri
 }
 
 /**
- * 行の名前（選ぶボタンの名前に使う）。エッジは「起点 → 終点」。
+ * 行の名前（選ぶボタンの名前に使う）。エッジは「始点 → 終点」。
  * @param row - 表の行
  * @param columns - 列の一覧（端のノードのラベルを引く）
  * @param locale - 数の書式に使う言語
@@ -180,6 +181,21 @@ function rowName(
     return cell === undefined ? '' : cellTitle(cell, locale, t);
   };
   return `${text('sourceLabel')} → ${text('targetLabel')}`;
+}
+
+/**
+ * 表の設定から「問題のある行だけ」（D-83）の項目を除く。
+ *
+ * @param settings - ノード表かエッジ表の設定
+ * @returns `issuesOnly` を持たない設定（保存の形を、切り替えを使う前と同じにする）
+ */
+function withoutIssuesOnly(settings: TableTargetSettings): TableTargetSettings {
+  // 【なぜ】項目を 1 つずつ写す。`issuesOnly: false` を残すと、保存の形が切り替えを使う前と変わるため。
+  return {
+    sort: settings.sort,
+    columns: settings.columns,
+    ...(settings.extraColumns === undefined ? {} : { extraColumns: settings.extraColumns }),
+  };
 }
 
 /**
@@ -247,12 +263,15 @@ export function TableView({ embedded = false }: { readonly embedded?: boolean })
   // 【なぜ】行の配列は同じ入力なら同じものを使う。下の「行の集合が変わったら先頭ページへ」の比較が、
   //   指標の列で並べたとき（state 側で使い回さない）にも、描画のたびに空振りしないようにする。
   const sort = settings.sort;
+  // 読み込み時の問題（D-83）のある行の数。地点でまとめた表には元のノードの問題を出さない（行が地点なので）。
+  const issueCount = tableData === null || placeRows ? 0 : issueRowCount(tableData, target);
+  const issuesOnly = settings.issuesOnly === true && issueCount > 0;
   const rows = useMemo(
     () =>
       tableData === null || result === null
         ? EMPTY_ROWS
-        : getTableRows(tableData, result, target, sort, locale, metricCols),
-    [tableData, result, target, sort, locale, metricCols],
+        : getTableRows(tableData, result, target, sort, locale, metricCols, issuesOnly),
+    [tableData, result, target, sort, locale, metricCols, issuesOnly],
   );
   const pages = pageCount(rows.length);
   const current = Math.min(page, pages - 1);
@@ -558,6 +577,27 @@ export function TableView({ embedded = false }: { readonly embedded?: boolean })
             </button>
           </div>
         </details>
+        {issueCount > 0 && (
+          // 【なぜ】問題のある行の抜き出しは、表の中だけの見せ方（D-83）。図や件数は変えない。
+          <label className="table-issues-only">
+            <input
+              type="checkbox"
+              checked={issuesOnly}
+              onChange={(e) => {
+                // 外すときは項目ごと消す（保存の形を、切り替えを使う前と同じにする）。
+                replaceTarget(
+                  e.target.checked
+                    ? { ...settings, issuesOnly: true }
+                    : withoutIssuesOnly(settings),
+                );
+                setPage(0);
+              }}
+            />
+            {t(target === 'node' ? 'table.issuesOnly.node' : 'table.issuesOnly.edge', {
+              count: nf.format(issueCount),
+            })}
+          </label>
+        )}
         <button
           type="button"
           disabled={selectedIndex < 0}
