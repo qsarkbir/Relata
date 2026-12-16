@@ -341,8 +341,13 @@ export function importTables(
       nodeTableOnlyType = types.size === 1 ? [...types.keys()][0] : undefined;
       // 端点が空欄や欠損の記号なら、その行は読み込まないと決まる。もう片方の端点も候補に数えない
       // （数えると、読み込まない行の型のせいで正常な行が「複数の型に一致」になる。PR #86 のレビュー）。
-      const unusable = (raw: string): boolean =>
-        raw.trim() === '' || (options.endpointsChecked !== true && isMissingToken(raw));
+      // ノード表だけで「複数の型に一致」と決まる型なしの端点の行も、同じ理由で数えない（PR #86 のレビュー）。
+      const keyOf = (raw: string): string =>
+        nodeMapping.fields.id === undefined ? raw.normalize('NFC') : raw.trim();
+      const unusable = (raw: string, typeIndex: number | undefined): boolean =>
+        raw.trim() === '' ||
+        (options.endpointsChecked !== true && isMissingToken(raw)) ||
+        (typeIndex === undefined && (references.get(keyOf(raw))?.length ?? 0) > 1);
       for (const [index, row] of table.rows.entries()) {
         if (options.skipEdgeRows?.has(index + 2) === true) continue;
         const sourceColumn = mapping.fields.source;
@@ -350,8 +355,8 @@ export function importTables(
         if (
           sourceColumn === undefined ||
           targetColumn === undefined ||
-          unusable(row[sourceColumn] ?? '') ||
-          unusable(row[targetColumn] ?? '')
+          unusable(row[sourceColumn] ?? '', mapping.fields.sourceType) ||
+          unusable(row[targetColumn] ?? '', mapping.fields.targetType)
         )
           continue;
         for (const [field, typeField] of [
@@ -362,7 +367,7 @@ export function importTables(
           const typeIndex = mapping.fields[typeField];
           if (column === undefined || typeIndex === undefined) continue;
           const raw = row[column] ?? '';
-          const key = nodeMapping.fields.id === undefined ? raw.normalize('NFC') : raw.trim();
+          const key = keyOf(raw);
           const typeText = (row[typeIndex] ?? '').trim() || 'default';
           if (typedReferences.has(JSON.stringify([typeText, key]))) continue;
           const set = placeholderTypes.get(key) ?? new Set<string>();
@@ -639,7 +644,11 @@ export function importTables(
         // 端点の呼び名。利用者に見せる文なので、列名ではなく用途の名前（始点・終点）で書く。
         const endName = (field: 'source' | 'target'): string =>
           field === 'source' ? '始点' : '終点';
-        const resolve = (field: 'source' | 'target'): NodeId | undefined => {
+        // 【TS】`(() => NodeId)` は「呼ぶと NodeId を返す関数」の型。仮のノードは、両端が決まって
+        //   エッジを読み込むと分かってから作るので、作る手順を関数として返す。
+        // 【なぜ】片側だけ先に作ると、もう片側が空欄などで読み込まない行からも仮のノードが残り、
+        //   エッジの無いデータで既存のデータを置き換えてしまう（PR #86 のレビュー）。
+        const resolve = (field: 'source' | 'target'): (() => NodeId) | undefined => {
           const column = columnName(field);
           // 【なぜ】1 表の読み込みの一時の連番（"0"、"1"…）を、利用者の欠損の記号（"0" など）と
           //   照合しない。照合すると、正しい行が「欠損」として拒まれる（2026-12-12 のレビュー M-01）。
@@ -689,35 +698,40 @@ export function importTables(
           }
           const found = matches[0];
           // 【なぜ】前の行で作った仮のノードに当たったエッジにも問題を付ける。参照切れのエッジをすべて抜き出せるように。
-          if (found !== undefined && !placeholders.has(found)) return found;
+          if (found !== undefined && !placeholders.has(found)) return () => found;
           // ノード表に無い値: その値で仮のノードを作ってつなぐ（D-83）。
           // 型なしで、型つきの仮のノードが 1 つの型だけにあるなら、その型の仮のノードにつなぐ。
-          const placeholder =
-            found === undefined
-              ? addPlaceholder(key, untyped ? laterTypes[0] : typeText)
-              : { id: found, created: false };
-          warn(
-            'unknown-node',
-            `${endName(field)}「${key}」がノード表にありません。この値で仮のノードを作ってつなぎました。`,
-            'error',
-            column,
-          );
-          if (placeholder.created) {
-            placeholders.add(placeholder.id);
-            warnings.push({
-              table: 'edge',
-              row: rowNumber,
-              ...(column === undefined ? {} : { column }),
-              code: 'unknown-node',
-              severity: 'error',
-              message: `ノード表に無いので、エッジ表の${endName(field)}の値「${key}」から仮に作ったノードです（エッジ表の行 ${String(rowNumber)} で最初に参照）。`,
-              owner: { entity: 'node', id: placeholder.id },
-            });
-          }
-          return placeholder.id;
+          return () => {
+            const placeholder =
+              found === undefined
+                ? addPlaceholder(key, untyped ? laterTypes[0] : typeText)
+                : { id: found, created: false };
+            warn(
+              'unknown-node',
+              `${endName(field)}「${key}」がノード表にありません。この値で仮のノードを作ってつなぎました。`,
+              'error',
+              column,
+            );
+            if (placeholder.created) {
+              placeholders.add(placeholder.id);
+              warnings.push({
+                table: 'edge',
+                row: rowNumber,
+                ...(column === undefined ? {} : { column }),
+                code: 'unknown-node',
+                severity: 'error',
+                message: `ノード表に無いので、エッジ表の${endName(field)}の値「${key}」から仮に作ったノードです（エッジ表の行 ${String(rowNumber)} で最初に参照）。`,
+                owner: { entity: 'node', id: placeholder.id },
+              });
+            }
+            return placeholder.id;
+          };
         };
-        const source = resolve('source');
-        const destination = resolve('target');
+        const sourceRef = resolve('source');
+        const destinationRef = resolve('target');
+        const bothResolved = sourceRef !== undefined && destinationRef !== undefined;
+        const source = bothResolved ? sourceRef() : undefined;
+        const destination = bothResolved ? destinationRef() : undefined;
         const givenId = mapping.fields.id === undefined ? '' : cell('id').trim();
         let idText = mapping.fields.id === undefined ? `row-${String(rowNumber)}` : givenId;
         if (idText === '' || edgeIds.has(idText)) {

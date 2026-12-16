@@ -162,10 +162,57 @@ export function importSingleTable(
     }
     schemaByType.set(type, definitions);
   }
+  /**
+   * 端点の ID とラベルを調べ、端点を作れない理由と、ラベルの問題を返す（D-83）。
+   *
+   * @param endpoint - 調べる端点（始点か終点）
+   * @param row - 元表の行
+   * @returns 作れない理由と列番号の組（作れるなら undefined）、ラベルの問題、ID の原文
+   */
+  const checkEndpoint = (
+    endpoint: SingleTableEndpoint,
+    row: readonly string[],
+  ): {
+    readonly unusable: [string, number] | undefined;
+    readonly labelProblem: string | undefined;
+    readonly rawId: string | undefined;
+  } => {
+    const label = row[endpoint.column] ?? '';
+    const rawId = endpoint.idColumn === undefined ? undefined : (row[endpoint.idColumn] ?? '');
+    const end = endpoint === mapping.source ? '始点' : '終点';
+    // 【なぜ】端点を作れない行（ラベル・ID が空か欠損の記号）は、エッジを読み込まずに知らせる（D-34 の未決を
+    //   2026-12-16 の利用者の指示「読み込んだうえで問題を示す」に合わせて決めた。D-83）。空のラベルのノードを
+    //   作ると、名前の分からない人物がすべて 1 つに合流してしまう。
+    // 【なぜ】空欄は欠損の記号の照合でも「記載なし」に当たるので、空かどうかを先に見る。
+    const labelProblem =
+      label.trim() === ''
+        ? `${end}のラベルが空`
+        : matchMissingToken(label, globalMissing) !== undefined
+          ? `${end}のラベル「${label.trim()}」が欠損の記号`
+          : undefined;
+    const idProblem =
+      rawId === undefined
+        ? undefined
+        : rawId.trim() === ''
+          ? `${end}の ID が空`
+          : matchMissingToken(rawId, globalMissing) !== undefined
+            ? `${end}の ID「${rawId.trim()}」が欠損の記号`
+            : undefined;
+    // 【TS】`[string, number] | undefined` は「理由と列番号の組、または無し」。組（タプル）は位置で意味が決まる配列の型。
+    //   ID 列があればノードは ID で識別できるので、ラベルの問題だけなら読み込む（ラベルに ID を入れる。2 表と同じ）。
+    const unusable: [string, number] | undefined =
+      idProblem !== undefined
+        ? [idProblem, endpoint.idColumn ?? endpoint.column]
+        : rawId === undefined && labelProblem !== undefined
+          ? [labelProblem, endpoint.column]
+          : undefined;
+    return { unusable, labelProblem, rawId };
+  };
   const addEndpoint = (
     endpoint: SingleTableEndpoint,
     row: readonly string[],
     record: number,
+    otherUnusable: boolean,
   ): NodeId | undefined => {
     let label = row[endpoint.column] ?? '';
     const warn = (
@@ -197,35 +244,11 @@ export function importSingleTable(
       return { attr, value, result };
     });
     const type = toNodeTypeId(endpoint.type.trim());
-    const rawId = endpoint.idColumn === undefined ? undefined : (row[endpoint.idColumn] ?? '');
-    const end = endpoint === mapping.source ? '始点' : '終点';
-    // 【なぜ】端点を作れない行（ラベル・ID が空か欠損の記号）は、エッジを読み込まずに知らせる（D-34 の未決を
-    //   2026-12-16 の利用者の指示「読み込んだうえで問題を示す」に合わせて決めた。D-83）。空のラベルのノードを
-    //   作ると、名前の分からない人物がすべて 1 つに合流してしまう。
-    // 【なぜ】空欄は欠損の記号の照合でも「記載なし」に当たるので、空かどうかを先に見る。
-    const labelProblem =
-      label.trim() === ''
-        ? `${end}のラベルが空`
-        : matchMissingToken(label, globalMissing) !== undefined
-          ? `${end}のラベル「${label.trim()}」が欠損の記号`
-          : undefined;
-    const idProblem =
-      rawId === undefined
-        ? undefined
-        : rawId.trim() === ''
-          ? `${end}の ID が空`
-          : matchMissingToken(rawId, globalMissing) !== undefined
-            ? `${end}の ID「${rawId.trim()}」が欠損の記号`
-            : undefined;
-    // 【TS】`[string, number] | undefined` は「理由と列番号の組、または無し」。組（タプル）は位置で意味が決まる配列の型。
-    //   ID 列があればノードは ID で識別できるので、ラベルの問題だけなら読み込む（ラベルに ID を入れる。2 表と同じ）。
-    const unusable: [string, number] | undefined =
-      idProblem !== undefined
-        ? [idProblem, endpoint.idColumn ?? endpoint.column]
-        : rawId === undefined && labelProblem !== undefined
-          ? [labelProblem, endpoint.column]
-          : undefined;
-    if (unusable !== undefined) {
+    const { unusable, labelProblem, rawId } = checkEndpoint(endpoint, row);
+    // 【なぜ】反対側の端点を作れない行は、こちら側のノードも登録しない。読み込まない行だけから
+    //   ノードができ、エッジの無いデータで既存のデータを置き換えてしまうのを防ぐ（PR #86 のレビュー）。
+    //   属性の問題は、行を直すときのために知らせる。
+    if (unusable !== undefined || otherUnusable) {
       for (const { attr, result } of values)
         for (const message of result.warnings)
           warn(
@@ -234,12 +257,13 @@ export function importSingleTable(
             attr.column,
             result.ok ? 'warning' : 'error',
           );
-      warn(
-        'invalid-value',
-        `${unusable[0]}なので、この行のエッジは読み込みません。`,
-        unusable[1],
-        'error',
-      );
+      if (unusable !== undefined)
+        warn(
+          'invalid-value',
+          `${unusable[0]}なので、この行のエッジは読み込みません。`,
+          unusable[1],
+          'error',
+        );
       return undefined;
     }
     const id =
@@ -287,8 +311,10 @@ export function importSingleTable(
   // 端点を作れずエッジを読み込まない行（上で知らせ済み）。
   const skippedRows = new Set<number>();
   for (const [index, row] of table.rows.entries()) {
-    const source = addEndpoint(mapping.source, row, index + 2);
-    const target = addEndpoint(mapping.target, row, index + 2);
+    const sourceUnusable = checkEndpoint(mapping.source, row).unusable !== undefined;
+    const targetUnusable = checkEndpoint(mapping.target, row).unusable !== undefined;
+    const source = addEndpoint(mapping.source, row, index + 2, targetUnusable);
+    const target = addEndpoint(mapping.target, row, index + 2, sourceUnusable);
     if (source === undefined || target === undefined) skippedRows.add(index + 2);
     // 【なぜ】不正な列数を一時表の列のずれで隠さない。元表の警告はそのまま戻す。
     const original = Array.from({ length: table.headers.length }, (_, i) => row[i] ?? '');

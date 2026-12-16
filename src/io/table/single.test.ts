@@ -494,3 +494,12 @@ it('FR-IN-04 / FR-IN-06: 変換できない属性値は、後の行の正しい�
   const only = none.dataset?.nodes.find((n) => n.label === 'A');
   expect(only && getAttr(only.attrs, 'age')).toEqual({ kind: 'missing', reason: 'unrecorded' });
 });
+
+describe('D-83: PR #86 の 5 回目のレビュー（1 表）', () => {
+  it('FR-IN-06: 反対側の端点を作れない行からはノードを登録しない', () => {
+    const result = importSingleTable(parseTextTable('source,target\nphantom,\nA,B'), mapping);
+    expect(result.dataset?.nodes.map((node) => node.label).sort()).toEqual(['A', 'B']);
+    expect(result.dataset?.edges).toHaveLength(1);
+    expect(result.warnings.some((w) => w.row === 2 && w.severity === 'error')).toBe(true);
+  });
+});

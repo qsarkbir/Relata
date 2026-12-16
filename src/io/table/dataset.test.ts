@@ -673,3 +673,28 @@ describe('D-83: PR #86 の 4 回目のレビュー', () => {
     expect(y?.type).toBe('person');
   });
 });
+
+describe('D-83: PR #86 の 5 回目のレビュー', () => {
+  it('FR-IN-06: 読み込まない行からは仮のノードを作らない', () => {
+    const result = importTables(
+      parseTextTable('id,label,type'),
+      parseTextTable('source,target\nphantom,'),
+      nodeMapping,
+      edgeMapping,
+    );
+    expect(result.dataset?.nodes).toHaveLength(0);
+    expect(result.dataset?.edges).toHaveLength(0);
+    expect(result.warnings.some((w) => w.code === 'unknown-node')).toBe(false);
+  });
+  it('FR-IN-06: ノード表だけで曖昧と決まる行の型は、型なしの端点の候補に数えない', () => {
+    const result = importTables(
+      parseTextTable('id,label,type\n2,B,person\n3,C,person\n3,D,org'),
+      parseTextTable('st,source,target\nplace,X,2\nperson,2,X\norg,X,3'),
+      nodeMapping,
+      { fields: { sourceType: 0, source: 1, target: 2 }, attributes: [] },
+    );
+    expect(result.dataset?.edges).toHaveLength(2);
+    const ambiguous = result.warnings.filter((w) => w.code === 'ambiguous-node');
+    expect(ambiguous.map((w) => w.row)).toEqual([4]);
+  });
+});
