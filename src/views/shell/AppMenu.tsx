@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { LOCALES, LOCALE_NAMES, type Locale } from '../../i18n';
 import { uiStore } from '../../state';
@@ -21,6 +21,8 @@ const HOVER_CLOSE_MS = 300;
 /** 横に開くサブメニューの幅（px。§4「168〜200px」）と、親との間の空き。 */
 const SUBMENU_WIDTH = 184;
 const SUBMENU_GAP = 4;
+/** メニューと子メニューを、画面の端から離す最小の空き（px）。 */
+const VIEWPORT_MARGIN = 8;
 
 /** 親メニューの項目を選ぶ式。子メニューの項目を含めないよう、直下の子だけを選ぶ。 */
 // 【なぜ】以前は配下の menuitem をまとめて取っていた。子メニューを足すと親子のフォーカス移動が混ざるので、
@@ -97,6 +99,44 @@ export function AppMenu() {
 
   useEffect(() => clearTimer, []);
 
+  // メニューの高さを画面に収める。収まらなければメニューの中で縦に送る。
+  // 【なぜ】横長の端末（高さ 360px など）では、メニューの下の項目が画面の外に出て選べなかった
+  //   （PR #87 のレビュー）。描いた直後（描画の前）に測り、高さの上限を決める。
+  useLayoutEffect(() => {
+    if (!open) return;
+    const fit = (): void => {
+      const el = menu.current;
+      if (el === null) return;
+      const top = el.getBoundingClientRect().top;
+      el.style.maxBlockSize = `${String(Math.max(120, window.innerHeight - top - VIEWPORT_MARGIN))}px`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => {
+      window.removeEventListener('resize', fit);
+    };
+  }, [open]);
+
+  // 横に開いた子メニューが画面の下端からはみ出すなら、上へずらす。ずらしても収まらなければ、
+  // メニューの中で切り替える（§4「スマートフォン」と同じ出し方）。
+  useLayoutEffect(() => {
+    if (sub !== 'side') return;
+    const el = subMenu.current;
+    const box = wrap.current?.getBoundingClientRect();
+    if (el === null || box === undefined) return;
+    const rect = el.getBoundingClientRect();
+    const overflow = rect.bottom - (window.innerHeight - VIEWPORT_MARGIN);
+    if (overflow <= 0) return;
+    const lifted = subTop - overflow;
+    // 子メニューの上端を、画面の上端の空きより上に出さない。
+    if (box.top + lifted < VIEWPORT_MARGIN) {
+      // 【なぜ】切り替えた後も、子へフォーカスを移すかどうか（focusSub）はそのまま引き継ぐ。
+      setSub('inline');
+      return;
+    }
+    setSubTop(lifted);
+  }, [sub, subTop]);
+
   /**
    * 言語の一覧を開く。右に余地があれば横に、無ければメニューの中で切り替える。
    *
@@ -115,10 +155,30 @@ export function AppMenu() {
           ? box.left - SUBMENU_GAP
           : window.innerWidth - box.right - SUBMENU_GAP;
     focusSub.current = focus;
-    if (room >= SUBMENU_WIDTH + 8 && item !== null) {
-      setSubTop(item.offsetTop - 4);
+    if (room >= SUBMENU_WIDTH + 8 && item !== null && box !== undefined) {
+      // 【なぜ】offsetTop ではなく画面上の位置で求める。メニューを縦に送っているときも、子を
+      //   「言語」の項目の横に合わせるため。
+      setSubTop(item.getBoundingClientRect().top - box.top - 4);
       setSub('side');
     } else setSub('inline');
+  };
+
+  /**
+   * 子メニューへ入る（→ キーやクリック）。すでに横に開いていれば（ポインターで開いたときなど）、
+   * 選択中の言語へ直接フォーカスを移す。
+   *
+   * 【なぜ】開いているときに openSub を呼んでも sub が変わらず、フォーカスを移す効果が動かない。
+   *   ホバーで開いた後に → を押すと、フォーカスが親に残っていた（PR #87 のレビュー）。
+   */
+  const enterSub = (): void => {
+    if (sub !== 'side') {
+      openSub(true);
+      return;
+    }
+    clearTimer();
+    const root = subMenu.current;
+    const checked = root?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]');
+    (checked ?? root?.querySelector<HTMLElement>(OWN_ITEMS))?.focus();
   };
 
   /**
@@ -200,7 +260,7 @@ export function AppMenu() {
     if (moveFocus(menu.current, e.key)) {
       // 親の中を動いたら、横に開いた子は閉じる（子のフォーカスは親と別に扱う）。
       if (sub === 'side') setSub('none');
-    } else if (isForward(e.key) && document.activeElement === langItem.current) openSub(true);
+    } else if (isForward(e.key) && document.activeElement === langItem.current) enterSub();
     else if (sub === 'inline' && (isBackward(e.key) || e.key === 'Escape')) closeSub(true);
     else if (e.key === 'Escape') closeAll(true);
     else if (e.key === 'Tab') {
@@ -319,6 +379,10 @@ export function AppMenu() {
             aria-label={t('menu.label')}
             className="shell-menu shell-float"
             onKeyDown={onMenuKeyDown}
+            onScroll={() => {
+              // 縦に送ると、横に開いた子が「言語」の項目からずれるので閉じる。
+              if (sub === 'side') setSub('none');
+            }}
           >
             {/* 【なぜ】上端はプロジェクト名と規模だけにする。アプリの副題は「Relata について」へ移した（§3.1）。 */}
             <div className="shell-menu-head" role="none">
@@ -419,13 +483,7 @@ export function AppMenu() {
                     // 載せてすぐ離れたときは開かない。開いた後は hoverOther と子の pointerenter に任せる。
                     if (sub !== 'side') clearTimer();
                   }}
-                  onClick={() => {
-                    if (sub === 'side')
-                      subMenu.current
-                        ?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]')
-                        ?.focus();
-                    else openSub(true);
-                  }}
+                  onClick={enterSub}
                 >
                   <Icon name="globe" />
                   <span className="shell-menu-label">{t('locale.label')}</span>

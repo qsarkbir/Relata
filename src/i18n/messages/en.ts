@@ -1558,4 +1558,5 @@ export const en = {
   'import.readStopped': 'Reading stopped',
   'import.retry': 'Retry',
   'import.pasteFailed': 'Could not read the pasted table. Check the delimiter format.',
+  'import.tooLarge': 'The file is too large (limit {max} MB).',
 } satisfies Record<MessageKey, string>;

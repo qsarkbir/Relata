@@ -766,7 +766,9 @@ export async function waitForMapTiles(page: Page): Promise<void> {
  * @param summary - 見出し（summary）の文字
  */
 export async function openDisclosure(scope: Locator, summary: string | RegExp): Promise<void> {
-  const head = scope.locator('summary').filter({ hasText: summary }).first();
+  // 【なぜ】見えている見出しだけを選ぶ。読み込みのダイアログは、別のタブや表の構成の欄を
+  //   （下書きを保つため）隠して残すので、同じ見出しが隠れて並ぶことがある（PR #87 のレビュー）。
+  const head = scope.locator('summary').filter({ hasText: summary, visible: true }).first();
   const details = head.locator('xpath=..');
   if ((await details.getAttribute('open')) === null) await head.click();
   await expect(details).toHaveAttribute('open', '');

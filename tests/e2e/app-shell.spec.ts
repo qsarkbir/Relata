@@ -112,6 +112,46 @@ test.describe('FR-UI-01: 言語の切り替え', () => {
   });
 });
 
+test.describe('FR-UI-01: 言語の子メニュー（ポインターと画面の大きさ）', () => {
+  test.use({ locale: 'ja-JP' });
+
+  test('FR-UI-01: ポインターで開いた子メニューへも → で入れる（PR #87 のレビュー）', async ({
+    page,
+  }) => {
+    await startApp(page);
+    await menuButton(page).click();
+    const language = page.getByRole('menuitem', { name: '言語' });
+    // 操作: 「言語」にフォーカスし、ポインターを載せて子を開く。
+    await language.focus();
+    await language.hover();
+    await expect(language).toHaveAttribute('aria-expanded', 'true');
+    await expect(language).toBeFocused();
+    // 操作: → ↓。期待: 子の中で動く（親の「キーボード操作」へは行かない）。
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('menuitemradio', { name: '日本語' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('menuitemradio', { name: 'English' })).toBeFocused();
+  });
+
+  test('FR-UI-01 / NFR-06: 横長で低い画面でも、言語の子メニューが画面に収まり選べる（PR #87 のレビュー）', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 900, height: 360 });
+    await startApp(page);
+    await menuButton(page).click();
+    const language = page.getByRole('menuitem', { name: '言語' });
+    await language.hover();
+    await expect(language).toHaveAttribute('aria-expanded', 'true');
+    const english = page.getByRole('menuitemradio', { name: 'English' });
+    const box = await english.boundingBox();
+    // 期待: English が画面の中にある。
+    expect(box).not.toBeNull();
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(360);
+    await english.click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  });
+});
+
 test.describe('FR-UI-05: Relata について', () => {
   test.use({ locale: 'en-US' });
 

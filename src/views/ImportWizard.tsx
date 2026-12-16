@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { DEFAULT_FILTER_STATE } from '../core/filter';
 import type { GraphMode } from '../core/model';
 import { MISSING_REASONS, isMissingReason } from '../core/model';
@@ -47,6 +47,61 @@ const reasonNames = {
   'not-applicable': 'filter.missing.not-applicable',
 } as const;
 
+/** 表の欄の位置（1 つ目＝1 表かノード表、2 つ目＝エッジ表）。 */
+type Slot = 'first' | 'second';
+
+/**
+ * 表の入力の欄 1 つを指す。表の構成・位置・入力の方法の組ごとに、下書きを別々に持つ。
+ *
+ * 【なぜ】タブ（ファイル・貼り付け）や表の構成を切り替えるたびに欄を作り直すと、貼り付けた表や
+ *   手で直した内容が消えていた（PR #87 のレビュー）。組ごとに欄を残し、今の組の欄だけを見せる。
+ */
+interface SlotRef {
+  readonly mode: ImportMode;
+  readonly slot: Slot;
+  readonly method: InputMethod;
+}
+
+/**
+ * 欄の組を、下書きの表の鍵（文字列）にする。
+ *
+ * @param ref - 欄の組
+ * @returns 鍵
+ */
+function slotKey(ref: SlotRef): string {
+  return `${ref.mode}:${ref.slot}:${ref.method}`;
+}
+
+/** 入力の方法のタブ（§6.1 B）。 */
+type SourceTab = 'file' | 'paste' | 'external';
+
+/** 2 表のときの、表ごとの入力の方法。指定が無い表はタブに従う。 */
+interface SlotMethods {
+  readonly first?: InputMethod;
+  readonly second?: InputMethod;
+}
+
+/**
+ * タブ・表の構成・表ごとの方法から、今の欄の組を求める。
+ *
+ * @param source - 入力の方法のタブ
+ * @param mode - 表の構成
+ * @param methods - 表ごとの入力の方法
+ * @returns 1 つ目と 2 つ目の欄（他のツールのタブや、1 表の 2 つ目は null）
+ */
+function activeSlots(
+  source: SourceTab,
+  mode: ImportMode,
+  methods: SlotMethods,
+): { readonly first: SlotRef | null; readonly second: SlotRef | null } {
+  if (source === 'external') return { first: null, second: null };
+  const fallback: InputMethod = source === 'paste' ? 'paste' : 'file';
+  return {
+    first: { mode, slot: 'first', method: methods.first ?? fallback },
+    second: mode === 'pair' ? { mode, slot: 'second', method: methods.second ?? fallback } : null,
+  };
+}
+
 /**
  * 他のツールのファイルから読み取った表（FR-IN-10、FR-IN-11）。
  *
@@ -85,13 +140,29 @@ export function ImportWizard() {
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(false);
   // 入力の方法のタブ（ファイル・貼り付け・他のツール。§6.1 B）と、2 表のときの表ごとの方法。
-  const [source, setSource] = useState<'file' | 'paste' | 'external'>('file');
+  const [source, setSource] = useState<SourceTab>('file');
   const modeId = useId();
   const sourceTypeId = useId();
-  const [methods, setMethods] = useState<{
-    readonly first?: InputMethod;
-    readonly second?: InputMethod;
-  }>({});
+  const [methods, setMethods] = useState<SlotMethods>({});
+  // 欄の組ごとの下書き（確定前の表と列の設定）。今の組の分は first・second にも入れる。
+  // 【なぜ】ref に持つ。下書きの保存は描画を要さず、非同期の読み取りの完了時にも最新を読み書きしたい。
+  const drafts = useRef(new Map<string, ImportDraft | null>());
+  // 一度でも出した欄。見えなくなっても残し、中身（ファイル、貼った文字、読み込み設定）を保つ。
+  const [visited, setVisited] = useState<readonly SlotRef[]>([]);
+  // 表のタブで最後に使った表の構成（他のツールのファイルは構成を変えるので、戻ったときに元に戻す）。
+  // null は、まだ表のタブを使っていない（他のツールのファイルを渡されて開いたときなど）。
+  const tableMode = useRef<ImportMode | null>(null);
+  // 他のツールのタブを離れたときの、その表と構成。
+  const externalSaved = useRef<{
+    readonly first: ImportDraft | null;
+    readonly second: ImportDraft | null;
+    readonly mode: ImportMode;
+  } | null>(null);
+  // 今のタブ・構成・方法。読み取りの完了時に「今の欄か」を判断するのに使う。
+  const current = useRef({ source, mode, methods });
+  useLayoutEffect(() => {
+    current.current = { source, mode, methods };
+  }, [source, mode, methods]);
   const hasDataset = useData((s) => s.dataset !== null);
   // 他のツールのファイルから読み取った表（FR-IN-10、FR-IN-11）。null なら通常の表の入力を使う。
   const [external, setExternal] = useState<ExternalFile | null>(null);
@@ -131,6 +202,10 @@ export function ImportWizard() {
     setUsePositions(true);
     setSource('file');
     setMethods({});
+    drafts.current.clear();
+    setVisited([]);
+    tableMode.current = null;
+    externalSaved.current = null;
     externalRead.current++;
   };
   /**
@@ -228,12 +303,12 @@ export function ImportWizard() {
   };
   const clearExternal = (): void => {
     externalRead.current++;
+    externalSaved.current = null;
     setExternal(null);
     setExternalError(null);
     setFirst(null);
     setSecond(null);
     setPreview(null);
-    setSession((value) => value + 1);
   };
   /**
    * 他のツールのファイル（旧 Palladio、GEXF、GraphML）を読む。
@@ -284,6 +359,76 @@ export function ImportWizard() {
   const updateSecond = (draft: ImportDraft | null): void => {
     externalRead.current++;
     setSecond(draft);
+    setPreview(null);
+  };
+  /**
+   * 欄の読み取り結果を受ける。下書きの表に入れ、今見せている欄なら first・second にも入れる。
+   *
+   * @param ref - 欄の組
+   * @returns 欄に渡す、結果を受ける関数
+   */
+  const reportDraft =
+    (ref: SlotRef) =>
+    (draft: ImportDraft | null): void => {
+      const key = slotKey(ref);
+      drafts.current.set(key, draft);
+      // 【なぜ】隠れた欄の読み取りが後から終わっても、今の表を置き換えない。
+      const now = current.current;
+      const active = activeSlots(now.source, now.mode, now.methods)[ref.slot];
+      if (active === null || slotKey(active) !== key) return;
+      if (ref.slot === 'first') updateFirst(draft);
+      else updateSecond(draft);
+    };
+  /**
+   * タブ・表の構成・表ごとの方法を切り替える。今の下書きを残し、切り替え先の下書きを戻す。
+   *
+   * @param next - 変えるもの
+   */
+  const switchInput = (next: {
+    readonly source?: SourceTab;
+    readonly mode?: ImportMode;
+    readonly methods?: SlotMethods;
+  }): void => {
+    const nextSource = next.source ?? source;
+    const nextMethods = next.methods ?? methods;
+    // 1. 今の下書きを残す（列の設定の画面で直した内容も含む）。
+    if (source === 'external') {
+      if (external !== null) externalSaved.current = { first, second, mode };
+      // 読み取り中の他のツールのファイルが、後から届いて表のタブを置き換えないようにする。
+      externalRead.current++;
+    } else {
+      const now = activeSlots(source, mode, methods);
+      const kept = [now.first, now.second].filter((ref) => ref !== null);
+      for (const ref of kept)
+        drafts.current.set(slotKey(ref), ref.slot === 'first' ? first : second);
+      tableMode.current = mode;
+    }
+    // 2. 切り替え先の構成を決める。他のツールのタブは、読んだファイルの構成に戻す。
+    const saved = nextSource === 'external' && external !== null ? externalSaved.current : null;
+    const nextMode =
+      next.mode ??
+      (nextSource === 'external'
+        ? (saved?.mode ?? mode)
+        : source === 'external'
+          ? (tableMode.current ?? mode)
+          : mode);
+    // 3. 切り替え先の下書きを戻す。
+    const target = activeSlots(nextSource, nextMode, nextMethods);
+    const restore = (ref: SlotRef | null): ImportDraft | null =>
+      ref === null ? null : (drafts.current.get(slotKey(ref)) ?? null);
+    setFirst(nextSource === 'external' ? (saved?.first ?? null) : restore(target.first));
+    setSecond(nextSource === 'external' ? (saved?.second ?? null) : restore(target.second));
+    // 離れる欄も、切り替え先の欄も残す（離れる欄はここで初めて「一度出した欄」に入ることがある）。
+    const leaving = source === 'external' ? [] : Object.values(activeSlots(source, mode, methods));
+    const shown = [...leaving, target.first, target.second].filter((ref) => ref !== null);
+    setVisited((list) => [
+      ...list,
+      ...shown.filter((ref) => !list.some((seen) => slotKey(seen) === slotKey(ref))),
+    ]);
+    current.current = { source: nextSource, mode: nextMode, methods: nextMethods };
+    setSource(nextSource);
+    setMode(nextMode);
+    setMethods(nextMethods);
     setPreview(null);
   };
   const check = async (): Promise<void> => {
@@ -389,15 +534,48 @@ export function ImportWizard() {
    * @param which - 1 つ目（1 表かノード表）か 2 つ目（エッジ表）か
    * @returns 入力の方法
    */
-  const methodOf = (which: 'first' | 'second'): InputMethod =>
+  const methodOf = (which: Slot): InputMethod =>
     methods[which] ?? (source === 'paste' ? 'paste' : 'file');
+  /**
+   * 1 つの位置の表の欄を描く。一度出した欄はすべて残し、今の組の欄だけを見せる。
+   * @param slot - 1 つ目か 2 つ目か
+   * @returns 欄の並び
+   */
+  const slotInputs = (slot: Slot) => {
+    const active = activeSlots(source, mode, methods)[slot];
+    const refs = visited.filter((ref) => ref.slot === slot);
+    if (active !== null && !refs.some((ref) => slotKey(ref) === slotKey(active))) refs.push(active);
+    return (
+      // 【なぜ】まとめの要素は配置に関わらない（display: contents）。直後の「方法を切り替える」ボタンの
+      //   位置を CSS の隣接セレクタで決めるために置く。
+      <div className="import-slots">
+        {refs.map((ref) => (
+          <TableInput
+            key={String(session) + slotKey(ref)}
+            hidden={active === null || slotKey(active) !== slotKey(ref)}
+            target={ref.mode === 'single' ? 'single' : ref.slot === 'first' ? 'node' : 'edge'}
+            label={t(
+              ref.mode === 'single'
+                ? 'import.table.single'
+                : ref.slot === 'first'
+                  ? 'import.table.node'
+                  : 'import.table.edge',
+            )}
+            showLabel={ref.mode === 'pair'}
+            method={ref.method}
+            onReady={reportDraft(ref)}
+          />
+        ))}
+      </div>
+    );
+  };
   /**
    * 2 表のとき、表ごとの入力の方法を切り替えるボタン。
    * @param which - 1 つ目（ノード表）か 2 つ目（エッジ表）か
    * @param label - 表の名前
    * @returns ボタン（1 表のときは null）
    */
-  const methodSwitch = (which: 'first' | 'second', label: string) => {
+  const methodSwitch = (which: Slot, label: string) => {
     if (mode !== 'pair') return null;
     const next: InputMethod = methodOf(which) === 'file' ? 'paste' : 'file';
     return (
@@ -405,9 +583,7 @@ export function ImportWizard() {
         type="button"
         className="rl-link import-method-switch"
         onClick={() => {
-          setMethods({ ...methods, [which]: next });
-          if (which === 'first') updateFirst(null);
-          else updateSecond(null);
+          switchInput({ methods: { ...methods, [which]: next } });
         }}
       >
         {t(next === 'paste' ? 'import.method.toPaste' : 'import.method.toFile', { table: label })}
@@ -523,16 +699,8 @@ export function ImportWizard() {
             selected={source}
             onSelect={(next) => {
               if (next === source) return;
-              if (source === 'external' || next === 'external') {
-                clearExternal();
-                if (next === 'external') setMode('single');
-              }
-              setSource(next);
-              setMethods({});
-              setFirst(null);
-              setSecond(null);
-              setPreview(null);
-              setSession((x) => x + 1);
+              // 【なぜ】タブを切り替えても下書きは捨てない。戻れば、選んだファイルや貼った表がそのまま残る。
+              switchInput({ source: next, methods: {} });
             }}
           />
           <div
@@ -541,7 +709,7 @@ export function ImportWizard() {
             aria-labelledby={tabElementId('import-source', source)}
             className="import-source-panel"
           >
-            {source === 'external' ? (
+            {source === 'external' && (
               <>
                 {external === null ? (
                   <FileDrop
@@ -598,63 +766,42 @@ export function ImportWizard() {
                 </div>
                 {external === null && <p className="rl-muted">{t('import.external.hint')}</p>}
               </>
-            ) : (
-              <>
-                {/* 【なぜ】表の構成は、ファイルや貼り付けの欄より先に決める（2 表なら欄が 2 つになる）。 */}
-                <div className="import-mode">
-                  {/* 【なぜ】説明のボタンは label の外に置く。label の中にボタンがあると、label はその
-                      ボタンを指してしまい、選択欄に名前が付かない（読み上げで「表の構成」と読まれない）。 */}
-                  <div className="rl-form-row">
-                    <span className="rl-form-label">
-                      <label htmlFor={modeId}>{t('import.mode')}</label>{' '}
-                      <InfoTip topic={t('import.mode')}>
-                        <p>{t('import.mode.hint.single')}</p>
-                        <p>{t('import.mode.hint.pair')}</p>
-                      </InfoTip>
-                    </span>
-                    <select
-                      id={modeId}
-                      value={mode}
-                      onChange={(event) => {
-                        const value = event.currentTarget.value;
-                        if (value !== 'single' && value !== 'pair') return;
-                        setMode(value);
-                        setMethods({});
-                        setFirst(null);
-                        setSecond(null);
-                        setPreview(null);
-                        setSession((x) => x + 1);
-                      }}
-                    >
-                      <option value="single">{t('import.single')}</option>
-                      <option value="pair">{t('import.pair')}</option>
-                    </select>
-                  </div>
-                </div>
-                <TableInput
-                  key={String(session) + mode + 'first' + methodOf('first')}
-                  target={mode === 'single' ? 'single' : 'node'}
-                  label={t(mode === 'single' ? 'import.table.single' : 'import.table.node')}
-                  showLabel={mode === 'pair'}
-                  method={methodOf('first')}
-                  onReady={updateFirst}
-                />
-                {methodSwitch('first', t('import.table.node'))}
-                {mode === 'pair' && (
-                  <>
-                    <TableInput
-                      key={String(session) + 'edge' + methodOf('second')}
-                      target="edge"
-                      label={t('import.table.edge')}
-                      showLabel
-                      method={methodOf('second')}
-                      onReady={updateSecond}
-                    />
-                    {methodSwitch('second', t('import.table.edge'))}
-                  </>
-                )}
-              </>
             )}
+            {/* 【なぜ】他のツールのタブでも、表の欄は隠して残す（戻ったときに下書きが残るように）。 */}
+            <div className="import-table-inputs" hidden={source === 'external'}>
+              {/* 【なぜ】表の構成は、ファイルや貼り付けの欄より先に決める（2 表なら欄が 2 つになる）。 */}
+              <div className="import-mode">
+                {/* 【なぜ】説明のボタンは label の外に置く。label の中にボタンがあると、label はその
+                      ボタンを指してしまい、選択欄に名前が付かない（読み上げで「表の構成」と読まれない）。 */}
+                <div className="rl-form-row">
+                  <span className="rl-form-label">
+                    <label htmlFor={modeId}>{t('import.mode')}</label>{' '}
+                    <InfoTip topic={t('import.mode')}>
+                      <p>{t('import.mode.hint.single')}</p>
+                      <p>{t('import.mode.hint.pair')}</p>
+                    </InfoTip>
+                  </span>
+                  <select
+                    id={modeId}
+                    value={mode}
+                    onChange={(event) => {
+                      const value = event.currentTarget.value;
+                      if (value !== 'single' && value !== 'pair') return;
+                      // 構成ごとに下書きを持つので、構成を戻せば前の表が戻る。
+                      switchInput({ mode: value, methods: {} });
+                    }}
+                  >
+                    <option value="single">{t('import.single')}</option>
+                    <option value="pair">{t('import.pair')}</option>
+                  </select>
+                </div>
+              </div>
+              {slotInputs('first')}
+              {methodSwitch('first', t('import.table.node'))}
+              {/* 1 表のときも、2 表で入れたエッジ表の欄は隠して残す。 */}
+              {slotInputs('second')}
+              {methodSwitch('second', t('import.table.edge'))}
+            </div>
           </div>
           {/* 表を持っていない人も、ここから見本を開ける。データを開いた後はメニューから開けるので出さない（§7.3）。 */}
           {!hasDataset && (

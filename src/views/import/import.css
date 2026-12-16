@@ -92,7 +92,7 @@
   border: 0;
   min-inline-size: 0;
 }
-.import-source + .import-method-switch {
+.import-slots + .import-method-switch {
   align-self: flex-start;
   margin-block-start: -4px;
   font-size: 12.5px;
@@ -520,4 +520,20 @@ legend.import-source-label {
   .import-stats dd {
     font-size: 24px;
   }
+}
+/* 表の欄のまとまり（他のツールのタブでは隠して残す）。 */
+.import-table-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.import-table-inputs[hidden] {
+  display: none;
+}
+/* 欄の組のまとめ。配置には関わらず、隠れた欄（下書きを保つ）と今の欄を束ねるだけ。 */
+.import-slots {
+  display: contents;
+}
+.import-source[hidden] {
+  display: none;
 }

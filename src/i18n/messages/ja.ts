@@ -1522,6 +1522,7 @@ export const ja = {
   'import.readStopped': '読み込みを中止しました',
   'import.retry': '再試行',
   'import.pasteFailed': '貼り付けた表を読み取れません。区切り形式を確認してください。',
+  'import.tooLarge': 'ファイルが大きすぎます（上限 {max} MB）。',
 } as const;
 
 /**

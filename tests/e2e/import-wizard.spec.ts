@@ -365,3 +365,91 @@ test('FR-UI-04 / NFR-07: ウィザードの説明はアイコンのダイアロ�
     wizard.getByRole('button', { name: '説明: 欠損の記号と理由', exact: true }),
   ).toBeFocused();
 });
+
+test('FR-IN-01: タブや表の構成を往復しても、貼り付けた下書きと読み取った表が残る（PR #87 のレビュー）', async ({
+  page,
+}) => {
+  const dialog = await begin(page);
+  // 【なぜ】役割で選ぶ。隠れた欄（別のタブや構成の下書き）は役割の木に入らないので、今の欄だけが当たる。
+  const paste = dialog.getByRole('textbox', { name: '表データを貼り付け', exact: true });
+  await paste.fill('From,To\nA,B');
+  await dialog.getByRole('button', { name: 'プレビュー', exact: true }).click();
+  const next = dialog.getByRole('button', { name: '列の設定へ', exact: true });
+  await expect(next).toBeEnabled();
+  // 操作: タブの上で ← →（ファイルへ移って、貼り付けへ戻る）。
+  const pasteTab = dialog.getByRole('tab', { name: '貼り付け', exact: true });
+  await pasteTab.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(dialog.getByRole('tab', { name: 'ファイル', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  // ファイルのタブには表が無いので、先へ進めない。
+  await expect(next).toBeDisabled();
+  await page.keyboard.press('ArrowRight');
+  await expect(pasteTab).toHaveAttribute('aria-selected', 'true');
+  // 期待: 貼った文字も、読み取った表（先へ進めること）も残る。
+  await expect(paste).toHaveValue('From,To\nA,B');
+  await expect(next).toBeEnabled();
+  // 操作: 他のツールのタブを経て戻る。
+  await page.keyboard.press('ArrowRight');
+  await expect(dialog.getByRole('tab', { name: '他のツール', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await page.keyboard.press('ArrowLeft');
+  await expect(paste).toHaveValue('From,To\nA,B');
+  await expect(next).toBeEnabled();
+  // 操作: 表の構成を 2 表にして、1 表へ戻す。
+  await dialog.getByLabel(/^表の構成/).selectOption('pair');
+  await expect(next).toBeDisabled();
+  await dialog.getByLabel(/^表の構成/).selectOption('single');
+  await expect(paste).toHaveValue('From,To\nA,B');
+  await expect(next).toBeEnabled();
+  // 期待: そのまま読み込める。
+  await next.click();
+  await dialog.getByRole('button', { name: '確認へ', exact: true }).click();
+  await expect(dialog).toContainText('ノード 2 件、エッジ 1 件');
+});
+
+test('FR-IN-02: 上限を超える Excel は、全体を読む前に断り、再試行しても読まない（PR #87 のレビュー）', async ({
+  page,
+}) => {
+  const dialog = await begin(page, 'file');
+  // 【なぜ】本当に 50 MB を作らず、大きさだけを偽る。Blob の全体の読み取り（arrayBuffer）の回数を数える。
+  await page.evaluate(() => {
+    const counter = window as unknown as { relataReads: number };
+    counter.relataReads = 0;
+    const size = Object.getOwnPropertyDescriptor(Blob.prototype, 'size');
+    Object.defineProperty(File.prototype, 'size', {
+      configurable: true,
+      get(this: File) {
+        return this.name === 'big.xlsx' ? 52_428_801 : (size?.get?.call(this) as number);
+      },
+    });
+    const read = Object.getOwnPropertyDescriptor(Blob.prototype, 'arrayBuffer')?.value as (
+      this: Blob,
+    ) => Promise<ArrayBuffer>;
+    Blob.prototype.arrayBuffer = function (this: Blob) {
+      counter.relataReads++;
+      return read.call(this);
+    };
+  });
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: 'big.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from('PK'),
+  });
+  await expect(
+    dialog.getByRole('alert').filter({ hasText: 'ファイルが大きすぎます（上限 50 MB）。' }),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: '再試行', exact: true }).click();
+  await expect(
+    dialog.getByRole('alert').filter({ hasText: 'ファイルが大きすぎます（上限 50 MB）。' }),
+  ).toBeVisible();
+  // 期待: 一度もバッファを作っていない。
+  expect(
+    await page.evaluate(() => (window as unknown as { relataReads: number }).relataReads),
+  ).toBe(0);
+  await expect(dialog.getByRole('button', { name: '列の設定へ', exact: true })).toBeDisabled();
+});

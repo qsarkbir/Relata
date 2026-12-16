@@ -200,6 +200,9 @@
 }
 .shell-menu {
   inline-size: min(292px, calc(100vw - 24px));
+  /* 高さの上限は画面の高さから AppMenu が決める。収まらなければ、メニューの中で縦に送る。 */
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   border-radius: var(--rl-radius-float);
   box-shadow: var(--rl-shadow-menu);

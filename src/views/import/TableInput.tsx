@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { decodeTable, MANUAL_ENCODINGS, openExcel, parseTextTable } from '../../io/table';
+import {
+  decodeTable,
+  EXCEL_MAX_BYTES,
+  MANUAL_ENCODINGS,
+  openExcel,
+  parseTextTable,
+} from '../../io/table';
 import type { ExcelWorkbook, TableWarning, TextTable } from '../../io/table';
 import { uiStore } from '../../state';
 import { useT, useUi } from '../hooks';
@@ -10,6 +16,7 @@ import { WARNING_NAMES } from './messages';
 import { InfoTip } from '../ui/InfoTip';
 import { Icon } from '../ui/icons';
 import { FileDrop } from './FileDrop';
+import { FILE_TOO_LARGE, readTableBytes } from './fileBytes';
 
 /** 表の入力の方法（UI 改善 第二弾 §6.1 B）。 */
 export type InputMethod = 'file' | 'paste';
@@ -35,6 +42,8 @@ interface TableInputProps {
   readonly showLabel: boolean;
   /** 入力の方法。 */
   readonly method: InputMethod;
+  /** 隠すか（別のタブや表の構成の欄。中身を保つため、消さずに隠す）。 */
+  readonly hidden?: boolean;
   readonly onReady: (draft: ImportDraft | null) => void;
 }
 
@@ -60,7 +69,14 @@ function formatOf(name: string): TableFormat {
  * @param props - 対象、見出し、方法、読み取り結果の通知
  * @returns 表の入力の fieldset
  */
-export function TableInput({ target, label, showLabel, method, onReady }: TableInputProps) {
+export function TableInput({
+  target,
+  label,
+  showLabel,
+  method,
+  hidden = false,
+  onReady,
+}: TableInputProps) {
   const t = useT();
   const nf = getNumberFormat(useUi((s) => s.locale));
   const readingKey =
@@ -152,7 +168,8 @@ export function TableInput({ target, label, showLabel, method, onReady }: TableI
     try {
       if (s.format === 'xlsx') {
         if (s.file === null) throw new Error('xlsx-file-required');
-        const bytes = new Uint8Array(await s.file.arrayBuffer());
+        // 【なぜ】上限を超える Excel は、全体をメモリに確保する前に断る（readTableBytes）。
+        const bytes = await readTableBytes(s.file, true);
         if (own !== version.current) return;
         const book = await openExcel(bytes);
         if (own !== version.current) return;
@@ -166,7 +183,7 @@ export function TableInput({ target, label, showLabel, method, onReady }: TableI
         let actual = 'utf-8';
         let warnings: readonly TableWarning[] = [];
         if (s.file !== null) {
-          const bytes = new Uint8Array(await s.file.arrayBuffer());
+          const bytes = await readTableBytes(s.file, false);
           if (own !== version.current) return;
           const decoded = decodeTable(bytes, s.encoding || undefined);
           content = decoded.text;
@@ -225,7 +242,9 @@ export function TableInput({ target, label, showLabel, method, onReady }: TableI
   const errorText =
     error === 'empty-table' || error === 'empty-workbook'
       ? t('import.emptyFile')
-      : t(method === 'paste' ? 'import.pasteFailed' : 'import.readFailed');
+      : error === FILE_TOO_LARGE
+        ? t('import.tooLarge', { max: nf.format(EXCEL_MAX_BYTES / 1024 / 1024) })
+        : t(method === 'paste' ? 'import.pasteFailed' : 'import.readFailed');
   const size =
     preview === null
       ? null
@@ -235,7 +254,7 @@ export function TableInput({ target, label, showLabel, method, onReady }: TableI
         });
 
   return (
-    <fieldset className="import-source" aria-busy={busy}>
+    <fieldset className="import-source" aria-busy={busy} hidden={hidden}>
       <legend className={showLabel ? 'import-source-label' : 'visually-hidden'}>{label}</legend>
       {method === 'file' ? (
         file === null ? (
@@ -350,10 +369,13 @@ export function TableInput({ target, label, showLabel, method, onReady }: TableI
             <Icon name="warning" />
             <div>
               <p>{errorText}</p>
-              <details className="rl-disclosure">
-                <summary>{t('import.details')}</summary>
-                <bdi>{error}</bdi>
-              </details>
+              {/* 大きすぎるときは見出しで理由が分かるので、詳しい理由（内部の印）は出さない。 */}
+              {error !== FILE_TOO_LARGE && (
+                <details className="rl-disclosure">
+                  <summary>{t('import.details')}</summary>
+                  <bdi>{error}</bdi>
+                </details>
+              )}
             </div>
           </div>
         )}
