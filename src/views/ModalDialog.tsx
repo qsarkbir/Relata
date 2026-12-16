@@ -1,6 +1,7 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { uiStore, type DialogId } from '../state';
 import { useT, useUi } from './hooks';
+import { Dialog, type DialogSize } from './ui/Dialog';
 
 /** {@link ModalDialog} の props。 */
 interface ModalDialogProps {
@@ -8,51 +9,68 @@ interface ModalDialogProps {
   readonly id: DialogId;
   /** 見出しの文字列。 */
   readonly title: string;
+  /** 幅の種類（UI 改善 第二弾 §5.2）。 */
+  readonly size?: DialogSize;
   /** dialog 要素に付けるクラス名。 */
   readonly className?: string;
+  /**
+   * フッター。省略すると「閉じる」だけのフッター。`null` ならフッターを出さない（サンプル選択など、
+   * 項目から直接操作する画面。§5.1）。
+   */
+  readonly footer?: ReactNode;
+  /** フッターを本文から {@link DialogFooter} で差し込むか。 */
+  readonly footerSlot?: boolean;
+  /** 開いたときにフォーカスを置く要素（省略すると本文の最初の操作部）。 */
+  readonly initialFocus?: RefObject<HTMLElement | null>;
   /** 本文。 */
   readonly children: ReactNode;
 }
 
 /**
- * ストアの `openDialog` で開閉する、モーダルのダイアログ。
+ * ストアの `openDialog` で開閉する、モーダルのダイアログ。骨格は共通の {@link Dialog}（D-84）。
  *
- * 【なぜ】ネイティブの `<dialog>` と `showModal()` を使う。Esc で閉じる、フォーカスを中に閉じ込める、
- * 閉じたら元のボタンに戻す、が標準で働き、キーボードだけで操作できる（NFR-07）。
- * 開閉の状態は uiStore の 1 か所で持つ（AboutDialog と同じ方式）。
- * @param props - 種類、見出し、本文
+ * 【なぜ】開閉の状態は uiStore の 1 か所で持つ。メニューや近道（Ctrl/⌘+S）から同じダイアログを開くため。
+ * @param props - 種類、見出し、幅、フッター、本文
  * @returns `<dialog>` 要素
  */
-export function ModalDialog({ id, title, className, children }: ModalDialogProps) {
+export function ModalDialog({
+  id,
+  title,
+  size,
+  className,
+  footer,
+  footerSlot = false,
+  initialFocus,
+  children,
+}: ModalDialogProps) {
   const t = useT();
   const open = useUi((s) => s.openDialog === id);
   const setOpenDialog = useUi((s) => s.setOpenDialog);
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current;
-    if (d === null) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
-  const titleId = `${id}-dialog-title`;
+  const close = (): void => {
+    // 【なぜ】別のダイアログへ移った後（openDialog が他の値）の閉じる要求では、そちらを閉じない。
+    if (uiStore.getState().openDialog === id) setOpenDialog(null);
+  };
   return (
-    <dialog
-      ref={ref}
-      className={['modal-dialog', className].filter(Boolean).join(' ')}
-      aria-labelledby={titleId}
-      onClose={(event) => {
-        // 【なぜ】close イベントは閉じた後に遅れて届く。その間にもう一度開いていたら、閉じ直さない
-        // （素早く開き直すと、古い close で新しいダイアログまで閉じてしまうため）。
-        // 別のダイアログへ移った後（openDialog が他の値）の close でも、そちらを閉じない。
-        if (!event.currentTarget.open && uiStore.getState().openDialog === id) setOpenDialog(null);
-      }}
+    <Dialog
+      open={open}
+      onClose={close}
+      title={title}
+      {...(size === undefined ? {} : { size })}
+      {...(className === undefined ? {} : { className })}
+      titleId={`${id}-dialog-title`}
+      footerSlot={footerSlot}
+      {...(initialFocus === undefined ? {} : { initialFocus })}
+      footer={
+        footer === undefined ? (
+          <button type="button" onClick={close}>
+            {t('dialog.close')}
+          </button>
+        ) : (
+          (footer ?? undefined)
+        )
+      }
     >
-      <h2 id={titleId}>{title}</h2>
-      {/* 【なぜ】閉じているときは中身を描かない。開くまで計算や購読を始めないため。 */}
-      {open && children}
-      <form method="dialog">
-        <button type="submit">{t('about.close')}</button>
-      </form>
-    </dialog>
+      {children}
+    </Dialog>
   );
 }
