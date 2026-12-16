@@ -397,7 +397,8 @@ export function importTables(
       //      まだ除いていない行まで含めても型が 1 つ以下なら、読み込むと決まる（その型を確定に足す）。
       //   3. どちらとも決まらない行が残れば、行どうしの依存（型なしの端点の値に、まだ決まらない行が別の型を
       //      足しうる）をたどり、循環に入っている行を読み込まない（互いに依存して型が決まらないため）。
-      //      その型を候補から外して 2 に戻る。循環の外の行は、外した後の候補で改めて判定する（PR #86 のレビュー）。
+      //      ただし一度に除くのは、他の決まらない行に依存しない（上流の）循環だけ。その型を候補から外して 2 に
+      //      戻り、下流の行や循環は、外した後の候補で改めて判定する（PR #86 のレビュー）。
       //   決まらない行が残る限り、依存は必ず循環を含む（どの行も、決まらない別の行に依存するため）。
       // 計算量: 1 回の走査が O(行数)。決まる行が無くなるまで繰り返すので、最悪 O(行数²)（ふつうは数回）。
       // 循環は Tarjan（1972）「Depth-first search and linear graph algorithms」の強連結成分で探す。O(行数 + 依存の数)。
@@ -446,7 +447,7 @@ export function importTables(
         }
         pending = next;
         if (changed || pending.length === 0) continue;
-        // 3. 循環に入っている行を読み込まない。
+        // 3. 他の決まらない行に依存しない循環の行を読み込まない（依存する循環は、次の判定に回す）。
         const cyclic = cyclicRows(pending, settledTypes);
         // 循環は必ずある（上の説明）。万一見つからなければ、無限に繰り返さないよう打ち切る。
         if (cyclic.length === 0) break;
@@ -917,15 +918,20 @@ export function importTables(
 }
 
 /**
- * 決まらない行どうしの依存をたどり、循環に入っている行の位置を返す（D-83、PR #86 のレビュー）。
+ * 決まらない行どうしの依存の循環のうち、先に除いてよいもの（他の決まらない行に依存しない循環）の行の位置を返す
+ * （D-83、PR #86 のレビュー）。
  *
- * 行 A が行 B に依存するとは、A の型なしの端点の値に、B が確定の型に無い型を足しうること。
- * 強連結成分は Tarjan（1972）「Depth-first search and linear graph algorithms」の算法で求める。
- * 再帰の深さが行数に比例しないよう、明示的なスタックで書く。計算量 O(行数 + 依存の数)。
+ * 依存は「行 → 型なしの端点の値 → その値に確定に無い型を足しうる行」で表す。値を共有の頂点にするので、
+ * 同じ値を参照する行が多くても、辺の数は各行の端点の数に比例する（行どうしを直接結ぶと行数の二乗になる）。
+ * 強連結成分は Tarjan（1972）「Depth-first search and linear graph algorithms」の算法で求める。成分は、
+ * それが依存する成分より後に見つかる（逆トポロジカル順）。そこで、見つけた成分が、自分の外の行を含む成分に
+ * 依存しているかを順に記録できる。依存していない循環だけを返す。依存している循環は、上流を除いて改めて
+ * 確定・除外の判定をした後で採否を決める。
+ * 再帰の深さが行数に比例しないよう、明示的なスタックで書く。計算量 O(行数 + 値の数 + 端点の数)。
  *
  * @param pending - まだ決まらない行（型つきの値と型の組、型なしの値）
  * @param settled - 確定した型（値 → 型の集合）
- * @returns 2 行以上の強連結成分か、自分自身に依存する行の、pending での位置
+ * @returns 外の行に依存しない循環に入っている行の、pending での位置
  */
 function cyclicRows(
   pending: readonly {
@@ -934,21 +940,37 @@ function cyclicRows(
   }[],
   settled: ReadonlyMap<string, ReadonlySet<string>>,
 ): number[] {
-  // 値 → その値に確定に無い型を足しうる行の位置。
-  const contributors = new Map<string, number[]>();
-  for (const [index, candidate] of pending.entries())
-    for (const [key, typeText] of candidate.typedKeys)
-      if (settled.get(key)?.has(typeText) !== true) {
-        const list = contributors.get(key) ?? [];
-        list.push(index);
-        contributors.set(key, list);
-      }
-  const successors = pending.map((candidate) => [
-    ...new Set(candidate.untypedKeys.flatMap((key) => contributors.get(key) ?? [])),
+  // 頂点: 0..行数-1 が行、その後ろが値。
+  const keyIndex = new Map<string, number>();
+  const vertexOfKey = (key: string): number => {
+    let index = keyIndex.get(key);
+    if (index === undefined) {
+      index = pending.length + keyIndex.size;
+      keyIndex.set(key, index);
+    }
+    return index;
+  };
+  const successors: number[][] = pending.map((candidate) => [
+    ...new Set(candidate.untypedKeys.map(vertexOfKey)),
   ]);
-  const order = new Array<number>(pending.length).fill(-1);
-  const low = new Array<number>(pending.length).fill(0);
-  const onStack = new Array<boolean>(pending.length).fill(false);
+  for (const [row, candidate] of pending.entries())
+    for (const [key, typeText] of candidate.typedKeys) {
+      const vertex = keyIndex.get(key);
+      // 型なしで参照されない値や、確定に有る型は、決まらない行の判定に関わらない。
+      if (vertex === undefined || settled.get(key)?.has(typeText) === true) continue;
+      const list = successors[vertex] ?? [];
+      // 同じ行が同じ値を 2 回出しても 1 本にする（行は順に見るので、最後の要素だけ比べればよい）。
+      if (list[list.length - 1] !== row) list.push(row);
+      successors[vertex] = list;
+    }
+  const size = pending.length + keyIndex.size;
+  const order = new Array<number>(size).fill(-1);
+  const low = new Array<number>(size).fill(0);
+  const onStack = new Array<boolean>(size).fill(false);
+  // 頂点 → 成分の番号。成分 → 行を含むか・外の行に依存するか。
+  const componentOf = new Array<number>(size).fill(-1);
+  const hasRow: boolean[] = [];
+  const dependsOnRow: boolean[] = [];
   const stack: number[] = [];
   const result: number[] = [];
   let counter = 0;
@@ -979,15 +1001,30 @@ function cyclicRows(
       if (parent !== undefined) low[parent[0]] = Math.min(low[parent[0]] ?? 0, low[v] ?? 0);
       if (low[v] !== order[v]) continue;
       // v が強連結成分の根: スタックから成分を取り出す。
+      const id = hasRow.length;
       const component: number[] = [];
       for (;;) {
         const w = stack.pop();
         if (w === undefined) break;
         onStack[w] = false;
+        componentOf[w] = id;
         component.push(w);
         if (w === v) break;
       }
-      if (component.length > 1 || (successors[v]?.includes(v) ?? false)) result.push(...component);
+      const rows = component.filter((w) => w < pending.length);
+      // 外の成分は先に見つかっているので、その記録から、外の行に依存するかが分かる。
+      const depends = component.some((w) =>
+        (successors[w] ?? []).some((u) => {
+          const other = componentOf[u] ?? -1;
+          return (
+            other !== id && other !== -1 && (hasRow[other] === true || dependsOnRow[other] === true)
+          );
+        }),
+      );
+      hasRow.push(rows.length > 0);
+      dependsOnRow.push(depends);
+      // 行と値の頂点が交互に並ぶので、行を含む循環は必ず 2 頂点以上になる。
+      if (!depends && rows.length > 0 && component.length > 1) result.push(...rows);
     }
   }
   return result;

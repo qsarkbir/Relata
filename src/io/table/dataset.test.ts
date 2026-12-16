@@ -768,3 +768,60 @@ describe('D-83: PR #86 の 7 回目のレビュー', () => {
     expect(w?.type).toBe('place');
   });
 });
+
+describe('D-83: PR #86 の 8 回目のレビュー', () => {
+  const run = (body: readonly string[], withId = false) =>
+    importTables(
+      parseTextTable('id,label,type\n2,B,person'),
+      parseTextTable(`${withId ? 'id,' : ''}sourceType,source,target\n${body.join('\n')}`),
+      nodeMapping,
+      {
+        fields: withId
+          ? { id: 0, sourceType: 1, source: 2, target: 3 }
+          : { sourceType: 0, source: 1, target: 2 },
+        attributes: [],
+      },
+    );
+  it('FR-IN-06: 上流の循環を先に除き、下流の循環は改めて判定する', () => {
+    const rows = [
+      'place,U,2',
+      'place,T,2',
+      'org,U,U',
+      'org,T,U',
+      'place,X,T',
+      'place,Y,T',
+      'org,X,Y',
+      'org,Y,X',
+      'person,2,Y',
+    ];
+    for (const order of [rows, [...rows].reverse()]) {
+      const result = run(order);
+      const edges = result.dataset?.edges ?? [];
+      const nodes = result.dataset?.nodes ?? [];
+      const label = (id: string | undefined) => {
+        const node = nodes.find((n) => n.id === id);
+        return node === undefined ? '' : `${node.type}:${node.label}`;
+      };
+      const pairs = edges.map((e) => `${label(e.source)}>${label(e.target)}`).sort();
+      // 落ちるのは org,U,U（循環）と place,X,T・place,Y,T（T が曖昧）の 3 行。
+      expect(pairs).toEqual(
+        [
+          'org:T>place:U',
+          'org:X>org:Y',
+          'org:Y>org:X',
+          'person:B>org:Y',
+          'place:T>person:B',
+          'place:U>person:B',
+        ].sort(),
+      );
+    }
+  });
+  it('NFR-03: 同じ値を参照する行が多くても、依存を行どうしで全展開しない', () => {
+    const rows = ['e0,place,X,2'];
+    for (let i = 1; i <= 14000; i += 1) rows.push(`e${String(i)},org,X,X`);
+    const started = performance.now();
+    const result = run(rows, true);
+    expect(result.dataset?.edges).toHaveLength(1);
+    expect(performance.now() - started).toBeLessThan(10000);
+  });
+});
