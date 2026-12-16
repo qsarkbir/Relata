@@ -400,7 +400,9 @@ export function importTables(
       //      ただし一度に除くのは、他の決まらない行に依存しない（上流の）循環だけ。その型を候補から外して 2 に
       //      戻り、下流の行や循環は、外した後の候補で改めて判定する（PR #86 のレビュー）。
       //   決まらない行が残る限り、依存は必ず循環を含む（どの行も、決まらない別の行に依存するため）。
-      // 計算量: 1 回の走査が O(行数)。決まる行が無くなるまで繰り返すので、最悪 O(行数²)（ふつうは数回）。
+      // 計算量: 2 は、各行を、参照する値の候補の数が変わるたびに見直すので O(行数 + 端点の数 × 型の数) 程度。
+      //   3 は、全体の強連結成分を 1 回求め、成分の中だけを求め直す。成分の中で除く循環が多いときだけ、
+      //   その成分の大きさの二乗になる。
       // 循環は Tarjan（1972）「Depth-first search and linear graph algorithms」の強連結成分で探す。O(行数 + 依存の数)。
       const settledTypes = new Map<string, Set<string>>();
       // 除いていない行の型（値 → 型 → 行の数）。行を除くと減らす。
@@ -421,43 +423,92 @@ export function importTables(
           else counts?.set(typeText, count - 1);
         }
       };
-      let pending: Candidate[] = [];
+      // まだ決まらない行と、型なしの端点の値 → その値を参照する決まらない行（逆引き）。
+      const pending = new Set<Candidate>();
+      const dependents = new Map<string, Candidate[]>();
       for (const candidate of candidates) {
         for (const [key, typeText] of candidate.typedKeys) {
           const counts = possibleTypes.get(key) ?? new Map<string, number>();
           counts.set(typeText, (counts.get(typeText) ?? 0) + 1);
           possibleTypes.set(key, counts);
         }
-        if (candidate.untypedKeys.length === 0) addTypes(candidate, settledTypes);
-        else pending.push(candidate);
+        if (candidate.untypedKeys.length === 0) {
+          addTypes(candidate, settledTypes);
+          continue;
+        }
+        pending.add(candidate);
+        for (const key of new Set(candidate.untypedKeys)) {
+          const list = dependents.get(key) ?? [];
+          list.push(candidate);
+          dependents.set(key, list);
+        }
       }
-      while (pending.length > 0) {
-        let changed = false;
-        const next: Candidate[] = [];
-        for (const candidate of pending) {
-          if (candidate.untypedKeys.some((key) => (settledTypes.get(key)?.size ?? 0) > 1)) {
-            exclude(candidate);
-            changed = true;
-          } else if (
-            candidate.untypedKeys.every((key) => (possibleTypes.get(key)?.size ?? 0) <= 1)
-          ) {
-            addTypes(candidate, settledTypes);
-            changed = true;
-          } else next.push(candidate);
+      // 【なぜ】候補の数が変わった値を参照する行だけを再判定する（作業の待ち行列）。決まらない行全体を
+      //   何度も走査すると、循環が長く連鎖する表で行数の二乗の時間がかかる（PR #86 のレビュー）。
+      const queue: Candidate[] = [...pending];
+      const enqueue = (key: string): void => {
+        for (const candidate of dependents.get(key) ?? [])
+          if (pending.has(candidate)) queue.push(candidate);
+      };
+      const settle = (candidate: Candidate): void => {
+        pending.delete(candidate);
+        for (const [key, typeText] of candidate.typedKeys) {
+          const set = settledTypes.get(key) ?? new Set<string>();
+          const before = set.size;
+          set.add(typeText);
+          settledTypes.set(key, set);
+          if (set.size !== before) enqueue(key);
         }
-        pending = next;
-        if (changed || pending.length === 0) continue;
-        // 3. 他の決まらない行に依存しない循環の行を読み込まない（依存する循環は、次の判定に回す）。
-        const cyclic = cyclicRows(pending, settledTypes);
-        // 循環は必ずある（上の説明）。万一見つからなければ、無限に繰り返さないよう打ち切る。
-        if (cyclic.length === 0) break;
-        for (const index of cyclic) {
-          const candidate = pending[index];
-          if (candidate === undefined) continue;
-          exclude(candidate);
-          undecidableRows.add(candidate.row);
+      };
+      const drop = (candidate: Candidate): void => {
+        pending.delete(candidate);
+        for (const [key, typeText] of candidate.typedKeys) {
+          const counts = possibleTypes.get(key);
+          const before = counts?.size ?? 0;
+          exclude({ ...candidate, typedKeys: [[key, typeText]] });
+          if ((counts?.size ?? 0) !== before) enqueue(key);
         }
-        pending = pending.filter((candidate) => !undecidableRows.has(candidate.row));
+      };
+      // 2. 待ち行列が空になるまで、確定・除外を判定する。各行は、参照する値の候補の数が変わるたびに再判定する。
+      const propagate = (): void => {
+        for (let candidate = queue.pop(); candidate !== undefined; candidate = queue.pop()) {
+          if (!pending.has(candidate)) continue;
+          if (candidate.untypedKeys.some((key) => (settledTypes.get(key)?.size ?? 0) > 1))
+            drop(candidate);
+          else if (candidate.untypedKeys.every((key) => (possibleTypes.get(key)?.size ?? 0) <= 1))
+            settle(candidate);
+        }
+      };
+      propagate();
+      if (pending.size > 0) {
+        // 3. 決まらない行の依存を強連結成分に分け、上流の成分から順に片付ける。
+        // 【なぜ】Tarjan の算法は、依存先の成分を先に見つける。成分の中の循環を除いて判定をやり直しても、
+        //   上流の成分には影響しないので、成分ごとに 1 回だけ見ればよい。依存が変わるのは成分の中だけなので、
+        //   強連結成分は成分の中の行だけで求め直す（PR #86 のレビュー）。
+        const components: number[][] = [];
+        const all = [...pending];
+        cyclicRows(all, settledTypes, components);
+        for (const component of components) {
+          for (;;) {
+            const rows = component
+              .map((index) => all[index])
+              .filter(
+                (candidate): candidate is Candidate =>
+                  candidate !== undefined && pending.has(candidate),
+              );
+            if (rows.length === 0) break;
+            const cyclic = cyclicRows(rows, settledTypes);
+            // 循環は必ずある（上の説明）。万一見つからなければ、無限に繰り返さないよう打ち切る。
+            if (cyclic.length === 0) break;
+            for (const index of cyclic) {
+              const candidate = rows[index];
+              if (candidate === undefined) continue;
+              drop(candidate);
+              undecidableRows.add(candidate.row);
+            }
+            propagate();
+          }
+        }
       }
       for (const [key, set] of settledTypes) placeholderTypes.set(key, set);
     }
@@ -931,6 +982,7 @@ export function importTables(
  *
  * @param pending - まだ決まらない行（型つきの値と型の組、型なしの値）
  * @param settled - 確定した型（値 → 型の集合）
+ * @param components - 渡すと、行を含む強連結成分の行の位置を、見つけた順（上流が先）に積む
  * @returns 外の行に依存しない循環に入っている行の、pending での位置
  */
 function cyclicRows(
@@ -939,6 +991,7 @@ function cyclicRows(
     readonly untypedKeys: readonly string[];
   }[],
   settled: ReadonlyMap<string, ReadonlySet<string>>,
+  components?: number[][],
 ): number[] {
   // 頂点: 0..行数-1 が行、その後ろが値。
   const keyIndex = new Map<string, number>();
@@ -1021,6 +1074,7 @@ function cyclicRows(
           );
         }),
       );
+      if (rows.length > 0) components?.push(rows);
       hasRow.push(rows.length > 0);
       dependsOnRow.push(depends);
       // 行と値の頂点が交互に並ぶので、行を含む循環は必ず 2 頂点以上になる。

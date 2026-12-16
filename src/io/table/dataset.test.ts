@@ -825,3 +825,33 @@ describe('D-83: PR #86 の 8 回目のレビュー', () => {
     expect(performance.now() - started).toBeLessThan(10000);
   });
 });
+
+describe('D-83: PR #86 の 9 回目のレビュー', () => {
+  it('NFR-03: 循環が長く連鎖する表（19,204 行）も、上流から順に短い時間で片付ける', () => {
+    const rows: string[] = [];
+    let n = 0;
+    const add = (type: string, source: string, target: string): void => {
+      rows.push(`e${String(n)},${type},${source},${target}`);
+      n += 1;
+    };
+    for (let i = 0; i <= 3200; i += 1) {
+      add('place', `K${String(i)}`, '2');
+      for (let j = 0; j < 3; j += 1) add('org', `K${String(i)}`, `K${String(i)}`);
+      if (i >= 1) for (let j = 0; j < 2; j += 1) add('org', `K${String(i)}`, `K${String(i - 1)}`);
+    }
+    expect(rows).toHaveLength(19204);
+    const started = performance.now();
+    const result = importTables(
+      parseTextTable('id,label,type\n2,B,person'),
+      parseTextTable(`id,sourceType,source,target\n${rows.join('\n')}`),
+      nodeMapping,
+      { fields: { id: 0, sourceType: 1, source: 2, target: 3 }, attributes: [] },
+    );
+    const elapsed = performance.now() - started;
+    // ノードは person:2、place:K0〜K3200、奇数の i の org:Ki（1,600 件）。上流の K0 の循環を除くと K1 の org が確定し、
+    // K1 の循環と K2 → K1 が曖昧で落ち、次は K2 の循環が上流になる、を繰り返す。
+    expect(result.dataset?.nodes).toHaveLength(4802);
+    expect(result.dataset?.edges).toHaveLength(6401);
+    expect(elapsed).toBeLessThan(5000);
+  });
+});
