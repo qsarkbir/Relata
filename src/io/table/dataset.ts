@@ -254,6 +254,8 @@ export function importTables(
   const placeholders = new Set<NodeId>();
   // 型つきの端点から作られる仮のノードの型（値 → 型の名前の集合）。エッジ表を読む前に表全体から数える。
   const placeholderTypes = new Map<string, Set<string>>();
+  // 型なしの端点の型の候補が、他の行と互いに依存して決まらないので読み込まない行（エッジ表の行番号）。
+  const undecidableRows = new Set<number>();
   // ノード表の型が 1 つだけなら、その型の名前（エッジ表を読む前に決める）。
   let nodeTableOnlyType: string | undefined;
   const addPlaceholder = (
@@ -351,6 +353,7 @@ export function importTables(
       // 行ごとに、型つきの端点のうちノード表に無いもの（仮のノードの候補 [値, 型]）と、
       // ノード表に無い型なしの端点の値（仮のノードの型の数しだいで曖昧になる）を集める。
       interface Candidate {
+        readonly row: number;
         readonly typedKeys: readonly (readonly [string, string])[];
         readonly untypedKeys: readonly string[];
       }
@@ -384,7 +387,7 @@ export function importTables(
           if (!typedReferences.has(JSON.stringify([typeText, key])))
             typedKeys.push([key, typeText]);
         }
-        candidates.push({ typedKeys, untypedKeys });
+        candidates.push({ row: index + 2, typedKeys, untypedKeys });
       }
       // 仮のノードの型を数えてよい行（読み込むと決まった行）を、少しずつ決めていく。
       // 【なぜ】仮のノードどうしで曖昧になって読み込まない行の型を、別のエッジの行き先の判定に使わない
@@ -392,8 +395,12 @@ export function importTables(
       //   1. ノード表に無い型なしの端点を持たない行は、必ず読み込むので、その型を数える（確定の型）。
       //   2. 残りの行は、型なしの端点の値が確定の型で 2 つ以上なら、読み込まないと決まる（除く）。
       //      まだ除いていない行まで含めても型が 1 つ以下なら、読み込むと決まる（その型を確定に足す）。
-      //   3. どちらとも決まらない行（互いに依存する行）が残れば、最後にその型も数える。
+      //   3. どちらとも決まらない行が残れば、行どうしの依存（型なしの端点の値に、まだ決まらない行が別の型を
+      //      足しうる）をたどり、循環に入っている行を読み込まない（互いに依存して型が決まらないため）。
+      //      その型を候補から外して 2 に戻る。循環の外の行は、外した後の候補で改めて判定する（PR #86 のレビュー）。
+      //   決まらない行が残る限り、依存は必ず循環を含む（どの行も、決まらない別の行に依存するため）。
       // 計算量: 1 回の走査が O(行数)。決まる行が無くなるまで繰り返すので、最悪 O(行数²)（ふつうは数回）。
+      // 循環は Tarjan（1972）「Depth-first search and linear graph algorithms」の強連結成分で探す。O(行数 + 依存の数)。
       const settledTypes = new Map<string, Set<string>>();
       // 除いていない行の型（値 → 型 → 行の数）。行を除くと減らす。
       const possibleTypes = new Map<string, Map<string, number>>();
@@ -402,6 +409,15 @@ export function importTables(
           const set = into.get(key) ?? new Set<string>();
           set.add(typeText);
           into.set(key, set);
+        }
+      };
+      // 読み込まないと決まった行の型を、候補から外す。
+      const exclude = (candidate: Candidate): void => {
+        for (const [key, typeText] of candidate.typedKeys) {
+          const counts = possibleTypes.get(key);
+          const count = counts?.get(typeText) ?? 0;
+          if (count <= 1) counts?.delete(typeText);
+          else counts?.set(typeText, count - 1);
         }
       };
       let pending: Candidate[] = [];
@@ -414,18 +430,12 @@ export function importTables(
         if (candidate.untypedKeys.length === 0) addTypes(candidate, settledTypes);
         else pending.push(candidate);
       }
-      for (let changed = true; changed && pending.length > 0;) {
-        changed = false;
+      while (pending.length > 0) {
+        let changed = false;
         const next: Candidate[] = [];
         for (const candidate of pending) {
           if (candidate.untypedKeys.some((key) => (settledTypes.get(key)?.size ?? 0) > 1)) {
-            // 読み込まないと決まった行: その型を候補から外す。
-            for (const [key, typeText] of candidate.typedKeys) {
-              const counts = possibleTypes.get(key);
-              const count = counts?.get(typeText) ?? 0;
-              if (count <= 1) counts?.delete(typeText);
-              else counts?.set(typeText, count - 1);
-            }
+            exclude(candidate);
             changed = true;
           } else if (
             candidate.untypedKeys.every((key) => (possibleTypes.get(key)?.size ?? 0) <= 1)
@@ -435,8 +445,19 @@ export function importTables(
           } else next.push(candidate);
         }
         pending = next;
+        if (changed || pending.length === 0) continue;
+        // 3. 循環に入っている行を読み込まない。
+        const cyclic = cyclicRows(pending, settledTypes);
+        // 循環は必ずある（上の説明）。万一見つからなければ、無限に繰り返さないよう打ち切る。
+        if (cyclic.length === 0) break;
+        for (const index of cyclic) {
+          const candidate = pending[index];
+          if (candidate === undefined) continue;
+          exclude(candidate);
+          undecidableRows.add(candidate.row);
+        }
+        pending = pending.filter((candidate) => !undecidableRows.has(candidate.row));
       }
-      for (const candidate of pending) addTypes(candidate, settledTypes);
       for (const [key, set] of settledTypes) placeholderTypes.set(key, set);
     }
     for (const [index, row] of table.rows.entries()) {
@@ -748,6 +769,17 @@ export function importTables(
           const laterTypes = [...(placeholderTypes.get(key) ?? [])];
           const matches = untyped ? untypedMatches : typed === undefined ? [] : [typed];
           // 候補の数: ノード表に候補があればその数、無ければ型つきの仮のノードの型の数。
+          // 【なぜ】型の候補が他の行と互いに依存して決まらない行は、先の集計で読み込まないと決めた。
+          //   ここで改めて判定すると、数えなかった型の仮のノードができてしまう（PR #86 のレビュー）。
+          if (untyped && untypedMatches.length === 0 && undecidableRows.has(rowNumber)) {
+            warn(
+              'ambiguous-node',
+              `${endName(field)}「${key}」の型が、ほかの行の端点の型と互いに依存して決まらないので、このエッジは読み込みません。端点の型の列を指定してください。`,
+              'error',
+              column,
+            );
+            return undefined;
+          }
           const candidateCount =
             matches.length > 0 ? matches.length : untyped ? laterTypes.length : 0;
           if (candidateCount > 1) {
@@ -882,4 +914,81 @@ export function importTables(
     warnings,
     tables,
   };
+}
+
+/**
+ * 決まらない行どうしの依存をたどり、循環に入っている行の位置を返す（D-83、PR #86 のレビュー）。
+ *
+ * 行 A が行 B に依存するとは、A の型なしの端点の値に、B が確定の型に無い型を足しうること。
+ * 強連結成分は Tarjan（1972）「Depth-first search and linear graph algorithms」の算法で求める。
+ * 再帰の深さが行数に比例しないよう、明示的なスタックで書く。計算量 O(行数 + 依存の数)。
+ *
+ * @param pending - まだ決まらない行（型つきの値と型の組、型なしの値）
+ * @param settled - 確定した型（値 → 型の集合）
+ * @returns 2 行以上の強連結成分か、自分自身に依存する行の、pending での位置
+ */
+function cyclicRows(
+  pending: readonly {
+    readonly typedKeys: readonly (readonly [string, string])[];
+    readonly untypedKeys: readonly string[];
+  }[],
+  settled: ReadonlyMap<string, ReadonlySet<string>>,
+): number[] {
+  // 値 → その値に確定に無い型を足しうる行の位置。
+  const contributors = new Map<string, number[]>();
+  for (const [index, candidate] of pending.entries())
+    for (const [key, typeText] of candidate.typedKeys)
+      if (settled.get(key)?.has(typeText) !== true) {
+        const list = contributors.get(key) ?? [];
+        list.push(index);
+        contributors.set(key, list);
+      }
+  const successors = pending.map((candidate) => [
+    ...new Set(candidate.untypedKeys.flatMap((key) => contributors.get(key) ?? [])),
+  ]);
+  const order = new Array<number>(pending.length).fill(-1);
+  const low = new Array<number>(pending.length).fill(0);
+  const onStack = new Array<boolean>(pending.length).fill(false);
+  const stack: number[] = [];
+  const result: number[] = [];
+  let counter = 0;
+  for (let root = 0; root < pending.length; root += 1) {
+    if (order[root] !== -1) continue;
+    // 【なぜ】[頂点, 次に見る後続の位置] を積む。再帰の代わり。
+    const work: [number, number][] = [[root, 0]];
+    while (work.length > 0) {
+      const frame = work[work.length - 1];
+      if (frame === undefined) break;
+      const [v, i] = frame;
+      if (i === 0 && order[v] === -1) {
+        order[v] = counter;
+        low[v] = counter;
+        counter += 1;
+        stack.push(v);
+        onStack[v] = true;
+      }
+      const next = successors[v]?.[i];
+      if (next !== undefined) {
+        frame[1] = i + 1;
+        if (order[next] === -1) work.push([next, 0]);
+        else if (onStack[next] === true) low[v] = Math.min(low[v] ?? 0, order[next] ?? 0);
+        continue;
+      }
+      work.pop();
+      const parent = work[work.length - 1];
+      if (parent !== undefined) low[parent[0]] = Math.min(low[parent[0]] ?? 0, low[v] ?? 0);
+      if (low[v] !== order[v]) continue;
+      // v が強連結成分の根: スタックから成分を取り出す。
+      const component: number[] = [];
+      for (;;) {
+        const w = stack.pop();
+        if (w === undefined) break;
+        onStack[w] = false;
+        component.push(w);
+        if (w === v) break;
+      }
+      if (component.length > 1 || (successors[v]?.includes(v) ?? false)) result.push(...component);
+    }
+  }
+  return result;
 }

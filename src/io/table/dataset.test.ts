@@ -730,3 +730,41 @@ describe('D-83: PR #86 の 6 回目のレビュー', () => {
     expect(x?.type).toBe('person');
   });
 });
+
+describe('D-83: PR #86 の 7 回目のレビュー', () => {
+  const rows = [
+    'place,X,2',
+    'place,Y,2',
+    'place,T,2',
+    'org,X,Y',
+    'org,Y,X',
+    'org,T,X',
+    'org,T,Y',
+    'org,W,T',
+    'person,2,W',
+  ];
+  const run = (body: readonly string[]) =>
+    importTables(
+      parseTextTable('id,label,type\n2,B,person'),
+      parseTextTable(`sourceType,source,target\n${body.join('\n')}`),
+      nodeMapping,
+      { fields: { sourceType: 0, source: 1, target: 2 }, attributes: [] },
+    );
+  it('FR-IN-06: 型の候補が互いに依存して決まらない行は読み込まず、その型を循環の外の端点に使わない', () => {
+    for (const order of [rows, [...rows].reverse()]) {
+      const result = run(order);
+      const dataset = result.dataset;
+      // 循環の 2 行（org,X,Y と org,Y,X）と、T が曖昧になる org,W,T を読み込まない。
+      expect(dataset?.edges).toHaveLength(6);
+      const w = dataset?.nodes.find((n) => n.label === 'W');
+      expect(w?.type).toBe('person');
+      expect(dataset?.nodes.some((n) => n.type === 'org' && n.label === 'W')).toBe(false);
+    }
+  });
+  it('FR-IN-06: 読み込まない行の型で、循環の外のエッジを曖昧として落とさない', () => {
+    const result = run([...rows, 'place,W,2']);
+    expect(result.dataset?.edges).toHaveLength(7);
+    const w = result.dataset?.nodes.find((n) => n.label === 'W');
+    expect(w?.type).toBe('place');
+  });
+});
