@@ -252,7 +252,8 @@ export function importTables(
    * @returns ノードの ID と、今回新しく作ったか
    */
   const placeholders = new Set<NodeId>();
-  const placeholderByKey = new Map<string, NodeId>();
+  // 値 → その値から作った仮のノード（型ごとに別。型の異なる仮のノードが複数ありうる）。
+  const placeholderByKey = new Map<string, NodeId[]>();
   const addPlaceholder = (
     key: string,
     typeText: string | undefined,
@@ -270,7 +271,9 @@ export function importTables(
     // 【なぜ】仮のノードは、型なしの参照の候補（references）に入れない。入れると、後の行の正しい参照が
     //   ノード表のノードと仮のノードの両方に当たり、「複数の型に一致」として落ちる（PR #86 のレビュー）。
     //   型なしの参照は、ノード表で見つからなかったときだけ placeholderByKey から使い回す。
-    if (!placeholderByKey.has(key)) placeholderByKey.set(key, id);
+    const sameKey = placeholderByKey.get(key) ?? [];
+    sameKey.push(id);
+    placeholderByKey.set(key, sameKey);
     typedReferences.set(JSON.stringify([text, key]), id);
     nodes.push({
       id,
@@ -444,7 +447,9 @@ export function importTables(
           if (end !== undefined && !('kind' in end))
             droppedEnd('期間の開始が欠損で、終了だけの期間は扱えない');
         } else if (start === undefined) {
-          if (end !== undefined && !('kind' in end)) droppedEnd('期間の開始を読めない');
+          // 【なぜ】終了が欠損の記号（「□」→ 判読不能など）でも、空欄でなければ記号と列名を残す。
+          //   捨てると、終了が判読不能だったことが保存後に分からなくなる（PR #86 のレビュー）。
+          if (end !== undefined && cell('end').trim() !== '') droppedEnd('期間の開始を読めない');
         } else {
           time = { kind: 'span', start, ...(end === undefined ? {} : { end }) };
           if (end !== undefined && !('kind' in end) && end.latest < start.earliest)
@@ -625,12 +630,13 @@ export function importTables(
           const typeColumn = field === 'source' ? 'sourceType' : 'targetType';
           const typeText = cell(typeColumn).trim() || 'default';
           const typed = typedReferences.get(JSON.stringify([typeText, key]));
+          // 型なしの参照は、ノード表の候補を先に見る。無ければ仮のノードの候補（型が違えば複数）を見る。
+          // 【なぜ】仮のノードが複数の型にあるとき、行の順で 1 つに決めず「複数の型に一致」として知らせる（PR #86 のレビュー）。
           const untypedMatches = references.get(key) ?? [];
-          const reused = placeholderByKey.get(key);
           const matches =
             mapping.fields[typeColumn] === undefined
-              ? untypedMatches.length === 0 && reused !== undefined
-                ? [reused]
+              ? untypedMatches.length === 0
+                ? (placeholderByKey.get(key) ?? [])
                 : untypedMatches
               : typed === undefined
                 ? []

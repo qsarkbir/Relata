@@ -559,3 +559,36 @@ describe('D-83: PR #86 のレビューで直した、部分的な読み込みで
     expect(messages.some((m) => m.includes('to') && m.includes('1742'))).toBe(true);
   });
 });
+
+describe('D-83: PR #86 の 2 回目のレビュー', () => {
+  it('FR-IN-06: 型の異なる仮のノードが複数あれば、型なしの端点を行の順で決めず曖昧として知らせる', () => {
+    for (const order of ['place,X,2\norg,X,2', 'org,X,2\nplace,X,2']) {
+      const result = importTables(
+        parseTextTable('id,label,type\n2,B,person'),
+        parseTextTable(`st,source,target\n${order}\nperson,2,X`),
+        nodeMapping,
+        { fields: { sourceType: 0, source: 1, target: 2 }, attributes: [] },
+      );
+      expect(result.dataset?.edges).toHaveLength(2);
+      expect(result.warnings).toContainEqual(
+        expect.objectContaining({ code: 'ambiguous-node', row: 4 }),
+      );
+    }
+  });
+  it('FR-IN-07: 期間を持てないとき、終了の欠損の記号も元の値と列名を残す', () => {
+    const result = importTables(
+      parseTextTable('name,from,to\nA,〜1739,□\nB,〜1739,'),
+      parseTextTable('source,target'),
+      {
+        fields: { label: 0, start: 1, end: 2 },
+        attributes: [],
+        missingTokens: [{ token: '□', reason: 'illegible' }],
+      },
+      edgeMapping,
+    );
+    const messages = (result.dataset?.issues ?? []).map((i) => i.message);
+    expect(messages.some((m) => m.includes('to') && m.includes('「□」'))).toBe(true);
+    // 空欄の終了は知らせない（行ごとに出すと警告があふれる）。
+    expect(result.warnings.filter((w) => w.row === 3)).toHaveLength(1);
+  });
+});
