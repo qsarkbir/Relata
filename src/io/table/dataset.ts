@@ -252,15 +252,15 @@ export function importTables(
    * @returns ノードの ID と、今回新しく作ったか
    */
   const placeholders = new Set<NodeId>();
-  // 値 → その値から作った仮のノード（型ごとに別。型の異なる仮のノードが複数ありうる）。
   // 型つきの端点から作られる仮のノードの型（値 → 型の名前の集合）。エッジ表を読む前に表全体から数える。
   const placeholderTypes = new Map<string, Set<string>>();
+  // ノード表の型が 1 つだけなら、その型の名前（エッジ表を読む前に決める）。
+  let nodeTableOnlyType: string | undefined;
   const addPlaceholder = (
     key: string,
     typeText: string | undefined,
   ): { readonly id: NodeId; readonly created: boolean } => {
-    const onlyType = types.size === 1 ? [...types.keys()][0] : undefined;
-    const text = typeText ?? onlyType ?? 'default';
+    const text = typeText ?? nodeTableOnlyType ?? 'default';
     const type = toNodeTypeId(text);
     const id =
       nodeMapping.fields.id === undefined
@@ -336,8 +336,24 @@ export function importTables(
     if (target === 'edge') {
       // 型つきの端点のうち、ノード表に無い値を先に数える（値 → 仮のノードの型）。型なしの端点を、行の順に
       // よらずに解決するため（上の resolve を参照）。計算量 O(エッジ表の行数)。
+      // 【なぜ】仮のノードの既定の型は、ノード表を読み終えた時点の型だけから決める。エッジ表の途中で
+      //   型つきの仮のノードが型を増やしても、同じ型なしの端点が別の仮のノードに分かれないように（PR #86 のレビュー）。
+      nodeTableOnlyType = types.size === 1 ? [...types.keys()][0] : undefined;
+      // 端点が空欄や欠損の記号なら、その行は読み込まないと決まる。もう片方の端点も候補に数えない
+      // （数えると、読み込まない行の型のせいで正常な行が「複数の型に一致」になる。PR #86 のレビュー）。
+      const unusable = (raw: string): boolean =>
+        raw.trim() === '' || (options.endpointsChecked !== true && isMissingToken(raw));
       for (const [index, row] of table.rows.entries()) {
         if (options.skipEdgeRows?.has(index + 2) === true) continue;
+        const sourceColumn = mapping.fields.source;
+        const targetColumn = mapping.fields.target;
+        if (
+          sourceColumn === undefined ||
+          targetColumn === undefined ||
+          unusable(row[sourceColumn] ?? '') ||
+          unusable(row[targetColumn] ?? '')
+        )
+          continue;
         for (const [field, typeField] of [
           ['source', 'sourceType'],
           ['target', 'targetType'],
@@ -346,8 +362,6 @@ export function importTables(
           const typeIndex = mapping.fields[typeField];
           if (column === undefined || typeIndex === undefined) continue;
           const raw = row[column] ?? '';
-          if (raw.trim() === '' || (options.endpointsChecked !== true && isMissingToken(raw)))
-            continue;
           const key = nodeMapping.fields.id === undefined ? raw.normalize('NFC') : raw.trim();
           const typeText = (row[typeIndex] ?? '').trim() || 'default';
           if (typedReferences.has(JSON.stringify([typeText, key]))) continue;

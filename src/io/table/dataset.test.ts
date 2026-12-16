@@ -641,3 +641,35 @@ describe('D-83: PR #86 の 3 回目のレビュー', () => {
     }
   });
 });
+
+describe('D-83: PR #86 の 4 回目のレビュー', () => {
+  it('FR-IN-06: 端点が空欄や欠損の記号で読み込まない行の型は、型なしの端点の候補に数えない', () => {
+    for (const blank of ['', '□']) {
+      const result = importTables(
+        parseTextTable('id,label,type\n2,B,person'),
+        parseTextTable(`st,source,target\nplace,X,2\nperson,2,X\norg,X,${blank}`),
+        nodeMapping,
+        {
+          fields: { sourceType: 0, source: 1, target: 2 },
+          attributes: [],
+          missingTokens: [{ token: '□', reason: 'illegible' }],
+        },
+      );
+      expect(result.dataset?.edges).toHaveLength(2);
+      expect(result.warnings.some((w) => w.code === 'ambiguous-node')).toBe(false);
+    }
+  });
+  it('FR-IN-06: 型なしの端点の仮のノードの型は、ノード表の型だけで決め、行の途中で変わらない', () => {
+    const result = importTables(
+      parseTextTable('id,label,type\n2,B,person'),
+      parseTextTable('st,source,target\nperson,2,Y\nplace,X,2\nperson,2,Y'),
+      nodeMapping,
+      { fields: { sourceType: 0, source: 1, target: 2 }, attributes: [] },
+    );
+    const edges = result.dataset?.edges ?? [];
+    expect(edges).toHaveLength(3);
+    expect(edges[0]?.target).toBe(edges[2]?.target);
+    const y = result.dataset?.nodes.find((n) => n.id === edges[0]?.target);
+    expect(y?.type).toBe('person');
+  });
+});
