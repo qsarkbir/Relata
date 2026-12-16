@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 import { utils, write } from 'xlsx';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   startApp,
   counts,
@@ -452,4 +453,59 @@ test('FR-IN-02: 上限を超える Excel は、全体を読む前に断り、再
     await page.evaluate(() => (window as unknown as { relataReads: number }).relataReads),
   ).toBe(0);
   await expect(dialog.getByRole('button', { name: '列の設定へ', exact: true })).toBeDisabled();
+});
+
+test('FR-IN-01 / FR-IN-10: 他のツールのファイルを経て表へ戻っても、名前・向き・座標は表の側のまま（PR #87 のレビュー）', async ({
+  page,
+}) => {
+  const dialog = await begin(page);
+  await dialog
+    .getByRole('textbox', { name: '表データを貼り付け', exact: true })
+    .fill('From,To\ns2,p1\np2,s3');
+  await dialog.getByRole('button', { name: 'プレビュー', exact: true }).click();
+  await dialog.getByRole('button', { name: '列の設定へ', exact: true }).click();
+  await dialog.getByLabel('プロジェクト名').fill('CSV-project');
+  await dialog.getByLabel('グラフの向き').selectOption('directed');
+  await dialog.getByRole('button', { name: '戻る', exact: true }).click();
+  // 操作: 他のツールのタブで GEXF（名前・向き・座標を持つ）を選び、貼り付けへ戻る。
+  await dialog.getByRole('tab', { name: '他のツール', exact: true }).click();
+  await dialog.getByLabel('旧 Palladio（.json）、GEXF、GraphML のファイル').setInputFiles({
+    name: 'scholars.gexf',
+    mimeType: 'application/xml',
+    buffer: readFileSync(
+      join(import.meta.dirname, '..', 'fixtures', 'io', 'graphfile', 'scholars.gexf'),
+    ),
+  });
+  await expect(dialog.getByTestId('graphfile-summary')).toBeVisible();
+  await dialog.getByRole('tab', { name: '貼り付け', exact: true }).click();
+  await dialog.getByRole('button', { name: '列の設定へ', exact: true }).click();
+  // 期待: 名前と向きは、貼った表で決めた値に戻る。
+  await expect(dialog.getByLabel('プロジェクト名')).toHaveValue('CSV-project');
+  await expect(dialog.getByLabel('グラフの向き')).toHaveValue('directed');
+  await dialog.getByRole('button', { name: '確認へ', exact: true }).click();
+  await dialog.getByRole('button', { name: '読み込む', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  const downloading = page.waitForEvent('download');
+  await saveProjectFile(page);
+  const download = await downloading;
+  // 【なぜ】アプリが保存した JSON から、このテストが比べる項目だけを読む。
+  const saved = JSON.parse(readFileSync(await download.path(), 'utf8')) as {
+    dataset: { graphMode: string; meta: { title: string } };
+    view: { graph?: { positions: { id: string; x: number; y: number }[] } };
+  };
+  expect(saved.dataset.meta.title).toBe('CSV-project');
+  expect(saved.dataset.graphMode).toBe('directed');
+  // 期待: GEXF の座標（s2 は (40, 120)、p1 は (0, -100) など）が、貼った表のノードに当たっていない。
+  const fromFile = [
+    [40, 120],
+    [0, -100],
+    [-180, -60],
+    [160, -20],
+  ];
+  for (const position of saved.view.graph?.positions ?? [])
+    for (const [x, y] of fromFile)
+      expect(
+        Math.abs(position.x - (x ?? 0)) < 0.01 &&
+          Math.abs(Math.abs(position.y) - Math.abs(y ?? 0)) < 0.01,
+      ).toBe(false);
 });

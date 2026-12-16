@@ -72,6 +72,14 @@ function slotKey(ref: SlotRef): string {
   return `${ref.mode}:${ref.slot}:${ref.method}`;
 }
 
+/** 入力元（表のタブ、他のツールのタブ）ごとに退避し、戻すときに復元する設定。 */
+interface InputSettings {
+  readonly mode: ImportMode;
+  /** プロジェクトの名前。 */
+  readonly title: string;
+  readonly graphMode: GraphMode;
+}
+
 /** 入力の方法のタブ（§6.1 B）。 */
 type SourceTab = 'file' | 'paste' | 'external';
 
@@ -149,15 +157,19 @@ export function ImportWizard() {
   const drafts = useRef(new Map<string, ImportDraft | null>());
   // 一度でも出した欄。見えなくなっても残し、中身（ファイル、貼った文字、読み込み設定）を保つ。
   const [visited, setVisited] = useState<readonly SlotRef[]>([]);
-  // 表のタブで最後に使った表の構成（他のツールのファイルは構成を変えるので、戻ったときに元に戻す）。
+  // 表のタブで最後に使った、表の構成・名前・向き。
+  // 【なぜ】他のツールのファイルは、構成・名前・向きをファイルの内容で書き換える。表のタブへ戻ったときに
+  //   表の側の値へ戻さないと、貼った表がファイルの名前や向きのまま読み込まれていた（PR #87 のレビュー）。
   // null は、まだ表のタブを使っていない（他のツールのファイルを渡されて開いたときなど）。
-  const tableMode = useRef<ImportMode | null>(null);
-  // 他のツールのタブを離れたときの、その表と構成。
-  const externalSaved = useRef<{
-    readonly first: ImportDraft | null;
-    readonly second: ImportDraft | null;
-    readonly mode: ImportMode;
-  } | null>(null);
+  const tableSaved = useRef<InputSettings | null>(null);
+  // 他のツールのタブを離れたときの、その表と、構成・名前・向き。
+  const externalSaved = useRef<
+    | (InputSettings & {
+        readonly first: ImportDraft | null;
+        readonly second: ImportDraft | null;
+      })
+    | null
+  >(null);
   // 今のタブ・構成・方法。読み取りの完了時に「今の欄か」を判断するのに使う。
   const current = useRef({ source, mode, methods });
   useLayoutEffect(() => {
@@ -204,7 +216,7 @@ export function ImportWizard() {
     setMethods({});
     drafts.current.clear();
     setVisited([]);
-    tableMode.current = null;
+    tableSaved.current = null;
     externalSaved.current = null;
     externalRead.current++;
   };
@@ -393,7 +405,7 @@ export function ImportWizard() {
     const nextMethods = next.methods ?? methods;
     // 1. 今の下書きを残す（列の設定の画面で直した内容も含む）。
     if (source === 'external') {
-      if (external !== null) externalSaved.current = { first, second, mode };
+      if (external !== null) externalSaved.current = { first, second, mode, title, graphMode };
       // 読み取り中の他のツールのファイルが、後から届いて表のタブを置き換えないようにする。
       externalRead.current++;
     } else {
@@ -401,17 +413,22 @@ export function ImportWizard() {
       const kept = [now.first, now.second].filter((ref) => ref !== null);
       for (const ref of kept)
         drafts.current.set(slotKey(ref), ref.slot === 'first' ? first : second);
-      tableMode.current = mode;
+      tableSaved.current = { mode, title, graphMode };
     }
-    // 2. 切り替え先の構成を決める。他のツールのタブは、読んだファイルの構成に戻す。
+    // 2. 切り替え先の構成・名前・向きを決める。入力元（表／他のツール）をまたぐときは、
+    //    切り替え先の入力元で最後に使った値に戻す（他のツールのタブは、読んだファイルの値）。
     const saved = nextSource === 'external' && external !== null ? externalSaved.current : null;
-    const nextMode =
-      next.mode ??
-      (nextSource === 'external'
-        ? (saved?.mode ?? mode)
-        : source === 'external'
-          ? (tableMode.current ?? mode)
-          : mode);
+    const crossing = (source === 'external') !== (nextSource === 'external');
+    const restored: InputSettings | null = !crossing
+      ? null
+      : nextSource === 'external'
+        ? saved
+        : tableSaved.current;
+    const nextMode = next.mode ?? restored?.mode ?? mode;
+    if (restored !== null) {
+      setTitle(restored.title);
+      setGraphMode(restored.graphMode);
+    }
     // 3. 切り替え先の下書きを戻す。
     const target = activeSlots(nextSource, nextMode, nextMethods);
     const restore = (ref: SlotRef | null): ImportDraft | null =>
@@ -481,7 +498,14 @@ export function ImportWizard() {
     // GEXF・GraphML の座標を、グラフ図の最初の配置にする（R-52）。
     // 【なぜ】データの置き換えでグラフ図の設定は初期化される（bindGraphViewToData）ので、その後に入れる。
     //   座標があれば配置の計算は走らないので、全体を枠に収めるよう別に頼む。
-    if (external?.kind === 'graph' && usePositions && external.result.positions.size > 0) {
+    // 【なぜ】他のツールのタブから読み込むときだけ使う。表のタブへ移った後は、隠れて残っている
+    //   ファイルの座標を、貼った表のノードに当てない（PR #87 のレビュー）。
+    if (
+      source === 'external' &&
+      external?.kind === 'graph' &&
+      usePositions &&
+      external.result.positions.size > 0
+    ) {
       const positions = positionsForDataset(next, external.result.positions);
       if (positions.length > 0) {
         graphViewStore
