@@ -1,65 +1,523 @@
-.import-dialog {
-  inline-size: min(90vw, 80rem);
-  max-block-size: 90vh;
-  overflow: auto;
-}
-.import-dialog label {
+/*
+ * 表データの読み込み（UI 改善 第二弾 §6.1。設計書 D-84）。骨格は ui/dialog.css の共通のダイアログ。
+ * 値は tokens.css の --rl-… から取る。
+ */
+
+/* ---- 工程の表示（❶ 入力 ─ ② 列の設定 ─ ③ 確認） ---- */
+.rl-steps {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  margin-block: 0.5rem;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
 }
-.import-dialog textarea {
-  inline-size: 100%;
-  direction: ltr;
+.rl-steps li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  color: var(--rl-text-muted);
 }
-.import-dialog fieldset {
-  margin-block: 1rem;
+/* 工程の間の線（2 つ目以降の前に引く）。 */
+.rl-steps li + li::before {
+  content: '';
+  flex: 0 1 40px;
+  min-inline-size: 12px;
+  block-size: 1px;
+  margin-inline-end: 2px;
+  background: var(--rl-border);
+}
+.rl-step-num {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 22px;
+  block-size: 22px;
+  border: 1px solid var(--rl-border-strong);
+  border-radius: 999px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.rl-step-num .icon {
+  inline-size: 14px;
+  block-size: 14px;
+}
+.rl-step-label {
+  white-space: nowrap;
+}
+.rl-steps li[aria-current='step'] {
+  color: var(--rl-text);
+  font-weight: 600;
+}
+.rl-steps li[aria-current='step'] .rl-step-num {
+  border-color: var(--rl-accent);
+  background: var(--rl-accent);
+  color: #fff;
+}
+.rl-steps li[data-done='true'] .rl-step-num {
+  border-color: var(--rl-accent);
+  color: var(--rl-accent);
+}
+
+/* ---- 入力の方法のタブ ---- */
+.import-step-files > .rl-tabs {
+  margin-block-end: 14px;
+  border-block-end: 1px solid var(--rl-divider);
+}
+.import-source-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.import-mode .rl-form-row {
+  margin-block-end: 4px;
+}
+.import-mode .rl-form-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ---- 1 つの表の入力 ---- */
+.import-source {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
   min-inline-size: 0;
 }
-.import-dialog button {
-  margin-inline-end: 0.5rem;
-  margin-block: 0.25rem;
+.import-source + .import-method-switch {
+  align-self: flex-start;
+  margin-block-start: -4px;
+  font-size: 12.5px;
 }
-.import-dialog select,
-.import-dialog input {
-  max-inline-size: 100%;
+legend.import-source-label {
+  margin-block-end: 6px;
+  padding: 0;
+  color: var(--rl-text);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
 }
+.import-source textarea {
+  inline-size: 100%;
+  min-block-size: 112px;
+  padding: 8px 10px;
+  border: 1px solid var(--rl-border);
+  border-radius: var(--rl-radius);
+  font-family: var(--rl-font-mono);
+  font-size: 13px;
+  /* 【なぜ】表の文字は左から右の区切り（, や タブ）で並ぶので、欄は左から右にする。中の値の向きは bdi に任せない
+     （貼り付けた原文を書き換えないため、表示だけの指定）。 */
+  direction: ltr;
+  resize: vertical;
+}
+.import-paste-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+}
+.import-inline-field {
+  display: flex;
+  flex-direction: column;
+}
+.import-sheet {
+  max-inline-size: 320px;
+}
+
+/* ファイルを選ぶ欄（§6.1 C） */
+.rl-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 16px 20px;
+  border: 1.5px dashed var(--rl-border);
+  border-radius: var(--rl-radius-float);
+  background: var(--rl-surface-subtle);
+  text-align: center;
+}
+.rl-drop[data-dragging='true'] {
+  border-color: var(--rl-accent);
+  background: var(--rl-selected);
+}
+.rl-drop > .icon {
+  inline-size: 28px;
+  block-size: 28px;
+  color: var(--rl-text-muted);
+}
+.rl-drop button {
+  min-block-size: 36px;
+  padding-inline: 16px;
+  font-weight: 500;
+}
+.rl-drop-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--rl-text-muted);
+  font-size: 12.5px;
+}
+.rl-drop-formats {
+  font-family: var(--rl-font-mono);
+  font-size: 12px;
+}
+/* タッチの端末にはドラッグ＆ドロップが無いので、案内を出さない。 */
+@media (pointer: coarse) {
+  .rl-drop-drag {
+    display: none;
+  }
+}
+
+/* 選んだファイル（名前・行数・列数・文字コード） */
+.import-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 6px 10px 12px;
+  border: 1px solid var(--rl-border);
+  border-radius: var(--rl-radius-float);
+}
+.import-file > .icon {
+  flex: none;
+  inline-size: 22px;
+  block-size: 22px;
+  color: var(--rl-text-muted);
+}
+.import-file[data-busy='true'] > .icon {
+  animation: rl-spin 0.9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .import-file[data-busy='true'] > .icon {
+    animation: none;
+  }
+}
+.import-file-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.import-file-name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.import-protect {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  grid-column: 1 / -1;
+}
+.import-encoding-warning ul {
+  margin: 4px 0;
+  padding-inline-start: 1.2em;
+}
+
+/* 先頭 5 行のプレビュー。横に長い表は、この枠の中だけで横にスクロールする（§8）。 */
 .import-table-wrap {
   overflow: auto;
-  max-block-size: 26rem;
+  max-block-size: 16rem;
+  margin-block-start: 6px;
+  border: 1px solid var(--rl-border-panel);
+  border-radius: var(--rl-radius);
 }
 .import-table-wrap table {
   border-collapse: collapse;
   inline-size: 100%;
+  font-size: 12.5px;
 }
 .import-table-wrap th,
 .import-table-wrap td {
-  padding: 0.4rem;
-  border: 1px solid #ccc;
+  padding: 4px 8px;
+  border-block-end: 1px solid var(--rl-divider);
   text-align: start;
   vertical-align: top;
+  white-space: nowrap;
 }
-.import-table-wrap input {
-  inline-size: 10rem;
+.import-table-wrap th {
+  position: sticky;
+  inset-block-start: 0;
+  background: var(--rl-surface-subtle);
+  font-weight: 600;
 }
-.import-warning {
-  border-inline-start: 4px solid #9a6800;
-  padding-inline: 0.75rem;
+.import-sample-link {
+  margin: 14px 0 0 !important;
 }
-.import-warning-list {
-  max-block-size: 24rem;
-  overflow: auto;
+
+/* ---- 列の設定（§6.1 E） ---- */
+.import-step-columns {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
 }
-.import-warning-list li {
-  margin-block: 0.5rem;
+.import-basics {
+  margin-block-end: 6px;
+}
+.import-basics .rl-form-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.import-columns {
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.import-col-head,
+.import-col {
+  display: grid;
+  grid-template-columns:
+    minmax(120px, 1.1fr) minmax(150px, 1.2fr) minmax(110px, 0.8fr) minmax(130px, 0.9fr)
+    36px;
+  align-items: center;
+  gap: 8px 12px;
+}
+.import-col-head {
+  padding: 0 4px 6px;
+  border-block-end: 1px solid var(--rl-border);
+  color: var(--rl-text-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.import-col-head > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.import-col-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.import-col {
+  padding: 6px 4px;
+  border-block-end: 1px solid var(--rl-divider);
+}
+.import-col-name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.import-col-field {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.import-col-field select,
+.import-col-field input {
+  inline-size: 100%;
+}
+/* 広い画面では見出しの行が名前を示すので、欄ごとの名前は隠す（読み上げは aria-label で伝わる）。 */
+.import-col > .import-col-field > .import-col-label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.import-col-toggle {
+  inline-size: 32px;
+  min-inline-size: 32px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--rl-text-muted);
+}
+.import-col-toggle[aria-expanded='true'] {
+  background: var(--rl-surface-hover);
+}
+.import-col-toggle .icon {
+  inline-size: 18px;
+  block-size: 18px;
+}
+.import-col-details {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px 12px;
+  padding: 6px 0 4px;
+}
+.import-col-details .import-col-label {
+  margin-block-end: 2px;
+  color: var(--rl-text-muted);
+  font-size: 12.5px;
+}
+.import-col-suffix {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  grid-column: 1 / -1;
+}
+
+.import-missing {
+  margin-block-start: 4px;
 }
 .import-missing-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  align-items: flex-end;
+  gap: 8px;
+  margin-block-end: 8px;
 }
-.import-issues {
-  margin: 0.5rem;
+.import-missing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---- 結果の確認（§6.1 F） ---- */
+.import-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 0 0 16px;
+  text-align: center;
+}
+.import-stats > div {
+  padding: 10px 4px;
+  border-block-end: 1px solid var(--rl-divider);
+}
+.import-stats dd {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.import-stats dt {
+  order: 2;
+  color: var(--rl-text-muted);
+  font-size: 12.5px;
+}
+.import-stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.import-stats > div[data-kind='warn'] dd {
+  color: var(--rl-warn-text);
+}
+.import-review .rl-callout {
+  margin-block-end: 10px;
+}
+.import-issue-groups {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--rl-divider);
+}
+.import-issue-groups > li {
+  border-block-end: 1px solid var(--rl-divider);
+}
+.import-issue-groups details.rl-disclosure {
+  margin: 0;
+}
+.import-issue-groups summary {
+  display: flex !important;
+  inline-size: 100%;
+  gap: 8px !important;
+  padding-block: 4px;
+}
+.import-issue-kind {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--rl-warn-surface);
+  color: var(--rl-warn-text);
+  font-size: 12px;
+}
+.import-issue-kind[data-severity='error'] {
+  background: #fdecea;
+  color: var(--rl-danger);
+}
+.import-issue-name {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-weight: 400;
+}
+.import-issue-count {
+  flex: none;
+  color: var(--rl-text-muted);
+}
+.import-warning-list {
+  max-block-size: 18rem;
+  overflow: auto;
+  padding-inline-start: 22px;
+  font-size: 12.5px;
+}
+.import-warning-list ul {
+  margin: 0;
+  padding-inline-start: 1em;
+}
+.import-warning-list li {
+  margin-block: 4px;
+}
+.import-busy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--rl-text-muted);
+}
+.import-busy .icon {
+  inline-size: 16px;
+  block-size: 16px;
+  animation: rl-spin 0.9s linear infinite;
+}
+.import-busy progress {
+  inline-size: 120px;
+}
+
+/* ---- 狭い画面: 列の設定は列ごとの縦のフォーム（§6.1 E、§8） ---- */
+@media (max-width: 719.98px) {
+  .rl-step-label {
+    font-size: 12px;
+  }
+  .rl-steps li + li::before {
+    flex-basis: 16px;
+  }
+  .import-col-head {
+    display: none;
+  }
+  .import-col {
+    grid-template-columns: 1fr 1fr 40px;
+    padding-block: 10px;
+  }
+  .import-col-name {
+    grid-column: 1 / 3;
+  }
+  .import-col-toggle {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .import-col > .import-col-field > .import-col-label {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    overflow: visible;
+    clip-path: none;
+    margin-block-end: 2px;
+    color: var(--rl-text-muted);
+    font-size: 12.5px;
+  }
+  .import-col > .import-col-field:nth-of-type(3) {
+    grid-column: 1 / 3;
+  }
+  .import-col-empty {
+    display: none;
+  }
+  .import-col-details {
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr;
+  }
+  .import-stats dd {
+    font-size: 24px;
+  }
 }

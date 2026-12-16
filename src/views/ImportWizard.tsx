@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { DEFAULT_FILTER_STATE } from '../core/filter';
 import type { GraphMode } from '../core/model';
 import { MISSING_REASONS, isMissingReason } from '../core/model';
 import type { MissingToken } from '../io/project';
 import { inferColumnType } from '../io/table';
 import { applySnapshot, dataStore, filterStore, uiStore } from '../state';
-import { useT, useUi } from './hooks';
+import { useData, useT, useUi } from './hooks';
 import { ConfirmOpenDialog } from './ConfirmOpenDialog';
 import { projectNoticeStore } from './projectNotice';
 import { Columns } from './import/Columns';
-import { TableInput } from './import/TableInput';
+import { TableInput, type InputMethod } from './import/TableInput';
+import { FileDrop } from './import/FileDrop';
 import { Warnings } from './import/Warnings';
 import { importReportStore } from './import/importReport';
 import { draftFromHints, draftFromPalladio, previewImport } from './import/model';
@@ -28,7 +29,13 @@ import type { GraphFileImport } from '../io/graphfile';
 import { DEFAULT_GRAPH_VIEW } from '../core/project';
 import { graphViewStore } from '../state/graphViewStore';
 import { palladioHandoffStore } from './palladioHandoff';
-import type { ImportDraft, ImportMode, ImportPreview } from './import/model';
+import type { ImportDraft, ImportMode, ImportPreview, WizardWarning } from './import/model';
+import { WARNING_NAMES } from './import/messages';
+import { Dialog, DialogFooterSpacer } from './ui/Dialog';
+import { Icon } from './ui/icons';
+import { Tabs } from './ui/Tabs';
+import { tabElementId, tabPanelElementId } from './ui/tabIds';
+import { getNumberFormat } from './intl';
 import './import/import.css';
 import { InfoTip } from './ui/InfoTip';
 import type { MessageKey, MessageParams } from '../i18n';
@@ -57,7 +64,6 @@ type ExternalFile =
  */
 export function ImportWizard() {
   const t = useT();
-  const ref = useRef<HTMLDialogElement>(null);
   // 【なぜ】ウィザードはメニューや空の画面から開く。閉じたら、開く前にフォーカスがあった要素へ戻す。
   const opener = useRef<HTMLElement | null>(null);
   const importRequest = useUi((s) => s.importRequest);
@@ -78,6 +84,15 @@ export function ImportWizard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(false);
+  // 入力の方法のタブ（ファイル・貼り付け・他のツール。§6.1 B）と、2 表のときの表ごとの方法。
+  const [source, setSource] = useState<'file' | 'paste' | 'external'>('file');
+  const modeId = useId();
+  const sourceTypeId = useId();
+  const [methods, setMethods] = useState<{
+    readonly first?: InputMethod;
+    readonly second?: InputMethod;
+  }>({});
+  const hasDataset = useData((s) => s.dataset !== null);
   // 他のツールのファイルから読み取った表（FR-IN-10、FR-IN-11）。null なら通常の表の入力を使う。
   const [external, setExternal] = useState<ExternalFile | null>(null);
   // 読めなかったときの見出しと詳しい理由。
@@ -87,16 +102,9 @@ export function ImportWizard() {
     params?: MessageParams;
     detail: string;
   } | null>(null);
-  const externalInput = useRef<HTMLInputElement>(null);
   const externalRead = useRef(0);
   // GEXF・GraphML の座標を最初の配置に使うか（R-52。既定は使う）。
   const [usePositions, setUsePositions] = useState(true);
-  useEffect(() => {
-    const dialog = ref.current;
-    if (dialog === null) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
   const close = (): void => {
     attempt.current++;
     setOpen(false);
@@ -121,6 +129,8 @@ export function ImportWizard() {
     setExternal(null);
     setExternalError(null);
     setUsePositions(true);
+    setSource('file');
+    setMethods({});
     externalRead.current++;
   };
   /**
@@ -144,6 +154,7 @@ export function ImportWizard() {
       }
       setTitle(result.title !== '' ? result.title : fileName.replace(/\.json$/iu, ''));
       setExternal({ kind: 'palladio', fileName, result });
+      setSource('external');
       setExternalError(null);
     } catch (failure) {
       // 【なぜ】failExternal を呼ばず、状態の更新だけを書く。この関数は「開く」からの受け渡しの効果でも使うので、
@@ -176,6 +187,7 @@ export function ImportWizard() {
       );
       setUsePositions(true);
       setExternal({ kind: 'graph', fileName, result });
+      setSource('external');
       setExternalError(null);
     } catch (failure) {
       failExternal('import.graphfile.failed', failure);
@@ -222,7 +234,45 @@ export function ImportWizard() {
     setSecond(null);
     setPreview(null);
     setSession((value) => value + 1);
-    if (externalInput.current !== null) externalInput.current.value = '';
+  };
+  /**
+   * 他のツールのファイル（旧 Palladio、GEXF、GraphML）を読む。
+   * @param picked - 選ばれたファイル
+   */
+  const readExternal = (picked: File): void => {
+    const own = ++externalRead.current;
+    // 【なぜ】前のファイルの表を先に捨てる。読み込みの途中で「列の設定へ」を押して、
+    //   前のファイルの表のまま進めないようにする（ボタンは表が無い間は押せない）。
+    setExternal(null);
+    setExternalError(null);
+    setFirst(null);
+    setSecond(null);
+    setPreview(null);
+    // 【なぜ】大きすぎるファイルは読み込む前に断る（R-53。Excel と同じ 50 MB）。
+    if (picked.size > GRAPH_FILE_MAX_BYTES) {
+      failExternal('import.external.tooLarge', picked.name, {
+        max: String(GRAPH_FILE_MAX_BYTES / 1024 / 1024),
+      });
+      return;
+    }
+    // 【なぜ】`text()` は文字コードの宣言を見ずに UTF-8 で読み、読めないバイトを黙って
+    //   置換文字にする。バイト列で受けて、宣言に従って厳密に復号する（レビュー H-06）。
+    void picked.arrayBuffer().then(
+      (buffer) => {
+        if (own !== externalRead.current) return;
+        let text: string;
+        try {
+          text = decodeGraphFileBytes(new Uint8Array(buffer));
+        } catch (failure) {
+          failExternal('import.graphfile.failed', failure);
+          return;
+        }
+        applyExternal(picked.name, text);
+      },
+      (failure: unknown) => {
+        if (own === externalRead.current) failExternal('import.graphfile.failed', failure);
+      },
+    );
   };
   // 【なぜ】利用者が表を入れたり列の設定を変えたりしたら、読み取り中の他のツールのファイルは捨てる
   //   （後から届いて、利用者の入れた表を置き換えないように。レビュー H-08）。
@@ -332,146 +382,244 @@ export function ImportWizard() {
         applyPalladio(handed.name, handed.text);
       });
   }, [importRequest]);
-  return (
-    <>
-      <dialog
-        ref={ref}
-        className="import-dialog"
-        aria-labelledby="import-title"
-        onCancel={(event) => {
-          event.preventDefault();
-          close();
-        }}
-        onClose={() => {
-          if (open) close();
+  const stepIndex = step === 'files' ? 0 : step === 'columns' ? 1 : 2;
+  const ready = first !== null && (mode !== 'pair' || second !== null);
+  /**
+   * その表の入力の方法。2 表のときは表ごとに変えられる（§6.1 B）。
+   * @param which - 1 つ目（1 表かノード表）か 2 つ目（エッジ表）か
+   * @returns 入力の方法
+   */
+  const methodOf = (which: 'first' | 'second'): InputMethod =>
+    methods[which] ?? (source === 'paste' ? 'paste' : 'file');
+  /**
+   * 2 表のとき、表ごとの入力の方法を切り替えるボタン。
+   * @param which - 1 つ目（ノード表）か 2 つ目（エッジ表）か
+   * @param label - 表の名前
+   * @returns ボタン（1 表のときは null）
+   */
+  const methodSwitch = (which: 'first' | 'second', label: string) => {
+    if (mode !== 'pair') return null;
+    const next: InputMethod = methodOf(which) === 'file' ? 'paste' : 'file';
+    return (
+      <button
+        type="button"
+        className="rl-link import-method-switch"
+        onClick={() => {
+          setMethods({ ...methods, [which]: next });
+          if (which === 'first') updateFirst(null);
+          else updateSecond(null);
         }}
       >
-        <h2 id="import-title">{t('import.title')}</h2>
-        <p>
-          {t(
-            step === 'files'
-              ? 'import.step.files'
-              : step === 'columns'
-                ? 'import.step.columns'
-                : 'import.step.review',
-          )}
-        </p>
-        <button type="button" onClick={close} autoFocus>
-          {t('import.cancel')}
+        {t(next === 'paste' ? 'import.method.toPaste' : 'import.method.toFile', { table: label })}
+      </button>
+    );
+  };
+  const goColumns = (): void => {
+    setStep('columns');
+    setError('');
+  };
+  const footer =
+    step === 'files' ? (
+      <>
+        <button type="button" onClick={close}>
+          {t('dialog.cancel')}
         </button>
-        {open && (
-          <>
-            <div hidden={step !== 'files'}>
-              {/* 【なぜ】表を持っていない人も、ここから見本を開けるようにする（2026-12 の利用者の確認）。 */}
-              <p className="hint import-sample-hint">
-                {t('import.sampleHint')}{' '}
-                <button
-                  type="button"
-                  className="rl-link"
-                  onClick={() => {
-                    close();
-                    uiStore.getState().setOpenDialog('samples');
-                  }}
-                >
-                  {t('import.openSamples')}
-                </button>
-              </p>
-              <fieldset className="import-palladio">
-                <legend>
-                  {t('import.external.legend')}{' '}
-                  <InfoTip topic={t('import.external.legend')}>
-                    <p>{t('import.external.hint')}</p>
-                  </InfoTip>
-                </legend>
-                <label>
-                  {t('import.external.file')}
-                  <input
-                    ref={externalInput}
-                    type="file"
+        <button type="button" className="rl-primary" disabled={!ready} onClick={goColumns}>
+          {t('import.next')}
+        </button>
+      </>
+    ) : step === 'columns' ? (
+      <>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setStep('files');
+            setError('');
+          }}
+        >
+          {t('dialog.back')}
+        </button>
+        <DialogFooterSpacer />
+        <button type="button" onClick={close}>
+          {t('dialog.cancel')}
+        </button>
+        <button
+          type="button"
+          className="rl-primary"
+          disabled={busy}
+          onClick={() => {
+            void check();
+          }}
+        >
+          {t('import.validate')}
+        </button>
+      </>
+    ) : (
+      <>
+        <button
+          type="button"
+          onClick={() => {
+            setStep('columns');
+            setPreview(null);
+          }}
+        >
+          {t('dialog.back')}
+        </button>
+        <DialogFooterSpacer />
+        <button type="button" onClick={close}>
+          {t('dialog.cancel')}
+        </button>
+        <button
+          type="button"
+          className="rl-primary"
+          disabled={preview?.dataset == null || preview.dataset.nodes.length === 0}
+          onClick={() => {
+            if (dataStore.getState().dataset !== null) setConfirm(true);
+            else commit();
+          }}
+        >
+          {t('import.commit')}
+        </button>
+      </>
+    );
+  return (
+    <>
+      <Dialog
+        open={open}
+        onClose={close}
+        title={t('import.title')}
+        titleId="import-title"
+        // 【なぜ】最初の入力の段階は狭く、列の設定の段階だけ広げる（§5.2）。
+        size={step === 'columns' ? 'wide' : 'input'}
+        className="import-dialog"
+        footer={footer}
+      >
+        <ol className="rl-steps" aria-label={t('import.steps')}>
+          {(['import.step.input', 'import.step.columns', 'import.step.review'] as const).map(
+            (key, i) => (
+              <li
+                key={key}
+                aria-current={i === stepIndex ? 'step' : undefined}
+                data-done={i < stepIndex ? 'true' : undefined}
+              >
+                <span className="rl-step-num" aria-hidden="true">
+                  {i < stepIndex ? <Icon name="check" /> : i + 1}
+                </span>
+                <span className="rl-step-label">{t(key)}</span>
+              </li>
+            ),
+          )}
+        </ol>
+        {/* 【なぜ】最初の段階は描いたまま隠す。「戻る」で戻ったとき、選んだファイルや貼った表を保つため。 */}
+        <div hidden={step !== 'files'} className="import-step-files">
+          <Tabs
+            label={t('import.source')}
+            idPrefix="import-source"
+            tabs={(['file', 'paste', 'external'] as const).map((id) => ({
+              id,
+              label: t(`import.source.${id}`),
+            }))}
+            selected={source}
+            onSelect={(next) => {
+              if (next === source) return;
+              if (source === 'external' || next === 'external') {
+                clearExternal();
+                if (next === 'external') setMode('single');
+              }
+              setSource(next);
+              setMethods({});
+              setFirst(null);
+              setSecond(null);
+              setPreview(null);
+              setSession((x) => x + 1);
+            }}
+          />
+          <div
+            role="tabpanel"
+            id={tabPanelElementId('import-source', source)}
+            aria-labelledby={tabElementId('import-source', source)}
+            className="import-source-panel"
+          >
+            {source === 'external' ? (
+              <>
+                {external === null ? (
+                  <FileDrop
                     accept=".json,application/json,.gexf,.graphml,.xml,application/xml,text/xml"
-                    onChange={(event) => {
-                      const picked = event.currentTarget.files?.[0];
-                      if (picked === undefined) {
-                        clearExternal();
-                        return;
-                      }
-                      const own = ++externalRead.current;
-                      // 【なぜ】前のファイルの表を先に捨てる。読み込みの途中で「列の対応へ」を押して、
-                      //   前のファイルの表のまま進めないようにする（ボタンは表が無い間は押せない）。
-                      setExternal(null);
-                      setExternalError(null);
-                      setFirst(null);
-                      setSecond(null);
-                      setPreview(null);
-                      // 【なぜ】大きすぎるファイルは読み込む前に断る（R-53。Excel と同じ 50 MB）。
-                      if (picked.size > GRAPH_FILE_MAX_BYTES) {
-                        failExternal('import.external.tooLarge', picked.name, {
-                          max: String(GRAPH_FILE_MAX_BYTES / 1024 / 1024),
-                        });
-                        return;
-                      }
-                      // 【なぜ】`text()` は文字コードの宣言を見ずに UTF-8 で読み、読めないバイトを黙って
-                      //   置換文字にする。バイト列で受けて、宣言に従って厳密に復号する（レビュー H-06）。
-                      void picked.arrayBuffer().then(
-                        (buffer) => {
-                          if (own !== externalRead.current) return;
-                          let text: string;
-                          try {
-                            text = decodeGraphFileBytes(new Uint8Array(buffer));
-                          } catch (failure) {
-                            failExternal('import.graphfile.failed', failure);
-                            return;
-                          }
-                          applyExternal(picked.name, text);
-                        },
-                        (failure: unknown) => {
-                          if (own === externalRead.current)
-                            failExternal('import.graphfile.failed', failure);
-                        },
-                      );
-                    }}
+                    formats="Palladio (.json) · GEXF · GraphML"
+                    inputLabel={t('import.external.file')}
+                    icon="file"
+                    onFile={readExternal}
                   />
-                </label>
-                {external !== null && (
-                  <>
-                    {external.kind === 'palladio' ? (
-                      <PalladioSummary fileName={external.fileName} result={external.result} />
-                    ) : (
-                      <GraphFileSummary
-                        fileName={external.fileName}
-                        result={external.result}
-                        usePositions={usePositions}
-                        onUsePositions={setUsePositions}
-                      />
-                    )}
-                    <button type="button" onClick={clearExternal}>
-                      {t('import.external.clear')}
+                ) : (
+                  <div className="import-file">
+                    <Icon name="file" />
+                    <div className="import-file-text">
+                      <bdi className="import-file-name">{external.fileName}</bdi>
+                      <span className="rl-muted">
+                        {external.kind === 'palladio' ? 'Palladio' : t('import.external.graph')}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="rl-dialog-close"
+                      aria-label={t('import.external.clear')}
+                      title={t('import.clearFileShort')}
+                      onClick={clearExternal}
+                    >
+                      <Icon name="close" />
                     </button>
-                  </>
+                  </div>
                 )}
+                {external !== null &&
+                  (external.kind === 'palladio' ? (
+                    <PalladioSummary fileName={external.fileName} result={external.result} />
+                  ) : (
+                    <GraphFileSummary
+                      fileName={external.fileName}
+                      result={external.result}
+                      usePositions={usePositions}
+                      onUsePositions={setUsePositions}
+                    />
+                  ))}
                 <div role="alert">
                   {externalError !== null && (
-                    <div>
-                      {t(externalError.title, externalError.params)}{' '}
-                      <details>
-                        <summary>{t('import.details')}</summary>
-                        <bdi>{externalError.detail}</bdi>
-                      </details>
+                    <div className="rl-callout" data-kind="error">
+                      <Icon name="warning" />
+                      <div>
+                        <p>{t(externalError.title, externalError.params)}</p>
+                        <details className="rl-disclosure">
+                          <summary>{t('import.details')}</summary>
+                          <bdi>{externalError.detail}</bdi>
+                        </details>
+                      </div>
                     </div>
                   )}
                 </div>
-              </fieldset>
-              {/* 【なぜ】他のツールのファイルを使うときは、表の形式はファイルから決まるので選ばせない。 */}
-              {external === null && (
-                <>
-                  <label>
-                    {t('import.mode')}
+                {external === null && <p className="rl-muted">{t('import.external.hint')}</p>}
+              </>
+            ) : (
+              <>
+                {/* 【なぜ】表の構成は、ファイルや貼り付けの欄より先に決める（2 表なら欄が 2 つになる）。 */}
+                <div className="import-mode">
+                  {/* 【なぜ】説明のボタンは label の外に置く。label の中にボタンがあると、label はその
+                      ボタンを指してしまい、選択欄に名前が付かない（読み上げで「表の構成」と読まれない）。 */}
+                  <div className="rl-form-row">
+                    <span className="rl-form-label">
+                      <label htmlFor={modeId}>{t('import.mode')}</label>{' '}
+                      <InfoTip topic={t('import.mode')}>
+                        <p>{t('import.mode.hint.single')}</p>
+                        <p>{t('import.mode.hint.pair')}</p>
+                      </InfoTip>
+                    </span>
                     <select
+                      id={modeId}
                       value={mode}
                       onChange={(event) => {
                         const value = event.currentTarget.value;
                         if (value !== 'single' && value !== 'pair') return;
                         setMode(value);
+                        setMethods({});
                         setFirst(null);
                         setSecond(null);
                         setPreview(null);
@@ -481,30 +629,74 @@ export function ImportWizard() {
                       <option value="single">{t('import.single')}</option>
                       <option value="pair">{t('import.pair')}</option>
                     </select>
-                  </label>{' '}
-                  <InfoTip topic={t('import.mode')}>
-                    <p>{t('import.mode.hint.single')}</p>
-                    <p>{t('import.mode.hint.pair')}</p>
-                  </InfoTip>
-                </>
-              )}
-              <label>
-                {t('import.projectTitle')}
+                  </div>
+                </div>
+                <TableInput
+                  key={String(session) + mode + 'first' + methodOf('first')}
+                  target={mode === 'single' ? 'single' : 'node'}
+                  label={t(mode === 'single' ? 'import.table.single' : 'import.table.node')}
+                  showLabel={mode === 'pair'}
+                  method={methodOf('first')}
+                  onReady={updateFirst}
+                />
+                {methodSwitch('first', t('import.table.node'))}
+                {mode === 'pair' && (
+                  <>
+                    <TableInput
+                      key={String(session) + 'edge' + methodOf('second')}
+                      target="edge"
+                      label={t('import.table.edge')}
+                      showLabel
+                      method={methodOf('second')}
+                      onReady={updateSecond}
+                    />
+                    {methodSwitch('second', t('import.table.edge'))}
+                  </>
+                )}
+              </>
+            )}
+          </div>
+          {/* 表を持っていない人も、ここから見本を開ける。データを開いた後はメニューから開けるので出さない（§7.3）。 */}
+          {!hasDataset && (
+            <p className="import-sample-link">
+              <button
+                type="button"
+                className="rl-link"
+                onClick={() => {
+                  close();
+                  uiStore.getState().setOpenDialog('samples');
+                }}
+              >
+                {t('import.openSamples')}
+              </button>
+            </p>
+          )}
+        </div>
+        {step === 'columns' && first !== null && (
+          // 【なぜ】変換は描画後に開始するため、その間の設定変更による古い結果の採用を防ぐ。
+          <fieldset disabled={busy} className="import-step-columns">
+            <legend className="visually-hidden">{t('import.step.columns')}</legend>
+            <div className="rl-form-grid import-basics">
+              <label className="rl-form-row">
+                <span className="rl-form-label">{t('import.projectTitle')}</span>
                 <input
                   value={title}
+                  placeholder={first.name}
                   onChange={(event) => {
                     setTitle(event.currentTarget.value);
                   }}
                 />
               </label>
-              <label>
-                {t('import.direction')}
+              <label className="rl-form-row">
+                <span className="rl-form-label">{t('import.direction')}</span>
                 <select
                   value={graphMode}
                   onChange={(event) => {
                     const value = event.currentTarget.value;
-                    if (value === 'directed' || value === 'undirected' || value === 'mixed')
+                    if (value === 'directed' || value === 'undirected' || value === 'mixed') {
                       setGraphMode(value);
+                      setPreview(null);
+                    }
                   }}
                 >
                   <option value="directed">{t('import.directed')}</option>
@@ -512,129 +704,125 @@ export function ImportWizard() {
                   <option value="mixed">{t('import.mixed')}</option>
                 </select>
               </label>
-              {external === null && (
-                <TableInput
-                  key={String(session) + mode + 'first'}
-                  target={mode === 'single' ? 'single' : 'node'}
-                  label={t(mode === 'single' ? 'import.table.single' : 'import.table.node')}
-                  onReady={updateFirst}
-                />
-              )}
-              {external === null && mode === 'pair' && (
-                <TableInput
-                  key={String(session) + 'edge'}
-                  target="edge"
-                  label={t('import.table.edge')}
-                  onReady={updateSecond}
-                />
-              )}
-              <button
-                type="button"
-                disabled={first === null || (mode === 'pair' && second === null)}
-                onClick={() => {
-                  setStep('columns');
-                  setError('');
-                }}
-              >
-                {t('import.next')}
-              </button>
-            </div>
-            {step === 'columns' && first !== null && (
-              // 【なぜ】変換は描画後に開始するため、その間の設定変更による古い結果の採用を防ぐ。
-              <fieldset disabled={busy} aria-label={t('import.step.columns')}>
-                {external?.kind === 'palladio' && (
-                  <p className="hint">{t('import.palladio.calendar.here')}</p>
-                )}
-                {mode === 'single' && (
-                  <fieldset>
-                    <legend>
-                      {t('import.endpointTypes')}{' '}
+              {mode === 'single' && (
+                <>
+                  <div className="rl-form-row">
+                    <span className="rl-form-label">
+                      <label htmlFor={sourceTypeId}>{t('import.sourceType')}</label>{' '}
                       <InfoTip topic={t('import.endpointTypes')}>
                         <p>{t('import.sameTypeHint')}</p>
                       </InfoTip>
-                    </legend>
-                    <label>
-                      {t('import.sourceType')}
+                    </span>
+                    <input
+                      id={sourceTypeId}
+                      value={sourceType}
+                      onChange={(event) => {
+                        setSourceType(event.currentTarget.value);
+                        setPreview(null);
+                      }}
+                    />
+                  </div>
+                  <label className="rl-form-row">
+                    <span className="rl-form-label">{t('import.targetType')}</span>
+                    <input
+                      value={targetType}
+                      onChange={(event) => {
+                        setTargetType(event.currentTarget.value);
+                        setPreview(null);
+                      }}
+                    />
+                  </label>
+                </>
+              )}
+            </div>
+            {external?.kind === 'palladio' && (
+              <p className="rl-muted">{t('import.palladio.calendar.here')}</p>
+            )}
+            <Columns
+              draft={first}
+              target={mode === 'single' ? 'single' : 'node'}
+              label={t(mode === 'single' ? 'import.table.single' : 'import.table.node')}
+              onChange={updateFirst}
+            />
+            {mode === 'pair' && second !== null && (
+              <Columns
+                draft={second}
+                target="edge"
+                label={t('import.table.edge')}
+                onChange={updateSecond}
+              />
+            )}
+            {/* 【なぜ】欠損の記号は表全体の設定。ふだんは畳み、記号があるときは開いておく（§6.1 E）。 */}
+            <details className="rl-disclosure import-missing" open={missing.length > 0}>
+              <summary>
+                {t('import.missing')}{' '}
+                {/* 【なぜ】説明はアイコンから開く（FR-UI-04）。押しても折りたたみは開閉しない。 */}
+                <span
+                  className="import-summary-tip"
+                  onClick={(event) => {
+                    event.preventDefault();
+                  }}
+                >
+                  <InfoTip topic={t('import.missing')}>
+                    <p>{t('import.missingHint')}</p>
+                  </InfoTip>
+                </span>
+              </summary>
+              <div className="rl-disclosure-body">
+                {missing.map((entry, index) => (
+                  <div key={index} className="import-missing-row">
+                    <label className="import-inline-field">
+                      <span className="rl-form-label">{t('import.token')}</span>
                       <input
-                        value={sourceType}
+                        value={entry.token}
                         onChange={(event) => {
-                          setSourceType(event.currentTarget.value);
+                          setMissing(
+                            missing.map((item, position) =>
+                              position === index
+                                ? { ...item, token: event.currentTarget.value }
+                                : item,
+                            ),
+                          );
                           setPreview(null);
                         }}
                       />
                     </label>
-                    <label>
-                      {t('import.targetType')}
-                      <input
-                        value={targetType}
+                    <label className="import-inline-field">
+                      <span className="rl-form-label">{t('import.reason')}</span>
+                      <select
+                        value={entry.reason}
                         onChange={(event) => {
-                          setTargetType(event.currentTarget.value);
-                          setPreview(null);
-                        }}
-                      />
-                    </label>
-                  </fieldset>
-                )}
-                <fieldset>
-                  <legend>
-                    {t('import.missing')}{' '}
-                    <InfoTip topic={t('import.missing')}>
-                      <p>{t('import.missingHint')}</p>
-                    </InfoTip>
-                  </legend>
-                  {missing.map((entry, index) => (
-                    <div key={index} className="import-missing-row">
-                      <label>
-                        {t('import.token')}
-                        <input
-                          value={entry.token}
-                          onChange={(event) => {
+                          const reason = event.currentTarget.value;
+                          if (isMissingReason(reason)) {
                             setMissing(
                               missing.map((item, position) =>
-                                position === index
-                                  ? { ...item, token: event.currentTarget.value }
-                                  : item,
+                                position === index ? { ...item, reason } : item,
                               ),
                             );
                             setPreview(null);
-                          }}
-                        />
-                      </label>
-                      <label>
-                        {t('import.reason')}
-                        <select
-                          value={entry.reason}
-                          onChange={(event) => {
-                            const reason = event.currentTarget.value;
-                            if (isMissingReason(reason)) {
-                              setMissing(
-                                missing.map((item, position) =>
-                                  position === index ? { ...item, reason } : item,
-                                ),
-                              );
-                              setPreview(null);
-                            }
-                          }}
-                        >
-                          {MISSING_REASONS.map((reason) => (
-                            <option key={reason} value={reason}>
-                              {t(reasonNames[reason])}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <button
-                        type="button"
-                        aria-label={t('import.removeToken', { index: String(index + 1) })}
-                        onClick={() => {
-                          setMissing(missing.filter((_, position) => position !== index));
-                          setPreview(null);
+                          }
                         }}
                       >
-                        {t('import.remove')}
-                      </button>
-                    </div>
-                  ))}
+                        {MISSING_REASONS.map((reason) => (
+                          <option key={reason} value={reason}>
+                            {t(reasonNames[reason])}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      aria-label={t('import.removeToken', { index: String(index + 1) })}
+                      onClick={() => {
+                        setMissing(missing.filter((_, position) => position !== index));
+                        setPreview(null);
+                      }}
+                    >
+                      {t('import.remove')}
+                    </button>
+                  </div>
+                ))}
+                <div className="import-missing-actions">
                   <button
                     type="button"
                     onClick={() => {
@@ -644,134 +832,156 @@ export function ImportWizard() {
                   >
                     {t('import.addToken')}
                   </button>
-                </fieldset>
-                <button type="button" onClick={reinfer}>
-                  {t('import.reinfer')}
-                </button>
-                <Columns
-                  draft={first}
-                  target={mode === 'single' ? 'single' : 'node'}
-                  label={t(mode === 'single' ? 'import.table.single' : 'import.table.node')}
-                  onChange={updateFirst}
-                />
-                {mode === 'pair' && second !== null && (
-                  <Columns
-                    draft={second}
-                    target="edge"
-                    label={t('import.table.edge')}
-                    onChange={updateSecond}
-                  />
-                )}
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    setStep('files');
-                    setError('');
-                  }}
-                >
-                  {t('import.back')}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    void check();
-                  }}
-                >
-                  {t('import.validate')}
-                </button>
-              </fieldset>
-            )}
-            {step === 'review' && preview !== null && (
-              <>
-                {preview.dataset === null ? (
-                  <p role="alert">{t('import.blocked')}</p>
-                ) : preview.dataset.nodes.length === 0 ? (
-                  // 【なぜ】見出しだけの表は、空のプロジェクトとして確定させない。確定すると今の作業を
-                  //   置き換え、自動保存も空のデータで上書きされる（2026-12-12 のレビュー M-02）。
-                  <p role="alert">{t('import.empty')}</p>
-                ) : (
-                  <p>
-                    {t('import.result', {
-                      nodes: String(preview.dataset.nodes.length),
-                      edges: String(preview.dataset.edges.length),
-                    })}
-                  </p>
-                )}
-                {preview.warnings.length === 0 ? (
-                  <p>{t('import.noWarnings')}</p>
-                ) : (
-                  // 【なぜ】問題があっても読み込める（D-83）。長い一覧は畳み、件数と、読み込んだ後に表で
-                  //   確かめられることを先に示す（2026-12-16 の利用者の指示）。
-                  <>
-                    <p>
-                      {t('import.issuesSummary', {
-                        count: String(preview.warnings.length),
-                        errors: String(
-                          preview.warnings.filter((w) => w.severity === 'error').length,
-                        ),
-                        warnings: String(
-                          preview.warnings.filter((w) => w.severity === 'warning').length,
-                        ),
-                      })}
-                    </p>
-                    <details className="import-issues">
-                      <summary>
-                        {t('import.issuesList', { count: String(preview.warnings.length) })}
-                      </summary>
-                      <Warnings warnings={preview.warnings} />
-                    </details>
-                  </>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStep('columns');
-                    setPreview(null);
-                  }}
-                >
-                  {t('import.back')}
-                </button>
-                <button
-                  type="button"
-                  disabled={preview.dataset === null || preview.dataset.nodes.length === 0}
-                  onClick={() => {
-                    if (dataStore.getState().dataset !== null) setConfirm(true);
-                    else commit();
-                  }}
-                >
-                  {t('import.commit')}
-                </button>
-              </>
-            )}
-            {busy && (
-              <p role="status">
-                {t('import.validating')}
-                <progress aria-label={t('import.validating')} />
-              </p>
-            )}
-            <div role="alert">
-              {error !== '' && (
-                <div>
-                  {t('import.mappingError')}{' '}
-                  <details>
-                    <summary>{t('import.details')}</summary>
-                    <bdi>{error}</bdi>
-                  </details>
+                  <button type="button" onClick={reinfer}>
+                    {t('import.reinfer')}
+                  </button>
                 </div>
-              )}
-            </div>
-          </>
+              </div>
+            </details>
+          </fieldset>
         )}
-      </dialog>
+        {step === 'review' && preview !== null && <ImportReview preview={preview} />}
+        {busy && (
+          <p role="status" className="import-busy">
+            <Icon name="spinner" />
+            {t('import.validating')}
+            <progress aria-label={t('import.validating')} />
+          </p>
+        )}
+        <div role="alert">
+          {error !== '' && (
+            <div className="rl-callout" data-kind="error">
+              <Icon name="warning" />
+              <div>
+                <p>{t('import.mappingError')}</p>
+                <details className="rl-disclosure">
+                  <summary>{t('import.details')}</summary>
+                  <bdi>{error}</bdi>
+                </details>
+              </div>
+            </div>
+          )}
+        </div>
+      </Dialog>
       <ConfirmOpenDialog
-        fileName={confirm ? (title !== '' ? title : (first?.name ?? t('import.title'))) : null}
+        target={
+          confirm
+            ? { name: title !== '' ? title : (first?.name ?? t('import.title')), kind: 'table' }
+            : null
+        }
         onConfirm={commit}
         onCancel={() => {
           setConfirm(false);
         }}
       />
     </>
+  );
+}
+
+/**
+ * 結果の確認（§6.1 F）。読み込める数を大きく示し、問題は種類ごとの件数で並べて、全文は畳む。
+ *
+ * 【なぜ】除外や変換がある事実と件数は、最初から見えるようにする（§12-4）。行ごとの全文は長いので、
+ * 種類を開いたときだけ出す。
+ *
+ * @param props - 変換の結果
+ * @returns 結果の確認の本文
+ */
+function ImportReview({ preview }: { readonly preview: ImportPreview }) {
+  const t = useT();
+  const nf = getNumberFormat(useUi((s) => s.locale));
+  const warnings = preview.warnings;
+  const errors = warnings.filter((w) => w.severity === 'error').length;
+  // 問題を種類（重さと code）ごとにまとめる。最初に出た順に並べる。
+  const groups = new Map<string, WizardWarning[]>();
+  for (const w of warnings) {
+    const key = `${w.severity}:${w.code}`;
+    const list = groups.get(key);
+    if (list === undefined) groups.set(key, [w]);
+    else list.push(w);
+  }
+  return (
+    <section className="import-review" aria-labelledby="import-review-title">
+      <h3 id="import-review-title" className="rl-dialog-section-title">
+        {t('import.review.title')}
+      </h3>
+      {preview.dataset === null ? (
+        <div className="rl-callout" data-kind="error" role="alert">
+          <Icon name="warning" />
+          <p>{t('import.blocked')}</p>
+        </div>
+      ) : preview.dataset.nodes.length === 0 ? (
+        // 【なぜ】見出しだけの表は、空のプロジェクトとして確定させない。確定すると今の作業を
+        //   置き換え、自動保存も空のデータで上書きされる（2026-12-12 のレビュー M-02）。
+        <div className="rl-callout" data-kind="error" role="alert">
+          <Icon name="warning" />
+          <p>{t('import.empty')}</p>
+        </div>
+      ) : (
+        <>
+          <dl className="import-stats">
+            <div>
+              <dt>{t('import.review.nodes')}</dt>
+              <dd className="rl-num">{nf.format(preview.dataset.nodes.length)}</dd>
+            </div>
+            <div>
+              <dt>{t('import.review.edges')}</dt>
+              <dd className="rl-num">{nf.format(preview.dataset.edges.length)}</dd>
+            </div>
+            <div data-kind={warnings.length > 0 ? 'warn' : undefined}>
+              <dt>{t('import.review.issues')}</dt>
+              <dd className="rl-num">{nf.format(warnings.length)}</dd>
+            </div>
+          </dl>
+          <p className="visually-hidden">
+            {t('import.result', {
+              nodes: String(preview.dataset.nodes.length),
+              edges: String(preview.dataset.edges.length),
+            })}
+          </p>
+        </>
+      )}
+      {warnings.length === 0 ? (
+        <p className="rl-muted">{t('import.noWarnings')}</p>
+      ) : (
+        // 【なぜ】問題があっても読み込める（D-83）。件数と、読み込んだ後に表で確かめられることを先に示す。
+        <>
+          <div className="rl-callout">
+            <Icon name="warning" />
+            <p>
+              {t('import.issuesSummary', {
+                count: String(warnings.length),
+                errors: String(errors),
+                warnings: String(warnings.length - errors),
+              })}
+            </p>
+          </div>
+          <ul className="import-issue-groups">
+            {[...groups.values()].map((list) => {
+              const head = list[0];
+              if (head === undefined) return null;
+              return (
+                <li key={`${head.severity}:${head.code}`}>
+                  <details className="rl-disclosure">
+                    <summary>
+                      <span className="import-issue-kind" data-severity={head.severity}>
+                        {t(head.severity === 'error' ? 'import.error' : 'import.warning')}
+                      </span>
+                      <span className="import-issue-name">
+                        {t(WARNING_NAMES[head.code] ?? 'import.warning.unknown')}
+                      </span>
+                      <span className="import-issue-count rl-num">
+                        {t('import.review.count', { count: nf.format(list.length) })}
+                      </span>
+                    </summary>
+                    <Warnings warnings={list} />
+                  </details>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
