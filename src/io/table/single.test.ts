@@ -469,3 +469,28 @@ describe('FR-DM-06: 1 表の確からしさの列', () => {
     expect(parseDataset(result.dataset).ok).toBe(true);
   });
 });
+
+it('FR-IN-04 / FR-IN-06: 変換できない属性値は、後の行の正しい値を競合として捨てない（D-83）', () => {
+  const result = importSingleTable(parseTextTable('source,target,age\nA,B,oops\nA,C,42'), {
+    source: {
+      column: 0,
+      type: 'p',
+      attributes: [{ column: 2, key: 'age', label: 'age', type: 'number' }],
+    },
+    target: { column: 1, type: 'p', attributes: [] },
+  });
+  const a = result.dataset?.nodes.find((n) => n.label === 'A');
+  expect(a && getAttr(a.attrs, 'age')).toEqual({ kind: 'value', value: 42 });
+  expect(result.warnings.some((w) => w.code === 'attribute-conflict')).toBe(false);
+  // すべての行で読めなければ欠損（記載なし）で補う。
+  const none = importSingleTable(parseTextTable('source,target,age\nA,B,oops'), {
+    source: {
+      column: 0,
+      type: 'p',
+      attributes: [{ column: 2, key: 'age', label: 'age', type: 'number' }],
+    },
+    target: { column: 1, type: 'p', attributes: [] },
+  });
+  const only = none.dataset?.nodes.find((n) => n.label === 'A');
+  expect(only && getAttr(only.attrs, 'age')).toEqual({ kind: 'missing', reason: 'unrecorded' });
+});

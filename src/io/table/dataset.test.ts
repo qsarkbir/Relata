@@ -521,3 +521,41 @@ describe('D-83: 参照切れのエッジを読み込んだうえで問題にす�
     ]);
   });
 });
+
+describe('D-83: PR #86 のレビューで直した、部分的な読み込みで値を失う場合', () => {
+  it('FR-IN-06: 仮のノードは型なしの参照の候補にならず、後の正しいエッジを落とさない', () => {
+    const result = importTables(
+      parseTextTable('id,label,type\n1,A,person\n2,B,person'),
+      parseTextTable('source,target,st\n1,2,place\n2,1,person'),
+      nodeMapping,
+      { fields: { source: 0, target: 1, sourceType: 2 }, attributes: [] },
+    );
+    // 1 行目は始点が仮の place:1。2 行目の終点 1 は、ノード表の person:1 だけに当たる。
+    expect(result.dataset?.edges).toHaveLength(2);
+    expect(result.warnings.some((w) => w.code === 'ambiguous-node')).toBe(false);
+  });
+  it('FR-IN-06: 補う エッジ ID は、後の行が明示した ID と重ならない', () => {
+    const result = importTables(
+      nodes,
+      parseTextTable('source,target,id\n1,2,\n1,2,row-2'),
+      nodeMapping,
+      {
+        fields: { ...edgeMapping.fields, id: 2 },
+        attributes: [],
+      },
+    );
+    expect(result.dataset?.edges.map((e) => e.id)).toEqual(['row-2-2', 'row-2']);
+  });
+  it('FR-IN-06: 期間として持てない値は、元の値と列名を問題の説明に残す', () => {
+    const result = importTables(
+      parseTextTable('name,from,to\nA,〜1739,1742'),
+      parseTextTable('source,target'),
+      { fields: { label: 0, start: 1, end: 2 }, attributes: [] },
+      edgeMapping,
+    );
+    expect(result.dataset?.nodes[0]?.time).toBeUndefined();
+    const messages = (result.dataset?.issues ?? []).map((i) => i.message);
+    expect(messages.some((m) => m.includes('from') && m.includes('〜1739'))).toBe(true);
+    expect(messages.some((m) => m.includes('to') && m.includes('1742'))).toBe(true);
+  });
+});

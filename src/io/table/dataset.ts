@@ -252,6 +252,7 @@ export function importTables(
    * @returns ノードの ID と、今回新しく作ったか
    */
   const placeholders = new Set<NodeId>();
+  const placeholderByKey = new Map<string, NodeId>();
   const addPlaceholder = (
     key: string,
     typeText: string | undefined,
@@ -266,9 +267,10 @@ export function importTables(
     if (nodeIds.has(id)) return { id, created: false };
     types.set(text, type);
     nodeIds.add(id);
-    const matches = references.get(key) ?? [];
-    matches.push(id);
-    references.set(key, matches);
+    // 【なぜ】仮のノードは、型なしの参照の候補（references）に入れない。入れると、後の行の正しい参照が
+    //   ノード表のノードと仮のノードの両方に当たり、「複数の型に一致」として落ちる（PR #86 のレビュー）。
+    //   型なしの参照は、ノード表で見つからなかったときだけ placeholderByKey から使い回す。
+    if (!placeholderByKey.has(key)) placeholderByKey.set(key, id);
     typedReferences.set(JSON.stringify([text, key]), id);
     nodes.push({
       id,
@@ -283,6 +285,14 @@ export function importTables(
     });
     return { id, created: true };
   };
+
+  // エッジ表で明示された ID の全体（補う ID が、後の行の明示した ID と重ならないように）。
+  const edgeIdColumn = edgeMapping.fields.id;
+  const explicitEdgeIds = new Set<string>(
+    edgeIdColumn === undefined
+      ? []
+      : edgeTable.rows.map((row) => (row[edgeIdColumn] ?? '').trim()).filter((id) => id !== ''),
+  );
 
   for (const target of ['node', 'edge'] as const) {
     const table = tables[target];
@@ -400,13 +410,14 @@ export function importTables(
             options.calendar === undefined ? {} : { calendar: options.calendar },
           );
           if (!parsed.ok) {
+            // 【なぜ】読めない日付は持たないので、元の値と列名を説明に残す（保存される問題から元の値を
+            //   たどれるように。PR #86 のレビュー）。
+            const column = columnName(field);
             warn(
               'invalid-date',
-              parsed.reason.message,
+              `${column === undefined ? '' : `${column}: `}「${cell(field)}」を読めません（${parsed.reason.message}）。`,
               'error',
-              mapping.fields[field] === undefined
-                ? undefined
-                : table.headers[mapping.fields[field]],
+              column,
             );
             return undefined;
           }
@@ -418,14 +429,23 @@ export function importTables(
           mapping.fields.date === undefined && mapping.fields.end !== undefined
             ? readDate('end')
             : undefined;
+        // 期間として持てずに捨てる終了の値を、元の値と列名つきで説明に残す。
+        const droppedEnd = (why: string): void => {
+          const column = columnName('end');
+          warn(
+            'invalid-date',
+            `${why}ので、終了の値${column === undefined ? '' : `（${column}）`}「${cell('end')}」は持たずに読み込みます。`,
+            'error',
+            column,
+          );
+        };
         if (start !== undefined && 'kind' in start) {
           time = start;
           if (end !== undefined && !('kind' in end))
-            warn(
-              'invalid-date',
-              '期間の開始が欠損で終了だけの期間は扱えません。終了は読み込みません。',
-            );
-        } else if (start !== undefined) {
+            droppedEnd('期間の開始が欠損で、終了だけの期間は扱えない');
+        } else if (start === undefined) {
+          if (end !== undefined && !('kind' in end)) droppedEnd('期間の開始を読めない');
+        } else {
           time = { kind: 'span', start, ...(end === undefined ? {} : { end }) };
           if (end !== undefined && !('kind' in end) && end.latest < start.earliest)
             warn('date-warning', '期間の終了が開始より前です。', 'warning');
@@ -605,9 +625,13 @@ export function importTables(
           const typeColumn = field === 'source' ? 'sourceType' : 'targetType';
           const typeText = cell(typeColumn).trim() || 'default';
           const typed = typedReferences.get(JSON.stringify([typeText, key]));
+          const untypedMatches = references.get(key) ?? [];
+          const reused = placeholderByKey.get(key);
           const matches =
             mapping.fields[typeColumn] === undefined
-              ? (references.get(key) ?? [])
+              ? untypedMatches.length === 0 && reused !== undefined
+                ? [reused]
+                : untypedMatches
               : typed === undefined
                 ? []
                 : [typed];
@@ -654,8 +678,9 @@ export function importTables(
         let idText = mapping.fields.id === undefined ? `row-${String(rowNumber)}` : givenId;
         if (idText === '' || edgeIds.has(idText)) {
           // 【なぜ】ID が空や重複でも、関係そのものは読み込む。行番号から重ならない ID を作る（D-83）。
+          // 【なぜ】後の行が明示した ID も避ける。先に取ると、後の正しい行の ID が変わってしまう（PR #86 のレビュー）。
           let fresh = `row-${String(rowNumber)}`;
-          for (let n = 2; edgeIds.has(fresh); n += 1)
+          for (let n = 2; edgeIds.has(fresh) || explicitEdgeIds.has(fresh); n += 1)
             fresh = `row-${String(rowNumber)}-${String(n)}`;
           warn(
             'duplicate-id',

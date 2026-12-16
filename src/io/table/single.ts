@@ -190,8 +190,10 @@ export function importSingleTable(
     // 【なぜ】IDやラベルが不正でも、その行の属性の問題を隠さず、一度に修正できるよう集める。
     const values = endpoint.attributes.map((attr) => {
       const result = convertCell(row[attr.column] ?? '', { missingTokens: globalMissing, ...attr });
-      // 型に合わない値は持たず、欠損（記載なし）にする（2 表と同じ。D-83）。
-      const value: AttrValue = result.ok ? result.value : { kind: 'missing', reason: 'unrecorded' };
+      // 型に合わない値は、この行の問題として知らせ、属性の統合には渡さない（undefined）。
+      // 【なぜ】欠損にして渡すと、先に登録された欠損が、後の行の正しい値を「競合」として捨ててしまう
+      //   （PR #86 のレビュー）。すべての行で読めなければ、ノードを組み立てるときに欠損（記載なし）で補う。
+      const value: AttrValue | undefined = result.ok ? result.value : undefined;
       return { attr, value, result };
     });
     const type = toNodeTypeId(endpoint.type.trim());
@@ -268,6 +270,7 @@ export function importSingleTable(
         endpoint.column,
       );
     for (const { attr, value } of values) {
+      if (value === undefined) continue;
       const existing = node.attrs.get(attr.key);
       // 欠損理由・複数値の順序も原文情報として比較する。後の有効値で欠損を自動補完しない。
       if (existing !== undefined && JSON.stringify(existing) !== JSON.stringify(value))
