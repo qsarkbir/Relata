@@ -292,3 +292,10 @@
 .missing-view .table-scroll tbody tr:hover {
   background: transparent;
 }
+/* 「問題のあるノードだけ」の切り替え（D-83）。 */
+.table-issues-only {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--rl-font-sm);
+}

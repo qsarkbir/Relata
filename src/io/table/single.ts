@@ -20,6 +20,7 @@ import { compileMissingTokens, matchMissingToken } from '../project/missing';
 import { convertCell } from './columns';
 import {
   importTables,
+  warningsToIssues,
   type AttributeColumn,
   type ImportWarning,
   type TableMapping,
@@ -130,7 +131,7 @@ export function importSingleTable(
     const type = toNodeTypeId(typeText);
     const typeLabel = endpoint.typeLabel ?? typeText;
     if (types.has(type) && types.get(type) !== typeLabel)
-      throw new RangeError('同じノード型の表示名が一致しません。');
+      throw new RangeError('同じノード型の名前が一致しません。');
     types.set(type, typeLabel);
     const definitions = schemaByType.get(type) ?? new Map<string, AttributeDef>();
     const keys = new Set<string>();
@@ -166,7 +167,7 @@ export function importSingleTable(
     row: readonly string[],
     record: number,
   ): NodeId | undefined => {
-    const label = row[endpoint.column] ?? '';
+    let label = row[endpoint.column] ?? '';
     const warn = (
       code: SingleTableWarning['code'],
       message: string,
@@ -180,26 +181,61 @@ export function importSingleTable(
         code,
         severity,
         message,
+        // 【なぜ】ノードが決まった後の問題（属性の競合など）は、そのノードの問題として表から抜き出せるようにする（D-83）。
+        ...(current.id === undefined ? {} : { owner: { entity: 'node' as const, id: current.id } }),
       });
     };
+    // ノードが決まったら、その ID を入れる（決まる前の問題は持ち主を持たない）。
+    const current: { id?: NodeId } = {};
     // 【なぜ】IDやラベルが不正でも、その行の属性の問題を隠さず、一度に修正できるよう集める。
     const values = endpoint.attributes.map((attr) => {
       const result = convertCell(row[attr.column] ?? '', { missingTokens: globalMissing, ...attr });
-      for (const message of result.warnings)
-        warn(result.code ?? 'invalid-value', message, attr.column, result.ok ? 'warning' : 'error');
-      return { attr, value: result.value };
+      // 型に合わない値は持たず、欠損（記載なし）にする（2 表と同じ。D-83）。
+      const value: AttrValue = result.ok ? result.value : { kind: 'missing', reason: 'unrecorded' };
+      return { attr, value, result };
     });
-    if (matchMissingToken(label, globalMissing) !== undefined) {
-      warn('invalid-value', '端点のラベルが欠損です。', endpoint.column, 'error');
-      return undefined;
-    }
     const type = toNodeTypeId(endpoint.type.trim());
     const rawId = endpoint.idColumn === undefined ? undefined : (row[endpoint.idColumn] ?? '');
-    if (rawId !== undefined && matchMissingToken(rawId, globalMissing) !== undefined) {
+    const end = endpoint === mapping.source ? '始点' : '終点';
+    // 【なぜ】端点を作れない行（ラベル・ID が空か欠損の記号）は、エッジを読み込まずに知らせる（D-34 の未決を
+    //   2026-12-16 の利用者の指示「読み込んだうえで問題を示す」に合わせて決めた。D-83）。空のラベルのノードを
+    //   作ると、名前の分からない人物がすべて 1 つに合流してしまう。
+    // 【なぜ】空欄は欠損の記号の照合でも「記載なし」に当たるので、空かどうかを先に見る。
+    const labelProblem =
+      label.trim() === ''
+        ? `${end}のラベルが空`
+        : matchMissingToken(label, globalMissing) !== undefined
+          ? `${end}のラベル「${label.trim()}」が欠損の記号`
+          : undefined;
+    const idProblem =
+      rawId === undefined
+        ? undefined
+        : rawId.trim() === ''
+          ? `${end}の ID が空`
+          : matchMissingToken(rawId, globalMissing) !== undefined
+            ? `${end}の ID「${rawId.trim()}」が欠損の記号`
+            : undefined;
+    // 【TS】`[string, number] | undefined` は「理由と列番号の組、または無し」。組（タプル）は位置で意味が決まる配列の型。
+    //   ID 列があればノードは ID で識別できるので、ラベルの問題だけなら読み込む（ラベルに ID を入れる。2 表と同じ）。
+    const unusable: [string, number] | undefined =
+      idProblem !== undefined
+        ? [idProblem, endpoint.idColumn ?? endpoint.column]
+        : rawId === undefined && labelProblem !== undefined
+          ? [labelProblem, endpoint.column]
+          : undefined;
+    if (unusable !== undefined) {
+      for (const { attr, result } of values)
+        for (const message of result.warnings)
+          warn(
+            result.code ?? 'invalid-value',
+            message,
+            attr.column,
+            result.ok ? 'warning' : 'error',
+          );
       warn(
         'invalid-value',
-        '指定した ID 列の値が欠損です。',
-        endpoint.idColumn ?? endpoint.column,
+        `${unusable[0]}なので、この行のエッジは読み込みません。`,
+        unusable[1],
         'error',
       );
       return undefined;
@@ -208,6 +244,19 @@ export function importSingleTable(
       rawId === undefined
         ? makeNodeIdFromTypeAndLabel(type, label)
         : makeNodeIdFromTypeAndKey(type, rawId.trim());
+    current.id = id;
+    if (labelProblem !== undefined && rawId !== undefined) {
+      warn(
+        'invalid-value',
+        `${labelProblem}なので、ID「${rawId.trim()}」をラベルにしました。`,
+        endpoint.column,
+        'error',
+      );
+      label = rawId.trim();
+    }
+    for (const { attr, result } of values)
+      for (const message of result.warnings)
+        warn(result.code ?? 'invalid-value', message, attr.column, result.ok ? 'warning' : 'error');
     let node = pending.get(id);
     if (node === undefined) {
       node = { id, type, label, attrs: new Map() };
@@ -232,9 +281,12 @@ export function importSingleTable(
     return id;
   };
   const edgeRows: string[][] = [];
+  // 端点を作れずエッジを読み込まない行（上で知らせ済み）。
+  const skippedRows = new Set<number>();
   for (const [index, row] of table.rows.entries()) {
     const source = addEndpoint(mapping.source, row, index + 2);
     const target = addEndpoint(mapping.target, row, index + 2);
+    if (source === undefined || target === undefined) skippedRows.add(index + 2);
     // 【なぜ】不正な列数を一時表の列のずれで隠さない。元表の警告はそのまま戻す。
     const original = Array.from({ length: table.headers.length }, (_, i) => row[i] ?? '');
     edgeRows.push([...original, source ?? '', target ?? '']);
@@ -296,11 +348,10 @@ export function importSingleTable(
     graphMode,
     title,
     // 端点の欠損の記号は、上で元の値（ラベルか ID）に対して照合済み。
-    { endpointsChecked: true },
+    { endpointsChecked: true, skipEdgeRows: skippedRows },
   );
   for (const warning of converted.warnings) warnings.push({ ...warning, table: 'single' });
-  if (converted.dataset === null || warnings.some((warning) => warning.severity === 'error'))
-    return { dataset: null, warnings, table };
+  if (converted.dataset === null) return { dataset: null, warnings, table };
   // 【なぜ】2表APIの出力ノード順には依存しない。一時IDのキーを公開parserで読み戻す。
   // node.id は "0" そのものではなく、型の名前空間が付いたcanonical IDなのでNumberには渡さない。
   const originalIds = new Map(nodes.map((node, index) => [String(index), node.id]));
@@ -308,6 +359,8 @@ export function importSingleTable(
     const parsed = parseNodeId(temporaryId);
     return parsed?.source === 'key' ? originalIds.get(parsed.text) : undefined;
   };
+  // 持ち主のある問題（端点のノード、エッジ）を、データの問題として持たせる（D-83）。
+  const issues = warningsToIssues(warnings);
   const edges = converted.dataset.edges.map((edge) => {
     const source = restoreId(edge.source);
     const target = restoreId(edge.target);
@@ -324,6 +377,7 @@ export function importSingleTable(
       schema: [...schemaByType.values()]
         .flatMap((definitions) => [...definitions.values()])
         .concat(converted.dataset.schema),
+      ...(issues.length === 0 ? {} : { issues }),
     },
     warnings,
     table,

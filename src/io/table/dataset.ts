@@ -11,6 +11,8 @@ import type {
   GeoValue,
   FuzzyDate,
   Certainty,
+  DataIssue,
+  EdgeId,
   Missing,
 } from '../../core/model';
 import {
@@ -73,11 +75,21 @@ export interface TableMapping {
     Partial<Record<'date' | 'start' | 'end' | 'lat' | 'lon', ColumnOptions>>
   >;
 }
-/** 読み込みの問題。error がある間はデータを公開しない。 */
+/**
+ * 読み込みの問題。
+ *
+ * `severity` が `error` のものは「その値を持てなかった」「その行を読み込めなかった」「仮のノードを作った」など、
+ * データが元の表どおりでないもの。`warning` は知らせるだけのもの。
+ * 【なぜ】以前は error が 1 件でもあるとデータを公開しなかった（D-34）。2026-12-16 の利用者の指示で、
+ * 読み込んだうえで問題を示すように改めた（D-83）。読み込めた行の問題は `owner`（ノードかエッジ）を持ち、
+ * Dataset の `issues` に入る。読み込めなかった行（空のラベルなど）は `owner` を持たず、一覧にだけ出る。
+ */
 export interface ImportWarning {
   readonly table: 'node' | 'edge';
   readonly row?: number;
   readonly column?: string;
+  /** 問題を持つノードかエッジ。その行を読み込めなかったときは持たない。 */
+  readonly owner?: IssueOwnerRef;
   readonly code:
     | TableWarning['code']
     | 'invalid-value'
@@ -93,6 +105,11 @@ export interface ImportWarning {
   readonly severity: 'warning' | 'error';
   readonly message: string;
 }
+// 【TS】判別共用体。entity が 'node' なら id は NodeId、'edge' なら EdgeId。
+/** 問題の持ち主（ノードかエッジ）。 */
+export type IssueOwnerRef =
+  | { readonly entity: 'node'; readonly id: NodeId }
+  | { readonly entity: 'edge'; readonly id: EdgeId };
 /** 2 表の変換結果。元の表を保持し、失敗した行も修正して再実行できる。 */
 export interface TableImportResult {
   readonly dataset: Dataset | null;
@@ -101,10 +118,47 @@ export interface TableImportResult {
 }
 
 /**
+ * 読み込みの問題のうち、持ち主（ノードかエッジ）のあるものを、Dataset に持たせるデータの問題に直す（D-83）。
+ *
+ * 計算量: O(問題の数)。
+ *
+ * @param warnings - 読み込みの問題
+ * @returns データの問題（持ち主の無いものは含まない）
+ */
+export function warningsToIssues(
+  warnings: readonly (Omit<ImportWarning, 'table' | 'code'> & { readonly code: string })[],
+): DataIssue[] {
+  const issues: DataIssue[] = [];
+  for (const warning of warnings) {
+    const owner = warning.owner;
+    if (owner === undefined) continue;
+    const detail = {
+      code: warning.code,
+      severity: warning.severity,
+      ...(warning.row === undefined ? {} : { row: warning.row }),
+      ...(warning.column === undefined ? {} : { column: warning.column }),
+      message: warning.message,
+    };
+    // 【なぜ】entity ごとに分けて組み立てる。持ち主をそのまま展開すると、TypeScript が entity と id の
+    //   組み合わせ（node なら NodeId）を見失うため。
+    issues.push(
+      owner.entity === 'node'
+        ? { entity: 'node', id: owner.id, ...detail }
+        : { entity: 'edge', id: owner.id, ...detail },
+    );
+  }
+  return issues;
+}
+
+/**
  * ノード表とエッジ表を、列の対応づけに従って変換する。
  *
- * ID は型ごとの名前空間に入れる。型なしのエッジ参照が複数型に当たる場合は拒否する。
- * 不正な行を黙って省かず、1 件でも error があれば dataset=null と元表を返す。
+ * ID は型ごとの名前空間に入れる。型なしのエッジ参照が複数型に当たる場合は、そのエッジを読み込まない。
+ * 問題のある行も黙って省かず、できるだけ読み込んで問題を付ける（D-83）。
+ * - エッジがノード表に無い値を参照していれば、その値で仮のノードを作ってつなぐ（ノードとエッジの両方に問題を付ける）。
+ * - 読めない値（日付、座標、重み、向き、型の合わない属性）は、その値だけ持たない（属性は欠損「記載なし」にする）。
+ * - ノードやエッジにできない行（空のラベル・ID、空または欠損の記号の端点）は読み込まず、一覧で知らせる。
+ * dataset が null になるのは、列の対応が不正なとき（例外）だけで、ここでは常に Dataset を返す。
  * 時間計算量は O(セル数 + ノード数 + エッジ数)。
  * @param nodeTable - ノードの表
  * @param edgeTable - エッジの表
@@ -113,7 +167,8 @@ export interface TableImportResult {
  * @param graphMode - グラフの向き
  * @param title - 題名
  * @param options - 内部の呼び出し用。`endpointsChecked` が true なら、エッジの端点の列を欠損の記号と照合しない
- *   （1 表の読み込みが、元の値で照合した後に一時の連番を端点に入れて呼ぶため）
+ *   （1 表の読み込みが、元の値で照合した後に一時の連番を端点に入れて呼ぶため）。`skipEdgeRows` の行番号の
+ *   エッジ表の行は読まない（1 表の読み込みで、端点を作れず既に知らせた行。同じ問題を 2 回出さないため）
  * @returns データ、警告、修正用の元表
  */
 export function importTables(
@@ -123,7 +178,10 @@ export function importTables(
   edgeMapping: TableMapping,
   graphMode: GraphMode = 'directed',
   title = '',
-  options: { readonly endpointsChecked?: boolean } = {},
+  options: {
+    readonly endpointsChecked?: boolean;
+    readonly skipEdgeRows?: ReadonlySet<number>;
+  } = {},
 ): TableImportResult {
   const warnings: ImportWarning[] = [];
   const nodes: GraphNode[] = [];
@@ -182,7 +240,49 @@ export function importTables(
     edgeMapping.fields.source === undefined ||
     edgeMapping.fields.target === undefined
   )
-    throw new RangeError('label、source、target の列を指定してください。');
+    throw new RangeError('ラベル、始点、終点の列を指定してください。');
+
+  /**
+   * ノード表に無い値を参照したエッジのために、仮のノードを作る（D-83）。同じ値は 2 回目から使い回す。
+   *
+   * 型は、端点の型の列があればその値、ノード表の型が 1 つだけならその型、それ以外は `default`。
+   * 属性は、すべて欠損（記載なし）で持つ（schema の「当てはまる属性はすべて持つ」を守るため）。
+   * @param key - 参照の値（ID 列があれば ID、無ければラベル）
+   * @param typeText - 端点の型の列の値。列が無ければ undefined
+   * @returns ノードの ID と、今回新しく作ったか
+   */
+  const placeholders = new Set<NodeId>();
+  const addPlaceholder = (
+    key: string,
+    typeText: string | undefined,
+  ): { readonly id: NodeId; readonly created: boolean } => {
+    const onlyType = types.size === 1 ? [...types.keys()][0] : undefined;
+    const text = typeText ?? onlyType ?? 'default';
+    const type = toNodeTypeId(text);
+    const id =
+      nodeMapping.fields.id === undefined
+        ? makeNodeIdFromTypeAndLabel(type, key)
+        : makeNodeIdFromTypeAndKey(type, key);
+    if (nodeIds.has(id)) return { id, created: false };
+    types.set(text, type);
+    nodeIds.add(id);
+    const matches = references.get(key) ?? [];
+    matches.push(id);
+    references.set(key, matches);
+    typedReferences.set(JSON.stringify([text, key]), id);
+    nodes.push({
+      id,
+      type,
+      label: key,
+      attrs: makeAttrs(
+        nodeMapping.attributes.map((attr): [string, AttrValue] => [
+          attr.key,
+          { kind: 'missing', reason: 'unrecorded' },
+        ]),
+      ),
+    });
+    return { id, created: true };
+  };
 
   for (const target of ['node', 'edge'] as const) {
     const table = tables[target];
@@ -199,8 +299,18 @@ export function importTables(
         valueType: attr.type,
         ...(attr.separator === undefined ? {} : { multi: { separator: attr.separator } }),
       });
-    for (const warning of table.warnings)
-      warnings.push({ table: target, ...warning, severity: 'error' });
+    // 【なぜ】表の解析の警告（列数、Excel のセル、文字化け）のうち行の分かるものは、その行の処理の中で積む。
+    //   読み込めた行なら、そのノードやエッジの問題として表から抜き出せるようにするため。
+    const tableWarningsByRow = new Map<number, TableWarning[]>();
+    for (const warning of table.warnings) {
+      if (warning.row === undefined)
+        warnings.push({ table: target, ...warning, severity: 'error' });
+      else {
+        const list = tableWarningsByRow.get(warning.row) ?? [];
+        list.push(warning);
+        tableWarningsByRow.set(warning.row, list);
+      }
+    }
     // 【なぜ】欠損記号は列ごとに準備し、行数に比例した再コンパイルを避ける。
     const attributeConverters = mapping.attributes.map((attr) =>
       createCellConverter({ missingTokens: mapping.missingTokens ?? [], ...attr }),
@@ -214,6 +324,19 @@ export function importTables(
       text.trim() !== '' && matchMissingToken(text, compiledMissing) !== undefined;
     for (const [index, row] of table.rows.entries()) {
       const rowNumber = index + 2;
+      // この行の問題が warnings のどこから始まるか。行を読み込めたら、そこから後に持ち主を付ける。
+      const rowStart = warnings.length;
+      for (const warning of tableWarningsByRow.get(rowNumber) ?? [])
+        warnings.push({ table: target, ...warning, severity: 'error' });
+      // 表の解析の警告（列数など）は、行を読まないときも残す。
+      if (target === 'edge' && options.skipEdgeRows?.has(rowNumber) === true) continue;
+      const own = (owner: IssueOwnerRef): void => {
+        for (let i = rowStart; i < warnings.length; i += 1) {
+          const warning = warnings[i];
+          if (warning !== undefined && warning.owner === undefined)
+            warnings[i] = { ...warning, owner };
+        }
+      };
       const warn = (
         code: ImportWarning['code'],
         message: string,
@@ -229,18 +352,28 @@ export function importTables(
           ...(column === undefined ? {} : { column }),
         });
       };
+      const columnName = (field: keyof TableMapping['fields']): string | undefined => {
+        const column = mapping.fields[field];
+        return column === undefined ? undefined : table.headers[column];
+      };
       const cell = (field: keyof TableMapping['fields']): string => {
         const column = mapping.fields[field];
         return column === undefined ? '' : (row[column] ?? '');
       };
       if (row.length !== table.headers.length && !columnCountRows.has(rowNumber))
-        warn('column-count', 'ヘッダと列数が異なります。');
+        warn('column-count', 'ヘッダと列数が異なります。足りない列は空欄として読みました。');
       const entries: [string, AttrValue][] = [];
       for (const [attributeIndex, attr] of mapping.attributes.entries()) {
         const convert = attributeConverters[attributeIndex];
         if (convert === undefined) throw new RangeError('属性の変換設定がありません。');
-        const result = convert(row[attr.column] ?? '');
-        entries.push([attr.key, result.value]);
+        const text = row[attr.column] ?? '';
+        const result = convert(text);
+        // 【なぜ】型に合わない値は持たず、欠損（記載なし）にする。原文のまま持つと、数値の列に文字列が混じり、
+        //   並べ替えや範囲のフィルタが崩れる（D-83）。原文は問題の説明に残す。
+        entries.push([
+          attr.key,
+          result.ok ? result.value : { kind: 'missing', reason: 'unrecorded' },
+        ]);
         for (const message of result.warnings)
           warn(
             result.code ?? 'invalid-value',
@@ -288,11 +421,14 @@ export function importTables(
         if (start !== undefined && 'kind' in start) {
           time = start;
           if (end !== undefined && !('kind' in end))
-            warn('invalid-date', '始点が欠損で終点だけの期間は扱えません。');
+            warn(
+              'invalid-date',
+              '期間の開始が欠損で終了だけの期間は扱えません。終了は読み込みません。',
+            );
         } else if (start !== undefined) {
           time = { kind: 'span', start, ...(end === undefined ? {} : { end }) };
           if (end !== undefined && !('kind' in end) && end.latest < start.earliest)
-            warn('date-warning', '期間の終点が始点より前です。', 'warning');
+            warn('date-warning', '期間の終了が開始より前です。', 'warning');
         }
       }
       const timePart = time === undefined ? {} : { time };
@@ -354,15 +490,17 @@ export function importTables(
               Math.abs(lat) > 90 ||
               Math.abs(lon) > 180
             )
-              warn('invalid-coordinate', '緯度または経度が不正です。');
+              warn(
+                'invalid-coordinate',
+                `緯度または経度が不正です（緯度「${latText}」、経度「${lonText}」）。位置を持たずに読み込みます。`,
+              );
             else geo = { kind: 'point', lat, lon };
           }
         }
-        const label = cell('label');
-        const missingLabel = isMissingToken(label);
-        const emptyLabel = label.trim() === '' || missingLabel;
-        if (missingLabel) warn('invalid-value', 'ノードのラベルが欠損です。', 'error', 'label');
-        else if (emptyLabel) warn('invalid-value', 'ノードのラベルが空です。');
+        const labelColumn = columnName('label');
+        const idColumn = columnName('id');
+        const rawLabel = cell('label');
+        const missingLabel = isMissingToken(rawLabel);
         const typeText = cell('type').trim() || 'default';
         const type = toNodeTypeId(typeText);
         types.set(typeText, type);
@@ -370,9 +508,40 @@ export function importTables(
         const generated = mapping.fields.id === undefined;
         const missingId = !generated && isMissingToken(key);
         const emptyId = !generated && (key === '' || missingId);
-        if (missingId) warn('invalid-value', '指定した ID 列の値が欠損です。', 'error', 'id');
-        else if (emptyId) warn('invalid-value', 'ID 列の値が空です。');
-        if (emptyLabel || emptyId) continue;
+        if (missingId)
+          warn(
+            'invalid-value',
+            `ID 列の値「${key}」が欠損の記号なので、この行は読み込みません。`,
+            'error',
+            idColumn,
+          );
+        else if (emptyId)
+          warn('invalid-value', 'ID 列の値が空なので、この行は読み込みません。', 'error', idColumn);
+        let label = rawLabel;
+        if (missingLabel || rawLabel.trim() === '') {
+          // 【なぜ】ID があればノードは識別できるので、ラベルに ID を入れて読み込む（D-83）。
+          //   ID 列が無いとき（ラベルから ID を作るとき）は識別できないので、行を読み込まない。
+          //   欠損の記号のラベルを名前にすると、不明の人物が 1 つのノードに合流してしまう（D-34 補足）。
+          const what = missingLabel ? `欠損の記号「${rawLabel.trim()}」` : '空';
+          if (!generated && !emptyId) {
+            label = key;
+            warn(
+              'invalid-value',
+              `ラベルが${what}なので、ID「${key}」をラベルにしました。`,
+              'error',
+              labelColumn,
+            );
+          } else {
+            warn(
+              'invalid-value',
+              `ラベルが${what}なので、この行は読み込みません。`,
+              'error',
+              labelColumn,
+            );
+            continue;
+          }
+        }
+        if (emptyId) continue;
         const id = generated
           ? makeNodeIdFromTypeAndLabel(type, label)
           : makeNodeIdFromTypeAndKey(type, key);
@@ -380,10 +549,12 @@ export function importTables(
           warn(
             generated ? 'merged-label' : 'duplicate-id',
             generated
-              ? '同じ型とラベルのノードを合流しました。同名異人には ID 列を指定してください。先の行を保持します。'
-              : 'ID が重複しています。',
+              ? `同じ型とラベルのノードを合流しました（行 ${String(rowNumber)}）。同名異人には ID 列を指定してください。先の行を保持します。`
+              : `ID「${key}」が重複しています。行 ${String(rowNumber)} は読み込まず、先の行を保持します。`,
             generated ? 'warning' : 'error',
           );
+          // 【なぜ】重複した行は読み込まないが、問題は先に読み込んだ同じ ID のノードに付ける。表で抜き出せるように。
+          own({ entity: 'node', id });
           continue;
         }
         nodeIds.add(id);
@@ -392,6 +563,7 @@ export function importTables(
         matches.push(id);
         references.set(reference, matches);
         typedReferences.set(JSON.stringify([typeText, reference]), id);
+        own({ entity: 'node', id });
         nodes.push({
           id,
           type,
@@ -402,44 +574,99 @@ export function importTables(
           ...(geo === undefined ? {} : { geo }),
         });
       } else {
+        // 端点の呼び名。利用者に見せる文なので、列名ではなく用途の名前（始点・終点）で書く。
+        const endName = (field: 'source' | 'target'): string =>
+          field === 'source' ? '始点' : '終点';
         const resolve = (field: 'source' | 'target'): NodeId | undefined => {
+          const column = columnName(field);
           // 【なぜ】1 表の読み込みの一時の連番（"0"、"1"…）を、利用者の欠損の記号（"0" など）と
           //   照合しない。照合すると、正しい行が「欠損」として拒まれる（2026-12-12 のレビュー M-01）。
           if (options.endpointsChecked !== true && isMissingToken(cell(field))) {
-            warn('invalid-value', `${field} の値が欠損です。`, 'error', field);
+            warn(
+              'invalid-value',
+              `${endName(field)}の値「${cell(field).trim()}」が欠損の記号なので、このエッジは読み込みません。`,
+              'error',
+              column,
+            );
             return undefined;
           }
           const key =
             nodeMapping.fields.id === undefined ? cell(field).normalize('NFC') : cell(field).trim();
+          // 【なぜ】空の端点からは仮のノードも作れない（名前の無い人物が 1 つに合流する）。読み込まずに知らせる。
+          if (key.trim() === '') {
+            warn(
+              'invalid-value',
+              `${endName(field)}が空なので、このエッジは読み込みません。`,
+              'error',
+              column,
+            );
+            return undefined;
+          }
           const typeColumn = field === 'source' ? 'sourceType' : 'targetType';
-          const type = cell(typeColumn).trim() || 'default';
-          const typed = typedReferences.get(JSON.stringify([type, key]));
+          const typeText = cell(typeColumn).trim() || 'default';
+          const typed = typedReferences.get(JSON.stringify([typeText, key]));
           const matches =
             mapping.fields[typeColumn] === undefined
               ? (references.get(key) ?? [])
               : typed === undefined
                 ? []
                 : [typed];
-          if (matches.length !== 1) {
+          if (matches.length > 1) {
             warn(
-              matches.length === 0 ? 'unknown-node' : 'ambiguous-node',
-              `${field} の参照先が存在しないか、複数の型に一致します。`,
+              'ambiguous-node',
+              `${endName(field)}「${key}」が複数の型のノードに一致するので、このエッジは読み込みません。端点の型の列を指定してください。`,
               'error',
-              field,
+              column,
             );
             return undefined;
           }
-          return matches[0];
+          const found = matches[0];
+          // 【なぜ】前の行で作った仮のノードに当たったエッジにも問題を付ける。参照切れのエッジをすべて抜き出せるように。
+          if (found !== undefined && !placeholders.has(found)) return found;
+          // ノード表に無い値: その値で仮のノードを作ってつなぐ（D-83）。
+          const placeholder =
+            found === undefined
+              ? addPlaceholder(key, mapping.fields[typeColumn] === undefined ? undefined : typeText)
+              : { id: found, created: false };
+          warn(
+            'unknown-node',
+            `${endName(field)}「${key}」がノード表にありません。この値で仮のノードを作ってつなぎました。`,
+            'error',
+            column,
+          );
+          if (placeholder.created) {
+            placeholders.add(placeholder.id);
+            warnings.push({
+              table: 'edge',
+              row: rowNumber,
+              ...(column === undefined ? {} : { column }),
+              code: 'unknown-node',
+              severity: 'error',
+              message: `ノード表に無いので、エッジ表の${endName(field)}の値「${key}」から仮に作ったノードです（エッジ表の行 ${String(rowNumber)} で最初に参照）。`,
+              owner: { entity: 'node', id: placeholder.id },
+            });
+          }
+          return placeholder.id;
         };
         const source = resolve('source');
         const destination = resolve('target');
-        const idText =
-          mapping.fields.id === undefined ? `row-${String(rowNumber)}` : cell('id').trim();
+        const givenId = mapping.fields.id === undefined ? '' : cell('id').trim();
+        let idText = mapping.fields.id === undefined ? `row-${String(rowNumber)}` : givenId;
         if (idText === '' || edgeIds.has(idText)) {
-          warn('duplicate-id', 'エッジ ID が空または重複しています。');
-          continue;
+          // 【なぜ】ID が空や重複でも、関係そのものは読み込む。行番号から重ならない ID を作る（D-83）。
+          let fresh = `row-${String(rowNumber)}`;
+          for (let n = 2; edgeIds.has(fresh); n += 1)
+            fresh = `row-${String(rowNumber)}-${String(n)}`;
+          warn(
+            'duplicate-id',
+            idText === ''
+              ? `エッジの ID が空なので、「${fresh}」を ID にしました。`
+              : `エッジの ID「${idText}」が重複しているので、「${fresh}」を ID にしました。`,
+            'error',
+            columnName('id'),
+          );
+          idText = fresh;
         }
-        edgeIds.add(idText);
         let directed = graphMode !== 'undirected';
         if (graphMode === 'mixed' && mapping.fields.directed !== undefined) {
           const parsed = convertCell(cell('directed'), { type: 'boolean' });
@@ -448,7 +675,12 @@ export function importTables(
             parsed.value.kind !== 'value' ||
             typeof parsed.value.value !== 'boolean'
           )
-            warn('invalid-value', 'directed は true/false にしてください。');
+            warn(
+              'invalid-value',
+              `向きの値「${cell('directed')}」を読めません。true／false にしてください。グラフの既定の向きで読み込みます。`,
+              'error',
+              columnName('directed'),
+            );
           else directed = parsed.value.value;
         }
         let weight = 1;
@@ -463,10 +695,17 @@ export function importTables(
             typeof parsed.value.value !== 'number' ||
             parsed.value.value < 0
           )
-            warn('invalid-value', '重みは有限の 0 以上の数値にしてください。');
+            warn(
+              'invalid-value',
+              `重み「${cell('weight')}」を読めません。0 以上の数にしてください。重みを 1 として読み込みます。`,
+              'error',
+              columnName('weight'),
+            );
           else weight = parsed.value.value;
         }
-        if (source !== undefined && destination !== undefined)
+        if (source !== undefined && destination !== undefined) {
+          edgeIds.add(idText);
+          own({ entity: 'edge', id: toEdgeId(idText) });
           edges.push({
             id: toEdgeId(idText),
             source,
@@ -478,20 +717,22 @@ export function importTables(
             ...certaintyPart,
             ...(cell('relation') === '' ? {} : { relation: cell('relation') }),
           });
+        }
       }
     }
   }
+  // 持ち主のある問題を、データの問題として Dataset に持たせる（D-83）。
+  const issues = warningsToIssues(warnings);
   return {
-    dataset: warnings.some((w) => w.severity === 'error')
-      ? null
-      : {
-          graphMode,
-          nodes,
-          edges,
-          nodeTypes: [...types].map(([label, id]) => ({ id, label })),
-          schema,
-          meta: { title },
-        },
+    dataset: {
+      graphMode,
+      nodes,
+      edges,
+      nodeTypes: [...types].map(([label, id]) => ({ id, label })),
+      schema,
+      meta: { title },
+      ...(issues.length === 0 ? {} : { issues }),
+    },
     warnings,
     tables,
   };

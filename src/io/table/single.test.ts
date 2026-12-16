@@ -193,7 +193,7 @@ describe('FR-IN-04: Palladio 式の 1 表', () => {
     expect(node && getAttr(node.attrs, '__proto__')).toEqual({ kind: 'value', value: 'yes' });
     expect(parseDataset(result.dataset).ok).toBe(true);
   });
-  it('変換エラーはすべて報告し、原文の全行を保ち Dataset を公開しない', () => {
+  it('FR-IN-06: 変換エラーはすべて報告し、原文の全行を保ったうえで読み込める行を読み込む', () => {
     const table = parseTextTable('source,target,id,age,weight\nA,B,,abc,-1\n,C,3,20,1');
     const result = importSingleTable(table, {
       source: {
@@ -205,15 +205,18 @@ describe('FR-IN-04: Palladio 式の 1 表', () => {
       target: mapping.target,
       edge: { fields: { weight: 4 }, attributes: [] },
     });
-    expect(result.dataset).toBeNull();
     expect(result.table).toBe(table);
     expect(result.table.rows).toHaveLength(2);
     expect(result.warnings.filter((w) => w.severity === 'error').length).toBeGreaterThan(1);
+    // 1 行目は始点の ID が空なのでエッジにならない。2 行目は読み込む（D-83）。
+    expect(result.dataset?.edges).toHaveLength(1);
+    expect(result.dataset?.edges[0]?.weight).toBe(1);
   });
-  it('列数エラーやExcelセル警告を生成表で隠さない', () => {
+  it('FR-IN-06: 列数エラーやExcelセル警告を生成表で隠さない', () => {
     const table = parseTextTable('source,target\nA,B\nC');
     const result = importSingleTable(table, mapping);
-    expect(result.dataset).toBeNull();
+    // 2 行目は終点が空なのでエッジにしない（D-34 の未決を D-83 で決めた）。
+    expect(result.dataset?.edges).toHaveLength(1);
     expect(result.warnings.find((w) => w.code === 'column-count')).toMatchObject({
       row: 3,
       table: 'single',
@@ -226,11 +229,12 @@ describe('FR-IN-04: Palladio 式の 1 表', () => {
       },
       mapping,
     );
-    expect(excel.dataset).toBeNull();
     expect(excel.warnings.find((w) => w.code === 'excel-cell')).toMatchObject({
       row: 2,
       message: 'bad date',
     });
+    // Excel のセルの警告は、その行のエッジの問題になる。
+    expect(excel.dataset?.issues).toMatchObject([{ entity: 'edge', code: 'excel-cell' }]);
   });
   it('空の表でも型と属性の定義を返す', () => {
     const result = importSingleTable(parseTextTable('source,target'), mapping);
@@ -316,14 +320,14 @@ it('FR-IN-04 / FR-IN-06: 無効な端点でも同じ行の属性の問題をす�
     },
     target: { column: 1, idColumn: 3, type: 'p', attributes: [] },
   });
-  expect(result.dataset).toBeNull();
+  expect(result.dataset?.edges).toEqual([]);
   expect(result.table).toBe(table);
   expect(result.warnings).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ code: 'invalid-value', column: 'n', row: 2, severity: 'error' }),
       expect.objectContaining({
         code: 'invalid-value',
-        column: 'source',
+        column: 'sid',
         row: 2,
         severity: 'error',
       }),

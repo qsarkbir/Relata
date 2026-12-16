@@ -16,10 +16,18 @@ export interface ImportReportState {
    * @param warnings - そのときの警告
    */
   readonly set: (dataset: Dataset, warnings: readonly WizardWarning[]) => void;
+  /** 問題の知らせを閉じたデータ。同じデータの間は知らせを出さない（保存しない）。 */
+  readonly dismissed: Dataset | null;
+  /**
+   * 問題の知らせを閉じる。
+   *
+   * @param dataset - 知らせを閉じたときのデータ
+   */
+  readonly dismiss: (dataset: Dataset) => void;
 }
 
 /**
- * 表の読み込みの警告を、ウィザードを閉じた後も示すためのストア。
+ * 表の読み込みの警告（データの問題の知らせ。D-83）を、ウィザードを閉じた後も示すためのストア。
  *
  * 【なぜ】以前はウィザードの部品の中に持ち、図の上に浮かべていた。狭い画面では検索の候補やズームの
  * ボタンの上に重なって押せなかった（2026-12-12 のレビュー M-06）。ほかのお知らせと同じ欄
@@ -30,5 +38,9 @@ export const importReportStore = createStore<ImportReportState>()((set) => ({
   report: null,
   set: (dataset, warnings) => {
     set({ report: { dataset, warnings } });
+  },
+  dismissed: null,
+  dismiss: (dataset) => {
+    set({ dismissed: dataset });
   },
 }));

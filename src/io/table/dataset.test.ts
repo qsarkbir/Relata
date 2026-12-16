@@ -31,7 +31,7 @@ it('FR-IN-05 / FR-IN-07: 特殊列ごとの暦と座標の欠損理由を保持�
   expect(parseDataset(result.dataset).ok).toBe(true);
 });
 
-it('FR-IN-06: 片側だけの座標欠損と異なる欠損理由を拒否し、列数警告を重複させない', () => {
+it('FR-IN-06: 片側だけの座標欠損と異なる欠損理由は位置を持たずに読み、列数警告を重複させない', () => {
   for (const coords of ['□,0', '□,〔欠〕']) {
     const result = importTables(
       parseTextTable(`name,lat,lon\nA,${coords}`),
@@ -46,8 +46,12 @@ it('FR-IN-06: 片側だけの座標欠損と異なる欠損理由を拒否し、
       },
       edgeMapping,
     );
-    expect(result.dataset).toBeNull();
+    // D-83: 読み込んだうえで、位置を持たないノードに問題を付ける。
+    expect(result.dataset?.nodes[0]?.geo).toBeUndefined();
     expect(result.warnings[0]?.code).toBe('invalid-coordinate');
+    expect(result.dataset?.issues).toMatchObject([
+      { entity: 'node', code: 'invalid-coordinate', severity: 'error', row: 2 },
+    ]);
   }
   const result = importTables(
     parseTextTable('name\nA,extra'),
@@ -151,7 +155,7 @@ describe('FR-IN-05 / FR-IN-06 / FR-IN-07: 値と警告', () => {
     expect(attrs && getAttr(attrs, '__proto__')).toEqual({ kind: 'missing', reason: 'illegible' });
     expect(parseDataset(result.dataset).ok).toBe(true);
   });
-  it('不正な行を黙って捨てず、元表とすべての問題を返し Dataset を公開しない', () => {
+  it('FR-IN-06: 不正な行を黙って捨てず、読み込んだうえで元表とすべての問題を返す', () => {
     const nodeTable = parseTextTable(
       'id,label,type,lat,lon,start\n1,A,p,999,0,not-date\n1,B,p,0,0,1650',
     );
@@ -162,8 +166,12 @@ describe('FR-IN-05 / FR-IN-06 / FR-IN-07: 値と警告', () => {
       { fields: { ...nodeMapping.fields, lat: 3, lon: 4, start: 5 }, attributes: [] },
       { fields: { ...edgeMapping.fields, weight: 2 }, attributes: [] },
     );
-    expect(result.dataset).toBeNull();
+    // D-83: 読み込める行は読み込み、問題をノードとエッジに付ける。
+    expect(result.dataset?.nodes.map((n) => n.label)).toEqual(['A', 'absent']);
+    expect(result.dataset?.edges).toHaveLength(1);
+    expect(result.dataset?.edges[0]?.weight).toBe(1);
     expect(result.tables).toEqual({ node: nodeTable, edge: edgeTable });
+    expect(parseDataset(result.dataset).ok).toBe(true);
     expect(result.warnings.map((w) => w.code)).toEqual(
       expect.arrayContaining([
         'invalid-date',
@@ -175,7 +183,7 @@ describe('FR-IN-05 / FR-IN-06 / FR-IN-07: 値と警告', () => {
     );
     expect(result.warnings.every((w) => w.row !== undefined)).toBe(true);
   });
-  it('空 ID、型に合わない属性、列数の違い、重複エッジを報告する', () => {
+  it('FR-IN-06: 空 ID、型に合わない属性、列数の違い、重複エッジを報告する', () => {
     const result = importTables(
       parseTextTable('id,label,type\n,A,p\n2,B,p'),
       parseTextTable('source,target,id\n2,2,e\n2,2,e\n2'),
@@ -185,10 +193,17 @@ describe('FR-IN-05 / FR-IN-06 / FR-IN-07: 値と警告', () => {
         attributes: [{ column: 0, key: 'bad', label: 'bad', type: 'boolean' }],
       },
     );
-    expect(result.dataset).toBeNull();
     expect(result.warnings.map((w) => w.code)).toEqual(
       expect.arrayContaining(['invalid-value', 'column-count', 'duplicate-id']),
     );
+    // 空 ID のノードは読まない。重複したエッジ ID には重ならない ID を付けて読む。
+    expect(result.dataset?.nodes.map((n) => n.label)).toEqual(['B']);
+    expect(result.dataset?.edges.map((e) => e.id)).toEqual(['e', 'row-3']);
+    // 型に合わない属性（真偽値の列の「2」）は欠損（記載なし）として持つ。
+    expect(getAttr(result.dataset?.edges[0]?.attrs ?? {}, 'bad')).toEqual({
+      kind: 'missing',
+      reason: 'unrecorded',
+    });
   });
   it('列の対応が不正な場合は明示的に拒否する', () => {
     expect(() =>
@@ -230,11 +245,13 @@ it('FR-IN-06: ラベルとIDが空でも同じ行の属性・日付・座標の�
     },
     edgeMapping,
   );
-  expect(result.dataset).toBeNull();
+  // ラベルも ID も空なので、ノードにはならない（問題は一覧にだけ出て、持ち主を持たない）。
+  expect(result.dataset?.nodes).toEqual([]);
   expect(result.warnings.map((w) => w.code)).toEqual(
     expect.arrayContaining(['invalid-value', 'invalid-date', 'invalid-coordinate']),
   );
   expect(result.warnings.filter((w) => w.code === 'invalid-value')).toHaveLength(3);
+  expect(result.warnings.every((w) => w.owner === undefined)).toBe(true);
 });
 it('FR-IN-05: 異なる暦の期間をJDNで比較して逆転を警告する', () => {
   const result = importTables(
@@ -253,16 +270,18 @@ it('FR-IN-05: 異なる暦の期間をJDNで比較して逆転を警告する', 
   expect(result.dataset).not.toBeNull();
   expect(result.warnings).toMatchObject([{ code: 'date-warning', severity: 'warning' }]);
 });
-it('FR-IN-02 / FR-IN-06: Excelセルの警告があれば元表を保持してDatasetを公開しない', () => {
+it('FR-IN-02 / FR-IN-06: Excelセルの警告は、その行のノードの問題として読み込む', () => {
   // 【TS】as const で警告コードの文字列リテラルを保つ。
   const table = {
     ...nodes,
     warnings: [{ code: 'excel-cell', row: 2, message: '未計算の数式' }],
   } as const;
   const result = importTables(table, parseTextTable('source,target'), nodeMapping, edgeMapping);
-  expect(result.dataset).toBeNull();
   expect(result.tables.node).toBe(table);
   expect(result.warnings).toMatchObject([{ code: 'excel-cell', severity: 'error', row: 2 }]);
+  expect(result.dataset?.issues).toMatchObject([
+    { entity: 'node', id: result.dataset?.nodes[0]?.id, code: 'excel-cell' },
+  ]);
 });
 it('FR-IN-06: 重みは空欄だけを1に補い、欠損記号を数値として扱わない', () => {
   for (const weight of ['', '□']) {
@@ -276,8 +295,9 @@ it('FR-IN-06: 重みは空欄だけを1に補い、欠損記号を数値とし�
         missingTokens: [{ token: '□', reason: 'lost' }],
       },
     );
-    if (weight === '') expect(result.dataset?.edges[0]?.weight).toBe(1);
-    else expect(result.dataset).toBeNull();
+    expect(result.dataset?.edges[0]?.weight).toBe(1);
+    // 欠損の記号は数値として読まず、問題として知らせる（重みは 1 として読み込む。D-83）。
+    expect(result.warnings.length).toBe(weight === '' ? 0 : 1);
   }
 });
 
@@ -287,13 +307,13 @@ it('FR-IN-07: 数値形式の欠損記号も重みの欠損として検出する
     attributes: [],
     missingTokens: [{ token: '0', reason: 'lost' }],
   });
-  expect(result.dataset).toBeNull();
+  expect(result.dataset?.edges[0]?.weight).toBe(1);
   expect(result.warnings).toMatchObject([{ code: 'invalid-value', severity: 'error' }]);
 });
 
 describe('FR-IN-07: 2表のラベル・ID・端点の列の欠損記号', () => {
   const lost = [{ token: '〔欠〕', reason: 'lost' as const }];
-  it('FR-IN-07: ラベルが欠損記号のノードを実在の名前にせず、行ごとにエラーにする', () => {
+  it('FR-IN-07: ラベルが欠損記号のノードを実在の名前にせず、行ごとに問題にして読まない', () => {
     // 【なぜ】ID 列が無いとラベルから ID を作る。欠損記号を名前とみなすと、不明の人物が 1 つに合流する。
     const result = importTables(
       parseTextTable('label,type\n〔欠〕,person\n〔欠〕,person\nA,person'),
@@ -301,24 +321,28 @@ describe('FR-IN-07: 2表のラベル・ID・端点の列の欠損記号', () => 
       { fields: { label: 0, type: 1 }, attributes: [], missingTokens: lost },
       { ...edgeMapping, missingTokens: lost },
     );
-    expect(result.dataset).toBeNull();
-    const labelErrors = result.warnings.filter((w) => w.message === 'ノードのラベルが欠損です。');
+    expect(result.dataset?.nodes.map((n) => n.label)).toEqual(['A']);
+    const labelErrors = result.warnings.filter((w) => w.message.startsWith('ラベルが欠損の記号'));
     expect(labelErrors.map((w) => [w.table, w.row, w.severity])).toEqual([
       ['node', 2, 'error'],
       ['node', 3, 'error'],
     ]);
     expect(result.warnings.some((w) => w.code === 'merged-label')).toBe(false);
   });
-  it('FR-IN-07: 指定した ID 列の値が欠損記号ならエラーにする', () => {
+  it('FR-IN-07: 指定した ID 列の値が欠損記号なら、その行を読まずに問題にする', () => {
     const result = importTables(
       parseTextTable('id,label,type\n〔欠〕,A,person\n2,B,person'),
       parseTextTable('source,target\n2,2'),
       { ...nodeMapping, missingTokens: lost },
       edgeMapping,
     );
-    expect(result.dataset).toBeNull();
+    expect(result.dataset?.nodes.map((n) => n.label)).toEqual(['B']);
     expect(result.warnings).toContainEqual(
-      expect.objectContaining({ table: 'node', row: 2, message: '指定した ID 列の値が欠損です。' }),
+      expect.objectContaining({
+        table: 'node',
+        row: 2,
+        message: 'ID 列の値「〔欠〕」が欠損の記号なので、この行は読み込みません。',
+      }),
     );
   });
   it('FR-IN-07: 端点が欠損記号なら、参照先が無いではなく欠損として報告する', () => {
@@ -326,13 +350,13 @@ describe('FR-IN-07: 2表のラベル・ID・端点の列の欠損記号', () => 
       ...edgeMapping,
       missingTokens: lost,
     });
-    expect(result.dataset).toBeNull();
+    expect(result.dataset?.edges).toEqual([]);
     expect(result.warnings).toEqual([
       expect.objectContaining({
         table: 'edge',
         row: 2,
         code: 'invalid-value',
-        message: 'target の値が欠損です。',
+        message: '終点の値「〔欠〕」が欠損の記号なので、このエッジは読み込みません。',
         severity: 'error',
       }),
     ]);
@@ -448,5 +472,52 @@ describe('FR-DM-06: 確からしさの列', () => {
       'possible',
     ]);
     expect(result.dataset?.edges.map((e) => e.certainty)).toEqual([undefined, undefined]);
+  });
+});
+
+describe('D-83: 参照切れのエッジを読み込んだうえで問題にする', () => {
+  it('FR-IN-06: ノード表に無い値は仮のノードを作ってつなぎ、ノードとエッジに問題を付ける', () => {
+    // Programming Historian の見本（ノード表に無い「Gestapo」を 2 回参照する）を縮めたもの。
+    const result = importTables(
+      parseTextTable('Person,Gender\nRita,2\nLeo,1'),
+      parseTextTable('Giver,Recipient\nLeo,Rita\nGestapo,Rita\nGestapo,Leo'),
+      {
+        fields: { label: 0 },
+        attributes: [{ column: 1, key: 'gender', label: 'Gender', type: 'number' }],
+      },
+      edgeMapping,
+    );
+    const dataset = result.dataset;
+    expect(dataset?.nodes.map((n) => n.label)).toEqual(['Rita', 'Leo', 'Gestapo']);
+    expect(dataset?.edges).toHaveLength(3);
+    const gestapo = dataset?.nodes[2];
+    // 仮のノードは、ノード表の唯一の型を持ち、属性は欠損（記載なし）。
+    expect(gestapo?.type).toBe(dataset?.nodes[0]?.type);
+    expect(getAttr(gestapo?.attrs ?? {}, 'gender')).toEqual({
+      kind: 'missing',
+      reason: 'unrecorded',
+    });
+    // 問題: 仮のノードに 1 件、参照したエッジ 2 本に 1 件ずつ。
+    const issues = dataset?.issues ?? [];
+    expect(issues.filter((i) => i.entity === 'node').map((i) => i.id)).toEqual([gestapo?.id]);
+    expect(issues.filter((i) => i.entity === 'edge').map((i) => i.id)).toEqual(['row-3', 'row-4']);
+    expect(issues.every((i) => i.code === 'unknown-node' && i.column === 'Giver')).toBe(true);
+    expect(parseDataset(dataset).ok).toBe(true);
+    expect(parseDataset(dataset).ok && parseDataset(dataset)).toMatchObject({
+      value: { issues: dataset?.issues },
+    });
+  });
+  it('FR-IN-06: 端点が空のエッジは読まず、持ち主の無い問題として知らせる', () => {
+    const result = importTables(
+      nodes,
+      parseTextTable('source,target\n1,\n1,2'),
+      nodeMapping,
+      edgeMapping,
+    );
+    expect(result.dataset?.edges).toHaveLength(1);
+    expect(result.dataset?.issues).toBeUndefined();
+    expect(result.warnings).toMatchObject([
+      { code: 'invalid-value', row: 2, message: '終点が空なので、このエッジは読み込みません。' },
+    ]);
   });
 });

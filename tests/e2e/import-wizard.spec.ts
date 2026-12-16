@@ -38,7 +38,7 @@ test('FR-IN-04 / FR-IN-05: 1表の貼付→列設定→確認→読込を1つの
   await expect(counts(page)).toContainText('3 / 3 ノード');
   await expect(counts(page)).toContainText('2 / 2 エッジ');
 });
-test('FR-IN-03 / FR-IN-06: 2表の不正参照をレコード番号で示し、既存データを変更しない', async ({
+test('FR-IN-03 / FR-IN-06: 2表の参照切れも読み込み、問題を知らせて表で抜き出せる（D-83）', async ({
   page,
 }) => {
   await startApp(page);
@@ -54,11 +54,30 @@ test('FR-IN-03 / FR-IN-06: 2表の不正参照をレコード番号で示し、�
   await edges.getByRole('button', { name: '表を解析してプレビュー' }).click();
   await dialog.getByRole('button', { name: '列の対応へ' }).click();
   await dialog.getByRole('button', { name: '変換して結果を確認' }).click();
-  await expect(dialog).toContainText('レコード 2');
-  await expect(dialog).toContainText('参照先のノードがありません');
-  await expect(dialog.getByRole('button', { name: 'このデータを読み込む' })).toBeDisabled();
-  await dialog.getByRole('button', { name: 'やめる', exact: true }).click();
-  await expect(counts(page)).toContainText('/ 15');
+  // 問題があっても読み込める。一覧は畳んであり、開くとレコード番号と理由が出る。
+  await expect(dialog).toContainText('ノード 3 件、エッジ 1 件');
+  await expect(dialog).toContainText('問題が 2 件あります');
+  await dialog.getByText('問題の一覧（2 件）').click();
+  await expect(dialog.getByText('レコード 2').first()).toBeVisible();
+  await expect(dialog).toContainText('ノード表に無いノードを参照しています');
+  await dialog.getByRole('button', { name: 'このデータを読み込む' }).click();
+  await confirmDialog(page).getByRole('button', { name: '開く', exact: true }).click();
+  await expect(counts(page)).toContainText('/ 3 ノード');
+  // 閉じられる知らせが出て、「表で見る」で問題のある行だけの表へ移る。
+  const notice = page.getByRole('region', { name: 'データの問題' });
+  await expect(notice).toContainText('問題のあるノード 1 件、エッジ 1 件');
+  await notice.getByRole('button', { name: '表で見る' }).click();
+  // 表の切り替えを覆わないよう、表へ移ったら知らせは閉じる。
+  await expect(notice).toBeHidden();
+  const issuesOnly = page.getByLabel('問題のあるノードだけ（1 件）');
+  await expect(issuesOnly).toBeChecked();
+  const table = page.locator('.table-scroll table');
+  await expect(table.locator('tbody tr')).toHaveCount(1);
+  await expect(table).toContainText('absent');
+  await expect(table).toContainText('ノード表に無いので');
+  await issuesOnly.uncheck();
+  // 孤立した B は既定で出さないので、絞り込み後のノードは A と absent の 2 件。
+  await expect(table.locator('tbody tr')).toHaveCount(2);
 });
 test('FR-IN-03 / FR-IN-06: 修正した表を読み直し、置換確認の取消と確定を選べる', async ({
   page,

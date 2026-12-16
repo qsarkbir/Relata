@@ -83,12 +83,12 @@ function convertWithTokens(
   const invalid = (): CellResult => ({
     ok: false,
     value: { kind: 'value', value: text },
-    warnings: ['指定した列の型に変換できません。原文を保持しました。'],
+    warnings: [`指定した列の型に変換できません（原文「${text}」）。この値は持たずに読み込みます。`],
   });
   const invalidDate = (reason: string): CellResult => ({
     ok: false,
     value: { kind: 'value', value: text },
-    warnings: [`${reason}。原文を保持しました。`],
+    warnings: [`${reason}（原文「${text}」）。この値は持たずに読み込みます。`],
     code: 'invalid-date',
   });
   for (let piece of pieces) {

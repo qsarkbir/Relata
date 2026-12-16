@@ -100,11 +100,11 @@ export function isParticleSeconds(v: unknown): v is ParticleSeconds {
 
 /** 再生中の表示（FR-MP-03、FR-EX-11）。 */
 export interface MapPlaybackSettings {
-  /** 送り手から受け手へ動く粒子を出すか。 */
+  /** 始点から終点へ動く粒子を出すか。 */
   readonly particles: boolean;
   /** 粒子の進み方（FR-EX-11）。 */
   readonly particlePace: ParticlePace;
-  /** `particlePace` が `constant` のとき、受け手に着くまでの再生の秒数。 */
+  /** `particlePace` が `constant` のとき、終点に着くまでの再生の秒数。 */
   readonly particleSeconds: ParticleSeconds;
   /** 時刻までの累積の次数でノードの大きさを変えるか。 */
   readonly cumulativeDegree: boolean;

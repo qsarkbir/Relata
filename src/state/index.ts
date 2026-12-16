@@ -109,6 +109,8 @@ export {
   firstSelectedIndex,
   getTableColumns,
   getTableRows,
+  issueRowCount,
+  rowIssues,
   pageCount,
   toggledColumns,
   visibleColumns,

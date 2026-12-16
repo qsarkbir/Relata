@@ -1,6 +1,7 @@
 /**
  * グラフの型。ノード、エッジ、属性の定義、データセット全体（FR-DM-01〜08）。
  */
+import type { DataIssue } from './issues';
 import type { Attrs } from './attrs';
 import type { GeoValue } from './geo';
 import type { EdgeId, NodeId, NodeTypeId } from './ids';
@@ -113,4 +114,9 @@ export interface Dataset {
   // 【なぜ】欠損の記号の対応表（FR-IN-07）は読み込みの設定なので、ここには置かない
   //       （プロジェクトファイルの importSettings。D-18、D-19、T1-08）。
   readonly meta: { readonly title: string; readonly source?: string };
+  /**
+   * 読み込み時に見つかった、ノードやエッジに結び付く問題（D-83）。無ければ持たない。
+   * 【なぜ】任意の項目にする。古い版のファイルや、問題の無いデータはこの項目を持たない（版は上げない。D-24）。
+   */
+  readonly issues?: readonly DataIssue[];
 }
