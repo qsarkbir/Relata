@@ -592,3 +592,52 @@ describe('D-83: PR #86 の 2 回目のレビュー', () => {
     expect(result.warnings.filter((w) => w.row === 3)).toHaveLength(1);
   });
 });
+
+describe('D-83: PR #86 の 3 回目のレビュー', () => {
+  it('FR-IN-06: 型なしの端点は、後の行の型つきの候補も見て、全 6 通りの行の順で曖昧として知らせる', () => {
+    const rows = ['place,X,2', 'org,X,2', 'person,2,X'];
+    const orders = [
+      [0, 1, 2],
+      [0, 2, 1],
+      [1, 0, 2],
+      [1, 2, 0],
+      [2, 0, 1],
+      [2, 1, 0],
+    ];
+    for (const order of orders) {
+      const body = order.map((i) => rows[i]).join('\n');
+      const result = importTables(
+        parseTextTable('id,label,type\n2,B,person'),
+        parseTextTable(`st,source,target\n${body}`),
+        nodeMapping,
+        { fields: { sourceType: 0, source: 1, target: 2 }, attributes: [] },
+      );
+      // 型なしの X を含む行（person,2,X）は、表の何行目にあっても曖昧として読み込まない。
+      const row = order.indexOf(2) + 2;
+      expect(result.dataset?.edges).toHaveLength(2);
+      expect(result.warnings).toContainEqual(
+        expect.objectContaining({ code: 'ambiguous-node', row }),
+      );
+      expect(result.warnings.filter((w) => w.code === 'ambiguous-node')).toHaveLength(1);
+    }
+  });
+  it('FR-IN-07: 開始が空欄や欠損の記号でも、終了の欠損の記号を元の値と列名とともに残す', () => {
+    for (const start of ['', '〔欠〕']) {
+      const result = importTables(
+        parseTextTable(`name,from,to\nA,${start},□`),
+        parseTextTable('source,target'),
+        {
+          fields: { label: 0, start: 1, end: 2 },
+          attributes: [],
+          missingTokens: [
+            { token: '□', reason: 'illegible' },
+            { token: '〔欠〕', reason: 'lost' },
+          ],
+        },
+        edgeMapping,
+      );
+      const messages = (result.dataset?.issues ?? []).map((i) => i.message);
+      expect(messages.some((m) => m.includes('to') && m.includes('「□」'))).toBe(true);
+    }
+  });
+});

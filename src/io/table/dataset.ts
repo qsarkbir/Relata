@@ -253,7 +253,8 @@ export function importTables(
    */
   const placeholders = new Set<NodeId>();
   // 値 → その値から作った仮のノード（型ごとに別。型の異なる仮のノードが複数ありうる）。
-  const placeholderByKey = new Map<string, NodeId[]>();
+  // 型つきの端点から作られる仮のノードの型（値 → 型の名前の集合）。エッジ表を読む前に表全体から数える。
+  const placeholderTypes = new Map<string, Set<string>>();
   const addPlaceholder = (
     key: string,
     typeText: string | undefined,
@@ -270,10 +271,7 @@ export function importTables(
     nodeIds.add(id);
     // 【なぜ】仮のノードは、型なしの参照の候補（references）に入れない。入れると、後の行の正しい参照が
     //   ノード表のノードと仮のノードの両方に当たり、「複数の型に一致」として落ちる（PR #86 のレビュー）。
-    //   型なしの参照は、ノード表で見つからなかったときだけ placeholderByKey から使い回す。
-    const sameKey = placeholderByKey.get(key) ?? [];
-    sameKey.push(id);
-    placeholderByKey.set(key, sameKey);
+    //   型なしの参照は、ノード表で見つからなかったときだけ placeholderTypes から仮のノードを決める。
     typedReferences.set(JSON.stringify([text, key]), id);
     nodes.push({
       id,
@@ -335,6 +333,30 @@ export function importTables(
     const compiledMissing = compileMissingTokens(mapping.missingTokens ?? []);
     const isMissingToken = (text: string): boolean =>
       text.trim() !== '' && matchMissingToken(text, compiledMissing) !== undefined;
+    if (target === 'edge') {
+      // 型つきの端点のうち、ノード表に無い値を先に数える（値 → 仮のノードの型）。型なしの端点を、行の順に
+      // よらずに解決するため（上の resolve を参照）。計算量 O(エッジ表の行数)。
+      for (const [index, row] of table.rows.entries()) {
+        if (options.skipEdgeRows?.has(index + 2) === true) continue;
+        for (const [field, typeField] of [
+          ['source', 'sourceType'],
+          ['target', 'targetType'],
+        ] as const) {
+          const column = mapping.fields[field];
+          const typeIndex = mapping.fields[typeField];
+          if (column === undefined || typeIndex === undefined) continue;
+          const raw = row[column] ?? '';
+          if (raw.trim() === '' || (options.endpointsChecked !== true && isMissingToken(raw)))
+            continue;
+          const key = nodeMapping.fields.id === undefined ? raw.normalize('NFC') : raw.trim();
+          const typeText = (row[typeIndex] ?? '').trim() || 'default';
+          if (typedReferences.has(JSON.stringify([typeText, key]))) continue;
+          const set = placeholderTypes.get(key) ?? new Set<string>();
+          set.add(typeText);
+          placeholderTypes.set(key, set);
+        }
+      }
+    }
     for (const [index, row] of table.rows.entries()) {
       const rowNumber = index + 2;
       // この行の問題が warnings のどこから始まるか。行を読み込めたら、そこから後に持ち主を付ける。
@@ -444,7 +466,8 @@ export function importTables(
         };
         if (start !== undefined && 'kind' in start) {
           time = start;
-          if (end !== undefined && !('kind' in end))
+          // 終了が欠損の記号でも、空欄でなければ残す（開始の欠損の理由だけが time に入るため。PR #86 のレビュー）。
+          if (end !== undefined && cell('end').trim() !== '')
             droppedEnd('期間の開始が欠損で、終了だけの期間は扱えない');
         } else if (start === undefined) {
           // 【なぜ】終了が欠損の記号（「□」→ 判読不能など）でも、空欄でなければ記号と列名を残す。
@@ -630,18 +653,18 @@ export function importTables(
           const typeColumn = field === 'source' ? 'sourceType' : 'targetType';
           const typeText = cell(typeColumn).trim() || 'default';
           const typed = typedReferences.get(JSON.stringify([typeText, key]));
-          // 型なしの参照は、ノード表の候補を先に見る。無ければ仮のノードの候補（型が違えば複数）を見る。
-          // 【なぜ】仮のノードが複数の型にあるとき、行の順で 1 つに決めず「複数の型に一致」として知らせる（PR #86 のレビュー）。
+          // 型なしの参照は、ノード表の候補を先に見る。無ければ、表全体で型つきの端点から作られる仮のノードの型
+          // （先に数えた placeholderTypes）を見る。
+          // 【なぜ】行の順で決めないため。型つきの仮のノードが後の行で作られても、型なしの端点の行き先が変わらない
+          //   ようにし、複数の型があれば「複数の型に一致」として知らせる（PR #86 のレビュー）。
+          const untyped = mapping.fields[typeColumn] === undefined;
           const untypedMatches = references.get(key) ?? [];
-          const matches =
-            mapping.fields[typeColumn] === undefined
-              ? untypedMatches.length === 0
-                ? (placeholderByKey.get(key) ?? [])
-                : untypedMatches
-              : typed === undefined
-                ? []
-                : [typed];
-          if (matches.length > 1) {
+          const laterTypes = [...(placeholderTypes.get(key) ?? [])];
+          const matches = untyped ? untypedMatches : typed === undefined ? [] : [typed];
+          // 候補の数: ノード表に候補があればその数、無ければ型つきの仮のノードの型の数。
+          const candidateCount =
+            matches.length > 0 ? matches.length : untyped ? laterTypes.length : 0;
+          if (candidateCount > 1) {
             warn(
               'ambiguous-node',
               `${endName(field)}「${key}」が複数の型のノードに一致するので、このエッジは読み込みません。端点の型の列を指定してください。`,
@@ -654,9 +677,10 @@ export function importTables(
           // 【なぜ】前の行で作った仮のノードに当たったエッジにも問題を付ける。参照切れのエッジをすべて抜き出せるように。
           if (found !== undefined && !placeholders.has(found)) return found;
           // ノード表に無い値: その値で仮のノードを作ってつなぐ（D-83）。
+          // 型なしで、型つきの仮のノードが 1 つの型だけにあるなら、その型の仮のノードにつなぐ。
           const placeholder =
             found === undefined
-              ? addPlaceholder(key, mapping.fields[typeColumn] === undefined ? undefined : typeText)
+              ? addPlaceholder(key, untyped ? laterTypes[0] : typeText)
               : { id: found, created: false };
           warn(
             'unknown-node',
