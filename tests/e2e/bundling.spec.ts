@@ -216,7 +216,7 @@ test.describe('FR-VG-13/14: グラフ図の edge bundling', () => {
     const confirm = page.getByRole('alert').filter({ hasText: /5,001/ });
     await expect(confirm).toContainText('5,000');
     expect(await workerStarts(page)).toBe(0);
-    await confirm.getByRole('button', { name: '取り消す', exact: true }).click();
+    await confirm.getByRole('button', { name: 'キャンセル', exact: true }).click();
     await expect(
       page.getByRole('status').filter({ hasText: '束ねるのを中止しました' }),
     ).toBeVisible();

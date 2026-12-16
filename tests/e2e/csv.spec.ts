@@ -2,7 +2,8 @@ import { expect, test } from './fixtures';
 import { readFile } from 'node:fs/promises';
 import {
   startApp,
-  openCsvDialog,
+  chooseExport,
+  exportRunButton,
   openProject,
   openMetricsTab,
   exportMenuItem,
@@ -20,34 +21,38 @@ test('FR-OUT-02 / FR-MT-04: 上部の「書き出し」から、ノード・エ�
   // 【なぜ】指標の計算が終わってから開くと、指標の CSV も保存できる。
   await openMetricsTab(page);
   await expect(page.getByTestId('metric-global-nodeCount')).toBeVisible();
-  const dialog = await openCsvDialog(page);
-  const metrics = dialog.getByRole('button', { name: 'ノード指標CSV', exact: true });
-  await expect(metrics).toBeEnabled();
+  const dialog = await chooseExport(page, { target: 'table', csv: 'metrics' });
+  await expect(exportRunButton(dialog)).toBeEnabled();
   await expect(dialog.getByLabel('UTF-8 BOMを付ける')).toBeChecked();
   await expect(dialog.getByLabel('式として解釈されうる文字列を保護する')).toBeChecked();
-  for (const [label, filename, first] of [
-    ['ノードCSV', 'nodes.csv', 'id,type,label,'],
-    ['エッジCSV', 'edges.csv', 'id,source,target,'],
-    ['ノード指標CSV', 'metrics.csv', 'id,label,'],
-    ['全体指標CSV', 'global-metrics.csv', 'metric,value,status,'],
-  ]) {
+  for (const [kind, filename, first] of [
+    ['nodes', 'nodes.csv', 'id,type,label,'],
+    ['edges', 'edges.csv', 'id,source,target,'],
+    ['metrics', 'metrics.csv', 'id,label,'],
+    ['global', 'global-metrics.csv', 'metric,value,status,'],
+  ] as const) {
+    await dialog.getByRole('combobox', { name: '内容', exact: true }).selectOption(kind);
     const download = page.waitForEvent('download');
-    await dialog.getByRole('button', { name: label, exact: true }).click();
+    await exportRunButton(dialog).click();
     const file = await download;
     expect(file.suggestedFilename()).toBe(filename);
     const path = await file.path();
 
     const bytes = await readFile(path);
     expect([...bytes.subarray(0, 3)]).toEqual([239, 187, 191]);
-    expect(bytes.toString('utf8').slice(1)).toContain(first ?? '');
+    expect(bytes.toString('utf8').slice(1)).toContain(first);
   }
   await dialog.getByLabel('UTF-8 BOMを付ける').uncheck();
+  await dialog.getByRole('combobox', { name: '内容', exact: true }).selectOption('nodes');
   const downloaded = page.waitForEvent('download');
-  await dialog.getByRole('button', { name: 'ノードCSV', exact: true }).click();
+  await exportRunButton(dialog).click();
   const path = await (await downloaded).path();
 
   expect((await readFile(path)).subarray(0, 3).toString()).toBe('id,');
-  await dialog.getByRole('button', { name: '閉じる', exact: true }).click();
+  await dialog
+    .locator('.rl-dialog-foot')
+    .getByRole('button', { name: '閉じる', exact: true })
+    .click();
   await expect(dialog).toBeHidden();
 });
 
@@ -58,9 +63,11 @@ test('FR-MT-04: 新しい計算中や取消後は古い指標CSVを保存させ�
   await expect(page.getByTestId('metric-global-nodeCount')).toBeVisible();
   await page.route('**/assets/metrics.worker-*.js', (route) => route.abort());
   await page.getByRole('button', { name: '指標を再計算', exact: true }).click();
-  const dialog = await openCsvDialog(page);
-  await expect(dialog.getByRole('button', { name: 'ノード指標CSV', exact: true })).toBeDisabled();
-  await expect(dialog.getByRole('button', { name: 'ノードCSV', exact: true })).toBeEnabled();
+  const dialog = await chooseExport(page, { target: 'table', csv: 'metrics' });
+  await expect(exportRunButton(dialog)).toBeDisabled();
+  await dialog.getByRole('combobox', { name: '内容', exact: true }).selectOption('nodes');
+  await expect(exportRunButton(dialog)).toBeEnabled();
+  await dialog.getByRole('combobox', { name: '内容', exact: true }).selectOption('metrics');
   await expect(
     dialog.getByText('指標の計算が終わると保存できます', { exact: false }),
   ).toBeVisible();

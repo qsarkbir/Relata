@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, siteHost, solidTilePng, test, type Page } from './fixtures';
 import { gregorianToJdn } from '../../src/core/time';
-import { openExportDialog, openProject, startApp, menuItem, waitForMapTiles } from './support';
+import { chooseExport, exportRunButton, openProject, startApp, waitForMapTiles } from './support';
 
 test.use({ locale: 'ja-JP' });
 
@@ -81,9 +81,12 @@ function pngSize(buffer: Buffer): { width: number; height: number } {
 
 /** 書き出しのダイアログで、地図のボタンを押してファイルを受け取る。 */
 async function saveMap(page: Page, kind: 'SVG' | 'PNG'): Promise<{ name: string; data: Buffer }> {
-  const dialog = await openExportDialog(page);
+  const dialog = await chooseExport(page, {
+    target: 'map',
+    format: kind === 'SVG' ? 'svg' : 'png',
+  });
   const downloading = page.waitForEvent('download');
-  await dialog.getByRole('button', { name: `地図の ${kind}`, exact: true }).click();
+  await exportRunButton(dialog).click();
   const download = await downloading;
   const path = await download.path();
   return { name: download.suggestedFilename(), data: readFileSync(path) };
@@ -150,7 +153,7 @@ test.describe('FR-OUT-06: 地図の書き出し', () => {
     await startApp(page);
     await openProject(page, project({ background: 'simple' }));
     await waitForMap(page);
-    const dialog = await openExportDialog(page);
+    const dialog = await chooseExport(page, { target: 'map', format: 'png' });
     const frame = await page.locator('.map-engine').boundingBox();
     if (frame === null) throw new Error('地図の枠がありません');
     const sizes: { width: number; height: number }[] = [];
@@ -187,12 +190,12 @@ test.describe('FR-OUT-06: 地図の書き出し', () => {
     await waitForMapTiles(page);
     const before = tiles.length;
     expect(before).toBeGreaterThan(0);
-    const dialog = await openExportDialog(page);
+    const dialog = await chooseExport(page, { target: 'map', format: 'png' });
     // タイルの背景のときの注意（今のタイルを拡大する。新しく取りに行かない）を示す。
     await expect(dialog.getByText('タイルを新しく取りに行きません')).toBeVisible();
     // 凡例と出典表記を外し、画像を地図の枠だけにする（帰属表示を確かめやすくする）。
-    await dialog.getByRole('checkbox', { name: /凡例を入れる/u }).uncheck();
-    await dialog.getByRole('checkbox', { name: /出典表記を入れる/u }).uncheck();
+    await dialog.getByRole('checkbox', { name: /凡例を含める/u }).uncheck();
+    await dialog.getByRole('checkbox', { name: /出典を含める/u }).uncheck();
     await dialog.getByLabel('PNG の倍率').selectOption('4');
     const file = await saveMap(page, 'PNG');
     await page.waitForTimeout(800);
@@ -239,11 +242,11 @@ test.describe('FR-OUT-06: 地図の書き出し', () => {
     await openProject(page, project({ background: 'osm' }));
     await waitForMap(page);
     await expect(page.locator('.map-engine')).toHaveAttribute('aria-busy', 'true');
-    const dialog = await openExportDialog(page);
-    await dialog.getByRole('checkbox', { name: /凡例を入れる/u }).uncheck();
-    await dialog.getByRole('checkbox', { name: /出典表記を入れる/u }).uncheck();
+    const dialog = await chooseExport(page, { target: 'map', format: 'png' });
+    await dialog.getByRole('checkbox', { name: /凡例を含める/u }).uncheck();
+    await dialog.getByRole('checkbox', { name: /出典を含める/u }).uncheck();
     const downloading = page.waitForEvent('download');
-    await dialog.getByRole('button', { name: '地図の PNG', exact: true }).click();
+    await exportRunButton(dialog).click();
     release();
     const download = await downloading;
     const data = readFileSync(await download.path());
@@ -277,9 +280,9 @@ test.describe('FR-OUT-06: 地図の書き出し', () => {
     await startApp(page);
     await openProject(page, project({ background: 'simple' }));
     await waitForMap(page);
-    const dialog = await openExportDialog(page);
-    await dialog.getByRole('checkbox', { name: /凡例を入れる/u }).uncheck();
-    await dialog.getByRole('checkbox', { name: /出典表記を入れる/u }).uncheck();
+    const dialog = await chooseExport(page, { target: 'map', format: 'png' });
+    await dialog.getByRole('checkbox', { name: /凡例を含める/u }).uncheck();
+    await dialog.getByRole('checkbox', { name: /出典を含める/u }).uncheck();
     await dialog.getByLabel('PNG の倍率').selectOption('2');
     const file = await saveMap(page, 'PNG');
     const { width, height } = pngSize(file.data);
@@ -373,10 +376,9 @@ test.describe('FR-OUT-06: 再生中の地図の書き出し', () => {
     const slider = page.getByRole('slider', { name: 'Time', exact: true });
     const note = page.getByTestId('time-state');
     const exportSvg = async (): Promise<string> => {
-      const dialog = page.getByRole('dialog', { name: 'Export', exact: true });
-      if (!(await dialog.isVisible())) await (await menuItem(page, 'Export…')).click();
+      const dialog = await chooseExport(page, { target: 'map', format: 'svg' });
       const downloading = page.waitForEvent('download');
-      await dialog.getByRole('button', { name: 'Map SVG', exact: true }).click();
+      await dialog.getByRole('button', { name: 'Export as SVG', exact: true }).click();
       const path = await (await downloading).path();
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();

@@ -9,6 +9,7 @@
 import { expect, test } from './fixtures';
 import { readFileSync } from 'node:fs';
 import {
+  openDisclosure,
   alerts,
   appliedRegion,
   confirmDialog,
@@ -176,7 +177,7 @@ test.describe('FR-IN-08: 警告と失敗', () => {
     });
   }
 
-  test('FR-IN-08: データがあるときは、置き換えの確認が出る。「やめる」が既定で、Esc でもやめられる', async ({
+  test('FR-IN-08: データがあるときは、置き換えの確認が出る。「キャンセル」が既定で、Esc でもやめられる', async ({
     page,
   }) => {
     await startApp(page);
@@ -189,16 +190,16 @@ test.describe('FR-IN-08: 警告と失敗', () => {
     await page.getByTestId('project-file-input').setInputFiles(fixturePath('other.relata.json'));
     const dialog = confirmDialog(page);
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'やめる' })).toBeFocused();
+    await expect(dialog.getByRole('button', { name: 'キャンセル' })).toBeFocused();
     // 操作: Esc でやめる。
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     // 期待: 今のデータのまま。
     await expectCounts(page, [14, 15], [17, 17]);
 
-    // 操作: もう一度選び、「やめる」を押す。
+    // 操作: もう一度選び、「キャンセル」を押す。
     await page.getByTestId('project-file-input').setInputFiles(fixturePath('other.relata.json'));
-    await dialog.getByRole('button', { name: 'やめる' }).click();
+    await dialog.getByRole('button', { name: 'キャンセル' }).click();
     await expect(dialog).toBeHidden();
     await expectCounts(page, [14, 15], [17, 17]);
   });
@@ -224,14 +225,14 @@ test.describe('FR-UI-03: 進行表示', () => {
     });
   });
 
-  test('FR-UI-03: 読み込み中は進行表示と「取り消し」が出て、終わると消える', async ({ page }) => {
+  test('FR-UI-03: 読み込み中は進行表示と「中止」が出て、終わると消える', async ({ page }) => {
     await startApp(page);
     await page.getByTestId('project-file-input').setInputFiles(fixturePath('maghrib.relata.json'));
     const panel = page.getByRole('region', { name: '進行中の処理' });
     await expect(
       panel.getByRole('progressbar', { name: 'プロジェクトを読み込み中' }),
     ).toBeVisible();
-    await expect(panel.getByRole('button', { name: /取り消す/ })).toBeVisible();
+    await expect(panel.getByRole('button', { name: /中止/ })).toBeVisible();
     await page.evaluate(() => {
       (window as unknown as { __releaseRead: () => void }).__releaseRead(); // 理由: init script が足した合図
     });
@@ -239,11 +240,11 @@ test.describe('FR-UI-03: 進行表示', () => {
     await expect(panel).toBeHidden();
   });
 
-  test('FR-UI-03: 取り消すと、読み取りが終わっても読み込まれない', async ({ page }) => {
+  test('FR-UI-03: 中止すると、読み取りが終わっても読み込まれない', async ({ page }) => {
     await startApp(page);
     await page.getByTestId('project-file-input').setInputFiles(fixturePath('maghrib.relata.json'));
     const panel = page.getByRole('region', { name: '進行中の処理' });
-    await panel.getByRole('button', { name: /取り消す/ }).click();
+    await panel.getByRole('button', { name: /中止/ }).click();
     await expect(panel).toBeHidden();
     await page.evaluate(() => {
       (window as unknown as { __releaseRead: () => void }).__releaseRead();
@@ -327,15 +328,20 @@ test.describe('FR-PJ-02: 自動保存', () => {
     });
   }
 
-  test('FR-PJ-02: 「自動保存を消す」で保存先が空になり、再読み込みしても復元されない', async ({
+  test('FR-PJ-02: 「自動保存を削除」で保存先が空になり、再読み込みしても復元されない', async ({
     page,
   }) => {
     await startApp(page);
     await openProject(page, 'maghrib.relata.json');
     await waitForAutosave(page);
-    // 操作: 「保存」のダイアログの中の「自動保存を消す」を押す。
+    // 操作: 「プロジェクトを保存」のダイアログの「このブラウザの自動保存」を開き、「自動保存を削除…」を押して確かめる。
     await (await saveMenuItem(page)).click();
-    await saveDialog(page).getByRole('button', { name: '自動保存を消す' }).click();
+    await openDisclosure(saveDialog(page), 'このブラウザの自動保存');
+    await saveDialog(page).getByRole('button', { name: '自動保存を削除…' }).click();
+    const confirm = page.getByRole('dialog', { name: '自動保存を削除しますか？' });
+    await expect(confirm.getByRole('button', { name: 'キャンセル' })).toBeFocused();
+    await confirm.getByRole('button', { name: '削除する', exact: true }).click();
+    await expect(confirm).toBeHidden();
     await expect(
       page.getByRole('status').filter({ hasText: '保存してある分を消しました' }),
     ).toBeVisible();
@@ -411,7 +417,7 @@ test.describe('NFR-07: 保存と開くのキーボード操作', () => {
     await openProject(page, 'maghrib.relata.json');
     await page.locator('body').click({ position: { x: 1, y: 1 } });
 
-    // 操作: Tab でメニューのボタンへ進み、Enter で開いて、↓ で「保存…」へ（読み込む・サンプル・開く・保存の順）。
+    // 操作: Tab でメニューのボタンへ進み、Enter で開いて、↓ で「プロジェクトを保存…」へ（読み込む・サンプル・開く・保存の順）。
     await page.keyboard.press('Tab');
     await expect(menuButton(page)).toBeFocused();
     await page.keyboard.press('Enter');
@@ -419,12 +425,12 @@ test.describe('NFR-07: 保存と開くのキーボード操作', () => {
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
-    await expect(page.getByRole('menuitem', { name: /^保存…/ })).toBeFocused();
-    // 操作: Enter で保存のダイアログを開き、最初の選択肢（プロジェクトを保存）を Enter で押す。
+    await expect(page.getByRole('menuitem', { name: /^プロジェクトを保存…/ })).toBeFocused();
+    // 操作: Enter で保存のダイアログを開く。フォーカスは「ダウンロード」にあり、Enter で保存する。
     await page.keyboard.press('Enter');
     const dialog = saveDialog(page);
     await expect(dialog).toBeVisible();
-    const project = dialog.getByRole('button', { name: /^プロジェクトを保存/ });
+    const project = dialog.getByRole('button', { name: 'ダウンロード', exact: true });
     await expect(project).toBeFocused();
     const downloading = page.waitForEvent('download');
     await page.keyboard.press('Enter');
@@ -433,12 +439,21 @@ test.describe('NFR-07: 保存と開くのキーボード操作', () => {
     await expect(dialog).toBeHidden();
     await expect(menuButton(page)).toBeFocused();
 
-    // 操作: Ctrl+S（FR-UI-06）でもう一度開き、Tab で「自動保存を消す」まで進んで Enter。
+    // 操作: Ctrl+S（FR-UI-06）でもう一度開き、Shift+Tab で「このブラウザの自動保存」まで戻って開き、
+    //   Tab で「自動保存を削除…」へ。確かめのダイアログでは Tab で「削除する」へ進んで Enter。
     await page.keyboard.press('Control+s');
     await expect(dialog).toBeVisible();
-    // 【なぜ】図の書き出しは「書き出し」に移した（T2-08）ので、保存のダイアログの選択肢は 2 つ。Tab は 1 回。
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(dialog.locator('summary', { hasText: 'このブラウザの自動保存' })).toBeFocused();
+    await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
-    await expect(dialog.getByRole('button', { name: '自動保存を消す' })).toBeFocused();
+    await expect(dialog.getByRole('button', { name: '自動保存を削除…' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    const confirmClear = page.getByRole('dialog', { name: '自動保存を削除しますか？' });
+    await expect(confirmClear.getByRole('button', { name: 'キャンセル' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(confirmClear.getByRole('button', { name: '削除する' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(
       page.getByRole('status').filter({ hasText: '保存してある分を消しました' }),
@@ -449,11 +464,11 @@ test.describe('NFR-07: 保存と開くのキーボード操作', () => {
     await page.keyboard.press('Control+o');
     const chooser = await chooserPromise;
     await chooser.setFiles(fixturePath('other.relata.json'));
-    // 期待: 確認のダイアログが出て、既定のフォーカスは「やめる」。Tab で「開く」へ進み Enter で置き換える。
+    // 期待: 確認のダイアログが出て、既定のフォーカスは「キャンセル」。Tab で「置き換えて開く」へ進み Enter で置き換える。
     const confirm = confirmDialog(page);
-    await expect(confirm.getByRole('button', { name: 'やめる' })).toBeFocused();
+    await expect(confirm.getByRole('button', { name: 'キャンセル' })).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(confirm.getByRole('button', { name: '開く' })).toBeFocused();
+    await expect(confirm.getByRole('button', { name: '置き換えて開く' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expectCounts(page, [2, 2], [1, 1]);
   });
@@ -467,13 +482,14 @@ test.describe('FR-UI-01: 英語の画面', () => {
   }) => {
     await startApp(page);
     // メニューの項目（保存・開く）が英語で出る。
-    for (const name of ['Save…', 'Open project…'])
+    for (const name of ['Save project…', 'Open project…'])
       await expect(await menuItem(page, name)).toBeVisible();
-    // 「Clear autosave」は「Save」のダイアログの中にある。
-    await (await menuItem(page, 'Save…')).click();
-    const save = page.getByRole('dialog', { name: 'Save', exact: true });
-    await expect(save.getByRole('button', { name: 'Clear autosave', exact: true })).toBeVisible();
-    await expect(save.getByRole('button', { name: /^Save project/ })).toBeDisabled();
+    // 「Delete autosave…」は「Save project」のダイアログの中（畳んだ欄）にある。
+    await (await menuItem(page, 'Save project…')).click();
+    const save = page.getByRole('dialog', { name: 'Save project', exact: true });
+    await openDisclosure(save, 'Autosave in this browser');
+    await expect(save.getByRole('button', { name: 'Delete autosave…', exact: true })).toBeVisible();
+    await expect(save.getByRole('button', { name: 'Download', exact: true })).toBeDisabled();
     await page.keyboard.press('Escape');
     await expect(save).toBeHidden();
     await openProject(page, 'maghrib.relata.json');

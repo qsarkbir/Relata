@@ -453,7 +453,7 @@ test.describe('FR-MP-01・FR-MP-06・NFR-02: 背景の切り替えと利用者�
     page,
   }) => {
     await startApp(page);
-    await (await menuItem(page, 'このツールについて')).click();
+    await (await menuItem(page, 'Relata について')).click();
     await expect(page.getByTestId('about-map-privacy')).toContainText('表示中の範囲とズーム');
     await expect(page.getByRole('dialog')).toContainText('Natural Earth');
     await expect(page.getByRole('dialog')).toContainText('OpenStreetMap contributors');
@@ -812,8 +812,8 @@ test.describe('FR-MP-01・NFR-02: 保存と鍵', () => {
     const downloading = page.waitForEvent('download');
     await (await saveMenuItem(page)).click();
     await page
-      .getByRole('dialog', { name: /^保存$/ })
-      .getByRole('button', { name: /^プロジェクトを保存/ })
+      .getByRole('dialog', { name: /^プロジェクトを保存$/ })
+      .getByRole('button', { name: 'ダウンロード', exact: true })
       .click();
     const download = await downloading;
     await expect(page.getByRole('status').filter({ hasText: 'access_token' })).toBeVisible();

@@ -17,20 +17,18 @@ async function convertWith(
   calendar: string,
 ) {
   await startApp(page);
-  await openImportWizard(page);
-  const dialog = page.getByRole('dialog', { name: '表データの読み込み', exact: true });
+  await openImportWizard(page, 'paste');
+  const dialog = page.getByRole('dialog', { name: '表データを読み込む', exact: true });
   await dialog
-    .getByLabel('表の貼り付け', { exact: true })
+    .getByLabel('表データを貼り付け', { exact: true })
     .fill(`From,To,date\nA,B,${dates[0]}\nA,C,${dates[1]}`);
-  await dialog.getByRole('button', { name: '表を解析してプレビュー', exact: true }).click();
-  await dialog.getByRole('button', { name: '列の対応へ', exact: true }).click();
+  await dialog.getByRole('button', { name: 'プレビュー', exact: true }).click();
+  await dialog.getByRole('button', { name: '列の設定へ', exact: true }).click();
   await dialog.getByLabel('1表 3 date 用途', { exact: true }).selectOption('edgeAttr');
   await dialog.getByLabel('1表 3 date 列の型', { exact: true }).selectOption('date');
   await dialog.getByLabel('1表 3 date 暦', { exact: true }).selectOption(calendar);
-  await dialog.getByRole('button', { name: '変換して結果を確認', exact: true }).click();
-  await expect(
-    dialog.getByRole('button', { name: 'このデータを読み込む', exact: true }),
-  ).toBeVisible();
+  await dialog.getByRole('button', { name: '確認へ', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: '読み込む', exact: true })).toBeVisible();
   return dialog;
 }
 
@@ -40,7 +38,7 @@ test('FR-TM-07: 暦に「ユリウス暦」を選ぶと、グレゴリオ暦に�
   const dialog = await convertWith(page, ['1700-02-29', '1582-10-04'], 'julian');
   await expect(dialog).toContainText('ノード 3 件、エッジ 2 件を読み込めます。');
   await expect(dialog).not.toContainText('日付を解析できません');
-  await dialog.getByRole('button', { name: 'このデータを読み込む', exact: true }).click();
+  await dialog.getByRole('button', { name: '読み込む', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(counts(page)).toContainText('3 / 3 ノード');
 });
@@ -89,11 +87,11 @@ test('FR-TM-07 / FR-TM-08: 暦の ⓘ に、ユリウス暦、太陽ヒジュラ
   page,
 }) => {
   await startApp(page);
-  await openImportWizard(page);
-  const dialog = page.getByRole('dialog', { name: '表データの読み込み', exact: true });
-  await dialog.getByLabel('表の貼り付け', { exact: true }).fill('From,To,date\nA,B,1700');
-  await dialog.getByRole('button', { name: '表を解析してプレビュー', exact: true }).click();
-  await dialog.getByRole('button', { name: '列の対応へ', exact: true }).click();
+  await openImportWizard(page, 'paste');
+  const dialog = page.getByRole('dialog', { name: '表データを読み込む', exact: true });
+  await dialog.getByLabel('表データを貼り付け', { exact: true }).fill('From,To,date\nA,B,1700');
+  await dialog.getByRole('button', { name: 'プレビュー', exact: true }).click();
+  await dialog.getByRole('button', { name: '列の設定へ', exact: true }).click();
   const select = dialog.getByLabel('1表 3 date 暦', { exact: true });
   await expect(select.locator('option')).toHaveText([
     '西暦',

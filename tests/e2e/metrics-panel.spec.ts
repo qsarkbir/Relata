@@ -98,7 +98,7 @@ test.describe('FR-MT-02/03/04 / FR-UI-04: 指標パネル', () => {
     await expect(
       page.getByRole('progressbar', { name: '絞り込み後のグラフの指標を計算中…' }),
     ).toBeVisible();
-    await page.getByRole('button', { name: '指標の計算を取り消す' }).click();
+    await page.getByRole('button', { name: '指標の計算を中止' }).click();
     await page.clock.runFor(500);
     await expect(page.getByText('計算を取り消しました。', { exact: true })).toBeVisible();
     await expect(page.getByTestId('metric-global-nodeCount')).toHaveCount(0);

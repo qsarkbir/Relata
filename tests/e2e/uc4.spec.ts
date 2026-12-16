@@ -133,7 +133,7 @@ test('UC-4 / FR-VG-12: 欠損率の一覧で、属性ごと・時期ごとの偏
   await expect.poll(() => dashed(page).count()).toBe(before + 5);
 
   // --- 書き出しに欠損の破線の凡例が入る（FR-OUT-07）---
-  const svg = await downloadText(page, 'SVG');
+  const svg = await downloadText(page, { target: 'graph', format: 'svg' });
   expect(svg).toContain('id="legend"');
   expect(svg).toContain('欠損の表示（破線）');
   expect(svg).toContain('ノード: 指定した属性が欠損（粗い破線）');

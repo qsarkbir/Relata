@@ -6,7 +6,13 @@
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { openExportDialog, openImportWizard } from './support';
+import {
+  chooseExport,
+  exportRunButton,
+  importDialog,
+  openImportWizard,
+  type ExportChoice,
+} from './support';
 
 /** 列の設定の上書き（用途、型、暦）。キーは見出しの文字列。 */
 export type ColumnOverrides = Readonly<
@@ -15,7 +21,7 @@ export type ColumnOverrides = Readonly<
 
 /** 読み込みウィザード（ダイアログ）。 */
 export function wizard(page: Page): Locator {
-  return page.getByRole('dialog', { name: '表データの読み込み', exact: true });
+  return importDialog(page);
 }
 
 /**
@@ -36,20 +42,21 @@ export async function importPair(
   edgeColumns: ColumnOverrides = {},
   tokens: readonly { symbol: string; reason: string }[] = [],
 ): Promise<void> {
-  await openImportWizard(page);
+  await openImportWizard(page, 'paste');
   const dialog = wizard(page);
-  await dialog.getByRole('combobox', { name: '表の形式', exact: true }).selectOption('pair');
+  await dialog.getByLabel(/^表の構成/).selectOption('pair');
   for (const [label, text] of [
     ['ノード表', nodes],
     ['エッジ表', edges],
   ] as const) {
     const group = dialog.getByRole('group', { name: label, exact: true });
-    await group.getByLabel('表の貼り付け').fill(text);
-    await group.getByRole('button', { name: '表を解析してプレビュー' }).click();
+    await group.getByLabel('表データを貼り付け').fill(text);
+    await group.getByRole('button', { name: 'プレビュー', exact: true }).click();
   }
-  await dialog.getByRole('button', { name: '列の対応へ' }).click();
+  await dialog.getByRole('button', { name: '列の設定へ' }).click();
   await applyColumns(dialog, 'ノード表', nodes, nodeColumns);
   await applyColumns(dialog, 'エッジ表', edges, edgeColumns);
+  if (tokens.length > 0) await openMissingTokens(dialog);
   for (const [i, token] of tokens.entries()) {
     await dialog.getByRole('button', { name: '欠損記号を追加' }).click();
     await dialog.getByLabel('記号', { exact: true }).nth(i).fill(token.symbol);
@@ -58,9 +65,21 @@ export async function importPair(
       .nth(i)
       .selectOption(token.reason);
   }
-  await dialog.getByRole('button', { name: '変換して結果を確認' }).click();
-  await dialog.getByRole('button', { name: 'このデータを読み込む' }).click();
+  await dialog.getByRole('button', { name: '確認へ' }).click();
+  await dialog.getByRole('button', { name: '読み込む', exact: true }).click();
   await expect(dialog).toBeHidden();
+}
+
+/**
+ * 列の設定の「欠損の記号と理由」の折りたたみを開く（T4-18 で既定は閉じた。記号があれば開いている）。
+ *
+ * @param dialog - 読み込みのダイアログ
+ */
+export async function openMissingTokens(dialog: Locator): Promise<void> {
+  const details = dialog.locator('details.import-missing');
+  if ((await details.getAttribute('open')) === null)
+    await details.locator('summary').first().click();
+  await expect(details).toHaveAttribute('open', '');
 }
 
 /** 列の設定を、見出しの位置から欄の名前を組み立てて変える。 */
@@ -85,15 +104,15 @@ async function applyColumns(
 }
 
 /**
- * 「書き出し」のダイアログから、名前のボタンで保存し、中身を文字列で返す。
+ * 書き出しのダイアログで対象・形式・内容を選んで保存し、中身を文字列で返す。
  *
  * @param page - ページ
- * @param name - ボタンの名前（'GraphML'、'全体指標CSV' など）
+ * @param choice - 選び方（例: `{ target: 'table', csv: 'global' }`）
  * @returns 保存されたファイルの文字列
  */
-export async function downloadText(page: Page, name: string): Promise<string> {
-  const dialog = await openExportDialog(page);
-  const button = dialog.getByRole('button', { name, exact: true });
+export async function downloadText(page: Page, choice: ExportChoice): Promise<string> {
+  const dialog = await chooseExport(page, choice);
+  const button = exportRunButton(dialog);
   await expect(button).toBeEnabled();
   const pending = page.waitForEvent('download');
   await button.click();

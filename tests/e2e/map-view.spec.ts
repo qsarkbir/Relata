@@ -357,7 +357,7 @@ test.describe('FR-MP-06: 引き出しを開いても、地図の枠は窓の高�
       await page.setViewportSize(size);
       await startApp(page);
       await page
-        .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を読み込む' })
+        .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を開く' })
         .click();
       await expect(counts(page)).toContainText('/ 219');
       await page.getByRole('button', { name: '閉じる' }).first().click();

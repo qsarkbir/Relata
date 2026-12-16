@@ -4,7 +4,8 @@ import type { Page } from './fixtures';
 import { readFileSync } from 'node:fs';
 import {
   counts,
-  openCsvDialog,
+  chooseExport,
+  exportRunButton,
   openBuildPanel,
   openGraphSection,
   openProject,
@@ -21,12 +22,12 @@ import {
  * @param name - ダイアログ内のボタンの名前
  * @returns 保存された CSV の文字列
  */
-async function csvText(page: Page, name: string): Promise<string> {
-  const dialog = await openCsvDialog(page);
+async function csvText(page: Page, csv: 'global' | 'metrics'): Promise<string> {
+  const dialog = await chooseExport(page, { target: 'table', csv });
   // 【なぜ】古い入力の指標は保存させないので、計算が終わってボタンが使えるまで待つ。
-  await expect(dialog.getByRole('button', { name, exact: true })).toBeEnabled();
+  await expect(exportRunButton(dialog)).toBeEnabled();
   const pending = page.waitForEvent('download');
-  await dialog.getByRole('button', { name, exact: true }).click();
+  await exportRunButton(dialog).click();
   const text = readFileSync(await (await pending).path(), 'utf8');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
@@ -38,17 +39,17 @@ test('UC-1 / FR-IN-04 / FR-VG-03 / FR-MT-04 / FR-OUT-01/02 / FR-PJ-01: 書簡を
   page,
 }) => {
   await startApp(page);
-  await openImportWizard(page);
-  const dialog = page.getByRole('dialog', { name: '表データの読み込み', exact: true });
+  await openImportWizard(page, 'paste');
+  const dialog = page.getByRole('dialog', { name: '表データを読み込む', exact: true });
   await dialog
-    .getByLabel('表の貼り付け', { exact: true })
+    .getByLabel('表データを貼り付け', { exact: true })
     .fill(
       'From,To,date,weight\nGroup A1,Group A2,1650-01-01,2\nGroup A1,C,1650-02-01,3\nGroup A2,Group A1,1651-01-01,1\nC,C,1652-01-01,4',
     );
-  await dialog.getByRole('button', { name: '表を解析してプレビュー', exact: true }).click();
-  await dialog.getByRole('button', { name: '列の対応へ', exact: true }).click();
-  await dialog.getByRole('button', { name: '変換して結果を確認', exact: true }).click();
-  await dialog.getByRole('button', { name: 'このデータを読み込む', exact: true }).click();
+  await dialog.getByRole('button', { name: 'プレビュー', exact: true }).click();
+  await dialog.getByRole('button', { name: '列の設定へ', exact: true }).click();
+  await dialog.getByRole('button', { name: '確認へ', exact: true }).click();
+  await dialog.getByRole('button', { name: '読み込む', exact: true }).click();
   const nodes = page.locator('.graph-canvas #graph-view-nodes > [data-id]');
   await expect(nodes).toHaveCount(3);
   await openGraphSection(page, '見た目');
@@ -59,14 +60,14 @@ test('UC-1 / FR-IN-04 / FR-VG-03 / FR-MT-04 / FR-OUT-01/02 / FR-PJ-01: 書簡を
   await page.keyboard.press('Escape');
   await expect(build).toBeHidden();
   // 【なぜ】図の自己ループ設定を指標・CSVも使うことを確認する（元表には4件ある）。
-  expect(await csvText(page, '全体指標CSV')).toContain('edgeCount,3,ok,directed');
+  expect(await csvText(page, 'global')).toContain('edgeCount,3,ok,directed');
   const search = page.getByRole('search', { name: 'ノードのテキスト検索' });
   await search.getByRole('searchbox').fill('Group A');
   await search.getByRole('button', { name: '検索', exact: true }).click();
   await expect(counts(page)).toContainText('2 / 3 ノード');
   await expect(nodes).toHaveCount(2);
-  expect(await csvText(page, '全体指標CSV')).toContain('edgeCount,2,ok,directed');
-  const metricCsv = await csvText(page, 'ノード指標CSV');
+  expect(await csvText(page, 'global')).toContain('edgeCount,2,ok,directed');
+  const metricCsv = await csvText(page, 'metrics');
   expect(metricCsv).toContain('Group A1');
   expect(metricCsv).toContain('Group A2');
   expect(metricCsv).not.toMatch(/,C,/u);
@@ -95,5 +96,5 @@ test('UC-1 / FR-IN-04 / FR-VG-03 / FR-MT-04 / FR-OUT-01/02 / FR-PJ-01: 書簡を
     (await openBuildPanel(page)).getByLabel('自己ループを含む', { exact: true }),
   ).not.toBeChecked();
   await expect(page.locator('.graph-canvas svg > g')).toHaveAttribute('transform', transform ?? '');
-  expect(await csvText(page, '全体指標CSV')).toContain('edgeCount,2,ok,directed');
+  expect(await csvText(page, 'global')).toContain('edgeCount,2,ok,directed');
 });

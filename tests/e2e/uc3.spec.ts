@@ -24,7 +24,8 @@ import {
   workArea,
   exportMenuItem,
   closeMenu,
-  openExportDialog,
+  chooseExport,
+  exportRunButton,
   loadedNotice,
 } from './support';
 import { importPair } from './uc-support';
@@ -52,10 +53,9 @@ const drawer = (page: Page) => page.getByRole('complementary', { name: '地図�
 
 /** 書き出しのダイアログから地図の SVG を保存し、中身を返す。 */
 async function exportMapSvg(page: Page): Promise<string> {
-  await openExportDialog(page);
-  const dialog = page.getByRole('dialog', { name: '書き出し', exact: true });
+  const dialog = await chooseExport(page, { target: 'map', format: 'svg' });
   const downloading = page.waitForEvent('download');
-  await dialog.getByRole('button', { name: '地図の SVG', exact: true }).click();
+  await exportRunButton(dialog).click();
   const text = readFileSync(await (await downloading).path(), 'utf8');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();

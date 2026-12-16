@@ -5,7 +5,8 @@ import {
   appliedRegion,
   conditionChips,
   expectCounts,
-  openCsvDialog,
+  chooseExport,
+  exportRunButton,
   openMainView,
   openPanelTab,
   openProject,
@@ -148,9 +149,9 @@ test.describe('FR-GR-06: エゴネットワーク', () => {
     ).toHaveCount(3);
     await openMainView(page, 'グラフ');
     // ノード CSV もエゴの範囲だけを書き出す（PR #70 の C-07）。
-    const dialog = await openCsvDialog(page);
+    const dialog = await chooseExport(page, { target: 'table', csv: 'nodes' });
     const download = page.waitForEvent('download');
-    await dialog.getByRole('button', { name: 'ノードCSV', exact: true }).click();
+    await exportRunButton(dialog).click();
     const csv = (await readFile(await (await download).path())).toString('utf8');
     const ids = csv
       .replace(/^\uFEFF/u, '')
@@ -160,7 +161,10 @@ test.describe('FR-GR-06: エゴネットワーク', () => {
       .map((line) => line.split(',')[0])
       .sort();
     expect(ids).toEqual(['a', 'b', 'e']);
-    await dialog.getByRole('button', { name: '閉じる', exact: true }).click();
+    await dialog
+      .locator('.rl-dialog-foot')
+      .getByRole('button', { name: '閉じる', exact: true })
+      .click();
 
     // 元に戻すと、前のエゴ（出る向き 1 段）に戻る。
     await page.getByRole('button', { name: '元に戻す', exact: true }).click();

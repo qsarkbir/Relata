@@ -74,9 +74,7 @@ function bigProject(): { name: string; mimeType: string; buffer: Buffer } {
 
 /** 日付のある公開サンプル（219 ノード）を読み込む。時間の帯はこのデータで出る。 */
 async function loadSample(page: Page): Promise<void> {
-  await page
-    .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を読み込む' })
-    .click();
+  await page.getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を開く' }).click();
   await expect(counts(page)).toContainText('/ 219');
 }
 

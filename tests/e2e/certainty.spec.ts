@@ -8,6 +8,7 @@ import { expect, test } from './fixtures';
 import type { Page } from './fixtures';
 import { readFileSync } from 'node:fs';
 import {
+  chooseImportSource,
   appliedRegion,
   counts,
   expectCounts,
@@ -36,34 +37,38 @@ interface Words {
   readonly suffix: string;
   readonly type: string;
   readonly certainty: string;
+  /** 列の詳細設定を開くボタンの名前（T4-18 で、末尾の ? などは列ごとの詳細に畳んだ）。 */
+  readonly more: (column: string) => string;
 }
 const JA: Words = {
   open: '表データを読み込む…',
-  dialog: '表データの読み込み',
-  read: '表を解析してプレビュー',
-  next: '列の対応へ',
-  validate: '変換して結果を確認',
-  commit: 'このデータを読み込む',
-  file: 'ファイル',
+  dialog: '表データを読み込む',
+  read: 'プレビュー',
+  next: '列の設定へ',
+  validate: '確認へ',
+  commit: '読み込む',
+  file: '1表のファイル',
   table: '1表',
   use: '用途',
   suffix: '末尾の ? を可能性ありと読む',
   type: '列の型',
   certainty: '確からしさ',
+  more: (column) => `${column} の詳細設定`,
 };
 const EN: Words = {
   open: 'Import table data…',
-  dialog: 'Import tabular data',
-  read: 'Read and preview table',
+  dialog: 'Import table data',
+  read: 'Preview',
   next: 'Set up columns',
-  validate: 'Convert and review',
-  commit: 'Import this dataset',
-  file: 'File',
+  validate: 'Review',
+  commit: 'Import',
+  file: 'Single table file',
   table: 'Single table',
   use: 'Role',
   suffix: 'Read a trailing ? as possible',
   type: 'Column type',
   certainty: 'Certainty',
+  more: (column) => `More settings for ${column}`,
 };
 
 /** CSV を読み込み、列の対応の段階まで進む。 */
@@ -71,8 +76,8 @@ async function toColumns(page: Page, w: Words) {
   await startApp(page);
   await (await menuItem(page, w.open)).click();
   const dialog = page.getByRole('dialog', { name: w.dialog, exact: true });
+  // 【なぜ】ファイルは選ぶとすぐ読む（「プレビュー」は貼り付けのときだけ）。
   await dialog.getByLabel(w.file, { exact: true }).setInputFiles(CSV);
-  await dialog.getByRole('button', { name: w.read }).click();
   await dialog.getByRole('button', { name: w.next, exact: true }).click();
   return dialog;
 }
@@ -89,6 +94,7 @@ test.describe('FR-DM-06: 確からしさ（日本語）', () => {
       dialog.getByLabel(`${JA.table} 3 certainty ${JA.use}`, { exact: true }),
     ).toHaveValue('certainty');
     // 期待: 末尾の ? の選択は既定で無効。日付の列にしたら選択は出ない。
+    await dialog.getByRole('button', { name: JA.more(`${JA.table} 4 place`), exact: true }).click();
     const suffix = dialog.getByLabel(`${JA.table} 4 place ${JA.suffix}`, { exact: true });
     await expect(suffix).not.toBeChecked();
     await dialog.getByLabel(`${JA.table} 4 place ${JA.type}`, { exact: true }).selectOption('date');
@@ -156,8 +162,9 @@ test.describe('FR-DM-06: 確からしさ（日本語）', () => {
     await startApp(page);
     await (await menuItem(page, JA.open)).click();
     const dialog = page.getByRole('dialog', { name: JA.dialog, exact: true });
+    await chooseImportSource(dialog, 'paste');
     await dialog
-      .getByLabel('表の貼り付け', { exact: true })
+      .getByLabel('表データを貼り付け', { exact: true })
       .fill('From,To,place\nA,B,Basra?\nB,C,Mosul');
     await dialog.getByRole('button', { name: JA.read }).click();
     await dialog.getByRole('button', { name: JA.next, exact: true }).click();
@@ -173,15 +180,18 @@ test.describe('FR-DM-06: 確からしさ（日本語）', () => {
     await startApp(page);
     await (await menuItem(page, JA.open)).click();
     const dialog = page.getByRole('dialog', { name: JA.dialog, exact: true });
+    await chooseImportSource(dialog, 'paste');
     await dialog
-      .getByLabel('表の貼り付け', { exact: true })
+      .getByLabel('表データを貼り付け', { exact: true })
       .fill('From,To,certainty\nA,B,たぶん\nB,C,certain');
     await dialog.getByRole('button', { name: JA.read }).click();
     await dialog.getByRole('button', { name: JA.next, exact: true }).click();
     await dialog.getByRole('button', { name: JA.validate, exact: true }).click();
     // 問題の一覧は畳んである（D-83）。開いて確かめる。
-    await dialog.getByText('問題の一覧（2 件）').click();
-    const warning = dialog.getByRole('listitem').filter({ hasText: 'レコード 2' });
+    for (const head of await dialog.locator('.import-issue-groups summary').all())
+      await head.click();
+    // 【なぜ】問題は種類ごとのまとまり（li）の中の一覧（li）にある。内側の項目を選ぶ。
+    const warning = dialog.getByRole('listitem').filter({ hasText: 'レコード 2' }).last();
     await expect(warning).toContainText('certainty');
     await expect(warning).toContainText('確からしさを読めない値です');
     await expect(warning).toContainText('たぶん');
@@ -197,6 +207,7 @@ test.describe('FR-DM-06: 確からしさ（English）', () => {
     page,
   }) => {
     const dialog = await toColumns(page, EN);
+    await dialog.getByRole('button', { name: EN.more(`${EN.table} 4 place`), exact: true }).click();
     await dialog.getByLabel(`${EN.table} 4 place ${EN.suffix}`, { exact: true }).check();
     await dialog.getByRole('button', { name: EN.validate, exact: true }).click();
     await dialog.getByRole('button', { name: EN.commit, exact: true }).click();

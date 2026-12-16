@@ -6,7 +6,7 @@
 /// <reference lib="dom" />
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from './fixtures';
-import { openExportDialog, openProject, startApp, waitForMapTiles } from './support';
+import { chooseExport, exportRunButton, openProject, startApp, waitForMapTiles } from './support';
 
 test.use({ locale: 'ja-JP' });
 
@@ -77,12 +77,10 @@ test.describe('FR-OUT-09: 凡例と出典表記だけの書き出し', () => {
   }) => {
     await startApp(page);
     await openProject(page, 'maghrib.relata.json');
-    const dialog = await openExportDialog(page);
-    const figure = await save(page, dialog.getByRole('button', { name: 'SVG', exact: true }));
-    const legend = await save(
-      page,
-      dialog.getByRole('button', { name: '凡例の SVG', exact: true }),
-    );
+    const dialog = await chooseExport(page, { target: 'graph', format: 'svg' });
+    const figure = await save(page, exportRunButton(dialog));
+    await chooseExport(page, { target: 'legend', legendOf: 'graph', format: 'svg' });
+    const legend = await save(page, exportRunButton(dialog));
     expect(legend.name).toMatch(/-\d{4}-\d{2}-\d{2}-legend\.svg$/u);
     expect(legend.text.startsWith('<?xml')).toBe(true);
     expect(await parsesAsXml(page, legend.text)).toBe(true);
@@ -103,8 +101,12 @@ test.describe('FR-OUT-09: 凡例と出典表記だけの書き出し', () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await startApp(page);
     await openProject(page, 'maghrib.relata.json');
-    const dialog = await openExportDialog(page);
-    await dialog.getByRole('button', { name: '凡例をテキストでコピー', exact: true }).click();
+    const dialog = await chooseExport(page, {
+      target: 'legend',
+      legendOf: 'graph',
+      format: 'text',
+    });
+    await dialog.getByRole('button', { name: 'テキストでコピー', exact: true }).click();
     await expect(dialog.getByText('凡例をテキストでコピーしました。')).toBeVisible();
     const text = await page.evaluate(() => navigator.clipboard.readText());
     expect(text.startsWith('凡例\n\n')).toBe(true);
@@ -116,21 +118,20 @@ test.describe('FR-OUT-09: 凡例と出典表記だけの書き出し', () => {
   test('FR-OUT-09: 凡例も出典表記も外すと、凡例だけの書き出しは押せない', async ({ page }) => {
     await startApp(page);
     await openProject(page, 'maghrib.relata.json');
-    const dialog = await openExportDialog(page);
-    await dialog.getByLabel('凡例を入れる', { exact: false }).uncheck();
-    await dialog.getByLabel('出典表記を入れる', { exact: false }).uncheck();
+    const dialog = await chooseExport(page, { target: 'legend', legendOf: 'graph' });
+    await dialog.getByLabel('凡例を含める', { exact: false }).uncheck();
+    await dialog.getByLabel('出典を含める', { exact: false }).uncheck();
     // 押せない理由は、ボタンの説明（aria-describedby）として読み上げられる。
-    for (const name of ['凡例の SVG', '凡例をテキストでコピー']) {
-      const button = dialog.getByRole('button', { name, exact: true });
+    for (const format of ['svg', 'text']) {
+      await dialog.getByRole('combobox', { name: '形式', exact: true }).selectOption(format);
+      const button = exportRunButton(dialog);
       await expect(button).toBeDisabled();
       await expect(button).toHaveAccessibleDescription('凡例も出典表記も選ばれていません。');
     }
     // 出典表記だけでも書き出せる（凡例の題は付かない）。
-    await dialog.getByLabel('出典表記を入れる', { exact: false }).check();
-    const credit = await save(
-      page,
-      dialog.getByRole('button', { name: '凡例の SVG', exact: true }),
-    );
+    await dialog.getByRole('combobox', { name: '形式', exact: true }).selectOption('svg');
+    await dialog.getByLabel('出典を含める', { exact: false }).check();
+    const credit = await save(page, exportRunButton(dialog));
     const texts = legendTexts(credit.text);
     expect(texts).not.toContain('凡例');
     expect(texts).toContain('Relata で作成');
@@ -142,10 +143,10 @@ test.describe('FR-OUT-09: 凡例と出典表記だけの書き出し', () => {
     await startApp(page);
     await openProject(page, mapProject('simple'));
     await expect(page.locator('.map-engine canvas')).toHaveCount(2);
-    const dialog = await openExportDialog(page);
-    const map = dialog.getByTestId('export-map');
-    const figure = await save(page, map.getByRole('button', { name: '地図の SVG', exact: true }));
-    const legend = await save(page, map.getByRole('button', { name: '地図の凡例の SVG' }));
+    const dialog = await chooseExport(page, { target: 'map', format: 'svg' });
+    const figure = await save(page, exportRunButton(dialog));
+    await chooseExport(page, { target: 'legend', legendOf: 'map', format: 'svg' });
+    const legend = await save(page, exportRunButton(dialog));
     expect(legend.name).toMatch(/-map-legend\.svg$/u);
     expect(await parsesAsXml(page, legend.text)).toBe(true);
     const texts = legendTexts(legend.text);
@@ -173,12 +174,9 @@ test.describe('FR-OUT-09: 凡例と出典表記だけの書き出し', () => {
     await expect(page.locator('.map-engine canvas')).toHaveCount(2);
     // 画面が頼んだタイルを読み終えてから数える（分かれて届く後の組を、書き出しのせいと誤らない）。
     await waitForMapTiles(page);
-    const dialog = await openExportDialog(page);
     const before = tiles.length;
-    await dialog
-      .getByTestId('export-map')
-      .getByRole('button', { name: '地図の凡例をテキストでコピー' })
-      .click();
+    const dialog = await chooseExport(page, { target: 'legend', legendOf: 'map', format: 'text' });
+    await exportRunButton(dialog).click();
     await expect(dialog.getByText('凡例をテキストでコピーしました。')).toBeVisible();
     const text = await page.evaluate(() => navigator.clipboard.readText());
     expect(text).toContain('地図の背景: © OpenStreetMap contributors');
