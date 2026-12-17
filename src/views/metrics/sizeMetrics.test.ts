@@ -34,7 +34,7 @@ const directed: MetricsResult = {
 };
 
 describe('FR-VG-03: 大きさに使える指標（D-81）', () => {
-  it('FR-VG-03: 無向では媒介・近接・固有ベクトル中心性を選べる', () => {
+  it('FR-VG-03: 無向では媒介・近接・PageRank・固有ベクトル中心性を選べる（T4-20）', () => {
     const ids = sizeMetricOptions('undirected').map((o) => o.id);
     expect(ids).toEqual([
       'degree',
@@ -42,10 +42,11 @@ describe('FR-VG-03: 大きさに使える指標（D-81）', () => {
       'outDegree',
       'betweenness.value',
       'closeness.value',
+      'pagerank.value',
       'eigenvector.value',
     ]);
   });
-  it('FR-VG-03: 有向では近接の入・出と HITS のハブ・権威を選べる（D-30）', () => {
+  it('FR-VG-03: 有向では近接の入・出、PageRank、HITS のハブ・権威を選べる（D-30、T4-20）', () => {
     const options = sizeMetricOptions('directed');
     expect(options.map((o) => o.id)).toEqual([
       'degree',
@@ -54,6 +55,7 @@ describe('FR-VG-03: 大きさに使える指標（D-81）', () => {
       'betweenness.value',
       'closeness.value',
       'closeness.outgoing',
+      'pagerank.value',
       'eigenvector.hubs',
       'eigenvector.authorities',
     ]);
