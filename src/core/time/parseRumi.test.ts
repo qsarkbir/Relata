@@ -20,7 +20,7 @@ import { matchKey } from '../text';
  */
 function ok(text: string, options: ParseDateOptions = {}) {
   const r = parseDate(text, options);
-  if (!r.ok) throw new Error(`「${text}」が失敗しました: ${r.reason.code} ${r.reason.message}`);
+  if (!r.ok) throw new Error(`「${text}」が失敗しました: ${r.reason.code} ${r.reason.text.key}`);
   return r;
 }
 
@@ -81,11 +81,22 @@ describe('ルーミー暦の列（FR-TM-08、D-70）', () => {
   it('FR-TM-08: 改暦で無くなった日（1332 年シュバト月 16 日以後）と、1333 年の 1・2 月は読めない', () => {
     expect(ng('1332-02-16', RUMI_COLUMN)).toMatchObject({
       code: 'invalid-day',
-      message: 'ルーミー暦の 1332 年 2 月に 16 日はありません',
+      text: {
+        key: 'date.reason.noDay',
+        params: {
+          calendar: { key: 'date.calendarName.rumi' },
+          year: '1332',
+          month: '2',
+          day: '16',
+        },
+      },
     });
     expect(ng('1333-01-15', RUMI_COLUMN)).toMatchObject({
       code: 'invalid-month',
-      message: 'ルーミー暦の 1333 年に 1 月はありません',
+      text: {
+        key: 'date.reason.noMonth',
+        params: { calendar: { key: 'date.calendarName.rumi' }, year: '1333', month: '1' },
+      },
     });
     expect(ng('Şubat 1333', RUMI_COLUMN).code).toBe('invalid-month');
   });
@@ -94,7 +105,10 @@ describe('ルーミー暦の列（FR-TM-08、D-70）', () => {
     expect(ok('1255', RUMI_COLUMN).value.earliest).toBe(julianToJdn(1839, 3, 1));
     expect(ng('1254', RUMI_COLUMN)).toMatchObject({
       code: 'invalid-year',
-      message: 'ルーミー暦の年は 1255 年から読めます（「頃」の幅を含む）',
+      text: {
+        key: 'date.reason.yearFrom',
+        params: { calendar: { key: 'date.calendarName.rumi' }, min: '1255' },
+      },
     });
     // 「頃」の幅が 1255 年より前に及ぶときも読まない
     expect(ng('c.1258', RUMI_COLUMN).code).toBe('invalid-year');
@@ -255,7 +269,7 @@ describe('ルーミー暦の併記と期間（FR-TM-08、D-29）', () => {
     //   順序によっては数百年の範囲として黙って入るので、どちらの順でも失敗にする。
     for (const text of ['Nisan 1917 / 1333 R', '1333 R / Nisan 1917', '1333 R (Nisan 1917)']) {
       expect(ng(text).code, text).toBe('unrecognized');
-      expect(ng(text).message, text).toContain('ルーミー暦の印がありません');
+      expect(ng(text).text.key, text).toBe('date.reason.rumiMonthNoMark');
     }
     // 同じ側に印があれば読む
     expect(ok('15 Mart 1332 R').value).toMatchObject({

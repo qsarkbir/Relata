@@ -26,6 +26,7 @@ import {
 } from './graph';
 import { toEdgeId, toNodeId, toNodeTypeId } from './ids';
 import { DATA_ISSUE_SEVERITIES, type DataIssue } from './issues';
+import { isLocalizedText } from '../util/localized';
 import { CALENDAR_IDS, type CalendarId, type TimeSpan } from './time';
 import {
   isCertainty,
@@ -437,12 +438,15 @@ function parseIssue(x: unknown, path: string): ParseResult<DataIssue> {
   if (!column.ok) return column;
   const message = needString(get(o.value, 'message'), child(path, 'message'));
   if (!message.ok) return message;
+  // 【なぜ】訳す前の文（D-85）は任意。形が壊れていれば、日本語の `message` で足りるので捨てる（読み込みは止めない）。
+  const rawText = get(o.value, 'text');
   const rest = {
     code: code.value,
     severity: severity.value,
     ...(row.value !== undefined && { row: row.value }),
     ...(column.value !== undefined && { column: column.value }),
     message: message.value,
+    ...(isLocalizedText(rawText) && { text: rawText }),
   };
   // 【なぜ】entity ごとに ID の型（NodeId／EdgeId）を付け分ける。判別共用体の組み立てなので分岐する。
   return ok(

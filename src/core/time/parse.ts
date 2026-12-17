@@ -19,7 +19,7 @@
 import type { CalendarId, Certainty, DayNumber, FuzzyDate, TimeSpan } from '../model';
 import { CERTAINTIES } from '../model';
 import { matchKey } from '../text';
-import { assertNever } from '../util';
+import { assertNever, localized, type LocalizedText } from '../util';
 import type { CalendarSystem } from './calendars';
 import {
   getCalendar,
@@ -69,11 +69,54 @@ export type DateFailureCode =
   | 'open-range-unsupported' // 「〜1650」のような開いた範囲（今は未対応）
   | 'range-reversed'; // 範囲の左が右より後
 
+/**
+ * 日付を読めない理由・警告の説明に使う辞書のキー（`src/i18n/messages/ja.ts` にある）。
+ *
+ * 【なぜ】core は画面の言語を知らないので、説明の文ではなくキーと差し込む値を返す（設計書 D-85）。
+ * キーをここで列挙し、辞書に全部あることを `src/i18n/coreKeys.ts` の型で確かめる（core は i18n を import できない）。
+ */
+export type DateTextKey =
+  | 'date.reason.extraDash'
+  | 'date.reason.tooManyRanges'
+  | 'date.reason.emptySide'
+  | 'date.reason.duplicateMarks'
+  | 'date.reason.unreadableLabel'
+  | 'date.reason.yearTooLarge'
+  | 'date.reason.monthNameMark'
+  | 'date.reason.bcWithCalendar'
+  | 'date.reason.markWithEra'
+  | 'date.reason.yearBelowOne'
+  | 'date.reason.monthRange'
+  | 'date.reason.yearRange'
+  | 'date.reason.yearFrom'
+  | 'date.reason.noMonth'
+  | 'date.reason.noDay'
+  | 'date.reason.rangeMarkConflict'
+  | 'date.reason.empty'
+  | 'date.reason.rangeReversed'
+  | 'date.reason.openRange'
+  | 'date.reason.tooManyParens'
+  | 'date.reason.tooManySlashes'
+  | 'date.reason.unreadable'
+  | 'date.reason.ambiguousSlash'
+  | 'date.reason.parallelSameCalendar'
+  | 'date.reason.rumiMonthNoMark'
+  | 'date.reason.bothEmpty'
+  | 'date.reason.filterReversed'
+  | 'date.warning.parallelInferred'
+  | 'date.warning.parallelMismatch'
+  | 'date.warning.spanReversed'
+  | 'date.calendarName.gregorian'
+  | 'date.calendarName.hijri'
+  | 'date.calendarName.julian'
+  | 'date.calendarName.solarHijri'
+  | 'date.calendarName.rumi';
+
 /** 解析が失敗した理由。 */
 export interface DateFailure {
   readonly code: DateFailureCode;
-  /** 利用者に見せる説明（日本語） */
-  readonly message: string;
+  /** 利用者に見せる説明（訳す前の文。画面が今の言語で文にする） */
+  readonly text: LocalizedText<DateTextKey>;
   /** parseTimeSpan だけが付ける。どちらの入力が失敗したか。 */
   readonly field?: 'start' | 'end';
 }
@@ -87,7 +130,8 @@ export type DateWarningCode =
 /** 警告。値は返すが、利用者に確認してほしい点。 */
 export interface DateWarning {
   readonly code: DateWarningCode;
-  readonly message: string;
+  /** 利用者に見せる説明（訳す前の文） */
+  readonly text: LocalizedText<DateTextKey>;
 }
 
 /** 解析の成功。 */
@@ -175,11 +219,11 @@ const MAX_HIJRI_DAY_MARGIN = 366;
  * 失敗の結果を作る。
  *
  * @param code - 失敗の種類
- * @param message - 利用者向けの説明
+ * @param text - 利用者向けの説明（訳す前の文）
  * @returns 失敗の結果
  */
-function fail(code: DateFailureCode, message: string): DateParseFailure {
-  return { ok: false, reason: { code, message }, warnings: [] };
+function fail(code: DateFailureCode, text: LocalizedText<DateTextKey>): DateParseFailure {
+  return { ok: false, reason: { code, text }, warnings: [] };
 }
 
 /**
@@ -208,20 +252,20 @@ function otherCalendar(c: CalendarId, column: CalendarId): CalendarId {
  * 暦の短い名前（利用者に見せる説明の文に入れる）。
  *
  * @param c - 暦
- * @returns 日本語の名前
+ * @returns 名前（訳す前の文。日本語では「西暦」「ヒジュラ暦」など）
  */
-function calendarName(c: CalendarId): string {
+function calendarName(c: CalendarId): LocalizedText<DateTextKey> {
   switch (c) {
     case 'gregorian':
-      return '西暦';
+      return localized('date.calendarName.gregorian');
     case 'hijri':
-      return 'ヒジュラ暦';
+      return localized('date.calendarName.hijri');
     case 'julian':
-      return 'ユリウス暦';
+      return localized('date.calendarName.julian');
     case 'solar-hijri':
-      return '太陽ヒジュラ暦';
+      return localized('date.calendarName.solarHijri');
     case 'rumi':
-      return 'ルーミー暦';
+      return localized('date.calendarName.rumi');
     default:
       return assertNever(c, 'CalendarId');
   }
@@ -347,10 +391,7 @@ function splitDash(s: string): SplitResult {
       //       区切りが多すぎる書き間違い。範囲と読むと「1640-12-03 から 5 年まで」の逆転した範囲になり、
       //       紀元前の書き方を勧める見当違いの説明が出るので、読めない書式として失敗にする（D-29 補足 (13)）。
       if (rightIsPart && /\d{3,}-\d{1,2}-\d{1,2}$/u.test(s.slice(0, i))) {
-        return fail(
-          'unrecognized',
-          '年-月-日 の後に、さらに「-」と数字が続いています（範囲は「—」か「–」で区切ってください）',
-        );
+        return fail('unrecognized', localized('date.reason.extraDash'));
       }
       // 【なぜ】紀元前（BC）やヒジュラ以前（BH）の印がある側では、年が 1〜2 桁でも `44-03-15 BC` を
       //   年月日に読む（3 つの数字は範囲にならない）。`44-03 BC` は、右が 0 付きの 2 桁（`03`）のときだけ
@@ -368,7 +409,7 @@ function splitDash(s: string): SplitResult {
   }
   const cut = cuts[0];
   if (cut === undefined) return { ok: true, parts: [s] };
-  if (cuts.length > 1) return fail('too-many-ranges', '範囲の記号が 2 つ以上あります');
+  if (cuts.length > 1) return fail('too-many-ranges', localized('date.reason.tooManyRanges'));
   const left = s.slice(0, cut.index).trim();
   let right = s.slice(cut.index + 1).trim();
   if (cut.char === EN) {
@@ -403,10 +444,7 @@ function splitDash(s: string): SplitResult {
 function scanSingle(part: string, column: CalendarId, label: string): ScanResult {
   let s = part.trim();
   if (s === '') {
-    return fail(
-      'unrecognized',
-      '範囲や併記の片方が空です（「〜1650」のような開いた範囲は未対応です）',
-    );
+    return fail('unrecognized', localized('date.reason.emptySide'));
   }
   let circa = false;
   let possible = false;
@@ -464,7 +502,7 @@ function scanSingle(part: string, column: CalendarId, label: string): ScanResult
     );
   if (tail) {
     if (era !== undefined || mark !== undefined) {
-      return fail('unrecognized', '紀元や暦の印が重なっています');
+      return fail('unrecognized', localized('date.reason.duplicateMarks'));
     }
     if (tail[2] !== undefined) era = 'bc';
     else if (tail[3] !== undefined) era = 'ce';
@@ -520,10 +558,10 @@ function scanSingle(part: string, column: CalendarId, label: string): ScanResult
     precision = 'day';
   }
   if (yearStr === '') {
-    return fail('unrecognized', `日付として読めません: 「${label}」`);
+    return fail('unrecognized', localized('date.reason.unreadableLabel', { label }));
   }
   if (yearStr.length > MAX_YEAR_DIGITS) {
-    return fail('invalid-year', `年が大きすぎます: ${yearStr}`);
+    return fail('invalid-year', localized('date.reason.yearTooLarge', { year: yearStr }));
   }
 
   // 暦の印の食い違い
@@ -532,7 +570,10 @@ function scanSingle(part: string, column: CalendarId, label: string): ScanResult
   if (mark !== undefined && monthCalendar !== undefined && mark !== monthCalendar) {
     return fail(
       'calendar-conflict',
-      `${calendarName(monthCalendar)}の月名に、${calendarName(mark)}の印が付いています`,
+      localized('date.reason.monthNameMark', {
+        monthCalendar: calendarName(monthCalendar),
+        mark: calendarName(mark),
+      }),
     );
   }
   let calendarMark: CalendarId | undefined = mark ?? monthCalendar;
@@ -542,10 +583,13 @@ function scanSingle(part: string, column: CalendarId, label: string): ScanResult
     const western: CalendarId = column === 'julian' ? 'julian' : 'gregorian';
     if (calendarMark !== undefined && !isWesternEra(calendarMark)) {
       return era === 'bc'
-        ? fail('bc-with-hijri', `${calendarName(calendarMark)}に紀元前の印は付けられません`)
+        ? fail(
+            'bc-with-hijri',
+            localized('date.reason.bcWithCalendar', { calendar: calendarName(calendarMark) }),
+          )
         : fail(
             'calendar-conflict',
-            `${calendarName(calendarMark)}の印と西暦の紀元の印が同じ日付にあります`,
+            localized('date.reason.markWithEra', { calendar: calendarName(calendarMark) }),
           );
     }
     // 【なぜ】ここに来る calendarMark は undefined だけ（暦の印と紀元の印は、上の lead と tail で
@@ -600,15 +644,15 @@ function resolveSingle(
 ): ResolveResult {
   const cal: CalendarSystem = getCalendar(calendarId);
   if (bc && !isWesternEra(calendarId)) {
-    return fail('bc-with-hijri', `${calendarName(calendarId)}に紀元前の印は付けられません`);
+    return fail(
+      'bc-with-hijri',
+      localized('date.reason.bcWithCalendar', { calendar: calendarName(calendarId) }),
+    );
   }
   if (scan.year < 1) {
     // 【歴史の事情】歴史学の年号に 0 年は無い（紀元前 1 年の次が紀元 1 年）。内部の 0 年
     // （天文学的な数え方）と取り違えないよう、入力の 0 年は受け付けない。
-    return fail(
-      'invalid-year',
-      '年は 1 以上で書きます（紀元前は「BC44」「前44」のように印を付けます）',
-    );
+    return fail('invalid-year', localized('date.reason.yearBelowOne'));
   }
   // 【歴史の事情】内部では天文学的な年（紀元前 1 年 ＝ 0 年）。紀元前 n 年 ＝ 1 - n 年。
   //   ヒジュラ以前（BH）も同じ式で、ヒジュラ暦の 0 年以前（先発ヒジュラ暦。暦が定められた 17 年（638 年）
@@ -617,7 +661,10 @@ function resolveSingle(
   if (scan.precision !== 'year' && (scan.month < 1 || scan.month > cal.monthsPerYear)) {
     return fail(
       'invalid-month',
-      `月は 1〜${String(cal.monthsPerYear)} で書きます: ${String(scan.month)}`,
+      localized('date.reason.monthRange', {
+        max: String(cal.monthsPerYear),
+        month: String(scan.month),
+      }),
     );
   }
   // 【なぜ】「頃」を JDN の日数（n × 365 日）ではなく、暦の年数でずらす。ヒジュラ暦の 1 年は
@@ -631,12 +678,16 @@ function resolveSingle(
     !(isSupportedYear(cal, year - n) && isSupportedYear(cal, year + n))
   ) {
     // 【なぜ】上限の無い暦（ルーミー暦。max が Infinity）は「1255 年から」と書く。
-    const range = Number.isFinite(supported.max)
-      ? `${String(Math.max(supported.min, 1))}〜${String(supported.max)} で`
-      : `${String(Math.max(supported.min, 1))} 年から`;
+    const min = String(Math.max(supported.min, 1));
     return fail(
       'invalid-year',
-      `${calendarName(calendarId)}の年は ${range}読めます（「頃」の幅を含む）`,
+      Number.isFinite(supported.max)
+        ? localized('date.reason.yearRange', {
+            calendar: calendarName(calendarId),
+            min,
+            max: String(supported.max),
+          })
+        : localized('date.reason.yearFrom', { calendar: calendarName(calendarId), min }),
     );
   }
   if (scan.precision !== 'year' && !hasMonth(cal, year, scan.month)) {
@@ -644,7 +695,11 @@ function resolveSingle(
     //   カーヌーン・エヴェル月（12 月）で終わる。1333 年の 1・2 月は無い（D-70）。
     return fail(
       'invalid-month',
-      `${calendarName(calendarId)}の ${String(scan.year)} 年に ${String(scan.month)} 月はありません`,
+      localized('date.reason.noMonth', {
+        calendar: calendarName(calendarId),
+        year: String(scan.year),
+        month: String(scan.month),
+      }),
     );
   }
   if (scan.precision === 'day' && !isValidDate(cal, year, scan.month, scan.day)) {
@@ -652,7 +707,12 @@ function resolveSingle(
     //   選び間違い（ユリウス暦の史料を西暦の列で読んだなど）に気づける（T4-01 の利用者の指摘）。
     return fail(
       'invalid-day',
-      `${calendarName(calendarId)}の ${String(scan.year)} 年 ${String(scan.month)} 月に ${String(scan.day)} 日はありません`,
+      localized('date.reason.noDay', {
+        calendar: calendarName(calendarId),
+        year: String(scan.year),
+        month: String(scan.month),
+        day: String(scan.day),
+      }),
     );
   }
 
@@ -725,7 +785,7 @@ function sideMark(
   // 【TS】配列の分割代入。`noUncheckedIndexedAccess` のため、a と b は undefined の可能性がある型になる。
   const [a, b] = marks;
   if (a !== undefined && b !== undefined && a !== b) {
-    return fail('calendar-conflict', '範囲の両端で暦の印が食い違っています');
+    return fail('calendar-conflict', localized('date.reason.rangeMarkConflict'));
   }
   return { ok: true, mark: a ?? b };
 }
@@ -760,12 +820,10 @@ function resolveSide(
   }
   const first = list[0];
   const last = list[list.length - 1];
-  if (first === undefined || last === undefined) return fail('unrecognized', '日付が空です');
+  if (first === undefined || last === undefined)
+    return fail('unrecognized', localized('date.reason.empty'));
   if (first.earliest > last.latest) {
-    return fail(
-      'range-reversed',
-      '範囲の始まりが終わりより後です（紀元前は「BC44-BC40」のように両方に印を付けます）',
-    );
+    return fail('range-reversed', localized('date.reason.rangeReversed'));
   }
   let certainty = first.certainty;
   for (const r of list) certainty = weaker(certainty, r.certainty);
@@ -832,9 +890,9 @@ function overlaps(a: Resolved, b: Resolved, tolerance: number): boolean {
  */
 export function parseDate(text: string, options: ParseDateOptions = {}): DateParseResult {
   const label = text.trim();
-  if (label === '') return fail('empty', '日付が空です');
+  if (label === '') return fail('empty', localized('date.reason.empty'));
   if (/^[〜～]/u.test(label)) {
-    return fail('open-range-unsupported', '「〜1650」のような開いた範囲は今は未対応です');
+    return fail('open-range-unsupported', localized('date.reason.openRange'));
   }
   const circaYears = boundedInt(options.circaYears, MAX_CIRCA_YEARS, DEFAULT_CIRCA_YEARS);
   const margin = boundedInt(options.hijriDayMargin, MAX_HIJRI_DAY_MARGIN, DEFAULT_HIJRI_DAY_MARGIN);
@@ -850,10 +908,10 @@ export function parseDate(text: string, options: ParseDateOptions = {}): DatePar
   let groupTexts: string[][];
   const parenParts = normalized.split(PAREN);
   const slashParts = normalized.split('/');
-  if (parenParts.length > 2) return fail('too-many-ranges', '括弧の併記が 2 つ以上あります');
+  if (parenParts.length > 2) return fail('too-many-ranges', localized('date.reason.tooManyParens'));
   if (parenParts.length === 2 || slashParts.length >= 2) {
     const sides = parenParts.length === 2 ? parenParts : slashParts;
-    if (sides.length > 2) return fail('too-many-ranges', '範囲の記号（/）が 2 つ以上あります');
+    if (sides.length > 2) return fail('too-many-ranges', localized('date.reason.tooManySlashes'));
     kind = parenParts.length === 2 ? 'paren' : 'slash';
     groupTexts = [];
     for (const side of sides) {
@@ -881,7 +939,7 @@ export function parseDate(text: string, options: ParseDateOptions = {}): DatePar
   const rumiCheck = checkRumiMonthScope(groups, kind, column, label);
   if (rumiCheck !== undefined) return rumiCheck;
   const [sideA, sideB] = groups;
-  if (sideA === undefined) return fail('unrecognized', '日付として読めません');
+  if (sideA === undefined) return fail('unrecognized', localized('date.reason.unreadable'));
 
   // 1 つ（または範囲 1 つ）だけ
   if (sideB === undefined) {
@@ -907,10 +965,7 @@ export function parseDate(text: string, options: ParseDateOptions = {}): DatePar
     singleB?.precision === 'year' &&
     singleA.yearDigits <= 2 !== singleB.yearDigits <= 2
   ) {
-    return fail(
-      'ambiguous-slash',
-      `「${label}」は、月と年なのか範囲なのか決められません（範囲なら両側を同じ桁数で、日付なら「1650-03」のように書きます）`,
-    );
+    return fail('ambiguous-slash', localized('date.reason.ambiguousSlash', { label }));
   }
 
   // 併記の暦の決め方
@@ -919,7 +974,7 @@ export function parseDate(text: string, options: ParseDateOptions = {}): DatePar
     const calA = a ?? (b !== undefined ? otherCalendar(b, column) : column);
     const calB = b ?? otherCalendar(calA, column);
     if (calA === calB) {
-      return fail('calendar-conflict', '併記の両側が同じ暦です（括弧の中は別の暦で書きます）');
+      return fail('calendar-conflict', localized('date.reason.parallelSameCalendar'));
     }
     parallelCalendars = { a: calA, b: calB, inferred: false };
   } else if (a !== undefined && b !== undefined) {
@@ -941,7 +996,7 @@ export function parseDate(text: string, options: ParseDateOptions = {}): DatePar
 
   // 範囲。どちらかが範囲のときは、併記でなければ 3 つ以上の端点になるので失敗。
   if (sideA.length > 1 || sideB.length > 1) {
-    return fail('too-many-ranges', '範囲の記号が 2 つ以上あります');
+    return fail('too-many-ranges', localized('date.reason.tooManyRanges'));
   }
   const r = resolveSide([...sideA, ...sideB], a ?? b ?? column, circaYears, margin);
   return r.ok ? success(r.resolved, label, []) : r;
@@ -980,10 +1035,7 @@ function checkRumiMonthScope(
   const sides = kind === 'slash' || kind === 'paren' ? groups : [groups.flat()];
   for (const side of sides) {
     if (side.some((s) => s.rumiMonth) && !side.some((s) => s.rumiMark)) {
-      return fail(
-        'unrecognized',
-        `「${label}」のルーミー暦の月名の側に、ルーミー暦の印がありません（ルーミー暦の月名は、ルーミー暦の列か、同じ側に R などの印があるときだけ読みます）`,
-      );
+      return fail('unrecognized', localized('date.reason.rumiMonthNoMark', { label }));
     }
   }
   return undefined;
@@ -1024,12 +1076,16 @@ function parallel(
   if (cals.inferred) {
     warnings.push({
       code: 'parallel-inferred',
-      message: `「${label}」は、片側の印から併記と読みました。${primaryName}の値を採りました（範囲なら両側に印を付けてください）`,
+      text: localized('date.warning.parallelInferred', { label, calendar: primaryName }),
     });
   } else if (!overlaps(primary, other, 0)) {
     warnings.push({
       code: 'parallel-mismatch',
-      message: `併記の${primaryName}と${calendarName(other.calendar)}が重なりません（「${label}」）。${primaryName}の値を採りました`,
+      text: localized('date.warning.parallelMismatch', {
+        calendar: primaryName,
+        other: calendarName(other.calendar),
+        label,
+      }),
     });
   }
   return success(
@@ -1114,7 +1170,10 @@ export function parseTimeSpan(
   if (end.value.latest < start.value.earliest) {
     warnings.push({
       code: 'span-reversed',
-      message: `終点（${end.value.label}）が始点（${start.value.label}）より前です`,
+      text: localized('date.warning.spanReversed', {
+        start: start.value.label,
+        end: end.value.label,
+      }),
     });
   }
   return { ok: true, value: { kind: 'span', start: start.value, end: end.value }, warnings };

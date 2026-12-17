@@ -24,7 +24,7 @@ import { parseDate } from './parse';
  */
 function ok(text: string, options: ParseDateOptions = {}) {
   const r = parseDate(text, options);
-  if (!r.ok) throw new Error(`「${text}」が失敗しました: ${r.reason.code} ${r.reason.message}`);
+  if (!r.ok) throw new Error(`「${text}」が失敗しました: ${r.reason.code} ${r.reason.text.key}`);
   return r;
 }
 
@@ -142,7 +142,15 @@ describe('太陽ヒジュラ暦の解析（FR-TM-08）', () => {
     const day = ng('1404-12-30', SH_COLUMN);
     expect(day.code).toBe('invalid-day');
     // 理由に暦の名前と年月を入れる（暦の選び間違いに気づけるように）
-    expect(day.message).toBe('太陽ヒジュラ暦の 1404 年 12 月に 30 日はありません');
+    expect(day.text).toEqual({
+      key: 'date.reason.noDay',
+      params: {
+        calendar: { key: 'date.calendarName.solarHijri' },
+        year: '1404',
+        month: '12',
+        day: '30',
+      },
+    });
   });
 
   it('FR-TM-08: 印（SH、HS、AHS、ه‍.ش、هـ ش、太陽ヒジュラ暦）があれば、西暦の列でも太陽ヒジュラ暦で読む', () => {
@@ -225,8 +233,10 @@ describe('太陽ヒジュラ暦の解析（FR-TM-08）', () => {
   it('FR-TM-08: 読めない日付の説明には、月名の内部の印ではなく利用者の入力を出す', () => {
     const r = ng('Asad Khan 1300');
     expect(r.code).toBe('unrecognized');
-    expect(r.message).toContain('Asad Khan 1300');
-    expect(r.message).not.toMatch(/[\uE000-\uF8FF]/u);
+    expect(r.text).toEqual({
+      key: 'date.reason.unreadableLabel',
+      params: { label: 'Asad Khan 1300' },
+    });
   });
 
   it('FR-TM-08: 換算できる範囲（3177 年まで）の外は、例外ではなく解析できない日付になる', () => {
@@ -246,13 +256,18 @@ describe('太陽ヒジュラ暦の解析（FR-TM-08）', () => {
     const inferred = ok('1304 SH / 1925');
     expect(inferred.value.calendar).toBe('solar-hijri');
     expect(inferred.warnings.map((w) => w.code)).toEqual(['parallel-inferred']);
-    expect(inferred.warnings[0]?.message).toContain('太陽ヒジュラ暦の値を採りました');
+    expect(inferred.warnings[0]?.text.params?.calendar).toEqual({
+      key: 'date.calendarName.solarHijri',
+    });
     // 太陽ヒジュラ暦の列の印の無い側
     expect(ok('1925 CE / 1304', SH_COLUMN).value.calendar).toBe('solar-hijri');
     // 重ならなければ警告
     const mismatch = ok('1304 SH (1930 CE)');
     expect(mismatch.warnings.map((w) => w.code)).toEqual(['parallel-mismatch']);
-    expect(mismatch.warnings[0]?.message).toContain('太陽ヒジュラ暦と西暦');
+    expect(mismatch.warnings[0]?.text.params).toMatchObject({
+      calendar: { key: 'date.calendarName.solarHijri' },
+      other: { key: 'date.calendarName.gregorian' },
+    });
     // ヒジュラ暦との併記はヒジュラ暦の値
     expect(ok('1343 AH / 1303 SH').value.calendar).toBe('hijri');
     // 両側に同じ暦の印があれば範囲

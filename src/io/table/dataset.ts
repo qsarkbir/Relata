@@ -29,6 +29,9 @@ import type { ColumnOptions } from './columns';
 import type { MissingToken } from '../project/types';
 import { convertCell, createCellConverter } from './columns';
 import type { TableWarning, TextTable } from './text';
+import { translateText } from '../../i18n';
+import { ioError, ioText } from '../text';
+import type { LocalizedText } from '../../core/util/localized';
 
 /** 属性への対応。列番号は 0 起点なので、同名の列も指定できる。 */
 export interface AttributeColumn extends ColumnOptions {
@@ -103,7 +106,8 @@ export interface ImportWarning {
     | 'date-warning'
     | 'directed-ignored';
   readonly severity: 'warning' | 'error';
-  readonly message: string;
+  /** 説明（訳す前の文。画面が今の言語で文にする。設計書 D-85） */
+  readonly text: LocalizedText;
 }
 // 【TS】判別共用体。entity が 'node' なら id は NodeId、'edge' なら EdgeId。
 /** 問題の持ち主（ノードかエッジ）。 */
@@ -137,7 +141,9 @@ export function warningsToIssues(
       severity: warning.severity,
       ...(warning.row === undefined ? {} : { row: warning.row }),
       ...(warning.column === undefined ? {} : { column: warning.column }),
-      message: warning.message,
+      // 【なぜ】日本語の文も残す。text の無い古いファイルと同じ形にし、古い版のアプリでも開けるようにする（D-85）。
+      message: translateText('ja', warning.text) ?? warning.text.key,
+      text: warning.text,
     };
     // 【なぜ】entity ごとに分けて組み立てる。持ち主をそのまま展開すると、TypeScript が entity と id の
     //   組み合わせ（node なら NodeId）を見失うため。
@@ -206,7 +212,9 @@ export function importTables(
         : { column: edgeTable.headers[directedColumn] }),
       code: 'directed-ignored',
       severity: 'warning',
-      message: `グラフの種類が「${graphMode === 'directed' ? '有向' : '無向'}」なので、向きの列を使わず、すべてのエッジを${graphMode === 'directed' ? '有向' : '無向'}として読みます。`,
+      text: ioText('io.issue.directedIgnored', {
+        mode: ioText(graphMode === 'directed' ? 'io.mode.directed' : 'io.mode.undirected'),
+      }),
     });
   for (const [table, mapping] of [
     [nodeTable, nodeMapping],
@@ -217,30 +225,29 @@ export function importTables(
       ...mapping.attributes.map((a) => a.column),
     ]) {
       if (!Number.isInteger(index) || index < 0 || index >= table.headers.length)
-        throw new RangeError('列の対応が表の範囲外です。');
+        throw ioError(RangeError, 'io.error.columnOutOfRange');
     }
     const keys = new Set<string>();
     for (const attr of mapping.attributes) {
-      if (attr.key === '' || keys.has(attr.key))
-        throw new RangeError('属性キーが空または重複しています。');
+      if (attr.key === '' || keys.has(attr.key)) throw ioError(RangeError, 'io.error.attributeKey');
       keys.add(attr.key);
     }
     if (mapping.fields.end !== undefined && mapping.fields.start === undefined)
-      throw new RangeError('end を指定するときは start も指定してください。');
+      throw ioError(RangeError, 'io.error.endWithoutStart');
     if (
       mapping.fields.date !== undefined &&
       (mapping.fields.start !== undefined || mapping.fields.end !== undefined)
     )
-      throw new RangeError('date と start/end は同時に指定できません。');
+      throw ioError(RangeError, 'io.error.dateAndSpan');
     if ((mapping.fields.lat === undefined) !== (mapping.fields.lon === undefined))
-      throw new RangeError('緯度と経度は組で指定してください。');
+      throw ioError(RangeError, 'io.error.latLonPair');
   }
   if (
     nodeMapping.fields.label === undefined ||
     edgeMapping.fields.source === undefined ||
     edgeMapping.fields.target === undefined
   )
-    throw new RangeError('ラベル、始点、終点の列を指定してください。');
+    throw ioError(RangeError, 'io.error.requiredColumns');
 
   /**
    * ノード表に無い値を参照したエッジのために、仮のノードを作る（D-83）。同じ値は 2 回目から使い回す。
@@ -531,7 +538,7 @@ export function importTables(
       };
       const warn = (
         code: ImportWarning['code'],
-        message: string,
+        text: LocalizedText,
         severity: 'error' | 'warning' = 'error',
         column?: string,
       ) => {
@@ -539,7 +546,7 @@ export function importTables(
           table: target,
           row: rowNumber,
           code,
-          message,
+          text,
           severity,
           ...(column === undefined ? {} : { column }),
         });
@@ -553,7 +560,7 @@ export function importTables(
         return column === undefined ? '' : (row[column] ?? '');
       };
       if (row.length !== table.headers.length && !columnCountRows.has(rowNumber))
-        warn('column-count', 'ヘッダと列数が異なります。足りない列は空欄として読みました。');
+        warn('column-count', ioText('io.issue.columnCountPadded'));
       const entries: [string, AttrValue][] = [];
       for (const [attributeIndex, attr] of mapping.attributes.entries()) {
         const convert = attributeConverters[attributeIndex];
@@ -566,10 +573,10 @@ export function importTables(
           attr.key,
           result.ok ? result.value : { kind: 'missing', reason: 'unrecorded' },
         ]);
-        for (const message of result.warnings)
+        for (const text of result.warnings)
           warn(
             result.code ?? 'invalid-value',
-            message,
+            text,
             result.ok ? 'warning' : 'error',
             table.headers[attr.column],
           );
@@ -597,13 +604,22 @@ export function importTables(
             const column = columnName(field);
             warn(
               'invalid-date',
-              `${column === undefined ? '' : `${column}: `}「${cell(field)}」を読めません（${parsed.reason.message}）。`,
+              column === undefined
+                ? ioText('io.issue.dateUnreadable', {
+                    value: cell(field),
+                    reason: parsed.reason.text,
+                  })
+                : ioText('io.issue.dateUnreadableColumn', {
+                    column,
+                    value: cell(field),
+                    reason: parsed.reason.text,
+                  }),
               'error',
               column,
             );
             return undefined;
           }
-          for (const warning of parsed.warnings) warn('date-warning', warning.message, 'warning');
+          for (const warning of parsed.warnings) warn('date-warning', warning.text, 'warning');
           return parsed.value;
         };
         const start = readDate(mapping.fields.date !== undefined ? 'date' : 'start');
@@ -612,11 +628,13 @@ export function importTables(
             ? readDate('end')
             : undefined;
         // 期間として持てずに捨てる終了の値を、元の値と列名つきで説明に残す。
-        const droppedEnd = (why: string): void => {
+        const droppedEnd = (why: LocalizedText): void => {
           const column = columnName('end');
           warn(
             'invalid-date',
-            `${why}ので、終了の値${column === undefined ? '' : `（${column}）`}「${cell('end')}」は持たずに読み込みます。`,
+            column === undefined
+              ? ioText('io.issue.endDropped', { why, value: cell('end') })
+              : ioText('io.issue.endDroppedColumn', { why, column, value: cell('end') }),
             'error',
             column,
           );
@@ -625,15 +643,16 @@ export function importTables(
           time = start;
           // 終了が欠損の記号でも、空欄でなければ残す（開始の欠損の理由だけが time に入るため。PR #86 のレビュー）。
           if (end !== undefined && cell('end').trim() !== '')
-            droppedEnd('期間の開始が欠損で、終了だけの期間は扱えない');
+            droppedEnd(ioText('io.why.startMissing'));
         } else if (start === undefined) {
           // 【なぜ】終了が欠損の記号（「□」→ 判読不能など）でも、空欄でなければ記号と列名を残す。
           //   捨てると、終了が判読不能だったことが保存後に分からなくなる（PR #86 のレビュー）。
-          if (end !== undefined && cell('end').trim() !== '') droppedEnd('期間の開始を読めない');
+          if (end !== undefined && cell('end').trim() !== '')
+            droppedEnd(ioText('io.why.startUnreadable'));
         } else {
           time = { kind: 'span', start, ...(end === undefined ? {} : { end }) };
           if (end !== undefined && !('kind' in end) && end.latest < start.earliest)
-            warn('date-warning', '期間の終了が開始より前です。', 'warning');
+            warn('date-warning', ioText('io.issue.endBeforeStart'), 'warning');
         }
       }
       const timePart = time === undefined ? {} : { time };
@@ -650,7 +669,7 @@ export function importTables(
             certaintyTokenWarned = true;
             warn(
               'invalid-certainty',
-              `「${text.trim()}」は欠損の記号として登録されているので、確からしさとしては読みません。以降の同じ値の行にも警告は出しません。`,
+              ioText('io.issue.certaintyIsMissingToken', { value: text.trim() }),
               'warning',
               table.headers[mapping.fields.certainty],
             );
@@ -659,7 +678,7 @@ export function importTables(
         else if (parsed.kind === 'invalid')
           warn(
             'invalid-certainty',
-            `確からしさ「${parsed.text}」を読めません。確実／おそらく／可能性あり、certain／probable／possible、?（？、؟）のどれかにしてください。この値は持ちません。`,
+            ioText('io.issue.certaintyUnreadable', { value: parsed.text }),
             'warning',
             table.headers[mapping.fields.certainty],
           );
@@ -697,7 +716,7 @@ export function importTables(
             )
               warn(
                 'invalid-coordinate',
-                `緯度または経度が不正です（緯度「${latText}」、経度「${lonText}」）。位置を持たずに読み込みます。`,
+                ioText('io.issue.coordinate', { lat: latText, lon: lonText }),
               );
             else geo = { kind: 'point', lat, lon };
           }
@@ -716,33 +735,29 @@ export function importTables(
         if (missingId)
           warn(
             'invalid-value',
-            `ID 列の値「${key}」が欠損の記号なので、この行は読み込みません。`,
+            ioText('io.issue.idIsMissingToken', { value: key }),
             'error',
             idColumn,
           );
-        else if (emptyId)
-          warn('invalid-value', 'ID 列の値が空なので、この行は読み込みません。', 'error', idColumn);
+        else if (emptyId) warn('invalid-value', ioText('io.issue.idEmpty'), 'error', idColumn);
         let label = rawLabel;
         if (missingLabel || rawLabel.trim() === '') {
           // 【なぜ】ID があればノードは識別できるので、ラベルに ID を入れて読み込む（D-83）。
           //   ID 列が無いとき（ラベルから ID を作るとき）は識別できないので、行を読み込まない。
           //   欠損の記号のラベルを名前にすると、不明の人物が 1 つのノードに合流してしまう（D-34 補足）。
-          const what = missingLabel ? `欠損の記号「${rawLabel.trim()}」` : '空';
+          const what = missingLabel
+            ? ioText('io.what.missingToken', { value: rawLabel.trim() })
+            : ioText('io.what.empty');
           if (!generated && !emptyId) {
             label = key;
             warn(
               'invalid-value',
-              `ラベルが${what}なので、ID「${key}」をラベルにしました。`,
+              ioText('io.issue.labelUsesId', { what, id: key }),
               'error',
               labelColumn,
             );
           } else {
-            warn(
-              'invalid-value',
-              `ラベルが${what}なので、この行は読み込みません。`,
-              'error',
-              labelColumn,
-            );
+            warn('invalid-value', ioText('io.issue.labelSkipped', { what }), 'error', labelColumn);
             continue;
           }
         }
@@ -754,8 +769,8 @@ export function importTables(
           warn(
             generated ? 'merged-label' : 'duplicate-id',
             generated
-              ? `同じ型とラベルのノードを合流しました（行 ${String(rowNumber)}）。同名異人には ID 列を指定してください。先の行を保持します。`
-              : `ID「${key}」が重複しています。行 ${String(rowNumber)} は読み込まず、先の行を保持します。`,
+              ? ioText('io.issue.mergedLabel', { row: String(rowNumber) })
+              : ioText('io.issue.duplicateNodeId', { id: key, row: String(rowNumber) }),
             generated ? 'warning' : 'error',
           );
           // 【なぜ】重複した行は読み込まないが、問題は先に読み込んだ同じ ID のノードに付ける。表で抜き出せるように。
@@ -780,8 +795,8 @@ export function importTables(
         });
       } else {
         // 端点の呼び名。利用者に見せる文なので、列名ではなく用途の名前（始点・終点）で書く。
-        const endName = (field: 'source' | 'target'): string =>
-          field === 'source' ? '始点' : '終点';
+        const endName = (field: 'source' | 'target'): LocalizedText =>
+          ioText(field === 'source' ? 'io.end.sourceCap' : 'io.end.targetCap');
         // 【TS】`(() => NodeId)` は「呼ぶと NodeId を返す関数」の型。仮のノードは、両端が決まって
         //   エッジを読み込むと分かってから作るので、作る手順を関数として返す。
         // 【なぜ】片側だけ先に作ると、もう片側が空欄などで読み込まない行からも仮のノードが残り、
@@ -793,7 +808,10 @@ export function importTables(
           if (options.endpointsChecked !== true && isMissingToken(cell(field))) {
             warn(
               'invalid-value',
-              `${endName(field)}の値「${cell(field).trim()}」が欠損の記号なので、このエッジは読み込みません。`,
+              ioText('io.issue.endpointIsMissingToken', {
+                end: endName(field),
+                value: cell(field).trim(),
+              }),
               'error',
               column,
             );
@@ -805,7 +823,7 @@ export function importTables(
           if (key.trim() === '') {
             warn(
               'invalid-value',
-              `${endName(field)}が空なので、このエッジは読み込みません。`,
+              ioText('io.issue.endpointEmpty', { end: endName(field) }),
               'error',
               column,
             );
@@ -828,7 +846,7 @@ export function importTables(
           if (untyped && untypedMatches.length === 0 && undecidableRows.has(rowNumber)) {
             warn(
               'ambiguous-node',
-              `${endName(field)}「${key}」の型が、ほかの行の端点の型と互いに依存して決まらないので、このエッジは読み込みません。端点の型の列を指定してください。`,
+              ioText('io.issue.endpointTypeUndecidable', { end: endName(field), value: key }),
               'error',
               column,
             );
@@ -839,7 +857,7 @@ export function importTables(
           if (candidateCount > 1) {
             warn(
               'ambiguous-node',
-              `${endName(field)}「${key}」が複数の型のノードに一致するので、このエッジは読み込みません。端点の型の列を指定してください。`,
+              ioText('io.issue.endpointAmbiguous', { end: endName(field), value: key }),
               'error',
               column,
             );
@@ -857,7 +875,7 @@ export function importTables(
                 : { id: found, created: false };
             warn(
               'unknown-node',
-              `${endName(field)}「${key}」がノード表にありません。この値で仮のノードを作ってつなぎました。`,
+              ioText('io.issue.unknownNode', { end: endName(field), value: key }),
               'error',
               column,
             );
@@ -869,7 +887,11 @@ export function importTables(
                 ...(column === undefined ? {} : { column }),
                 code: 'unknown-node',
                 severity: 'error',
-                message: `ノード表に無いので、エッジ表の${endName(field)}の値「${key}」から仮に作ったノードです（エッジ表の行 ${String(rowNumber)} で最初に参照）。`,
+                text: ioText('io.issue.placeholderNode', {
+                  end: ioText(field === 'source' ? 'io.end.source' : 'io.end.target'),
+                  value: key,
+                  row: String(rowNumber),
+                }),
                 owner: { entity: 'node', id: placeholder.id },
               });
             }
@@ -892,8 +914,8 @@ export function importTables(
           warn(
             'duplicate-id',
             idText === ''
-              ? `エッジの ID が空なので、「${fresh}」を ID にしました。`
-              : `エッジの ID「${idText}」が重複しているので、「${fresh}」を ID にしました。`,
+              ? ioText('io.issue.edgeIdEmpty', { id: fresh })
+              : ioText('io.issue.edgeIdDuplicate', { given: idText, id: fresh }),
             'error',
             columnName('id'),
           );
@@ -909,7 +931,7 @@ export function importTables(
           )
             warn(
               'invalid-value',
-              `向きの値「${cell('directed')}」を読めません。true／false にしてください。グラフの既定の向きで読み込みます。`,
+              ioText('io.issue.directedUnreadable', { value: cell('directed') }),
               'error',
               columnName('directed'),
             );
@@ -929,7 +951,7 @@ export function importTables(
           )
             warn(
               'invalid-value',
-              `重み「${cell('weight')}」を読めません。0 以上の数にしてください。重みを 1 として読み込みます。`,
+              ioText('io.issue.weightUnreadable', { value: cell('weight') }),
               'error',
               columnName('weight'),
             );

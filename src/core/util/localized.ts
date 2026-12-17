@@ -1,0 +1,98 @@
+/**
+ * 言語ごとに訳して見せる文（読み込みの問題、日付を読めない理由など）を、訳す前の形で持つための型と関数。
+ *
+ * 【なぜ】以前は、core と io が利用者に見せる説明を日本語の文として作っていた。英語の画面でも
+ * 「ヘッダと列数が異なります。」のように日本語のまま出ていた（2026-12-17 の利用者の指摘、設計書 D-85）。
+ * core と io は言語を知らない（画面の言語はストアにある）ので、文そのものではなく
+ * 「辞書のキー」と「差し込む値」だけを返し、画面（views）が今の言語の辞書で文にする。
+ * 値はプロジェクトファイルにも保存できるよう、JSON にできる形（文字列・数・入れ子のオブジェクト）だけにする。
+ */
+
+/**
+ * 差し込む値。文字列・数のほか、それ自体を訳す文（「始点」「西暦」など）も入れられる。
+ */
+// 【TS】型の定義の中で自分自身（LocalizedText）を参照する「再帰的な型」。入れ子の深さに制限は無い。
+export type LocalizedParam = string | number | LocalizedText;
+
+/**
+ * 訳す前の文。`key` は辞書（`src/i18n/messages/ja.ts`）のキー。
+ *
+ * @example
+ * const t: LocalizedText = { key: 'io.issue.unknownNode', params: { end: { key: 'io.end.source' }, value: 'Ali' } };
+ */
+// 【TS】`K extends string = string` はジェネリクスの「既定の型」。`LocalizedText` とだけ書けば
+//       キーは任意の文字列、`LocalizedText<DateTextKey>` と書けば、キーを決まった文字列の和集合に絞れる。
+export interface LocalizedText<K extends string = string> {
+  readonly key: K;
+  readonly params?: Readonly<Record<string, LocalizedParam>>;
+}
+
+/**
+ * 訳す前の文を作る。
+ *
+ * @param key - 辞書のキー
+ * @param params - 差し込む値（無ければ省く）
+ * @returns 訳す前の文
+ */
+export function localized<K extends string>(
+  key: K,
+  params?: Readonly<Record<string, LocalizedParam>>,
+): LocalizedText<K> {
+  // 【なぜ】差し込みが無いときは params の項目自体を作らない。保存したファイルを小さく、比べやすくするため。
+  return params === undefined ? { key } : { key, params };
+}
+
+/**
+ * 外から来た値（プロジェクトファイルなど）が、訳す前の文の形をしているかを確かめる。
+ *
+ * 計算量: O(入れ子の値の数)。
+ *
+ * @param x - 確かめる値
+ * @returns 訳す前の文の形なら true
+ */
+// 【TS】`x is LocalizedText` は型ガード。true を返した分岐では、x を LocalizedText として扱える。
+export function isLocalizedText(x: unknown): x is LocalizedText {
+  if (typeof x !== 'object' || x === null || Array.isArray(x)) return false;
+  const o = x as Record<string, unknown>; // 理由: 直前でオブジェクト（配列でも null でもない）と確かめた
+  if (typeof o.key !== 'string' || o.key === '') return false;
+  if (Object.keys(o).some((k) => k !== 'key' && k !== 'params')) return false;
+  if (o.params === undefined) return true;
+  const params = o.params;
+  if (typeof params !== 'object' || params === null || Array.isArray(params)) return false;
+  return Object.values(params).every(
+    (v) =>
+      typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v)) || isLocalizedText(v),
+  );
+}
+
+/** 訳す前の文を持つ例外。`text` を画面で訳して見せる。 */
+export type LocalizedError = Error & { readonly text: LocalizedText };
+
+/**
+ * 例外に、訳す前の文を持たせる。
+ *
+ * `message` には辞書のキーが入る（開発者がログで見るため）。利用者に見せる文は、画面が `text` から作る。
+ *
+ * @param error - 例外（`RangeError` など、種類は呼ぶ側が選ぶ）
+ * @param text - 訳す前の文
+ * @returns text を持つ同じ例外
+ * @example
+ * throw withText(new RangeError(), localized('io.error.xlsxOnly'));
+ */
+// 【なぜ】例外の種類（RangeError、TypeError など）は呼ぶ側やテストが区別に使うので、専用の例外の
+//   クラスを作らず、既存の例外に項目を足す。
+export function withText<E extends Error>(error: E, text: LocalizedText): E & LocalizedError {
+  if (error.message === '') error.message = text.key;
+  return Object.assign(error, { text });
+}
+
+/**
+ * 例外が訳す前の文を持っていれば、それを返す。
+ *
+ * @param error - 受け取った例外（何が来るか分からないので unknown）
+ * @returns 訳す前の文。持たなければ undefined
+ */
+export function errorText(error: unknown): LocalizedText | undefined {
+  if (!(error instanceof Error) || !('text' in error)) return undefined;
+  return isLocalizedText(error.text) ? error.text : undefined;
+}

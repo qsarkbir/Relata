@@ -21,6 +21,7 @@ export type {
   GraphFileSkipped,
   GraphFileTable,
 } from './types';
+import { ioError } from '../text';
 
 /**
  * 選ばれたファイルを XML（GEXF・GraphML の候補）として読むかを、拡張子と先頭の文字で決める。
@@ -46,7 +47,7 @@ export function isXmlGraphFile(fileName: string, text: string): boolean {
  * @param text - ファイルの中身
  * @param fileName - ファイル名（表の名前に使う）
  * @returns 変換の結果
- * @throws Error - XML として読めない、GEXF でも GraphML でもない、`graph` が無いとき（日本語の説明つき）
+ * @throws Error - XML として読めない、GEXF でも GraphML でもない、`graph` が無いとき（訳す前の説明 `text` つき。D-85）
  * @example
  * const result = convertGraphFile(await file.text(), file.name);
  * result.nodes.table.headers; // ['id', 'label', ...]
@@ -59,6 +60,6 @@ export function convertGraphFile(text: string, fileName: string): GraphFileImpor
     case 'graphml':
       return toGraphFileImport(readGraphml(root), 'graphml', fileName);
     default:
-      throw new Error(`GEXF でも GraphML でもない XML です（根の要素: ${root.localName}）。`);
+      throw ioError(Error, 'io.error.notGraphXml', { root: root.localName });
   }
 }

@@ -9,6 +9,8 @@ import {
   isLocale,
   pickLocale,
   translate,
+  translateText,
+  type MessageKey,
 } from './index';
 import { en } from './messages/en';
 import { ja } from './messages/ja';
@@ -121,5 +123,81 @@ describe('言語ごとの表', () => {
       expect(LOCALE_NAMES[l].length).toBeGreaterThan(0);
       expect(['ltr', 'rtl']).toContain(TEXT_DIRECTION[l]);
     }
+  });
+});
+
+describe('訳す前の文を訳す（D-85、T4-19）', () => {
+  it('FR-UI-01: 読み込みの問題の説明を、英語の画面では英語で出す', () => {
+    expect(translateText('en', { key: 'io.issue.columnCount' })).toBe(
+      'The number of columns differs from the header. The row was kept.',
+    );
+    expect(translateText('ja', { key: 'io.issue.columnCount' })).toBe(
+      'ヘッダと列数が異なります。行は保持しました。',
+    );
+  });
+
+  it('FR-UI-01: 入れ子の差し込み（始点・暦の名前）も同じ言語で訳す', () => {
+    const text = {
+      key: 'io.issue.dateUnreadable',
+      params: {
+        value: '1700-02-29',
+        reason: {
+          key: 'date.reason.noDay',
+          params: {
+            calendar: { key: 'date.calendarName.gregorian' },
+            year: '1700',
+            month: '2',
+            day: '29',
+          },
+        },
+      },
+    };
+    expect(translateText('ja', text)).toBe(
+      '「1700-02-29」を読めません（西暦の 1700 年 2 月に 29 日はありません）。',
+    );
+    expect(translateText('en', text)).toBe(
+      'Cannot read "1700-02-29" (Month 2 of year 1700 in the Gregorian calendar has no day 29).',
+    );
+    expect(
+      translateText('en', {
+        key: 'io.issue.unknownNode',
+        params: { end: { key: 'io.end.targetCap' }, value: 'محمد' },
+      }),
+    ).toBe(
+      'Target "محمد" is not in the node table. A provisional node was created from this value and connected.',
+    );
+  });
+
+  it('FR-UI-01: 辞書に無いキー（入れ子を含む）は undefined を返し、呼ぶ側が保存された文で代える', () => {
+    expect(translateText('en', { key: 'no.such.key' })).toBeUndefined();
+    expect(translateText('en', { key: 'toString' })).toBeUndefined();
+    expect(
+      translateText('en', { key: 'io.issue.edgeSkipped', params: { problem: { key: 'nope' } } }),
+    ).toBeUndefined();
+  });
+
+  it('FR-UI-01: 英語の辞書の読み込みの問題・日付の説明に、日本語が混じらない', () => {
+    // 【なぜ】訳し忘れ（日本語の文の写し）を見つける。確からしさの説明は、受け付ける日本語の値を示すので除く。
+    const allowed = new Set(['io.issue.certaintyUnreadable']);
+    const japanese = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}「」]/u;
+    const leaks = Object.entries(en).filter(
+      ([key, value]) =>
+        (key.startsWith('io.') || key.startsWith('date.')) &&
+        !allowed.has(key) &&
+        japanese.test(value),
+    );
+    expect(leaks).toEqual([]);
+  });
+
+  it('FR-UI-01: 日本語と英語で、差し込みの名前がそろっている', () => {
+    const names = (s: string): string[] =>
+      [...s.matchAll(/\{(\w+)\}/gu)].map((m) => m[1] ?? '').sort();
+    const mismatched = Object.keys(ja).filter(
+      (key) =>
+        (key.startsWith('io.') || key.startsWith('date.')) &&
+        JSON.stringify([...new Set(names(ja[key as MessageKey]))]) !==
+          JSON.stringify([...new Set(names(en[key as MessageKey]))]),
+    );
+    expect(mismatched).toEqual([]);
   });
 });

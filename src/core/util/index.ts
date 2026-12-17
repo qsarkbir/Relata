@@ -4,3 +4,5 @@
 export { assertNever } from './assertNever';
 export { mulberry32 } from './random';
 export { orderIndependentSum } from './sum';
+export type { LocalizedError, LocalizedParam, LocalizedText } from './localized';
+export { errorText, isLocalizedText, localized, withText } from './localized';

@@ -202,7 +202,14 @@ describe('読み込み時の問題（D-83）', () => {
         severity: 'error',
         message: '仮のノード',
       },
-      { entity: 'edge', id: edge.id, code: 'invalid-date', severity: 'error', message: '日付' },
+      {
+        entity: 'edge',
+        id: edge.id,
+        code: 'invalid-date',
+        severity: 'error',
+        message: '日付',
+        text: { key: 'io.issue.dateUnreadable', params: { value: 'x', reason: '?' } },
+      },
       { entity: 'edge', id: edge.id, code: 'invalid-value', severity: 'error', message: '重み' },
     ],
   };
@@ -229,8 +236,13 @@ describe('読み込み時の問題（D-83）', () => {
     expect(column.cell(edge)).toEqual({
       kind: 'values',
       items: [
-        { kind: 'text', text: '日付' },
-        { kind: 'text', text: '重み' },
+        // 訳す前の文があれば画面が今の言語で訳し、無ければ（古いファイル）日本語の文を出す（D-85、T4-19）。
+        {
+          kind: 'localized',
+          text: { key: 'io.issue.dateUnreadable', params: { value: 'x', reason: '?' } },
+          fallback: '日付',
+        },
+        { kind: 'localized', fallback: '重み' },
       ],
     });
     expect(column.sortKey(edge)).toBe(2);

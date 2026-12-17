@@ -19,11 +19,17 @@ import type { AttrValue, Attrs } from '../core/model';
 import type { SortDirection, TableSort, TableTarget } from '../core/project';
 import { matchKey } from '../core/text';
 import type { Locale, MessageKey } from '../i18n';
+import type { LocalizedText } from '../core/util/localized';
 
 /** 表の 1 つの値。 */
 // 【TS】判別共用体。`kind` で、持つ項目が決まる。
 export type CellItem =
   | { readonly kind: 'text'; readonly text: string }
+  /**
+   * 言語で変わる文（読み込みの問題の説明。設計書 D-85）。画面が今の言語で `text` を訳す。
+   * 訳せないとき（`text` の無い古いファイルなど）は `fallback`（保存されている日本語の文）を出す。
+   */
+  | { readonly kind: 'localized'; readonly text?: LocalizedText; readonly fallback: string }
   /**
    * 数。`significantDigits` があれば、画面ではその有効桁数に丸めて出す（値そのものは丸めない。指標の列。D-81）。
    */
@@ -308,7 +314,14 @@ function issueColumn<R extends TableItem>(dataset: Dataset, target: TableTarget)
       const list = rowIssues(dataset, target, r.id);
       return list.length === 0
         ? ABSENT
-        : { kind: 'values', items: list.map((i) => ({ kind: 'text', text: i.message })) };
+        : {
+            kind: 'values',
+            items: list.map((i): CellItem => ({
+              kind: 'localized',
+              ...(i.text === undefined ? {} : { text: i.text }),
+              fallback: i.message,
+            })),
+          };
     },
     sortKey: (r: R) => {
       const count = rowIssues(dataset, target, r.id).length;

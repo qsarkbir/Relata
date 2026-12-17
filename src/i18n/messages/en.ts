@@ -272,6 +272,7 @@ export const en = {
     'Time descriptions in an unreadable format ({count}; timestamps or intervals). Not read',
   'import.graphfile.skipped.invalid-directed':
     'Edges whose direction (directed) is not a boolean ({count}). Read with the default direction of the graph',
+  'import.graphfile.namesSeparator': '”, “',
   'import.graphfile.skipped.position-attrs':
     'Attributes “{names}” used as coordinates. They are set to “Do not use” in the column mapping',
   'import.graphfile.skipped.edge-id':
@@ -1559,4 +1560,179 @@ export const en = {
   'import.retry': 'Retry',
   'import.pasteFailed': 'Could not read the pasted table. Check the delimiter format.',
   'import.tooLarge': 'The file is too large (limit {max} MB).',
+  // 日付を読めない理由と警告（core/time/parse.ts の DateTextKey。設計書 D-85）
+  'date.reason.extraDash':
+    'A "-" and more digits follow year-month-day (separate a range with "—" or "–")',
+  'date.reason.tooManyRanges': 'There is more than one range mark',
+  'date.reason.emptySide':
+    'One side of the range or parallel date is empty (open ranges such as "–1650" are not supported)',
+  'date.reason.duplicateMarks': 'Era or calendar marks are repeated',
+  'date.reason.unreadableLabel': 'Cannot read as a date: "{label}"',
+  'date.reason.yearTooLarge': 'The year is too large: {year}',
+  'date.reason.monthNameMark': 'A {monthCalendar} month name has a {mark} mark',
+  'date.reason.bcWithCalendar': 'A BC mark cannot be used with the {calendar} calendar',
+  'date.reason.markWithEra': 'The same date has both a {calendar} mark and a Common Era mark',
+  'date.reason.yearBelowOne': 'Write the year as 1 or more (mark BC years like "BC44" or "44 BC")',
+  'date.reason.monthRange': 'Write the month as 1–{max}: {month}',
+  'date.reason.yearRange':
+    '{calendar} years can be read from {min} to {max} (including the range for "circa")',
+  'date.reason.yearFrom':
+    '{calendar} years can be read from {min} (including the range for "circa")',
+  'date.reason.noMonth': 'Year {year} of the {calendar} calendar has no month {month}',
+  'date.reason.noDay': 'Month {month} of year {year} in the {calendar} calendar has no day {day}',
+  'date.reason.rangeMarkConflict': 'The two ends of the range have different calendar marks',
+  'date.reason.empty': 'The date is empty',
+  'date.reason.rangeReversed':
+    'The start of the range is after its end (for BC, mark both ends, like "BC44-BC40")',
+  'date.reason.openRange': 'Open ranges such as "–1650" are not supported yet',
+  'date.reason.tooManyParens': 'There is more than one parallel date in parentheses',
+  'date.reason.tooManySlashes': 'There is more than one range mark (/)',
+  'date.reason.unreadable': 'Cannot read as a date',
+  'date.reason.ambiguousSlash':
+    'Cannot tell whether "{label}" is a month and year or a range (write a range with the same number of digits on both sides, or a date like "1650-03")',
+  'date.reason.parallelSameCalendar':
+    'Both sides of the parallel date use the same calendar (write the part in parentheses in another calendar)',
+  'date.reason.rumiMonthNoMark':
+    'In "{label}", the side with a Rumi month name has no Rumi mark (Rumi month names are read only in a Rumi column or with a mark such as R on the same side)',
+  'date.reason.bothEmpty': 'Enter a start or an end',
+  'date.reason.filterReversed': 'The end is before the start',
+  'date.warning.parallelInferred':
+    '"{label}" was read as a parallel date from the mark on one side. The {calendar} value was used (for a range, mark both sides)',
+  'date.warning.parallelMismatch':
+    'The {calendar} and {other} dates of the parallel date do not overlap ("{label}"). The {calendar} value was used',
+  'date.warning.spanReversed': 'The end ({end}) is before the start ({start})',
+  'date.calendarName.gregorian': 'Gregorian',
+  'date.calendarName.hijri': 'Hijri',
+  'date.calendarName.julian': 'Julian',
+  'date.calendarName.solarHijri': 'Solar Hijri',
+  'date.calendarName.rumi': 'Rumi',
+  // 読み込みの問題と例外の説明（src/io。設計書 D-85）
+  'io.error.utf16Bom':
+    'Files with a UTF-16/32 byte order mark are not supported. Save the file as UTF-8.',
+  'io.error.encodingUnsupported': 'Unsupported character encoding: {encoding}',
+  'io.issue.suspectEncoding':
+    'The text contains half-width katakana. Check the character encoding and the preview.',
+  'io.issue.replacement':
+    'Bytes that could not be decoded were replaced with the replacement character. Check the character encoding.',
+  'io.error.quoteMisplaced': 'Record {record}: a quotation mark is in the wrong place.',
+  'io.error.quoteUnclosed': 'Record {record}: a quotation mark is not closed.',
+  'io.issue.columnCount': 'The number of columns differs from the header. The row was kept.',
+  'io.error.excelDate':
+    'The Excel date is not a whole day, or it is 1900-02-29, which does not exist.',
+  'io.error.xlsxOnly': 'Choose a file in .xlsx format.',
+  'io.error.sheetMissing': 'The selected sheet does not exist.',
+  'io.issue.excelFormula': 'Column {column}: an error, or a formula without a calculated value.',
+  'io.issue.excelDate':
+    'Column {column}: the date could not be converted. The serial number was kept.',
+  'io.error.fileTooLarge': 'The file is too large (limit {max} MB).',
+  'io.error.sheetTooLarge':
+    'The sheet is too large ({rows} rows × {columns} columns). Check that no values are left in distant cells (limit {max} cells).',
+  'io.error.missingTokens': 'The missing-value markers include a blank or a duplicate.',
+  'io.error.separatorEmpty': 'The separator for multiple values cannot be empty.',
+  'io.issue.cellType':
+    'Cannot convert to the column type (original "{value}"). The row is imported without this value.',
+  'io.issue.cellDate': '{reason} (original "{value}"). The row is imported without this value.',
+  'io.error.columnOutOfRange': 'A column mapping points outside the table.',
+  'io.error.nodeTypeEmpty': 'The node type ID cannot be empty.',
+  'io.error.nodeTypeNameMismatch': 'The names given for the same node type do not match.',
+  'io.error.attributeKey': 'An attribute key is empty or duplicated.',
+  'io.error.attributeKeyPerType':
+    'Use different keys for attributes of different node types: {key}',
+  'io.error.attributeDefMismatch':
+    'The definitions for the same type and attribute key do not match.',
+  'io.end.source': 'source',
+  'io.end.target': 'target',
+  'io.problem.labelEmpty': 'the {end} label is empty',
+  'io.problem.labelMissing': 'the {end} label "{value}" is a missing-value marker',
+  'io.problem.idEmpty': 'the {end} ID is empty',
+  'io.problem.idMissing': 'the {end} ID "{value}" is a missing-value marker',
+  'io.issue.edgeSkipped': 'The edge in this row was not imported because {problem}.',
+  'io.issue.idAsLabel': 'Because {problem}, the ID "{id}" was used as the label.',
+  'io.issue.labelConflict': 'The same ID has different labels. The first label was kept.',
+  'io.issue.attributeConflict':
+    'Attribute values for the same node do not match. The first value was kept. Check each row in the original table.',
+  'io.issue.columnCountSingle':
+    'The number of columns differs from the header. The original table was kept.',
+  'io.issue.generatedIds':
+    'Endpoints without an ID column were matched by type and label (NFC only). To tell apart different people with the same name, specify an ID column.',
+  'io.mode.directed': 'directed',
+  'io.mode.undirected': 'undirected',
+  'io.issue.directedIgnored':
+    'The graph type is "{mode}", so the direction column is ignored and every edge is read as {mode}.',
+  'io.error.endWithoutStart': 'When you specify an end column, also specify a start column.',
+  'io.error.dateAndSpan': 'A date column cannot be used together with start/end columns.',
+  'io.error.latLonPair': 'Specify latitude and longitude together.',
+  'io.error.requiredColumns': 'Specify the Label, Source, and Target columns.',
+  'io.issue.columnCountPadded':
+    'The number of columns differs from the header. Missing columns were read as blank.',
+  'io.issue.dateUnreadable': 'Cannot read "{value}" ({reason}).',
+  'io.issue.dateUnreadableColumn': '{column}: cannot read "{value}" ({reason}).',
+  'io.issue.endDropped': 'Because {why}, the end value "{value}" is not kept.',
+  'io.issue.endDroppedColumn': 'Because {why}, the end value ({column}) "{value}" is not kept.',
+  'io.why.startMissing':
+    'the start of the period is missing and a period with only an end is not supported',
+  'io.why.startUnreadable': 'the start of the period cannot be read',
+  'io.issue.endBeforeStart': 'The end of the period is before its start.',
+  'io.issue.certaintyIsMissingToken':
+    '"{value}" is registered as a missing-value marker, so it is not read as certainty. Later rows with the same value will not be reported.',
+  'io.issue.certaintyUnreadable':
+    'Cannot read the certainty "{value}". Use one of certain / probable / possible, 確実 / おそらく / 可能性あり, or ? (？, ؟). This value is not kept.',
+  'io.issue.coordinate':
+    'The latitude or longitude is invalid (latitude "{lat}", longitude "{lon}"). The row is imported without a location.',
+  'io.issue.idIsMissingToken':
+    'The ID "{value}" is a missing-value marker, so this row was not imported.',
+  'io.issue.idEmpty': 'The ID is empty, so this row was not imported.',
+  'io.what.missingToken': 'the missing-value marker "{value}"',
+  'io.what.empty': 'empty',
+  'io.issue.labelUsesId': 'The label is {what}, so the ID "{id}" was used as the label.',
+  'io.issue.labelSkipped': 'The label is {what}, so this row was not imported.',
+  'io.issue.mergedLabel':
+    'Merged with a node of the same type and label (row {row}). To tell apart different people with the same name, specify an ID column. The earlier row is kept.',
+  'io.issue.duplicateNodeId':
+    'The ID "{id}" is duplicated. Row {row} was not imported; the earlier row is kept.',
+  'io.end.sourceCap': 'Source',
+  'io.end.targetCap': 'Target',
+  'io.issue.endpointIsMissingToken':
+    '{end} "{value}" is a missing-value marker, so this edge was not imported.',
+  'io.issue.endpointEmpty': '{end} is empty, so this edge was not imported.',
+  'io.issue.endpointTypeUndecidable':
+    'The type of {end} "{value}" depends on the endpoint types of other rows and cannot be decided, so this edge was not imported. Specify an endpoint type column.',
+  'io.issue.endpointAmbiguous':
+    '{end} "{value}" matches nodes of more than one type, so this edge was not imported. Specify an endpoint type column.',
+  'io.issue.unknownNode':
+    '{end} "{value}" is not in the node table. A provisional node was created from this value and connected.',
+  'io.issue.placeholderNode':
+    'A provisional node created from the {end} value "{value}" in the edge table, because it is not in the node table (first referenced in row {row} of the edge table).',
+  'io.issue.edgeIdEmpty': 'The edge ID is empty, so "{id}" was used as the ID.',
+  'io.issue.edgeIdDuplicate': 'The edge ID "{given}" is duplicated, so "{id}" was used as the ID.',
+  'io.issue.directedUnreadable':
+    'Cannot read the direction "{value}". Use true or false. The edge is imported with the graph\'s default direction.',
+  'io.issue.weightUnreadable':
+    'Cannot read the weight "{value}". Use a number of 0 or more. The edge is imported with a weight of 1.',
+  'io.error.xmlUtf16': 'UTF-16/32 files are not supported. Save the file as UTF-8.',
+  'io.error.xmlEncodingUnsupported':
+    'Files in the {encoding} encoding are not supported. Save the file again as UTF-8 (UTF-8 and Shift_JIS can be read).',
+  'io.error.xmlInvalidUtf8':
+    'The file contains characters that cannot be read as UTF-8. Check the encoding and save the file again as UTF-8.',
+  'io.error.xmlInvalidDeclared':
+    'The file contains characters that cannot be read in the declared encoding ({encoding}).',
+  'io.error.xmlEntity': 'XML containing entity declarations (<!ENTITY) is not read, for safety.',
+  'io.error.xmlParse': 'Could not read the file as XML: {detail}',
+  'io.table.node': 'The node table',
+  'io.table.edge': 'The edge table',
+  'io.error.graphTableTooLarge':
+    '{table} is too large ({rows} rows × {columns} columns = {cells} cells; limit {max} cells). Reduce the number of attributes before exporting.',
+  'io.error.noGraphElement': 'The {format} file has no graph element.',
+  'io.error.notGraphXml': 'This XML is neither GEXF nor GraphML (root element: {root}).',
+  'io.palladio.notString': 'The value of {where} is not a string.',
+  'io.palladio.noKey': '{where} has no field name (key).',
+  'io.palladio.notObject': '{where} is not an object.',
+  'io.palladio.noFields': '{where} has no fields.',
+  'io.palladio.duplicateField': '{where} has a duplicated field name: {key}',
+  'io.palladio.badEnd': 'Cannot read the table or field of {where}.',
+  'io.palladio.notPalladio': 'This is not a Palladio project file.',
+  'io.palladio.duplicateTable': 'A table number (uniqueId) is duplicated: {id}',
+  'io.palladio.linkTableMissing': 'A table used by a link is not in the file.',
+  'io.palladio.linkFieldMissing': 'A field used by a link is not in the table: {key}',
+  'io.palladio.noTables': 'There is no table that can be imported.',
 } satisfies Record<MessageKey, string>;

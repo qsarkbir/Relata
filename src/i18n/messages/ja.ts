@@ -267,6 +267,7 @@ export const ja = {
     '書式の読めない時刻の記述（{count} 件。timestamps・intervals）。読みません',
   'import.graphfile.skipped.invalid-directed':
     '向き（directed）が真偽値でないエッジ（{count} 件）。グラフの既定の向きで読みます',
+  'import.graphfile.namesSeparator': '」「',
   'import.graphfile.skipped.position-attrs':
     '座標として使った属性「{names}」。列の設定では「使わない」にしてあります',
   'import.graphfile.skipped.edge-id':
@@ -1523,6 +1524,167 @@ export const ja = {
   'import.retry': '再試行',
   'import.pasteFailed': '貼り付けた表を読み取れません。区切り形式を確認してください。',
   'import.tooLarge': 'ファイルが大きすぎます（上限 {max} MB）。',
+  // 日付を読めない理由と警告（core/time/parse.ts の DateTextKey。設計書 D-85）
+  'date.reason.extraDash':
+    '年-月-日 の後に、さらに「-」と数字が続いています（範囲は「—」か「–」で区切ってください）',
+  'date.reason.tooManyRanges': '範囲の記号が 2 つ以上あります',
+  'date.reason.emptySide': '範囲や併記の片方が空です（「〜1650」のような開いた範囲は未対応です）',
+  'date.reason.duplicateMarks': '紀元や暦の印が重なっています',
+  'date.reason.unreadableLabel': '日付として読めません: 「{label}」',
+  'date.reason.yearTooLarge': '年が大きすぎます: {year}',
+  'date.reason.monthNameMark': '{monthCalendar}の月名に、{mark}の印が付いています',
+  'date.reason.bcWithCalendar': '{calendar}に紀元前の印は付けられません',
+  'date.reason.markWithEra': '{calendar}の印と西暦の紀元の印が同じ日付にあります',
+  'date.reason.yearBelowOne':
+    '年は 1 以上で書きます（紀元前は「BC44」「前44」のように印を付けます）',
+  'date.reason.monthRange': '月は 1〜{max} で書きます: {month}',
+  'date.reason.yearRange': '{calendar}の年は {min}〜{max} で読めます（「頃」の幅を含む）',
+  'date.reason.yearFrom': '{calendar}の年は {min} 年から読めます（「頃」の幅を含む）',
+  'date.reason.noMonth': '{calendar}の {year} 年に {month} 月はありません',
+  'date.reason.noDay': '{calendar}の {year} 年 {month} 月に {day} 日はありません',
+  'date.reason.rangeMarkConflict': '範囲の両端で暦の印が食い違っています',
+  'date.reason.empty': '日付が空です',
+  'date.reason.rangeReversed':
+    '範囲の始まりが終わりより後です（紀元前は「BC44-BC40」のように両方に印を付けます）',
+  'date.reason.openRange': '「〜1650」のような開いた範囲は今は未対応です',
+  'date.reason.tooManyParens': '括弧の併記が 2 つ以上あります',
+  'date.reason.tooManySlashes': '範囲の記号（/）が 2 つ以上あります',
+  'date.reason.unreadable': '日付として読めません',
+  'date.reason.ambiguousSlash':
+    '「{label}」は、月と年なのか範囲なのか決められません（範囲なら両側を同じ桁数で、日付なら「1650-03」のように書きます）',
+  'date.reason.parallelSameCalendar': '併記の両側が同じ暦です（括弧の中は別の暦で書きます）',
+  'date.reason.rumiMonthNoMark':
+    '「{label}」のルーミー暦の月名の側に、ルーミー暦の印がありません（ルーミー暦の月名は、ルーミー暦の列か、同じ側に R などの印があるときだけ読みます）',
+  'date.reason.bothEmpty': '開始か終了のどちらかを入力してください',
+  'date.reason.filterReversed': '終了が開始より前です',
+  'date.warning.parallelInferred':
+    '「{label}」は、片側の印から併記と読みました。{calendar}の値を採りました（範囲なら両側に印を付けてください）',
+  'date.warning.parallelMismatch':
+    '併記の{calendar}と{other}が重なりません（「{label}」）。{calendar}の値を採りました',
+  'date.warning.spanReversed': '終点（{end}）が始点（{start}）より前です',
+  'date.calendarName.gregorian': '西暦',
+  'date.calendarName.hijri': 'ヒジュラ暦',
+  'date.calendarName.julian': 'ユリウス暦',
+  'date.calendarName.solarHijri': '太陽ヒジュラ暦',
+  'date.calendarName.rumi': 'ルーミー暦',
+  // 読み込みの問題と例外の説明（src/io。設計書 D-85）
+  'io.error.utf16Bom': 'UTF-16/32 の BOM は未対応です。UTF-8 で保存してください。',
+  'io.error.encodingUnsupported': '未対応の文字コード: {encoding}',
+  'io.issue.suspectEncoding': '半角カナを含みます。文字コードと試し読みを確認してください。',
+  'io.issue.replacement': '復号できないバイトを置換文字にしました。文字コードを確認してください。',
+  'io.error.quoteMisplaced': 'レコード {record}: 引用符の位置が不正です。',
+  'io.error.quoteUnclosed': 'レコード {record}: 引用符が閉じていません。',
+  'io.issue.columnCount': 'ヘッダと列数が異なります。行は保持しました。',
+  'io.error.excelDate': 'Excel の日付が整数の日でないか、実在しない 1900-02-29 です。',
+  'io.error.xlsxOnly': 'xlsx 形式のファイルを選んでください。',
+  'io.error.sheetMissing': '指定されたシートはありません。',
+  'io.issue.excelFormula': '列 {column}: エラーまたは計算結果のない数式です。',
+  'io.issue.excelDate': '列 {column}: 日付を変換できません。シリアル値を保持しました。',
+  'io.error.fileTooLarge': 'ファイルが大きすぎます（上限 {max} MB）。',
+  'io.error.sheetTooLarge':
+    'シートが大きすぎます（{rows} 行 × {columns} 列）。離れたセルに値が残っていないか確かめてください（上限 {max} セル）。',
+  'io.error.missingTokens': '欠損の記号に空欄または重複があります。',
+  'io.error.separatorEmpty': '複数値の区切りは空にできません。',
+  'io.issue.cellType':
+    '指定した列の型に変換できません（原文「{value}」）。この値は持たずに読み込みます。',
+  'io.issue.cellDate': '{reason}（原文「{value}」）。この値は持たずに読み込みます。',
+  'io.error.columnOutOfRange': '列の対応が表の範囲外です。',
+  'io.error.nodeTypeEmpty': 'ノード型の ID は空にできません。',
+  'io.error.nodeTypeNameMismatch': '同じノード型の名前が一致しません。',
+  'io.error.attributeKey': '属性キーが空または重複しています。',
+  'io.error.attributeKeyPerType': '異なるノード型の属性には異なるキーを指定してください: {key}',
+  'io.error.attributeDefMismatch': '同じ型・属性キーの定義が一致しません。',
+  'io.end.source': '始点',
+  'io.end.target': '終点',
+  'io.problem.labelEmpty': '{end}のラベルが空',
+  'io.problem.labelMissing': '{end}のラベル「{value}」が欠損の記号',
+  'io.problem.idEmpty': '{end}の ID が空',
+  'io.problem.idMissing': '{end}の ID「{value}」が欠損の記号',
+  'io.issue.edgeSkipped': '{problem}なので、この行のエッジは読み込みません。',
+  'io.issue.idAsLabel': '{problem}なので、ID「{id}」をラベルにしました。',
+  'io.issue.labelConflict': '同じ ID に異なるラベルがあります。最初のラベルを保持しました。',
+  'io.issue.attributeConflict':
+    '同じノードの属性値が一致しません。最初の値を保持しました。元表で各行を確認してください。',
+  'io.issue.columnCountSingle': 'ヘッダと列数が異なります。元表を保持しました。',
+  'io.issue.generatedIds':
+    'ID 列のない端点は型とラベル（NFC のみ）で照合しました。同名異人には ID 列を指定してください。',
+  'io.mode.directed': '有向',
+  'io.mode.undirected': '無向',
+  'io.issue.directedIgnored':
+    'グラフの種類が「{mode}」なので、向きの列を使わず、すべてのエッジを{mode}として読みます。',
+  'io.error.endWithoutStart': 'end を指定するときは start も指定してください。',
+  'io.error.dateAndSpan': 'date と start/end は同時に指定できません。',
+  'io.error.latLonPair': '緯度と経度は組で指定してください。',
+  'io.error.requiredColumns': 'ラベル、始点、終点の列を指定してください。',
+  'io.issue.columnCountPadded': 'ヘッダと列数が異なります。足りない列は空欄として読みました。',
+  'io.issue.dateUnreadable': '「{value}」を読めません（{reason}）。',
+  'io.issue.dateUnreadableColumn': '{column}: 「{value}」を読めません（{reason}）。',
+  'io.issue.endDropped': '{why}ので、終了の値「{value}」は持たずに読み込みます。',
+  'io.issue.endDroppedColumn': '{why}ので、終了の値（{column}）「{value}」は持たずに読み込みます。',
+  'io.why.startMissing': '期間の開始が欠損で、終了だけの期間は扱えない',
+  'io.why.startUnreadable': '期間の開始を読めない',
+  'io.issue.endBeforeStart': '期間の終了が開始より前です。',
+  'io.issue.certaintyIsMissingToken':
+    '「{value}」は欠損の記号として登録されているので、確からしさとしては読みません。以降の同じ値の行にも警告は出しません。',
+  'io.issue.certaintyUnreadable':
+    '確からしさ「{value}」を読めません。確実／おそらく／可能性あり、certain／probable／possible、?（？、؟）のどれかにしてください。この値は持ちません。',
+  'io.issue.coordinate':
+    '緯度または経度が不正です（緯度「{lat}」、経度「{lon}」）。位置を持たずに読み込みます。',
+  'io.issue.idIsMissingToken': 'ID 列の値「{value}」が欠損の記号なので、この行は読み込みません。',
+  'io.issue.idEmpty': 'ID 列の値が空なので、この行は読み込みません。',
+  'io.what.missingToken': '欠損の記号「{value}」',
+  'io.what.empty': '空',
+  'io.issue.labelUsesId': 'ラベルが{what}なので、ID「{id}」をラベルにしました。',
+  'io.issue.labelSkipped': 'ラベルが{what}なので、この行は読み込みません。',
+  'io.issue.mergedLabel':
+    '同じ型とラベルのノードを合流しました（行 {row}）。同名異人には ID 列を指定してください。先の行を保持します。',
+  'io.issue.duplicateNodeId':
+    'ID「{id}」が重複しています。行 {row} は読み込まず、先の行を保持します。',
+  'io.end.sourceCap': '始点',
+  'io.end.targetCap': '終点',
+  'io.issue.endpointIsMissingToken':
+    '{end}の値「{value}」が欠損の記号なので、このエッジは読み込みません。',
+  'io.issue.endpointEmpty': '{end}が空なので、このエッジは読み込みません。',
+  'io.issue.endpointTypeUndecidable':
+    '{end}「{value}」の型が、ほかの行の端点の型と互いに依存して決まらないので、このエッジは読み込みません。端点の型の列を指定してください。',
+  'io.issue.endpointAmbiguous':
+    '{end}「{value}」が複数の型のノードに一致するので、このエッジは読み込みません。端点の型の列を指定してください。',
+  'io.issue.unknownNode':
+    '{end}「{value}」がノード表にありません。この値で仮のノードを作ってつなぎました。',
+  'io.issue.placeholderNode':
+    'ノード表に無いので、エッジ表の{end}の値「{value}」から仮に作ったノードです（エッジ表の行 {row} で最初に参照）。',
+  'io.issue.edgeIdEmpty': 'エッジの ID が空なので、「{id}」を ID にしました。',
+  'io.issue.edgeIdDuplicate':
+    'エッジの ID「{given}」が重複しているので、「{id}」を ID にしました。',
+  'io.issue.directedUnreadable':
+    '向きの値「{value}」を読めません。true／false にしてください。グラフの既定の向きで読み込みます。',
+  'io.issue.weightUnreadable':
+    '重み「{value}」を読めません。0 以上の数にしてください。重みを 1 として読み込みます。',
+  'io.error.xmlUtf16': 'UTF-16/32 のファイルは未対応です。UTF-8 で保存してください。',
+  'io.error.xmlEncodingUnsupported':
+    '文字コード {encoding} のファイルは未対応です。UTF-8 で保存し直してください（読み込めるのは UTF-8 と Shift_JIS）。',
+  'io.error.xmlInvalidUtf8':
+    'UTF-8 として読めない文字を含みます。文字コードを確かめ、UTF-8 で保存し直してください。',
+  'io.error.xmlInvalidDeclared': '宣言された文字コード（{encoding}）として読めない文字を含みます。',
+  'io.error.xmlEntity': '実体の宣言（<!ENTITY）を含む XML は、安全のため読み込みません。',
+  'io.error.xmlParse': 'XML として読めませんでした: {detail}',
+  'io.table.node': 'ノードの表',
+  'io.table.edge': 'エッジの表',
+  'io.error.graphTableTooLarge':
+    '{table}が大きすぎます（{rows} 行 × {columns} 列 = {cells} セル。上限 {max} セル）。属性の数を減らしてから書き出してください。',
+  'io.error.noGraphElement': '{format} に graph の要素がありません。',
+  'io.error.notGraphXml': 'GEXF でも GraphML でもない XML です（根の要素: {root}）。',
+  'io.palladio.notString': '{where} の値が文字列ではありません。',
+  'io.palladio.noKey': '{where} に項目名（key）がありません。',
+  'io.palladio.notObject': '{where} がオブジェクトではありません。',
+  'io.palladio.noFields': '{where} に fields がありません。',
+  'io.palladio.duplicateField': '{where} の項目名が重複しています: {key}',
+  'io.palladio.badEnd': '{where} の表または項目が読めません。',
+  'io.palladio.notPalladio': '旧 Palladio のプロジェクトファイルではありません。',
+  'io.palladio.duplicateTable': '表の番号（uniqueId）が重複しています: {id}',
+  'io.palladio.linkTableMissing': '結び付けの表がファイルにありません。',
+  'io.palladio.linkFieldMissing': '結び付けの項目が表にありません: {key}',
+  'io.palladio.noTables': '読み込める表がありません。',
 } as const;
 
 /**

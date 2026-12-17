@@ -7,6 +7,7 @@
  * 「できるだけ読み込んだうえで」問題を持たせ、表で問題のある行だけを抜き出せるようにした（設計書 D-83）。
  * 問題はデータの性質なので Dataset に持たせ、プロジェクトファイルにも保存する（開き直しても抜き出せる）。
  */
+import type { LocalizedText } from '../util/localized';
 import type { EdgeId, NodeId } from './ids';
 
 /** 問題の重さ。`error` は値を持てなかった・仮のノードを作ったなど、`warning` は知らせるだけのもの。 */
@@ -37,8 +38,14 @@ export type DataIssue = (
   readonly row?: number;
   /** 元の表の列名。 */
   readonly column?: string;
-  /** 詳しい説明（読み込み処理の日本語の文。元の値を含む）。 */
+  /**
+   * 詳しい説明の日本語の文（元の値を含む）。画面は `text` があればそちらを今の言語で訳して出す。
+   * 【なぜ】残す。`text` の無い古いファイル（2026-12-17 より前に保存）と、`text` を知らない古い版のアプリが
+   *   読めるようにするため（版を上げずに済む。設計書 D-85）。
+   */
   readonly message: string;
+  /** 詳しい説明（訳す前の文。辞書のキーと差し込む値。設計書 D-85）。古いファイルには無い。 */
+  readonly text?: LocalizedText;
 };
 
 /**

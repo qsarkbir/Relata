@@ -1,6 +1,7 @@
 /** Excel は選択時だけ動的にロードする（FR-IN-02、R-05）。 */
 import { gregorianToJdn, jdnToGregorian } from '../../core/time';
 import type { TableWarning, TextTable } from './text';
+import { ioError, ioText } from '../text';
 
 /** シート名の一覧と、選択したシートの読み取り口。 */
 export interface ExcelWorkbook {
@@ -36,7 +37,7 @@ export const EXCEL_MAX_CELLS = 2_000_000;
  */
 export function excelSerialDate(serial: number, date1904 = false): string {
   if (!Number.isSafeInteger(serial) || serial < (date1904 ? 0 : 1) || (!date1904 && serial === 60))
-    throw new RangeError('Excel の日付が整数の日でないか、実在しない 1900-02-29 です。');
+    throw ioError(RangeError, 'io.error.excelDate');
   const base = date1904 ? gregorianToJdn(1904, 1, 1) : gregorianToJdn(1899, 12, 31);
   const date = jdnToGregorian(base + serial - (!date1904 && serial > 60 ? 1 : 0));
   // BC を明記し、parseDate の歴史学の年（年 0 なし）に合わせる。
@@ -67,17 +68,17 @@ function isZip(bytes: Uint8Array): boolean {
  */
 export async function openExcel(bytes: Uint8Array): Promise<ExcelWorkbook> {
   if (bytes.length > EXCEL_MAX_BYTES)
-    throw new RangeError(
-      `ファイルが大きすぎます（上限 ${String(EXCEL_MAX_BYTES / 1024 / 1024)} MB）。`,
-    );
-  if (!isZip(bytes)) throw new RangeError('xlsx 形式のファイルを選んでください。');
+    throw ioError(RangeError, 'io.error.fileTooLarge', {
+      max: String(EXCEL_MAX_BYTES / 1024 / 1024),
+    });
+  if (!isZip(bytes)) throw ioError(RangeError, 'io.error.xlsxOnly');
   const xlsx = await import('xlsx');
   const { read, utils } = xlsx;
   // 【TS】公開 API の SSF は型定義が any のため、利用する関数だけの型を付ける。
   // 理由: SheetJS 0.20.3 の公開 API is_date(format: string): boolean に対応する。
   const formats = xlsx.SSF as { is_date: (format: string) => boolean };
   const book = read(bytes, { type: 'array', cellDates: false, cellNF: true, cellText: false });
-  if (book.bookType !== 'xlsx') throw new RangeError('xlsx 形式のファイルを選んでください。');
+  if (book.bookType !== 'xlsx') throw ioError(RangeError, 'io.error.xlsxOnly');
   const date1904 = book.Workbook?.WBProps?.date1904 === true;
   const tools: SheetTools = {
     decodeCell: (address) => utils.decode_cell(address),
@@ -87,7 +88,7 @@ export async function openExcel(bytes: Uint8Array): Promise<ExcelWorkbook> {
   return {
     sheets: [...book.SheetNames],
     readSheet: (name) => {
-      if (!book.SheetNames.includes(name)) throw new RangeError('指定されたシートはありません。');
+      if (!book.SheetNames.includes(name)) throw ioError(RangeError, 'io.error.sheetMissing');
       const sheet = book.Sheets[name];
       if (sheet?.['!ref'] === undefined) return { headers: [], rows: [], warnings: [] };
       return sheetToTable(sheet, tools, date1904);
@@ -151,10 +152,11 @@ export function sheetToTable(
   }
   if (lastRow < 0) return { headers: [], rows: [], warnings: [] };
   if ((lastRow + 1) * (lastColumn + 1) > EXCEL_MAX_CELLS)
-    throw new RangeError(
-      `シートが大きすぎます（${String(lastRow + 1)} 行 × ${String(lastColumn + 1)} 列）。` +
-        `離れたセルに値が残っていないか確かめてください（上限 ${String(EXCEL_MAX_CELLS)} セル）。`,
-    );
+    throw ioError(RangeError, 'io.error.sheetTooLarge', {
+      rows: String(lastRow + 1),
+      columns: String(lastColumn + 1),
+      max: String(EXCEL_MAX_CELLS),
+    });
   const records: string[][] = [];
   const warnings: TableWarning[] = [];
   // 手順 2: A1 を起点にして、先頭の空行・空列も残す。行番号が元の Excel の行と一致する。
@@ -171,7 +173,7 @@ export function sheetToTable(
           warnings.push({
             code: 'excel-cell',
             row: r + 1,
-            message: `列 ${String(c + 1)}: エラーまたは計算結果のない数式です。`,
+            text: ioText('io.issue.excelFormula', { column: String(c + 1) }),
           });
           text = String(value ?? ('f' in cell ? cell.f : ''));
         } else if (
@@ -186,7 +188,7 @@ export function sheetToTable(
             warnings.push({
               code: 'excel-cell',
               row: r + 1,
-              message: `列 ${String(c + 1)}: 日付を変換できません。シリアル値を保持しました。`,
+              text: ioText('io.issue.excelDate', { column: String(c + 1) }),
             });
           }
         } else if (

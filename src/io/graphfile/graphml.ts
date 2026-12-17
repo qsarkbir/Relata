@@ -20,6 +20,7 @@ import {
   parseXmlBoolean,
   uniqueIds,
 } from './xml';
+import { ioError } from '../text';
 
 /** `key` の要素の中身。 */
 interface Key {
@@ -62,7 +63,7 @@ function readData(element: Element, keys: ReadonlyMap<string, Key>): Map<string,
 export function readGraphml(root: Element): RawGraph {
   const graphs = childrenNamed(root, 'graph');
   const graph = graphs[0];
-  if (graph === undefined) throw new Error('GraphML に graph の要素がありません。');
+  if (graph === undefined) throw ioError(Error, 'io.error.noGraphElement', { format: 'GraphML' });
   const skipped: GraphFileSkipped[] = [];
   if (graphs.length > 1) skipped.push({ kind: 'extra-graph', count: graphs.length - 1 });
 
@@ -124,8 +125,8 @@ export function readGraphml(root: Element): RawGraph {
   const nodeElements = childrenNamed(graph, 'node');
   const edgeElements = childrenNamed(graph, 'edge');
   // 値を読む前に、表の大きさを確かめる（既定値は全ノードに展開されるので、宣言の数で数える）。
-  assertTableSize('ノードの表', nodeElements.length, nodeKeys.size + 2);
-  assertTableSize('エッジの表', edgeElements.length, edgeKeys.size + 4);
+  assertTableSize('node', nodeElements.length, nodeKeys.size + 2);
+  assertTableSize('edge', edgeElements.length, edgeKeys.size + 4);
   const nodeIds = uniqueIds(
     nodeElements.map((n) => attr(n, 'id')),
     'n',

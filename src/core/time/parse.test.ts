@@ -14,7 +14,7 @@ import type { DateParseResult } from './index';
  */
 function ok(text: string, options = {}) {
   const r: DateParseResult = parseDate(text, options);
-  if (!r.ok) throw new Error(`「${text}」が失敗: ${r.reason.code} ${r.reason.message}`);
+  if (!r.ok) throw new Error(`「${text}」が失敗: ${r.reason.code} ${r.reason.text.key}`);
   return r;
 }
 function range(text: string, options = {}): [number, number] {
@@ -305,7 +305,7 @@ describe('解析できない書式（失敗と理由）', () => {
         expect(r.ok, text).toBe(false);
         if (!r.ok) {
           expect(r.reason.code, text).toBe(expected);
-          expect(r.reason.message).not.toBe('');
+          expect(r.reason.text.key).not.toBe('');
         }
       }
     }
@@ -405,7 +405,10 @@ describe('parseTimeSpan（FR-DM-05、D-19）', () => {
     const rev = parseTimeSpan('1060 AH', '1640');
     if (!rev.ok) throw new Error('失敗');
     expect(rev.warnings.map((w) => w.code)).toEqual(['span-reversed']);
-    expect(rev.warnings[0]?.message).toContain('1060 AH');
+    expect(rev.warnings[0]?.text).toMatchObject({
+      key: 'date.warning.spanReversed',
+      params: { start: '1060 AH', end: '1640' },
+    });
     // 逆向き（始点が西暦、終点がヒジュラ暦）でも同じ
     const rev2 = parseTimeSpan('1650', '1050 AH');
     if (!rev2.ok) throw new Error('失敗');
@@ -596,7 +599,7 @@ describe('読まずに失敗する書式（D-29 補足 13）', () => {
     for (const x of ['1640-12-3-5', '1640-12-03-05', '1050-9-15-2 AH']) {
       const r = failure(x);
       expect(r.code, x).toBe('unrecognized');
-      expect(r.message, x).toContain('年-月-日 の後に');
+      expect(r.text.key, x).toBe('date.reason.extraDash');
     }
     // 年-月-日 の後の 3 桁以上の年は、これまでどおり範囲（補足 (2)）
     expect(range('1640-12-31-1641')).toEqual([g(1640, 12, 31), g(1641, 12, 31)]);

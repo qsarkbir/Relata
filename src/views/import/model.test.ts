@@ -123,7 +123,9 @@ it('FR-IN-05 / FR-IN-06: 同名・空の見出しを上書きせず、確認済�
   const raw = parseTextTable('id,label,note,note,\n1,A,x,y,z');
   const draft = {
     ...draftTable(raw, 'node', 'table'),
-    decodeWarnings: [{ code: 'suspect-encoding' as const, message: 'Check encoding' }],
+    decodeWarnings: [
+      { code: 'suspect-encoding' as const, text: { key: 'io.issue.suspectEncoding' as const } },
+    ],
   };
   expect(new Set(draft.columns.map((column) => column.key)).size).toBe(5);
   const result = previewImport(
@@ -139,7 +141,7 @@ it('FR-IN-05 / FR-IN-06: 同名・空の見出しを上書きせず、確認済�
   expect(result.warnings).toContainEqual({
     table: 'node',
     code: 'suspect-encoding',
-    message: 'Check encoding',
+    text: { key: 'io.issue.suspectEncoding' },
     severity: 'warning',
   });
   expect(result.dataset?.nodes[0]?.attrs).toMatchObject({

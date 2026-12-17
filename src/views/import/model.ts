@@ -10,6 +10,7 @@ import {
 import type { AttributeColumn, TableMapping, TableWarning, TextTable } from '../../io/table';
 import type { ColumnCalendar, ColumnRef, ImportSettings, MissingToken } from '../../io/project';
 import type { PalladioTable } from '../../io/palladio';
+import type { LocalizedText } from '../../core/util/localized';
 
 /** 表の構造。 */
 export type ImportMode = 'single' | 'pair';
@@ -71,7 +72,10 @@ export interface WizardWarning {
   readonly column?: string;
   readonly code: string;
   readonly severity: 'warning' | 'error';
-  readonly message: string;
+  /** 説明（訳す前の文。画面が今の言語で文にする。設計書 D-85）。`text` の無い古いファイルの問題には無い。 */
+  readonly text?: LocalizedText;
+  /** 説明の日本語の文。`text` の無い古いファイルの問題だけが持つ（`text` を訳せないときに代わりに出す）。 */
+  readonly message?: string;
 }
 /** 確認画面の結果。現在のプロジェクトにはまだ反映しない。 */
 export interface ImportPreview {

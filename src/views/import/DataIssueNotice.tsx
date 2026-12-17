@@ -29,6 +29,7 @@ function noticeWarnings(
     code: issue.code,
     severity: issue.severity,
     message: issue.message,
+    ...(issue.text === undefined ? {} : { text: issue.text }),
   }));
 }
 

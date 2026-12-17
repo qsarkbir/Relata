@@ -9,7 +9,8 @@
  * 1500-01-01 から 1510-12-31 で、利用者が直感する「1500 年から 1510 年まで」と一致する。
  */
 import type { CalendarId, DayNumber } from '../model';
-import { parseDate, type DateFailure, type DateFailureCode } from './parse';
+import { localized, type LocalizedText } from '../util';
+import { parseDate, type DateFailure, type DateFailureCode, type DateTextKey } from './parse';
 import type { ParseDateOptions } from './parse';
 
 /** 時間フィルタの入力の失敗の種類。日付の解析の失敗に、入力全体の失敗が加わる。 */
@@ -21,8 +22,8 @@ export type TimeFilterInputFailureCode =
 /** 時間フィルタの入力の失敗。`field` はどちらの入力か（全体の失敗では省略）。 */
 export interface TimeFilterInputFailure {
   readonly code: TimeFilterInputFailureCode;
-  /** 利用者に見せる説明（日本語。i18n 側は `code` から自前の文言を作ってよい） */
-  readonly message: string;
+  /** 利用者に見せる説明（訳す前の文。i18n 側は `code` から自前の文言を作ってもよい） */
+  readonly text: LocalizedText<DateTextKey>;
   readonly field?: 'start' | 'end';
 }
 
@@ -68,7 +69,7 @@ export function parseTimeFilterInput(
   if (startEmpty && endEmpty) {
     return {
       ok: false,
-      reason: { code: 'both-empty', message: '開始か終了のどちらかを入力してください' },
+      reason: { code: 'both-empty', text: localized('date.reason.bothEmpty') },
     };
   }
   let from: DayNumber | undefined;
@@ -86,12 +87,16 @@ export function parseTimeFilterInput(
   if (from !== undefined && to !== undefined && to < from) {
     return {
       ok: false,
-      reason: { code: 'filter-reversed', message: '終了が開始より前です', field: 'end' },
+      reason: {
+        code: 'filter-reversed',
+        text: localized('date.reason.filterReversed'),
+        field: 'end',
+      },
     };
   }
   return { ok: true, from, to };
 }
 
 function withField(reason: DateFailure, field: 'start' | 'end'): TimeFilterInputFailure {
-  return { code: reason.code, message: reason.message, field };
+  return { code: reason.code, text: reason.text, field };
 }
