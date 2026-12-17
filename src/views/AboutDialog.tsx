@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 // 【なぜ】LICENSE の全文と著作権表示は、ファイルそのものを `?raw` で読む。コピーを持つと食い違うため（D-25）。
 import licenseText from '../../LICENSE?raw';
 import { FONTS, LIBRARIES } from './libraries';
 import { SAMPLES } from '../io/samples/catalog';
 import { uiStore } from '../state';
-import { useT, useUi } from './hooks';
-import { Icon } from './ui/icons';
+import { useT } from './hooks';
+import { ModalDialog } from './ModalDialog';
+import { APP_VERSION } from './version';
 import { Tabs } from './ui/Tabs';
 import { tabElementId, tabPanelElementId } from './ui/tabIds';
 
@@ -37,33 +38,21 @@ const TUTORIAL_STEPS = [
 ] as const;
 
 /**
- * 「このツールについて」のダイアログ（FR-UI-05）。
+ * 「Relata について」のダイアログ（FR-UI-05。UI 改善 第二弾 §6.7）。
  *
  * 内容ごとにタブに分ける（概要｜チュートリアル｜データと通信｜ライセンス｜ライブラリ・フォント）。
+ * 概要の先頭には、アプリの名前・版・短い説明を置く（メニューの上端から移した副題）。
+ * 狭い画面でタブが収まらないときは、選択式の欄に切り替える（CSS）。
  * 【なぜ】1 枚に並べると縦に長く、閉じるボタンを探してしまった（2026-12 の利用者の確認）。
- * 閉じるボタンは見出しの右（×）と、下の端に固定したボタンの 2 か所に置く。
+ * 閉じるボタンは見出しの右（×）と、フッターの 2 か所に置く。
  * パネルは隠すだけで描いたまま残す（文字での探索や、どのタブにある文も読み上げで辿れるように）。
  *
- * @returns `<dialog>` 要素
+ * @returns ダイアログ
  */
-// 【なぜ】ネイティブの <dialog> と showModal() を使う。Esc で閉じる、フォーカスを中に閉じ込める、
-//       閉じたら元のボタンに戻す、が標準で働き、キーボードだけで操作できる（NFR-07）。
 export function AboutDialog() {
   const t = useT();
-  const open = useUi((s) => s.openDialog === 'about');
-  const setOpenDialog = useUi((s) => s.setOpenDialog);
-  // 【TS】`useRef<HTMLDialogElement>(null)` は、型引数で「中身は dialog 要素」と指定する。
-  //       描画前は null なので、使う前に null を確かめる。
-  const ref = useRef<HTMLDialogElement>(null);
   const [tab, setTab] = useState<AboutTab>('overview');
   const letters = SAMPLES.find((sample) => sample.id === 'letters');
-
-  useEffect(() => {
-    const d = ref.current;
-    if (d === null) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
 
   const panel = (id: AboutTab) => ({
     id: tabPanelElementId(PREFIX, id),
@@ -74,40 +63,40 @@ export function AboutDialog() {
   });
 
   return (
-    <dialog
-      ref={ref}
-      className="about-dialog"
-      aria-labelledby="about-title"
-      onClose={(event) => {
-        // 【なぜ】close イベントは遅れて届く。開き直した後の古い close では閉じない（ModalDialog と同じ）。
-        //   チュートリアルから見本のダイアログへ移ったときは、もう別のダイアログが開いているので消さない。
-        if (!event.currentTarget.open && uiStore.getState().openDialog === 'about')
-          setOpenDialog(null);
-      }}
-    >
-      <div className="about-head">
-        <h2 id="about-title">{t('about.title')}</h2>
-        <button
-          type="button"
-          className="shell-icon-button about-close-x"
-          aria-label={t('about.close')}
-          title={t('about.close')}
-          onClick={() => {
-            ref.current?.close();
-          }}
-        >
-          <Icon name="close" />
-        </button>
+    <ModalDialog id="about" title={t('about.title')} size="about" className="about-dialog">
+      <div className="about-nav">
+        <Tabs
+          label={t('about.tabs')}
+          idPrefix={PREFIX}
+          tabs={ABOUT_TABS.map((id) => ({ id, label: t(`about.tab.${id}`) }))}
+          selected={tab}
+          onSelect={setTab}
+        />
+        {/* 【なぜ】狭い画面では 5 つのタブが 1 行に収まらないので、同じ選択を欄で出す（CSS で出し分ける）。 */}
+        <label className="about-nav-select">
+          <span className="visually-hidden">{t('about.tabs')}</span>
+          <select
+            value={tab}
+            onChange={(e) => {
+              const next = ABOUT_TABS.find((id) => id === e.currentTarget.value);
+              if (next !== undefined) setTab(next);
+            }}
+          >
+            {ABOUT_TABS.map((id) => (
+              <option key={id} value={id}>
+                {t(`about.tab.${id}`)}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
-      <Tabs
-        label={t('about.tabs')}
-        idPrefix={PREFIX}
-        tabs={ABOUT_TABS.map((id) => ({ id, label: t(`about.tab.${id}`) }))}
-        selected={tab}
-        onSelect={setTab}
-      />
       <div className="about-body">
         <div {...panel('overview')}>
+          <div className="about-hero">
+            <p className="about-name">Relata</p>
+            <p className="rl-muted rl-num">{t('about.version', { version: APP_VERSION })}</p>
+            <p>{t('app.tagline')}</p>
+          </div>
           <p>{t('about.origin')}</p>
           <p>
             <a href={PALLADIO_URL} target="_blank" rel="noopener noreferrer">
@@ -218,9 +207,6 @@ export function AboutDialog() {
           </table>
         </div>
       </div>
-      <form method="dialog" className="about-foot">
-        <button type="submit">{t('about.close')}</button>
-      </form>
-    </dialog>
+    </ModalDialog>
   );
 }

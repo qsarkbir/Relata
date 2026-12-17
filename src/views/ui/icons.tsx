@@ -45,7 +45,16 @@ export type IconName =
   | 'pin'
   | 'filter'
   | 'help'
-  | 'download';
+  | 'download'
+  | 'table'
+  | 'samples'
+  | 'folderOpen'
+  | 'upload'
+  | 'globe'
+  | 'keyboard'
+  | 'about'
+  | 'file'
+  | 'spinner';
 
 // 【TS】`Record<IconName, ReactNode>` は、IconName のすべての値をキーに持つことを型で強制する。
 //       種類を足して図を書き忘れると、型検査で分かる。
@@ -179,6 +188,66 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M5 19.5h14" />
     </>
   ),
+  // 以下は UI 改善 第二弾（D-84）で足したメニューとダイアログのアイコン。線の太さと角の丸めは上と同じ。
+  // 表（見出しの行と列）。表データを読み込む。
+  table: (
+    <>
+      <rect x="4" y="5" width="16" height="14" rx="1.5" />
+      <path d="M4 10h16M4 14.5h16M10 10v9" />
+    </>
+  ),
+  // 4 つの四角。サンプルを開く。
+  samples: (
+    <>
+      <rect x="4.5" y="4.5" width="6" height="6" rx="1" />
+      <rect x="13.5" y="4.5" width="6" height="6" rx="1" />
+      <rect x="4.5" y="13.5" width="6" height="6" rx="1" />
+      <rect x="13.5" y="13.5" width="6" height="6" rx="1" />
+    </>
+  ),
+  // 開いたフォルダ。プロジェクトを開く。
+  folderOpen: (
+    <path d="M4 18V6.5A1.5 1.5 0 0 1 5.5 5H9l2 2h6.5A1.5 1.5 0 0 1 19 8.5V10M4 18l2.6-7.2A1.5 1.5 0 0 1 8 9.8h12.2a.8.8 0 0 1 .75 1.07L18.4 18H4z" />
+  ),
+  // 上向きの矢印と受け皿。書き出す。
+  upload: (
+    <>
+      <path d="M12 15.5V4.5" />
+      <path d="M7 9l5-5 5 5" />
+      <path d="M5 19.5h14" />
+    </>
+  ),
+  // 地球儀。言語。
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M3.5 12h17M12 3.5c2.4 2.4 3.6 5.2 3.6 8.5s-1.2 6.1-3.6 8.5c-2.4-2.4-3.6-5.2-3.6-8.5s1.2-6.1 3.6-8.5z" />
+    </>
+  ),
+  // キーボード。キーボード操作。
+  keyboard: (
+    <>
+      <rect x="3" y="6.5" width="18" height="11" rx="1.5" />
+      <path d="M7 10h.01M10 10h.01M13 10h.01M16 10h.01M7 13.5h.01M17 13.5h.01M9.5 13.5h5" />
+    </>
+  ),
+  // 〇の中に「i」。Relata について（info は「！」で注意書きに使うので別にする）。
+  about: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 11v5.5" />
+      <circle cx="12" cy="7.8" r="0.6" fill="currentColor" />
+    </>
+  ),
+  // 書類。選んだファイル。
+  file: (
+    <>
+      <path d="M7 3.5h7l4 4v13H7z" />
+      <path d="M14 3.5v4h4M9.5 12h6M9.5 15.5h6" />
+    </>
+  ),
+  // 4 分の 3 の円。読み込み中（CSS で回す。動きを減らす設定では回さない）。
+  spinner: <path d="M12 4a8 8 0 1 1-8 8" />,
 };
 
 /**

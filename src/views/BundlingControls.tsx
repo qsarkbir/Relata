@@ -58,7 +58,8 @@ export function BundlingStatus({ view, enabled, controller }: StatusProps) {
               controller.cancel();
             }}
           >
-            {t('graph.bundle.cancel')}
+            {/* 【なぜ】進行中の処理を止めるボタンは「中止」に揃える（D-84 (6)）。 */}
+            {t('tasks.cancel')}
           </button>
         </div>
       );

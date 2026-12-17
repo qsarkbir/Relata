@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../hooks';
 import { Icon } from './icons';
+import './dialog.css';
 
 /** {@link InfoTip} の props。 */
 interface InfoTipProps {
@@ -59,7 +60,8 @@ export function InfoTip({ topic, children, count }: InfoTipProps) {
       {createPortal(
         <dialog
           ref={ref}
-          className="modal-dialog info-dialog"
+          className="rl-dialog info-dialog"
+          data-size="md"
           aria-labelledby={titleId}
           // 【なぜ】portal で描いても、React のイベントは部品の親（読み込みのウィザードなど）へ伝わる。
           // そのままだと、このダイアログを Esc で閉じたとき、親のダイアログの close や cancel の
@@ -79,18 +81,39 @@ export function InfoTip({ topic, children, count }: InfoTipProps) {
             if (!event.currentTarget.open) setOpen(false);
           }}
         >
-          <h2 id={titleId}>{open ? topic : ''}</h2>
-          {open && <div className="info-body">{children}</div>}
+          {/* 【なぜ】共通のダイアログ（Dialog）と同じ 3 段の見た目にする（D-84）。ただし、親のダイアログへ
+              イベントを伝えない処理が要るので、骨格の部品は使わず、同じクラス名で組む。 */}
+          <header className="rl-dialog-head">
+            <h2 id={titleId} className="rl-dialog-title">
+              {open ? topic : ''}
+            </h2>
+            <button
+              type="button"
+              className="rl-dialog-close"
+              aria-label={t('dialog.close')}
+              title={t('dialog.close')}
+              onClick={() => {
+                ref.current?.close();
+              }}
+            >
+              <Icon name="close" />
+            </button>
+          </header>
+          <div className="rl-dialog-body">
+            {open && <div className="info-body">{children}</div>}
+          </div>
           {/* 【なぜ】form method="dialog" を使わない。この部品は検索のフォームの中にも置くので、
             form を入れ子にしないため。 */}
-          <button
-            type="button"
-            onClick={() => {
-              ref.current?.close();
-            }}
-          >
-            {t('about.close')}
-          </button>
+          <footer className="rl-dialog-foot">
+            <button
+              type="button"
+              onClick={() => {
+                ref.current?.close();
+              }}
+            >
+              {t('dialog.close')}
+            </button>
+          </footer>
         </dialog>,
         document.body,
       )}

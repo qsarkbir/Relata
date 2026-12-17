@@ -12,11 +12,11 @@
 
 ### できること
 
-1. 「表データを読み込む」からCSV/TSV/Excel（xlsx）を選ぶか、CSV/TSVを貼り付けます。差出人・受取人が並ぶ1表と、ノード表・エッジ表の2表に対応します。
+1. メニュー（≡）の「表データを読み込む…」で、CSV/TSV/Excel（xlsx）のファイルを選ぶ（ドラッグでも可）か、「貼り付け」のタブでCSV/TSVを貼り付けます。差出人・受取人が並ぶ1表と、ノード表・エッジ表の2表に対応します。旧 Palladio・GEXF・GraphML のファイルは「他のツール」のタブから読み込みます。読み込みは「入力 → 列の設定 → 確認」の 3 段階です。
 2. プレビューで文字コードとシートを確かめ、列の用途・型・暦・複数値の区切り・欠損記号を設定します。警告を確認してから読み込みを確定します。
 3. ファセット・数値範囲・検索で絞り込み、グラフと指標を確認します。グラフではレイアウト、サイズ・色・形、向きの表現を選び、検索・拡大・移動・ドラッグ固定ができます。
-4. 「書き出し」から、図を SVG・PNG（1・2・4 倍）・PDF で、ネットワークを GraphML・GEXF で、データと指標を CSV で書き出せます。図には凡例と出典表記を入れるかを選べます。PDF は日本語とアラビア文字を正しく出すため文字を輪郭として描くので、PDF の中の文字は検索できません。CSV式保護を有効にして書き出した値は、読み込み時にも保護解除を明示すると元へ戻せます。
-5. 「保存」で配置・フィルタ・表示設定を含むRelataプロジェクトを保存します。「プロジェクトを開く」で再開できます。自動保存は同じブラウザ内に残ります。
+4. 「書き出す…」で対象と形式を選び、図を SVG・PNG（1・2・4 倍）・PDF で、ネットワークを GraphML・GEXF で、データと指標を CSV で書き出せます。図には凡例と出典表記を入れるかを選べます。PDF は日本語とアラビア文字を正しく出すため文字を輪郭として描くので、PDF の中の文字は検索できません。CSV式保護を有効にして書き出した値は、読み込み時にも保護解除を明示すると元へ戻せます。
+5. 「プロジェクトを保存…」で配置・フィルタ・表示設定を含むRelataプロジェクトをダウンロードします。「プロジェクトを開く…」で再開できます。自動保存は同じブラウザ内に残ります（削除は「プロジェクトを保存…」の「このブラウザの自動保存」から）。
 
 フェーズ 2（v0.2）で加わった主な機能:
 
@@ -100,11 +100,11 @@ npm run test:e2e  # E2E テスト（Playwright）
 
 ### What you can do
 
-1. Choose **Import tables** to open CSV/TSV/Excel (xlsx), or paste CSV/TSV. Use one relationship table with sender/recipient columns, or separate node and edge tables.
+1. Choose **Import table data…** in the menu (≡) to open CSV/TSV/Excel (xlsx) files (or drag them in), or paste CSV/TSV on the **Paste** tab. Use one relationship table with sender/recipient columns, or separate node and edge tables. Old Palladio, GEXF and GraphML files go on the **Other tools** tab. Importing has three steps: input, columns and review.
 2. Check the encoding and worksheet preview, map columns, and set types, calendars, multiple-value separators and missing tokens. Review warnings before applying the import.
 3. Filter by facets, numeric ranges or text. Inspect the graph and metrics, choose layout and appearance, search, zoom, pan, and drag nodes to pin them.
-4. Use **Export** to save figures as SVG, PNG (1×, 2×, 4×) or PDF, networks as GraphML or GEXF, and data and metrics as CSV. You can choose whether figures include a legend and a credit line. PDF draws text as outlines so that Japanese and Arabic come out correctly, which means text in the PDF cannot be searched. To restore values protected against spreadsheet formulas, explicitly select formula-protection removal during import.
-5. Save a Relata project to preserve positions, filters and display settings, and reopen it with **Open project**. Autosave stays in the same browser.
+4. Use **Export…**, choosing what to export and the format, to save figures as SVG, PNG (1×, 2×, 4×) or PDF, networks as GraphML or GEXF, and data and metrics as CSV. You can choose whether figures include a legend and a credit line. PDF draws text as outlines so that Japanese and Arabic come out correctly, which means text in the PDF cannot be searched. To restore values protected against spreadsheet formulas, explicitly select formula-protection removal during import.
+5. Use **Save project…** to download a Relata project that preserves positions, filters and display settings, and reopen it with **Open project…**. Autosave stays in the same browser (you can delete it under “Autosave in this browser” in **Save project…**).
 
 Main additions in Phase 2 (v0.2):
 

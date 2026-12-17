@@ -55,7 +55,12 @@ test.describe('FR-UI-01: 言語の切り替え', () => {
     // 初期（日本語）: 案内文とメニューの選択状態。
     await expect(page.getByText('データがまだ読み込まれていません')).toBeVisible();
     await menuButton(page).click();
-    const group = page.getByRole('menu').getByRole('group', { name: '言語' });
+    // 操作: 「言語」を押すと、右に言語のサブメニューが開く（T4-18）。
+    const language = page.getByRole('menuitem', { name: '言語' });
+    await expect(language).toHaveAttribute('aria-haspopup', 'menu');
+    await language.click();
+    await expect(language).toHaveAttribute('aria-expanded', 'true');
+    const group = page.getByRole('menu', { name: '言語' });
     await expect(group.getByRole('menuitemradio', { name: '日本語' })).toHaveAttribute(
       'aria-checked',
       'true',
@@ -75,7 +80,8 @@ test.describe('FR-UI-01: 言語の切り替え', () => {
     await expect(page).toHaveTitle('Relata');
     await expect(page.getByText('No data has been loaded yet')).toBeVisible();
     await menuButton(page).click();
-    const enGroup = page.getByRole('menu').getByRole('group', { name: 'Language' });
+    await page.getByRole('menuitem', { name: 'Language' }).click();
+    const enGroup = page.getByRole('menu', { name: 'Language' });
     await expect(enGroup.getByRole('menuitemradio', { name: 'English' })).toHaveAttribute(
       'aria-checked',
       'true',
@@ -86,26 +92,77 @@ test.describe('FR-UI-01: 言語の切り替え', () => {
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 
-    // 操作: 日本語に戻して、また再読み込み。
+    // 操作: 日本語に戻して、また再読み込み。キーボードで: → で開き、↓↑ で選び、Enter で決める。
     await menuButton(page).click();
-    await page.getByRole('menuitemradio', { name: '日本語' }).click();
+    await page.getByRole('menuitem', { name: 'Language' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('menuitemradio', { name: 'English' })).toBeFocused();
+    // ← で親のメニューへ戻る（サブメニューは閉じる）。
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.getByRole('menuitem', { name: 'Language' })).toBeFocused();
+    await expect(page.getByRole('menuitemradio')).toHaveCount(0);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowUp');
+    await expect(page.getByRole('menuitemradio', { name: '日本語' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menu')).toHaveCount(0);
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
   });
 });
 
-test.describe('FR-UI-05: このツールについて', () => {
+test.describe('FR-UI-01: 言語の子メニュー（ポインターと画面の大きさ）', () => {
+  test.use({ locale: 'ja-JP' });
+
+  test('FR-UI-01: ポインターで開いた子メニューへも → で入れる（PR #87 のレビュー）', async ({
+    page,
+  }) => {
+    await startApp(page);
+    await menuButton(page).click();
+    const language = page.getByRole('menuitem', { name: '言語' });
+    // 操作: 「言語」にフォーカスし、ポインターを載せて子を開く。
+    await language.focus();
+    await language.hover();
+    await expect(language).toHaveAttribute('aria-expanded', 'true');
+    await expect(language).toBeFocused();
+    // 操作: → ↓。期待: 子の中で動く（親の「キーボード操作」へは行かない）。
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('menuitemradio', { name: '日本語' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('menuitemradio', { name: 'English' })).toBeFocused();
+  });
+
+  test('FR-UI-01 / NFR-06: 横長で低い画面でも、言語の子メニューが画面に収まり選べる（PR #87 のレビュー）', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 900, height: 360 });
+    await startApp(page);
+    await menuButton(page).click();
+    const language = page.getByRole('menuitem', { name: '言語' });
+    await language.hover();
+    await expect(language).toHaveAttribute('aria-expanded', 'true');
+    const english = page.getByRole('menuitemradio', { name: 'English' });
+    const box = await english.boundingBox();
+    // 期待: English が画面の中にある。
+    expect(box).not.toBeNull();
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(360);
+    await english.click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  });
+});
+
+test.describe('FR-UI-05: Relata について', () => {
   test.use({ locale: 'en-US' });
 
   test('FR-UI-05: ダイアログに Palladio、BSD-3-Clause、ライブラリ（react、react-dom、zustand）が出る', async ({
     page,
   }) => {
     await startApp(page);
-    // 操作: メニューの「About this tool」を選ぶ。
-    await (await menuItem(page, 'About this tool')).click();
+    // 操作: メニューの「About Relata」を選ぶ。
+    await (await menuItem(page, 'About Relata')).click();
 
-    const dialog = page.getByRole('dialog', { name: 'About this tool' });
+    const dialog = page.getByRole('dialog', { name: 'About Relata' });
     await expect(dialog).toBeVisible();
     // 期待: 由来とライセンス。
     await expect(dialog).toContainText('Palladio');
@@ -123,8 +180,8 @@ test.describe('FR-UI-05: このツールについて', () => {
     page,
   }) => {
     await startApp(page);
-    await (await menuItem(page, 'About this tool')).click();
-    const dialog = page.getByRole('dialog', { name: 'About this tool' });
+    await (await menuItem(page, 'About Relata')).click();
+    const dialog = page.getByRole('dialog', { name: 'About Relata' });
     for (const name of ['Overview', 'Tutorial', 'Data & network', 'Licence', 'Libraries & fonts'])
       await expect(dialog.getByRole('tab', { name })).toBeVisible();
     // 期待: 長いタブ（ライブラリ）でも、閉じるボタンは画面の中に見えている。
@@ -137,7 +194,7 @@ test.describe('FR-UI-05: このツールについて', () => {
     await expect(dialog).toBeHidden();
     const samples = page.getByRole('dialog', { name: 'Open a sample' });
     await samples
-      .getByRole('button', { name: 'Load sample: Fictional correspondence network (tutorial)' })
+      .getByRole('button', { name: 'Open sample: Fictional correspondence network' })
       .click();
     await expect(samples).toBeHidden();
     await expect(loadedNotice(page)).toContainText('A Fictional Correspondence Network');
@@ -160,11 +217,11 @@ test.describe('NFR-07: キーボード操作', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByRole('menuitem', { name: 'Import table data…' })).toBeFocused();
     await page.keyboard.press('ArrowUp');
-    await expect(page.getByRole('menuitem', { name: 'About this tool' })).toBeFocused();
+    await expect(page.getByRole('menuitem', { name: 'About Relata' })).toBeFocused();
 
     // 操作: Enter で開く。
     await page.keyboard.press('Enter');
-    const dialog = page.getByRole('dialog', { name: 'About this tool' });
+    const dialog = page.getByRole('dialog', { name: 'About Relata' });
     await expect(dialog).toBeVisible();
     // 期待: フォーカスはダイアログの中に移る。
     await expect(dialog.locator(':focus')).toHaveCount(1);
@@ -181,9 +238,45 @@ test.describe('NFR-07: キーボード操作', () => {
     await (await menuItem(page, 'Keyboard shortcuts')).click();
     const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
     await expect(dialog).toBeVisible();
-    for (const key of ['/', '+', '-', '0', 'Ctrl/⌘ + S', 'Ctrl/⌘ + O'])
-      await expect(dialog.getByRole('rowheader', { name: key, exact: true })).toBeVisible();
+    // 期待: 機能ごとの見出しで分かれ、キーはキートップの形（kbd）で出る。Mac 以外の修飾キーは Ctrl。
+    for (const name of ['Search and selection', 'View', 'Filters', 'Project'])
+      await expect(dialog.getByRole('heading', { name, exact: true })).toBeVisible();
+    const save = dialog.locator('.keys-row').filter({ hasText: 'Save project' });
+    await expect(save.locator('kbd')).toHaveText(['Ctrl', 'S']);
+    const open = dialog.locator('.keys-row').filter({ hasText: 'Open project' });
+    await expect(open.locator('kbd')).toHaveText(['Ctrl', 'O']);
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+  });
+});
+
+test.describe('NFR-06: 狭い画面のメニュー（T4-18）', () => {
+  test.use({ locale: 'ja-JP', viewport: { width: 390, height: 760 } });
+
+  test('NFR-06 / FR-UI-01: データが無くてもメニューを押せ、言語は同じメニューの中で切り替え、読み込みの知らせにメニューが隠れない', async ({
+    page,
+  }) => {
+    await startApp(page);
+    // 期待: データが無い狭い画面でも、メニュー（≡）を押せる（以前は空の画面の下に隠れて押せなかった）。
+    await menuButton(page).click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    // 操作: 「言語」。狭い画面では右に開かず、同じメニューの中で一覧に切り替わる。
+    await page.getByRole('menuitem', { name: '言語' }).click();
+    await expect(page.getByRole('menu')).toHaveCount(1);
+    await expect(page.getByRole('menuitemradio', { name: '日本語' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    // 操作: 「‹ メニュー」で元の一覧へ戻る。
+    await page.getByRole('menuitem', { name: 'メニュー', exact: true }).click();
+    await expect(page.getByRole('menuitem', { name: 'Relata について' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    // 操作: 見本を開く。読み込みの知らせが出ている間も、メニューの項目を押せる。
+    await page
+      .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を開く' })
+      .click();
+    await expect(loadedNotice(page)).toBeVisible();
+    await (await menuItem(page, /^プロジェクトを保存…/)).click();
+    await expect(page.getByRole('dialog', { name: 'プロジェクトを保存' })).toBeVisible();
   });
 });

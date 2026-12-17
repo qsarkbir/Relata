@@ -1,7 +1,9 @@
 import { expect, test, type Download, type Page } from './fixtures';
 import { readFileSync } from 'node:fs';
 import {
+  chooseExport,
   exportFigureAs,
+  exportRunButton,
   openExportDialog,
   openProject,
   saveMenuItem,
@@ -35,13 +37,31 @@ test.describe('T2-08: 書き出し', () => {
     await startApp(page);
     await openProject(page, 'maghrib.relata.json');
     await (await saveMenuItem(page)).click();
-    const save = page.getByRole('dialog', { name: '保存', exact: true });
-    await expect(save.getByRole('button', { name: /^プロジェクトを保存/ })).toBeVisible();
+    const save = page.getByRole('dialog', { name: 'プロジェクトを保存', exact: true });
+    await expect(save.getByRole('button', { name: 'ダウンロード', exact: true })).toBeVisible();
     await expect(save.getByRole('button', { name: /SVG|PNG|PDF|図を保存/ })).toHaveCount(0);
     await page.keyboard.press('Escape');
+    // 書き出しは「対象 → 形式」の順に選び、実行のボタンは 1 つだけ（T4-18）。
     const dialog = await openExportDialog(page);
-    for (const name of ['SVG', 'PNG', 'PDF', 'GraphML', 'GEXF', 'ノードCSV', 'エッジCSV']) {
-      await expect(dialog.getByRole('button', { name, exact: true })).toBeEnabled();
+    for (const [target, formats] of [
+      ['graph', ['svg', 'png', 'pdf']],
+      ['network', ['graphml', 'gexf']],
+    ] as const) {
+      await dialog.getByRole('combobox', { name: '対象', exact: true }).selectOption(target);
+      await expect(
+        dialog.getByRole('combobox', { name: '形式', exact: true }).locator('option'),
+      ).toHaveCount(formats.length);
+      for (const format of formats) {
+        await dialog.getByRole('combobox', { name: '形式', exact: true }).selectOption(format);
+        await expect(exportRunButton(dialog)).toBeEnabled();
+      }
+    }
+    await dialog.getByRole('combobox', { name: '対象', exact: true }).selectOption('table');
+    for (const kind of ['nodes', 'edges']) {
+      await dialog.getByRole('combobox', { name: '内容', exact: true }).selectOption(kind);
+      await expect(
+        dialog.getByRole('button', { name: 'CSV で書き出す', exact: true }),
+      ).toBeEnabled();
     }
   });
 
@@ -63,11 +83,11 @@ test.describe('T2-08: 書き出し', () => {
     // 構造: 凡例の <g> はラベルの <g> の後ろ。編集しやすいよう、<g> の入れ子は 1 段。
     expect(svg.indexOf('id="labels"')).toBeLessThan(svg.indexOf('id="legend"'));
 
-    const dialog = await openExportDialog(page);
-    await dialog.getByLabel('凡例を入れる', { exact: false }).uncheck();
-    await dialog.getByLabel('出典表記を入れる', { exact: false }).uncheck();
+    const dialog = await chooseExport(page, { target: 'graph', format: 'svg' });
+    await dialog.getByLabel('凡例を含める', { exact: false }).uncheck();
+    await dialog.getByLabel('出典を含める', { exact: false }).uncheck();
     const pending = page.waitForEvent('download');
-    await dialog.getByRole('button', { name: 'SVG', exact: true }).click();
+    await dialog.getByRole('button', { name: 'SVG で書き出す', exact: true }).click();
     const plain = readFileSync(await (await pending).path(), 'utf8');
     expect(plain).not.toContain('id="legend"');
     expect(plain).not.toContain('Relata で作成');
@@ -81,9 +101,9 @@ test.describe('T2-08: 書き出し', () => {
     await switchLocale(page, 'English');
     const dialog = page.getByRole('dialog', { name: 'Export' });
     await (await menuItem(page, 'Export…')).click();
-    await dialog.getByLabel('Include a legend', { exact: false }).uncheck();
+    await dialog.getByLabel('Include the legend', { exact: false }).uncheck();
     const pending = page.waitForEvent('download');
-    await dialog.getByRole('button', { name: 'SVG', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Export as SVG', exact: true }).click();
     const svg = readFileSync(await (await pending).path(), 'utf8');
     expect(svg).toContain('Made with Relata');
     expect(svg).toMatch(/Created: \d{4}-\d{2}-\d{2}/);
@@ -93,16 +113,16 @@ test.describe('T2-08: 書き出し', () => {
   test('FR-OUT-03: PNG は倍率に従った大きさで保存される（1倍と 2倍）', async ({ page }) => {
     await startApp(page);
     await openProject(page, 'maghrib.relata.json');
-    const dialog = await openExportDialog(page);
+    const dialog = await chooseExport(page, { target: 'graph', format: 'png' });
     await dialog.getByLabel('PNG の倍率').selectOption('1');
     const pending1 = page.waitForEvent('download');
-    await dialog.getByRole('button', { name: 'PNG', exact: true }).click();
+    await dialog.getByRole('button', { name: 'PNG で書き出す', exact: true }).click();
     const one = await pending1;
     expect(one.suggestedFilename()).toMatch(/\.png$/);
     const size1 = pngSize(readFileSync(await one.path()));
     await dialog.getByLabel('PNG の倍率').selectOption('2');
     const pending2 = page.waitForEvent('download');
-    await dialog.getByRole('button', { name: 'PNG', exact: true }).click();
+    await dialog.getByRole('button', { name: 'PNG で書き出す', exact: true }).click();
     const size2 = pngSize(readFileSync(await (await pending2).path()));
     expect(size1.width).toBeGreaterThan(100);
     expect(Math.abs(size2.width - size1.width * 2)).toBeLessThanOrEqual(1);
@@ -123,8 +143,9 @@ test.describe('T2-08: 書き出し', () => {
     await openProject(page, 'maghrib.relata.json');
     // 書き出す前には、フォントを読み込んでいない。
     expect(fonts).toEqual([]);
-    const dialog = await openExportDialog(page);
-    await expect(dialog.getByText('初回だけ読み込みます', { exact: false })).toBeVisible();
+    // 注意は、選んだ形式に関わるものだけを出す（T4-18）。PDF を選ぶとフォントの注意が出る。
+    const dialog = await chooseExport(page, { target: 'graph', format: 'pdf' });
+    await expect(dialog.getByText('初回だけフォント', { exact: false })).toBeVisible();
     const first = await download(page, 'PDF');
     expect(first.name).toMatch(/\.pdf$/);
     expect(first.bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-');
@@ -177,8 +198,8 @@ test.describe('T2-08: 書き出し', () => {
     await openProject(page, 'maghrib.relata.json');
     await openPanelTab(page, '指標');
     await expect(page.getByTestId('metric-global-nodeCount')).toBeVisible();
-    const dialog = await openExportDialog(page);
-    const button = dialog.getByRole('button', { name: '全体指標CSV', exact: true });
+    const dialog = await chooseExport(page, { target: 'table', csv: 'global' });
+    const button = exportRunButton(dialog);
     await expect(button).toBeEnabled();
     const pending = page.waitForEvent('download');
     await button.click();

@@ -125,7 +125,7 @@ test.describe('時期ごとの欠損率（サンプル）', () => {
   /** 公開サンプル（日付は属性 Year、ノード 219）を開く。 */
   async function loadSample(page: Page): Promise<void> {
     await page
-      .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を読み込む' })
+      .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を開く' })
       .click();
     await expect(counts(page)).toContainText('/ 219');
     await page.getByRole('checkbox', { name: '孤立ノードを表示する' }).check();

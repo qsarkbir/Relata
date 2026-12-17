@@ -7,6 +7,10 @@ export const MAGHRIB_SAMPLE = {
   description:
     'This dataset records the social network of scholars and Sufis in the Maghrib during the fifteenth and sixteenth centuries. It is derived from Dawḥat al-nāshir li-maḥāsin man kāna bi-l-Maghrib min mashāyikh al-qarn al-ʿāshir by Ibn ʿAskar al-Shafshāwanī (d. 986/1578), and was originally prepared for Palladio to visualize the network on a map.',
   path: 'samples/maghrib.relata.json',
+  /** 選択画面の小さな図（scripts/sample-thumbnails.mjs が実際のデータから作る）。 */
+  thumbnail: 'samples/maghrib.thumb.svg',
+  /** ノードとエッジの数（選択画面に出す。ファイルと食い違わないことを catalog.test.ts で確かめる）。 */
+  size: { nodes: 219, edges: 204 },
 } as const;
 
 /**
@@ -21,6 +25,8 @@ export const LETTERS_SAMPLE = {
   description:
     'A fictional tutorial dataset. The people and letters are invented; only the cities, their coordinates and the historical background (the Ottoman conquest of Egypt in 923/1517, Portuguese expansion into the Indian Ocean, the Battle of Chaldiran in 920/1514) are real. It contains 38 people in 18 cities and 320 dated letters, with dates written in the Hijri calendar as in the sources, including approximate dates, ranges and lost dates.',
   path: 'samples/letters.relata.json',
+  thumbnail: 'samples/letters.thumb.svg',
+  size: { nodes: 38, edges: 320 },
   /** 読み込みのウィザードの練習に使う 2 表（CSV。サイトに同梱）。 */
   tables: { persons: 'samples/letters/persons.csv', letters: 'samples/letters/letters.csv' },
 } as const;

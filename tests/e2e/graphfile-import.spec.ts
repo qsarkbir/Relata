@@ -40,30 +40,31 @@ test('FR-IN-10 / NFR-02: GEXF をウィザードで読み込み、座標を最�
     hosts.add(new URL(request.url()).hostname);
   });
   await startApp(page);
-  await openImportWizard(page);
-  const dialog = page.getByRole('dialog', { name: '表データの読み込み', exact: true });
+  await openImportWizard(page, 'external');
+  const dialog = page.getByRole('dialog', { name: '表データを読み込む', exact: true });
   await dialog
     .getByLabel('旧 Palladio（.json）、GEXF、GraphML のファイル')
     .setInputFiles(fixture('scholars.gexf', 'application/xml'));
   const summary = dialog.getByTestId('graphfile-summary');
   await expect(summary).toContainText('GEXF のノード 5 件とエッジ 5 件を読み取りました');
-  await expect(dialog.getByLabel('プロジェクトの題名')).toHaveValue('学者の往来（合成）');
-  // 有向と無向が混在するので、向きは「混在」になる。
-  await expect(dialog.getByLabel('グラフの向き')).toHaveValue('mixed');
   await expect(summary.getByLabel(/ファイルの座標をグラフ図の最初の配置に使う/u)).toBeChecked();
   await summary.getByText('読み込まないもの・読み替えたもの（2 件）').click();
   await expect(summary).toContainText('複数の期間（1 件）。最も広い 1 つの期間にまとめます');
   await expect(summary).toContainText('図の見た目（色、大きさ、形、線の太さ）');
   await page.screenshot({ path: 'test-results/graphfile-files.png' });
-  await dialog.getByRole('button', { name: '列の対応へ', exact: true }).click();
+  await dialog.getByRole('button', { name: '列の設定へ', exact: true }).click();
+  // プロジェクト名と向きは、列の設定の段階にある（T4-18）。
+  await expect(dialog.getByLabel('プロジェクト名')).toHaveValue('学者の往来（合成）');
+  // 有向と無向が混在するので、向きは「混在」になる。
+  await expect(dialog.getByLabel('グラフの向き')).toHaveValue('mixed');
   // 型の列（type）と期間（start、end）は、前もって用途が埋まっている。
   await expect(dialog.getByLabel('ノード表 3 type 用途', { exact: true })).toHaveValue('type');
   await expect(dialog.getByLabel('ノード表 6 start 用途', { exact: true })).toHaveValue('start');
   await expect(dialog.getByLabel('エッジ表 5 weight 用途', { exact: true })).toHaveValue('weight');
   await page.screenshot({ path: 'test-results/graphfile-columns.png' });
-  await dialog.getByRole('button', { name: '変換して結果を確認', exact: true }).click();
+  await dialog.getByRole('button', { name: '確認へ', exact: true }).click();
   await expect(dialog).toContainText('ノード 5 件、エッジ 5 件');
-  await dialog.getByRole('button', { name: 'このデータを読み込む', exact: true }).click();
+  await dialog.getByRole('button', { name: '読み込む', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(counts(page)).toContainText('5 / 5 ノード');
   await expect(counts(page)).toContainText('5 / 5 エッジ');
@@ -83,30 +84,30 @@ test('FR-IN-10: GraphML をウィザードで読み込める（既定値、yFile
   page,
 }) => {
   await startApp(page);
-  await openImportWizard(page);
-  const dialog = page.getByRole('dialog', { name: '表データの読み込み', exact: true });
+  await openImportWizard(page, 'external');
+  const dialog = page.getByRole('dialog', { name: '表データを読み込む', exact: true });
   await dialog
     .getByLabel('旧 Palladio（.json）、GEXF、GraphML のファイル')
     .setInputFiles(fixture('scholars.graphml', 'application/xml'));
   const summary = dialog.getByTestId('graphfile-summary');
   await expect(summary).toContainText('GraphML のノード 3 件とエッジ 3 件を読み取りました');
-  await expect(dialog.getByLabel('プロジェクトの題名')).toHaveValue('scholars');
-  await expect(dialog.getByLabel('グラフの向き')).toHaveValue('undirected');
   await summary.getByText(/読み込まないもの・読み替えたもの/u).click();
   await expect(summary).toContainText('グラフ全体の属性「note」');
-  await dialog.getByRole('button', { name: '列の対応へ', exact: true }).click();
-  await dialog.getByRole('button', { name: '変換して結果を確認', exact: true }).click();
+  await dialog.getByRole('button', { name: '列の設定へ', exact: true }).click();
+  await expect(dialog.getByLabel('プロジェクト名')).toHaveValue('scholars');
+  await expect(dialog.getByLabel('グラフの向き')).toHaveValue('undirected');
+  await dialog.getByRole('button', { name: '確認へ', exact: true }).click();
   await expect(dialog).toContainText('ノード 3 件、エッジ 3 件');
   await expect(dialog).toContainText('警告はありません');
-  await dialog.getByRole('button', { name: 'このデータを読み込む', exact: true }).click();
+  await dialog.getByRole('button', { name: '読み込む', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(counts(page)).toContainText('3 / 3 ノード');
 });
 
 test('FR-IN-10 / R-53: 壊れたファイルは、理由を示して読まない', async ({ page }) => {
   await startApp(page);
-  await openImportWizard(page);
-  const dialog = page.getByRole('dialog', { name: '表データの読み込み', exact: true });
+  await openImportWizard(page, 'external');
+  const dialog = page.getByRole('dialog', { name: '表データを読み込む', exact: true });
   await dialog.getByLabel('旧 Palladio（.json）、GEXF、GraphML のファイル').setInputFiles({
     name: 'broken.gexf',
     mimeType: 'application/xml',

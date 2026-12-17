@@ -14,6 +14,12 @@
   border-inline-end: var(--rl-border-width) solid var(--rl-border-panel);
   box-shadow: 2px 0 8px rgb(31 35 40 / 0.05);
 }
+/* 【なぜ】メニュー（≡）と検索の候補は左パネルの中にあるので、パネルの重なりの順で描かれる。開いている間は、
+   パネルごと知らせ（z-index 20）や進行表示（25）より上に出す。狭い画面で、読み込みの知らせがメニューの
+   項目を覆って押せなかった（T4-18 で見つけた）。 */
+.left-panel:has(.shell-menu, .shell-search-results) {
+  z-index: 45;
+}
 /* 畳むと、検索と件数・チップだけが浮いて残る（Design の「パネルを畳んだ状態」）。 */
 .left-panel[data-open='false'] {
   background: none;
@@ -549,6 +555,11 @@
   .app[data-empty='true'] .left-panel .panel-body,
   .app[data-empty='true'] .left-panel .panel-handle {
     display: none;
+  }
+  /* 【なぜ】pointer-events: none は子に受け継がれる。検索の箱（メニューのボタンを含む）だけは押せるように
+     戻す。戻さないと、データが無い狭い画面でメニュー（≡）を押せなかった（T4-18 で見つけた）。 */
+  .app[data-empty='true'] .left-panel .panel-top > .shell-search {
+    pointer-events: auto;
   }
 }
 

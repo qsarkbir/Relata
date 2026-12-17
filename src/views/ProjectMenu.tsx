@@ -17,6 +17,8 @@ import { useData, useT, useUi } from './hooks';
 import { ModalDialog } from './ModalDialog';
 import { PROJECT_FILE_INPUT_ID } from './shell/AppMenu';
 import { ConfirmOpenDialog } from './ConfirmOpenDialog';
+import { ConfirmDialog } from './ui/ConfirmDialog';
+import { Icon } from './ui/icons';
 import { downloadText, projectFileName } from './projectFile';
 import { localDateString } from './export/exportActions';
 import { openProjectFile } from './projectLoad';
@@ -46,6 +48,9 @@ export function ProjectMenu({ onClearAutosave }: ProjectMenuProps) {
   const input = useRef<HTMLInputElement>(null);
   // 【なぜ】データがあるときは、選んだファイルをいったん持ち、確認の後で読む（D-33 (1)）。
   const [pending, setPending] = useState<File | null>(null);
+  // 自動保存の削除の確認を開いているか（§6.4。「無効にする」と取り違えないよう、消す前に確かめる）。
+  const [confirmClear, setConfirmClear] = useState(false);
+  const downloadButton = useRef<HTMLButtonElement>(null);
 
   const save = (): void => {
     const snapshot = takeSnapshot(dataStore, filterStore, {
@@ -70,36 +75,61 @@ export function ProjectMenu({ onClearAutosave }: ProjectMenuProps) {
     else if (saved.tileUrlDropped) projectNoticeStore.getState().show({ kind: 'tile-url-dropped' });
   };
 
+  const close = (): void => {
+    setOpenDialog(null);
+  };
   return (
     <>
-      <ModalDialog id="save" title={t('save.title')} className="save-dialog">
-        <ul className="save-choices">
-          <li>
+      <ModalDialog
+        id="save"
+        title={t('save.title')}
+        size="sm"
+        className="save-dialog"
+        // 【なぜ】保存のダイアログを開くのは保存するため。Enter ですぐダウンロードできるよう、主ボタンに置く。
+        initialFocus={downloadButton}
+        footer={
+          <>
+            <button type="button" onClick={close}>
+              {t('dialog.cancel')}
+            </button>
+            {/* 【なぜ】保存はブラウザのダウンロードなので、実際の動きどおり「ダウンロード」と書く（§6.4）。 */}
             <button
+              ref={downloadButton}
               type="button"
+              className="rl-primary"
               disabled={!hasData}
               onClick={() => {
-                setOpenDialog(null);
+                close();
                 save();
               }}
             >
-              {t('save.project')}
+              {t('save.download')}
             </button>
-            <p>{t('save.project.hint')}</p>
-          </li>
-        </ul>
-        <h3>{t('save.autosave')}</h3>
-        <p>{t('save.autosave.hint')}</p>
-        <button
-          type="button"
-          onClick={() => {
-            setOpenDialog(null);
-            onClearAutosave();
+          </>
+        }
+      >
+        <SaveBody
+          onAskClear={() => {
+            setConfirmClear(true);
           }}
-        >
-          {t('project.clearAutosave')}
-        </button>
+        />
       </ModalDialog>
+      <ConfirmDialog
+        open={confirmClear}
+        title={t('save.clear.title')}
+        confirmLabel={t('save.clear.confirm')}
+        danger
+        onCancel={() => {
+          setConfirmClear(false);
+        }}
+        onConfirm={() => {
+          setConfirmClear(false);
+          close();
+          onClearAutosave();
+        }}
+      >
+        <p>{t('save.clear.body')}</p>
+      </ConfirmDialog>
       {/* 【なぜ】見えない input を、メニューの「プロジェクトを開く…」と Ctrl/⌘+O から開く（ID で探す）。 */}
       <input
         ref={input}
@@ -119,7 +149,7 @@ export function ProjectMenu({ onClearAutosave }: ProjectMenuProps) {
         }}
       />
       <ConfirmOpenDialog
-        fileName={pending === null ? null : pending.name}
+        target={pending === null ? null : { name: pending.name, kind: 'project' }}
         onConfirm={() => {
           if (pending !== null) void openProjectFile(pending, uiStore);
           setPending(null);
@@ -128,6 +158,42 @@ export function ProjectMenu({ onClearAutosave }: ProjectMenuProps) {
           setPending(null);
         }}
       />
+    </>
+  );
+}
+
+/**
+ * 保存のダイアログの本文（§6.4）。実際にできるファイルの名前と、保存する内容を短く示す。
+ * 自動保存の管理は、保存の操作と取り違えないよう、折りたたみの中に分ける。
+ *
+ * @param props - 自動保存の削除を確かめる操作
+ * @returns 本文
+ */
+function SaveBody({ onAskClear }: { readonly onAskClear: () => void }) {
+  const t = useT();
+  const title = useData((s) => s.dataset?.meta.title ?? null);
+  return (
+    <>
+      {title === null ? (
+        <p className="rl-muted">{t('save.noData')}</p>
+      ) : (
+        <>
+          <div className="save-file">
+            <Icon name="file" />
+            <bdi className="save-file-name">{projectFileName(title, localDateString())}</bdi>
+          </div>
+          <p className="rl-muted">{t('save.contents')}</p>
+        </>
+      )}
+      <details className="rl-disclosure save-autosave">
+        <summary>{t('save.autosave')}</summary>
+        <div className="rl-disclosure-body">
+          <p>{t('save.autosave.hint')}</p>
+          <button type="button" className="rl-danger" onClick={onAskClear}>
+            {t('project.clearAutosave')}
+          </button>
+        </div>
+      </details>
     </>
   );
 }

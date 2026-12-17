@@ -1,0 +1,343 @@
+/*
+ * ダイアログの共通の骨格と部品（UI 改善 第二弾 §5。設計書 D-84）。値は src/app/tokens.css の --rl-… から取る。
+ *
+ * 【なぜ】ダイアログごとに余白・見出し・ボタンの並びを決めていたので、画面ごとに規則が違っていた。
+ * ヘッダー・本文・フッターの 3 段と、その中で使う部品（ラベル、折りたたみ、注意、キー、ファイルの欄、
+ * 工程の表示）をここに集め、各ダイアログは中身だけを書く。
+ */
+
+/* ---- 骨格: ヘッダー・本文・フッター ---- */
+dialog.rl-dialog {
+  --dialog-w: 520px;
+  /* 【なぜ】画面の端から最低 12〜16px あける。狭い画面では左右 12px（§8）。 */
+  --dialog-gap: 16px;
+  inline-size: min(var(--dialog-w), calc(100vw - 2 * var(--dialog-gap)));
+  max-inline-size: none;
+  /* 【なぜ】スマートフォンのアドレスバーの出入りで高さが変わるので dvh を使い、安全領域を差し引く。 */
+  max-block-size: calc(
+    100dvh - 2 * var(--dialog-gap) - env(safe-area-inset-top, 0px) -
+      env(safe-area-inset-bottom, 0px)
+  );
+  padding: 0;
+  border: var(--rl-border-width) solid var(--rl-border-float);
+  border-radius: 10px;
+  box-shadow: var(--rl-shadow-menu);
+  color: var(--rl-text);
+  font-size: var(--rl-font-md);
+  overflow: hidden;
+}
+dialog.rl-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog.rl-dialog[data-size='confirm'] {
+  --dialog-w: 452px;
+}
+dialog.rl-dialog[data-size='sm'] {
+  --dialog-w: 460px;
+}
+dialog.rl-dialog[data-size='md'] {
+  --dialog-w: 520px;
+}
+dialog.rl-dialog[data-size='samples'] {
+  --dialog-w: 560px;
+}
+dialog.rl-dialog[data-size='input'] {
+  --dialog-w: 620px;
+}
+dialog.rl-dialog[data-size='about'] {
+  --dialog-w: 640px;
+}
+dialog.rl-dialog[data-size='wide'] {
+  --dialog-w: 1080px;
+}
+
+.rl-dialog-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 14px 12px;
+  padding-inline: 20px 12px;
+  border-block-end: var(--rl-border-width) solid var(--rl-divider);
+}
+.rl-dialog-title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.rl-dialog-close {
+  flex: none;
+  inline-size: 32px;
+  min-inline-size: 32px;
+  block-size: 32px;
+  min-block-size: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--rl-text-muted);
+}
+.rl-dialog-close .icon {
+  inline-size: 18px;
+  block-size: 18px;
+}
+.rl-dialog-body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow: auto;
+  /* 【なぜ】フォームや確定のボタンまで横にスクロールさせない（§8）。横に長いのはプレビューの表だけで、
+     その表は自分の枠の中で横にスクロールする（.rl-scroll-x）。 */
+  overflow-x: hidden;
+  padding: 16px 20px 20px;
+  line-height: 1.6;
+}
+.rl-dialog-body > :first-child {
+  margin-block-start: 0;
+}
+.rl-dialog-body > :last-child {
+  margin-block-end: 0;
+}
+.rl-dialog-body p {
+  margin-block: 0 10px;
+}
+.rl-dialog-foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+  border-block-start: var(--rl-border-width) solid var(--rl-divider);
+  background: var(--rl-surface);
+}
+.rl-dialog-foot-spacer {
+  flex: 1 1 auto;
+}
+.rl-dialog-foot button {
+  min-block-size: 36px;
+  padding-inline: 14px;
+  font-size: var(--rl-font-md);
+  font-weight: 500;
+}
+
+/* ---- ボタンの種類（青い塗りは 1 画面に 1 つ。§5.4） ---- */
+button.rl-danger {
+  border-color: var(--rl-danger);
+  color: var(--rl-danger);
+}
+button.rl-danger-fill {
+  border-color: var(--rl-danger);
+  background: var(--rl-danger);
+  color: #fff;
+}
+button.rl-danger-fill:hover:not(:disabled):not([aria-disabled='true']) {
+  background: #8c1d18;
+}
+
+/* ---- 文字の階層（§5.3） ---- */
+.rl-dialog .rl-dialog-section-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.rl-form-label {
+  display: block;
+  margin-block-end: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--rl-text);
+}
+.rl-form-row {
+  display: flex;
+  flex-direction: column;
+  margin-block-end: 14px;
+}
+.rl-form-row > select,
+.rl-form-row > input {
+  inline-size: 100%;
+  min-block-size: 36px;
+  font-size: 13.5px;
+}
+.rl-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0 16px;
+}
+.rl-muted {
+  color: var(--rl-text-muted);
+  font-size: var(--rl-font-sm);
+}
+.rl-num {
+  font-variant-numeric: tabular-nums;
+}
+.rl-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 28px;
+}
+
+/* ---- 折りたたみの詳細（§5、§6.1 D） ---- */
+details.rl-disclosure {
+  margin-block: 8px 0;
+}
+details.rl-disclosure > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-block-size: 32px;
+  padding-inline-end: 6px;
+  border-radius: var(--rl-radius);
+  color: var(--rl-text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+details.rl-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+details.rl-disclosure > summary::before {
+  content: '';
+  inline-size: 7px;
+  block-size: 7px;
+  margin-inline: 4px 6px;
+  border-inline-end: 1.6px solid currentColor;
+  border-block-end: 1.6px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.12s;
+}
+[dir='rtl'] details.rl-disclosure > summary::before {
+  transform: rotate(135deg);
+}
+details.rl-disclosure[open] > summary::before {
+  transform: rotate(45deg);
+}
+details.rl-disclosure > summary:hover {
+  background: var(--rl-surface-hover);
+}
+.rl-disclosure-body {
+  padding-block: 8px 4px;
+  padding-inline: 22px 0;
+}
+
+/* ---- 注意（データの除外・変換・上書きは隠さない。§12-4） ---- */
+.rl-callout {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: var(--rl-radius);
+  background: var(--rl-warn-surface);
+  color: var(--rl-warn-text);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.rl-callout > .icon {
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+  margin-block-start: 1px;
+  color: var(--rl-warn-icon);
+}
+.rl-callout p {
+  margin: 0;
+}
+.rl-callout[data-kind='error'] {
+  background: #fdecea;
+  color: var(--rl-danger);
+}
+.rl-callout[data-kind='error'] > .icon {
+  color: var(--rl-danger);
+}
+
+/* ---- キーの表示（§6.6） ---- */
+.rl-kbd-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+kbd.rl-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 22px;
+  block-size: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--rl-border);
+  border-block-end-width: 2px;
+  border-radius: 5px;
+  background: var(--rl-surface-subtle);
+  color: var(--rl-text);
+  font-family: var(--rl-font-mono);
+  font-size: 11.5px;
+  line-height: 1;
+}
+
+/* ---- 対比の表（置き換えの確認など。§6.3） ---- */
+.rl-compare {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0 0 14px;
+}
+.rl-compare dt {
+  color: var(--rl-text-muted);
+  font-size: 13px;
+}
+.rl-compare dd {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* ---- 狭い画面とタッチの端末（§8） ---- */
+@media (max-width: 719.98px) {
+  dialog.rl-dialog {
+    --dialog-gap: 12px;
+  }
+  .rl-dialog-head {
+    padding-inline-start: 16px;
+  }
+  .rl-dialog-body {
+    padding: 14px 16px 18px;
+  }
+  .rl-dialog-foot {
+    padding: 10px 16px;
+  }
+  /* 【なぜ】iOS は 16px 未満の入力欄に入ると画面を拡大する。入力の文字を 16px 以上にする。 */
+  dialog.rl-dialog input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+  dialog.rl-dialog select,
+  dialog.rl-dialog textarea {
+    font-size: 16px;
+  }
+}
+@media (pointer: coarse) {
+  .rl-dialog-foot button,
+  .rl-dialog-close {
+    min-block-size: 44px;
+  }
+  .rl-dialog-close {
+    inline-size: 44px;
+    min-inline-size: 44px;
+  }
+}
+
+/* 読み込み中のアイコンを回す（動きを減らす設定では各所で止める）。 */
+@keyframes rl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 【なぜ】ラベルの横の説明（ⓘ）で行の高さが変わると、隣の欄と入力欄の位置がずれる。高さに数えない。 */
+.rl-form-label .info-tip,
+.import-col-head .info-tip {
+  margin-block: -6px;
+}

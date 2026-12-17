@@ -71,14 +71,14 @@ export async function closeMenu(page: Page): Promise<void> {
   }
 }
 
-/** メニューの「保存…」（データが無くても押せる。自動保存を消すため）。 */
+/** メニューの「プロジェクトを保存…」（データが無くても押せる。自動保存を消すため）。 */
 export function saveMenuItem(page: Page): Promise<Locator> {
-  return menuItem(page, /^(保存…|Save…)/);
+  return menuItem(page, /^(プロジェクトを保存…|Save project…)/);
 }
 
-/** メニューの「書き出し…」（T2-08）。データが無いときは押せない。 */
+/** メニューの「書き出す…」（T2-08）。データが無いときは押せない。 */
 export function exportMenuItem(page: Page): Promise<Locator> {
-  return menuItem(page, /^(書き出し…|Export…)/);
+  return menuItem(page, /^(書き出す…|Export…)/);
 }
 
 /** 左上の検索欄（FR-UI-08。データが無いときは使えない）。 */
@@ -173,39 +173,107 @@ export async function closeBand(page: Page): Promise<void> {
   if ((await toggle.count()) > 0) await toggle.click();
 }
 
-/** 「保存」を押して開くダイアログ。 */
+/** メニューの「プロジェクトを保存…」で開くダイアログ。 */
 export function saveDialog(page: Page): Locator {
-  return page.getByRole('dialog', { name: /^(保存|Save)$/ });
+  return page.getByRole('dialog', { name: /^(プロジェクトを保存|Save project)$/ });
 }
 
 /**
- * 「保存」のダイアログを開き、プロジェクトの保存を選ぶ（FR-PJ-01）。ダウンロードの待ちは呼ぶ側で登録する。
+ * 「プロジェクトを保存」のダイアログを開き、「ダウンロード」を押す（FR-PJ-01）。ダウンロードの待ちは呼ぶ側で登録する。
  *
  * @param page - ページ
  */
 export async function saveProjectFile(page: Page): Promise<void> {
   await (await saveMenuItem(page)).click();
   await saveDialog(page)
-    .getByRole('button', { name: /^(プロジェクトを保存|Save project)/ })
+    .getByRole('button', { name: /^(ダウンロード|Download)$/ })
     .click();
   await expect(saveDialog(page)).toBeHidden();
 }
 
+/** 書き出しのダイアログで選ぶ対象（T4-18 で「対象 → 形式 → 設定」の順にした）。 */
+export type ExportTarget = 'graph' | 'map' | 'network' | 'table' | 'legend';
+
+/** 書き出しの選び方。形式や CSV の内容を省くと、その対象の既定のまま。 */
+export interface ExportChoice {
+  readonly target: ExportTarget;
+  readonly format?: 'svg' | 'png' | 'pdf' | 'graphml' | 'gexf' | 'csv' | 'text';
+  readonly csv?: 'nodes' | 'edges' | 'metrics' | 'global';
+  readonly legendOf?: 'graph' | 'map';
+}
+
 /**
- * 「書き出し」のダイアログを開き、図の書き出しの形式のボタンを押す（FR-OUT-01、03、04）。
+ * 書き出しのダイアログを開き、対象・形式・内容を選ぶ（押すのは呼ぶ側）。
+ *
+ * @param page - ページ
+ * @param choice - 選び方
+ * @returns 書き出しのダイアログ
+ */
+export async function chooseExport(page: Page, choice: ExportChoice): Promise<Locator> {
+  const dialog = await openExportDialog(page);
+  await dialog
+    .getByRole('combobox', { name: /^(対象|What to export)$/ })
+    .selectOption(choice.target);
+  if (choice.legendOf !== undefined)
+    await dialog
+      .getByRole('combobox', { name: /^(どの図の凡例|Legend of)/ })
+      .selectOption(choice.legendOf);
+  if (choice.csv !== undefined)
+    await dialog.getByRole('combobox', { name: /^(内容|Contents)$/ }).selectOption(choice.csv);
+  if (choice.format !== undefined)
+    await dialog.getByRole('combobox', { name: /^(形式|Format)$/ }).selectOption(choice.format);
+  return dialog;
+}
+
+/**
+ * 書き出しのダイアログの実行ボタン（「SVG で書き出す」など、1 つだけ。凡例のテキストは「テキストでコピー」）。
+ *
+ * @param dialog - 書き出しのダイアログ
+ * @returns ボタン
+ */
+export function exportRunButton(dialog: Locator): Locator {
+  return dialog.getByRole('button', {
+    name: /^(.+ で書き出す|Export as .+|テキストでコピー|Copy as text)$/,
+  });
+}
+
+/**
+ * 書き出しのダイアログで対象と形式を選び、実行ボタンを押す（FR-OUT-01、03、04）。
  * ダウンロードの待ちは呼ぶ側で登録する。押したあと、ダイアログは開いたまま（続けて別の形式を出せる）。
  *
  * @param page - ページ
- * @param format - 形式のボタンの名前
+ * @param choice - 選び方
  * @returns 書き出しのダイアログ
  */
-export async function exportFigureAs(
+export async function runExport(page: Page, choice: ExportChoice): Promise<Locator> {
+  const dialog = await chooseExport(page, choice);
+  await exportRunButton(dialog).click();
+  return dialog;
+}
+
+/**
+ * 書き出しのダイアログで、グラフの図（GraphML・GEXF はグラフのデータ）を選んで書き出す（FR-OUT-01、03、04）。
+ *
+ * @param page - ページ
+ * @param format - 形式
+ * @returns 書き出しのダイアログ
+ */
+export function exportFigureAs(
   page: Page,
   format: 'SVG' | 'PNG' | 'PDF' | 'GraphML' | 'GEXF',
 ): Promise<Locator> {
-  const dialog = await openExportDialog(page);
-  await dialog.getByRole('button', { name: format, exact: true }).click();
-  return dialog;
+  // 【TS】ExportChoice['format'] は、型の中の 1 つの項目の型を取り出す書き方（索引アクセス型）。
+  const values = {
+    SVG: 'svg',
+    PNG: 'png',
+    PDF: 'pdf',
+    GraphML: 'graphml',
+    GEXF: 'gexf',
+  } as const satisfies Record<typeof format, ExportChoice['format']>;
+  return runExport(page, {
+    target: format === 'GraphML' || format === 'GEXF' ? 'network' : 'graph',
+    format: values[format],
+  });
 }
 
 /**
@@ -223,7 +291,19 @@ export async function saveSvgFile(page: Page): Promise<void> {
 
 /** 置き換えの確認のダイアログ（D-33）。 */
 export function confirmDialog(page: Page): Locator {
-  return page.getByRole('dialog', { name: /今のデータを置き換えますか|Replace the current data/ });
+  return page.getByRole('dialog', { name: /データを置き換えますか|Replace the current data/ });
+}
+
+/**
+ * 置き換えの確認で、置き換える側のボタン（「置き換えて開く」「置き換えて読み込む」。T4-18）。
+ *
+ * @param page - ページ
+ * @returns ボタン
+ */
+export function confirmReplaceButton(page: Page): Locator {
+  return confirmDialog(page).getByRole('button', {
+    name: /^(置き換えて開く|置き換えて読み込む|Replace and open|Replace and import)$/,
+  });
 }
 
 /**
@@ -250,7 +330,7 @@ export async function openProject(
   if (hasData) {
     const dialog = confirmDialog(page);
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: /^(開く|Open)$/ }).click();
+    await confirmReplaceButton(page).click();
     await expect(dialog).toBeHidden();
   }
   await expect(expectNotice).toBeVisible();
@@ -453,7 +533,7 @@ export async function advanceClockUntilLoaded(page: Page): Promise<void> {
  * @returns CSV 出力のダイアログ
  */
 export async function openExportDialog(page: Page): Promise<Locator> {
-  const dialog = page.getByRole('dialog', { name: '書き出し', exact: true });
+  const dialog = page.getByRole('dialog', { name: /^(書き出す|Export)$/ });
   // 【なぜ】既に開いていれば、そのまま使う（続けて別の形式を書き出せる）。
   if (!(await dialog.isVisible())) await (await exportMenuItem(page)).click();
   await expect(dialog).toBeVisible();
@@ -540,11 +620,39 @@ export async function openBuildPanel(page: Page): Promise<Locator> {
  *
  * @param page - ページ
  */
-export async function openImportWizard(page: Page): Promise<void> {
+export async function openImportWizard(
+  page: Page,
+  source?: 'file' | 'paste' | 'external',
+): Promise<void> {
   await (await menuItem(page, /^(表データを読み込む…|Import table data…)$/)).click();
-  await expect(
-    page.getByRole('dialog', { name: /^(表データの読み込み|Import tabular data)$/ }),
-  ).toBeVisible();
+  const dialog = importDialog(page);
+  await expect(dialog).toBeVisible();
+  if (source !== undefined) await chooseImportSource(dialog, source);
+}
+
+/** 読み込みのダイアログ（「表データを読み込む」）。 */
+export function importDialog(page: Page): Locator {
+  return page.getByRole('dialog', { name: /^(表データを読み込む|Import table data)$/ });
+}
+
+/**
+ * 読み込みのダイアログで、入力の方法のタブ（ファイル・貼り付け・他のツール）を選ぶ（T4-18）。
+ *
+ * @param dialog - 読み込みのダイアログ
+ * @param source - 方法
+ */
+export async function chooseImportSource(
+  dialog: Locator,
+  source: 'file' | 'paste' | 'external',
+): Promise<void> {
+  const names = {
+    file: /^(ファイル|File)$/,
+    paste: /^(貼り付け|Paste)$/,
+    external: /^(他のツール|Other tools)$/,
+  } as const;
+  const tab = dialog.getByRole('tab', { name: names[source] });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
 }
 
 /**
@@ -556,6 +664,8 @@ export async function openImportWizard(page: Page): Promise<void> {
 export async function switchLocale(page: Page, name: '日本語' | 'English'): Promise<void> {
   const button = menuButton(page);
   if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+  // 【なぜ】言語はサブメニューにある（T4-18）。「言語」を押して開いてから選ぶ。
+  await page.getByRole('menuitem', { name: /^(言語|Language)/ }).click();
   await page.getByRole('menuitemradio', { name }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', name === 'English' ? 'en' : 'ja');
 }
@@ -647,4 +757,19 @@ export async function expectFilterChips(page: Page, n: number): Promise<void> {
  */
 export async function waitForMapTiles(page: Page): Promise<void> {
   await expect(page.locator('.map-engine')).toHaveAttribute('aria-busy', 'false');
+}
+
+/**
+ * 折りたたみ（details）を開く（既に開いていれば何もしない）。T4-18 で、ふだん触らない設定は畳んだ。
+ *
+ * @param scope - 探す範囲（ダイアログなど）
+ * @param summary - 見出し（summary）の文字
+ */
+export async function openDisclosure(scope: Locator, summary: string | RegExp): Promise<void> {
+  // 【なぜ】見えている見出しだけを選ぶ。読み込みのダイアログは、別のタブや表の構成の欄を
+  //   （下書きを保つため）隠して残すので、同じ見出しが隠れて並ぶことがある（PR #87 のレビュー）。
+  const head = scope.locator('summary').filter({ hasText: summary, visible: true }).first();
+  const details = head.locator('xpath=..');
+  if ((await details.getAttribute('open')) === null) await head.click();
+  await expect(details).toHaveAttribute('open', '');
 }

@@ -9,7 +9,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from './fixtures';
 import {
-  openExportDialog,
+  chooseExport,
+  exportRunButton,
   openProject,
   readAutosave,
   saveProjectFile,
@@ -55,9 +56,7 @@ function fadedEdges(page: Page): Locator {
 async function loadSample(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 900 });
   await startApp(page);
-  await page
-    .getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を読み込む' })
-    .click();
+  await page.getByRole('button', { name: 'サンプル「マグリブの学者とスーフィー」を開く' }).click();
   await expect(conditions(page)).toContainText('/ 219');
   await openBand(page, '年表');
   await expect(controls(page)).toBeVisible();
@@ -325,12 +324,12 @@ test.describe('時間の再生', () => {
     await expect(fadedNodes(page).first()).toBeAttached();
     const onScreen = await fadedNodes(page).count();
 
-    const dialog = await openExportDialog(page);
+    const dialog = await chooseExport(page, { target: 'graph', format: 'svg' });
     const include = dialog.getByLabel('時間の再生の薄い表示を図に含める', { exact: false });
     await expect(include).toBeChecked();
     const svgOf = async (): Promise<string> => {
       const pending = page.waitForEvent('download');
-      await dialog.getByRole('button', { name: 'SVG', exact: true }).click();
+      await exportRunButton(dialog).click();
       return readFileSync(await (await pending).path(), 'utf8');
     };
     const faded = await svgOf();

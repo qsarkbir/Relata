@@ -150,19 +150,19 @@ test('UC-2 / FR-GR-03 / FR-GR-04 / FR-OUT-05 / FR-OUT-02 / FR-PJ-01: 所属の�
   await expect(bottom.getByRole('table').locator('tbody tr')).toHaveCount(8);
 
   // --- 6. GraphML と GEXF に射影の結果が反映される（FR-OUT-05）---
-  const graphml = await downloadText(page, 'GraphML');
+  const graphml = await downloadText(page, { target: 'network', format: 'graphml' });
   expect((graphml.match(/<node /g) ?? []).length).toBe(5);
   expect((graphml.match(/<edge /g) ?? []).length).toBe(6);
   expect(graphml).toContain('ابن عسكر');
   expect(graphml).toContain('Hasan, al-');
   expect(graphml).not.toContain('Org Two');
-  const gexf = await downloadText(page, 'GEXF');
+  const gexf = await downloadText(page, { target: 'network', format: 'gexf' });
   expect((gexf.match(/<node /g) ?? []).length).toBe(5);
   expect((gexf.match(/<edge /g) ?? []).length).toBe(6);
   expect(gexf).not.toContain('المدرسة النظامية');
 
   // --- 7. 指標 CSV に射影の設定が残る（FR-OUT-02、設計書 §9.1）---
-  const globalCsv = await downloadText(page, '全体指標CSV');
+  const globalCsv = await downloadText(page, { target: 'table', csv: 'global' });
   const [header = '', row = ''] = stripBom(globalCsv).split('\r\n');
   const columns = header.split(',');
   // 【なぜ】最後の 5 列は地点でまとめる設定が効いたか・座標の出どころ（D-73）。まとめないので空。
@@ -173,7 +173,7 @@ test('UC-2 / FR-GR-03 / FR-GR-04 / FR-OUT-05 / FR-OUT-02 / FR-PJ-01: 所属の�
     'setting.groupBy',
   ]);
   expect(row.split(',').slice(-9, -5)).toEqual(['person', 'org', 'shared', 'none']);
-  const nodeCsv = await downloadText(page, 'ノード指標CSV');
+  const nodeCsv = await downloadText(page, { target: 'table', csv: 'metrics' });
   expect(nodeCsv).toContain('Carol');
   expect(nodeCsv).not.toContain('Org Two');
 
@@ -218,7 +218,7 @@ test('UC-2 / FR-GR-03: 方式を替えると重みが変わり、書き出しの
   await panel.getByLabel('重み付けの方式').selectOption('jaccard');
   await expect(metricRow(page, 'Carol')).not.toContainText(/(^|\s)4(\s|$)/);
   await page.keyboard.press('Escape');
-  const csv = await downloadText(page, '全体指標CSV');
+  const csv = await downloadText(page, { target: 'table', csv: 'global' });
   const row = (stripBom(csv).split('\r\n')[1] ?? '').split(',');
   expect(row.slice(-9, -5)).toEqual(['person', 'org', 'jaccard', 'none']);
 });
