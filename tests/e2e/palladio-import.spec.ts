@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, siteHost, test } from './fixtures';
-import { counts, openImportWizard, startApp } from './support';
+import { counts, openImportWizard, saveProjectFile, startApp } from './support';
 
 test.use({ locale: 'ja-JP' });
 
@@ -65,4 +65,45 @@ test('FR-IN-11: 「開く」で旧 Palladio のファイルを選ぶと、ウィ
   await expect(dialog.getByTestId('palladio-summary')).toContainText('エッジ表「Relations」');
   await dialog.getByRole('button', { name: '列の設定へ', exact: true }).click();
   await expect(dialog.getByLabel('プロジェクト名')).toHaveValue('maghrib-20231106');
+});
+
+test('FR-IN-11 / FR-IN-01: 「開く」から旧 Palladio で始めて貼り付けへ移ると、名前・向きは表の初期値になる（PR #87 のレビュー）', async ({
+  page,
+}) => {
+  await startApp(page);
+  await page.getByTestId('project-file-input').setInputFiles(PALLADIO);
+  await page
+    .getByRole('status')
+    .filter({ hasText: '旧 Palladio のプロジェクトファイルです' })
+    .getByRole('button', { name: 'ウィザードで読み込む' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: '表データを読み込む', exact: true });
+  await expect(dialog.getByTestId('palladio-summary')).toBeVisible();
+  // 操作: 列の設定で無向にして戻り、貼り付けの 1 表を読み込む。
+  await dialog.getByRole('button', { name: '列の設定へ', exact: true }).click();
+  await dialog.getByLabel('グラフの向き').selectOption('undirected');
+  await dialog.getByRole('button', { name: '戻る', exact: true }).click();
+  await dialog.getByRole('tab', { name: '貼り付け', exact: true }).click();
+  await expect(dialog.getByLabel(/^表の構成/)).toHaveValue('single');
+  await dialog
+    .getByRole('textbox', { name: '表データを貼り付け', exact: true })
+    .fill('From,To\nA,B');
+  await dialog.getByRole('button', { name: 'プレビュー', exact: true }).click();
+  await dialog.getByRole('button', { name: '列の設定へ', exact: true }).click();
+  // 期待: 旧 Palladio のファイルの名前・向き（無向）は残らない。
+  await expect(dialog.getByLabel('プロジェクト名')).toHaveValue('');
+  await expect(dialog.getByLabel('グラフの向き')).toHaveValue('directed');
+  await dialog.getByRole('button', { name: '確認へ', exact: true }).click();
+  await dialog.getByRole('button', { name: '読み込む', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(counts(page)).toContainText('2 / 2 ノード');
+  const downloading = page.waitForEvent('download');
+  await saveProjectFile(page);
+  const download = await downloading;
+  // 【なぜ】アプリが保存した JSON から、このテストが比べる項目だけを読む。
+  const saved = JSON.parse(readFileSync(await download.path(), 'utf8')) as {
+    dataset: { graphMode: string; meta: { title: string } };
+  };
+  expect(saved.dataset.graphMode).toBe('directed');
+  expect(saved.dataset.meta.title).not.toBe('maghrib-20231106');
 });

@@ -160,7 +160,7 @@ export function ImportWizard() {
   // 表のタブで最後に使った、表の構成・名前・向き。
   // 【なぜ】他のツールのファイルは、構成・名前・向きをファイルの内容で書き換える。表のタブへ戻ったときに
   //   表の側の値へ戻さないと、貼った表がファイルの名前や向きのまま読み込まれていた（PR #87 のレビュー）。
-  // null は、まだ表のタブを使っていない（他のツールのファイルを渡されて開いたときなど）。
+  // 開くたびに初期値（1 表・名前なし・有向）を入れる（launch）。
   const tableSaved = useRef<InputSettings | null>(null);
   // 他のツールのタブを離れたときの、その表と、構成・名前・向き。
   const externalSaved = useRef<
@@ -216,7 +216,9 @@ export function ImportWizard() {
     setMethods({});
     drafts.current.clear();
     setVisited([]);
-    tableSaved.current = null;
+    // 【なぜ】表のタブの値の初期値を入れておく。「開く」から他のツールのファイルを渡されて始まると、
+    //   表のタブを一度も通らないので、表へ移ったときにファイルの名前・向きが残っていた（PR #87 のレビュー）。
+    tableSaved.current = { mode: 'single', title: '', graphMode: 'directed' };
     externalSaved.current = null;
     externalRead.current++;
   };
