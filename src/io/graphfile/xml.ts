@@ -9,6 +9,7 @@
  * 要素の名前は、名前空間の接頭辞を除いた `localName` で比べる。GEXF は版（1.1、1.2、1.3）ごとに
  * 名前空間の URI が違い、`viz:` の接頭辞も書き手によって違うため。
  */
+import { ioError, ioText } from '../text';
 
 /** 読み込めるファイルの大きさの上限（バイト）。Excel と同じ 50 MB（R-53）。 */
 export const GRAPH_FILE_MAX_BYTES = 50 * 1024 * 1024;
@@ -44,15 +45,14 @@ const XML_ENCODINGS: Readonly<Record<string, string>> = {
  *
  * @param bytes - ファイルの全バイト
  * @returns 復号した文字列
- * @throws Error - 未対応の文字コード、宣言の文字コードで読めないとき（利用者に見せる日本語の説明つき）
+ * @throws Error - 未対応の文字コード、宣言の文字コードで読めないとき（訳す前の説明 `text` つき。D-85）
  */
 export function decodeGraphFileBytes(bytes: Uint8Array): string {
   const unsupportedBom =
     (bytes[0] === 0xff && bytes[1] === 0xfe) ||
     (bytes[0] === 0xfe && bytes[1] === 0xff) ||
     (bytes[0] === 0 && bytes[1] === 0 && bytes[2] === 0xfe && bytes[3] === 0xff);
-  if (unsupportedBom)
-    throw new Error('UTF-16/32 のファイルは未対応です。UTF-8 で保存してください。');
+  if (unsupportedBom) throw ioError(Error, 'io.error.xmlUtf16');
   const utf8Bom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
   // 【なぜ】宣言は先頭にあり、ASCII の文字だけで書かれる（UTF-8 と Shift_JIS では ASCII の範囲が同じ）。
   //   先頭の 256 バイトだけを latin1 で読んで探す（多バイト文字の途中で切れても ASCII の部分は崩れない）。
@@ -64,19 +64,15 @@ export function decodeGraphFileBytes(bytes: Uint8Array): string {
   if (declared !== undefined) {
     const known = XML_ENCODINGS[declared.trim().toLowerCase()];
     if (known === undefined)
-      throw new Error(
-        `文字コード ${declared} のファイルは未対応です。UTF-8 で保存し直してください（読み込めるのは UTF-8 と Shift_JIS）。`,
-      );
+      throw ioError(Error, 'io.error.xmlEncodingUnsupported', { encoding: declared });
     label = known;
   }
   try {
     return new TextDecoder(label, { fatal: true }).decode(bytes);
   } catch {
-    throw new Error(
-      label === 'utf-8'
-        ? 'UTF-8 として読めない文字を含みます。文字コードを確かめ、UTF-8 で保存し直してください。'
-        : `宣言された文字コード（${declared ?? label}）として読めない文字を含みます。`,
-    );
+    throw label === 'utf-8'
+      ? ioError(Error, 'io.error.xmlInvalidUtf8')
+      : ioError(Error, 'io.error.xmlInvalidDeclared', { encoding: declared ?? label });
   }
 }
 
@@ -85,22 +81,21 @@ export function decodeGraphFileBytes(bytes: Uint8Array): string {
  *
  * @param text - XML の文字列
  * @returns 根の要素
- * @throws Error - 大きすぎる、実体の宣言がある、XML として壊れているとき（利用者に見せる日本語の説明つき）
+ * @throws Error - 大きすぎる、実体の宣言がある、XML として壊れているとき（訳す前の説明 `text` つき。D-85）
  */
 export function parseXml(text: string): Element {
   // 【なぜ】文字数で見る。UTF-8 のバイト数は文字数以上なので、文字数が上限を超えれば必ず超えている。
   //   画面ではファイルの大きさ（バイト）でも先に断る（読み込む前に止めるため）。
   if (text.length > GRAPH_FILE_MAX_BYTES)
-    throw new Error(
-      `ファイルが大きすぎます（上限 ${String(GRAPH_FILE_MAX_BYTES / 1024 / 1024)} MB）。`,
-    );
-  if (/<!ENTITY/iu.test(text))
-    throw new Error('実体の宣言（<!ENTITY）を含む XML は、安全のため読み込みません。');
+    throw ioError(Error, 'io.error.fileTooLarge', {
+      max: String(GRAPH_FILE_MAX_BYTES / 1024 / 1024),
+    });
+  if (/<!ENTITY/iu.test(text)) throw ioError(Error, 'io.error.xmlEntity');
   const doc = new DOMParser().parseFromString(text, 'application/xml');
   // 【なぜ】DOMParser は失敗しても例外を投げず、`parsererror` の要素を入れた文書を返す（ブラウザの仕様）。
   const error = doc.getElementsByTagName('parsererror')[0];
   if (error !== undefined)
-    throw new Error('XML として読めませんでした: ' + error.textContent.trim().slice(0, 300));
+    throw ioError(Error, 'io.error.xmlParse', { detail: error.textContent.trim().slice(0, 300) });
   return doc.documentElement;
 }
 
@@ -164,17 +159,21 @@ export const GRAPH_FILE_MAX_CELLS = 5_000_000;
 /**
  * 表の大きさ（行 × 列）が上限を超えないかを確かめる。値を読む前に呼ぶ。
  *
- * @param table - 表の名前（説明に使う）
+ * @param table - どの表か（説明に使う）
  * @param rows - 行の数
  * @param columns - 列の数
- * @throws Error - 上限を超えるとき（利用者に見せる日本語の説明つき）
+ * @throws Error - 上限を超えるとき（訳す前の説明 `text` つき。D-85）
  */
-export function assertTableSize(table: string, rows: number, columns: number): void {
+export function assertTableSize(table: 'node' | 'edge', rows: number, columns: number): void {
   const cells = rows * columns;
   if (cells > GRAPH_FILE_MAX_CELLS)
-    throw new Error(
-      `${table}が大きすぎます（${String(rows)} 行 × ${String(columns)} 列 = ${String(cells)} セル。上限 ${String(GRAPH_FILE_MAX_CELLS)} セル）。属性の数を減らしてから書き出してください。`,
-    );
+    throw ioError(Error, 'io.error.graphTableTooLarge', {
+      table: ioText(table === 'node' ? 'io.table.node' : 'io.table.edge'),
+      rows: String(rows),
+      columns: String(columns),
+      cells: String(cells),
+      max: String(GRAPH_FILE_MAX_CELLS),
+    });
 }
 
 /**

@@ -1,12 +1,15 @@
-import { useT } from '../hooks';
+import { useDescribe, useT } from '../hooks';
 import type { WizardWarning } from './model';
 import { WARNING_NAMES } from './messages';
-// 読めなかった確からしさの値を、io のメッセージ（「確からしさ「値」を読めません。…」）から取り出す。
-// 【なぜ】WizardWarning は元の値を持たない。io の警告に項目を足さず、見出しの行に値を出すための小さな読み取り。
-// 形が合わないとき（欠損記号と重なる場合の警告など）は出さない。値は右から左の文字もありうるので <bdi> で囲む。
+// 読めなかった確からしさの値を、説明の差し込む値から取り出す。
+// 【なぜ】見出しの行に値を出すため。以前は日本語の文から正規表現で抜いていたが、説明を訳す前の文で持つように
+// なった（D-85）ので、差し込む値（`value`）を読む。欠損の記号と重なる場合の警告などは出さない。
+// 値は右から左の文字もありうるので <bdi> で囲む。
 function unreadableValue(warning: WizardWarning): string | undefined {
-  if (warning.code !== 'invalid-certainty') return undefined;
-  return /^確からしさ「(.*)」を読めません/su.exec(warning.message)?.[1];
+  if (warning.code !== 'invalid-certainty' || warning.text?.key !== 'io.issue.certaintyUnreadable')
+    return undefined;
+  const value = warning.text.params?.value;
+  return typeof value === 'string' ? value : undefined;
 }
 /**
  * 問題のあるレコード番号を、情報を切り捨てず一覧にする。
@@ -15,6 +18,7 @@ function unreadableValue(warning: WizardWarning): string | undefined {
  */
 export function Warnings({ warnings }: { readonly warnings: readonly WizardWarning[] }) {
   const t = useT();
+  const describe = useDescribe();
   return (
     <div className="import-warning-list">
       <ul>
@@ -43,7 +47,7 @@ export function Warnings({ warnings }: { readonly warnings: readonly WizardWarni
             {warning.code === 'invalid-date' && (
               <>
                 {' '}
-                <bdi>{warning.message}</bdi>
+                <bdi>{describe(warning.text, warning.message)}</bdi>
               </>
             )}
             {unreadableValue(warning) !== undefined && (
@@ -56,7 +60,7 @@ export function Warnings({ warnings }: { readonly warnings: readonly WizardWarni
             {warning.code !== 'invalid-date' && (
               <details>
                 <summary>{t('import.details')}</summary>
-                <bdi>{warning.message}</bdi>
+                <bdi>{describe(warning.text, warning.message)}</bdi>
               </details>
             )}
           </li>

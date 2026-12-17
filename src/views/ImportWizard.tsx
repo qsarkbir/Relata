@@ -5,7 +5,7 @@ import { MISSING_REASONS, isMissingReason } from '../core/model';
 import type { MissingToken } from '../io/project';
 import { inferColumnType } from '../io/table';
 import { applySnapshot, dataStore, filterStore, uiStore } from '../state';
-import { useData, useT, useUi } from './hooks';
+import { useData, useErrorMessage, useT, useUi } from './hooks';
 import { ConfirmOpenDialog } from './ConfirmOpenDialog';
 import { projectNoticeStore } from './projectNotice';
 import { Columns } from './import/Columns';
@@ -127,6 +127,7 @@ type ExternalFile =
  */
 export function ImportWizard() {
   const t = useT();
+  const errorMessage = useErrorMessage();
   // 【なぜ】ウィザードはメニューや空の画面から開く。閉じたら、開く前にフォーカスがあった要素へ戻す。
   const opener = useRef<HTMLElement | null>(null);
   const importRequest = useUi((s) => s.importRequest);
@@ -183,7 +184,8 @@ export function ImportWizard() {
   const [externalError, setExternalError] = useState<{
     title: MessageKey;
     params?: MessageParams;
-    detail: string;
+    // 【なぜ】例外そのものを持ち、描くときに訳す（io の例外は訳す前の文を持つ。D-85。言語の切り替えにも追従する）。
+    detail: unknown;
   } | null>(null);
   const externalRead = useRef(0);
   // GEXF・GraphML の座標を最初の配置に使うか（R-52。既定は使う）。
@@ -253,7 +255,7 @@ export function ImportWizard() {
       setSecond(null);
       setExternalError({
         title: 'import.palladio.failed',
-        detail: failure instanceof Error ? failure.message : String(failure),
+        detail: failure,
       });
     }
   };
@@ -295,7 +297,7 @@ export function ImportWizard() {
     setExternalError({
       title,
       ...(params === undefined ? {} : { params }),
-      detail: failure instanceof Error ? failure.message : String(failure),
+      detail: failure,
     });
   };
   /**
@@ -478,7 +480,7 @@ export function ImportWizard() {
       );
       setStep('review');
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+      setError(errorMessage(failure));
     } finally {
       if (own === attempt.current) setBusy(false);
     }
@@ -536,7 +538,7 @@ export function ImportWizard() {
       setError('');
       setPreview(null);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+      setError(errorMessage(failure));
     }
   };
   useEffect(() => {
@@ -784,7 +786,7 @@ export function ImportWizard() {
                         <p>{t(externalError.title, externalError.params)}</p>
                         <details className="rl-disclosure">
                           <summary>{t('import.details')}</summary>
-                          <bdi>{externalError.detail}</bdi>
+                          <bdi>{errorMessage(externalError.detail)}</bdi>
                         </details>
                       </div>
                     </div>

@@ -13,3 +13,4 @@ export type { Locale } from './locale';
 export { interpolate, translate } from './translate';
 export type { MessageParams } from './translate';
 export type { MessageKey } from './messages/ja';
+export { translateText } from './localizedText';

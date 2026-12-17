@@ -28,6 +28,7 @@ import {
   firstChild,
   uniqueIds,
 } from './xml';
+import { ioError } from '../text';
 
 /** 属性の宣言と、既定値。 */
 interface Declared {
@@ -179,7 +180,7 @@ function readValues(
  */
 export function readGexf(root: Element): RawGraph {
   const graph = firstChild(root, 'graph');
-  if (graph === undefined) throw new Error('GEXF に graph の要素がありません。');
+  if (graph === undefined) throw ioError(Error, 'io.error.noGraphElement', { format: 'GEXF' });
   const skipped: GraphFileSkipped[] = [];
   const meta = firstChild(root, 'meta');
   const titleElement =
@@ -209,8 +210,8 @@ export function readGexf(root: Element): RawGraph {
   const nodeElements = nodesBlock === undefined ? [] : childrenNamed(nodesBlock, 'node');
   const edgeElements = edgesBlock === undefined ? [] : childrenNamed(edgesBlock, 'edge');
   // 値を読む前に、表の大きさを確かめる（既定値は全ノードに展開されるので、宣言の数で数える）。
-  assertTableSize('ノードの表', nodeElements.length, nodeDecl.list.length + 4);
-  assertTableSize('エッジの表', edgeElements.length, edgeDecl.list.length + 8);
+  assertTableSize('node', nodeElements.length, nodeDecl.list.length + 4);
+  assertTableSize('edge', edgeElements.length, edgeDecl.list.length + 8);
   const nodeIds = uniqueIds(
     nodeElements.map((n) => attr(n, 'id')),
     'n',

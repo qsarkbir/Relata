@@ -1,4 +1,5 @@
 import { unprotectFormula } from './formula';
+import { ioError, ioText, type IoText } from '../text';
 /** CSV/TSV の文字コードとレコードの解析（FR-IN-01、FR-IN-06、D-27）。 */
 
 /** 手動で選べる文字コード。追加時は表示名も同じ場所で定義する。 */
@@ -13,7 +14,8 @@ export const AUTO_ENCODINGS: readonly string[] = MANUAL_ENCODINGS.map((e) => e.l
 export interface TableWarning {
   readonly code: 'replacement' | 'suspect-encoding' | 'column-count' | 'excel-cell';
   readonly row?: number;
-  readonly message: string;
+  /** 説明（訳す前の文。画面が今の言語で文にする。設計書 D-85） */
+  readonly text: IoText;
 }
 
 /** 復号結果。プレビューには text の先頭を使える。 */
@@ -36,10 +38,9 @@ export function decodeTable(bytes: Uint8Array, encoding?: string): DecodedTable 
     (bytes[0] === 0xff && bytes[1] === 0xfe) ||
     (bytes[0] === 0xfe && bytes[1] === 0xff) ||
     (bytes[0] === 0 && bytes[1] === 0 && bytes[2] === 0xfe && bytes[3] === 0xff);
-  if (unsupportedBom)
-    throw new RangeError('UTF-16/32 の BOM は未対応です。UTF-8 で保存してください。');
+  if (unsupportedBom) throw ioError(RangeError, 'io.error.utf16Bom');
   if (encoding !== undefined && !MANUAL_ENCODINGS.some((e) => e.label === encoding)) {
-    throw new RangeError(`未対応の文字コード: ${encoding}`);
+    throw ioError(RangeError, 'io.error.encodingUnsupported', { encoding });
   }
   const utf8Bom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
   const candidates = utf8Bom ? AUTO_ENCODINGS.slice(0, 1) : encoding ? [encoding] : AUTO_ENCODINGS;
@@ -54,7 +55,7 @@ export function decodeTable(bytes: Uint8Array, encoding?: string): DecodedTable 
           ? [
               {
                 code: 'suspect-encoding',
-                message: '半角カナを含みます。文字コードと試し読みを確認してください。',
+                text: ioText('io.issue.suspectEncoding'),
               },
             ]
           : [],
@@ -71,7 +72,7 @@ export function decodeTable(bytes: Uint8Array, encoding?: string): DecodedTable 
     warnings: [
       {
         code: 'replacement',
-        message: '復号できないバイトを置換文字にしました。文字コードを確認してください。',
+        text: ioText('io.issue.replacement'),
       },
     ],
   };
@@ -131,11 +132,13 @@ export function parseTextTable(
       finishRecord();
     } else if (c === '"' && state === 'plain' && cell === '') state = 'quoted';
     else if (state === 'closed' || c === '"') {
-      throw new SyntaxError(`レコード ${String(records.length + 1)}: 引用符の位置が不正です。`);
+      throw ioError(SyntaxError, 'io.error.quoteMisplaced', {
+        record: String(records.length + 1),
+      });
     } else cell += c;
   }
   if (state === 'quoted')
-    throw new SyntaxError(`レコード ${String(records.length + 1)}: 引用符が閉じていません。`);
+    throw ioError(SyntaxError, 'io.error.quoteUnclosed', { record: String(records.length + 1) });
   if (cell !== '' || record.length > 0 || state === 'closed') finishRecord();
   const headers = records.shift() ?? [];
   const warnings: TableWarning[] = [];
@@ -144,7 +147,7 @@ export function parseTextTable(
       warnings.push({
         code: 'column-count',
         row: i + 2,
-        message: 'ヘッダと列数が異なります。行は保持しました。',
+        text: ioText('io.issue.columnCount'),
       });
   }
   return { headers, rows: records, warnings };

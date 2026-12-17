@@ -8,7 +8,7 @@ import {
 } from '../../io/table';
 import type { ExcelWorkbook, TableWarning, TextTable } from '../../io/table';
 import { uiStore } from '../../state';
-import { useT, useUi } from '../hooks';
+import { useErrorMessage, useT, useUi } from '../hooks';
 import { getNumberFormat } from '../intl';
 import type { ImportDraft, TableTarget } from './model';
 import { draftTable } from './model';
@@ -78,6 +78,7 @@ export function TableInput({
   onReady,
 }: TableInputProps) {
   const t = useT();
+  const errorMessage = useErrorMessage();
   const nf = getNumberFormat(useUi((s) => s.locale));
   const readingKey =
     target === 'node'
@@ -198,8 +199,7 @@ export function TableInput({
         publish(table, s.file?.name ?? label, actual, warnings);
       }
     } catch (failure) {
-      if (own === version.current)
-        setError(failure instanceof Error ? failure.message : String(failure));
+      if (own === version.current) setError(errorMessage(failure));
     } finally {
       uiStore.getState().endTask(taskId);
       if (task.current === taskId) task.current = null;
@@ -394,7 +394,7 @@ export function TableInput({
               } catch (failure) {
                 onReady(null);
                 setPreview(null);
-                setError(failure instanceof Error ? failure.message : String(failure));
+                setError(errorMessage(failure));
               }
             }}
           >

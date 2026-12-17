@@ -6,6 +6,7 @@ export type {
   ParseDateOptions,
   DateFailureCode,
   DateFailure,
+  DateTextKey,
   DateWarningCode,
   DateWarning,
   DateParseSuccess,

@@ -138,12 +138,18 @@ function restoreColumns(
  * 列の一覧を、ウィザードに渡す表にする。
  *
  * @param name - 表の名前
+ * @param kind - ノードの表かエッジの表か（大きすぎるときの説明に使う）
  * @param columns - 列の一覧
  * @param count - 行の数
  * @returns 表と提案
  */
-function toTable(name: string, columns: readonly Column[], count: number): GraphFileTable {
-  assertTableSize(name, count, columns.length);
+function toTable(
+  name: string,
+  kind: 'node' | 'edge',
+  columns: readonly Column[],
+  count: number,
+): GraphFileTable {
+  assertTableSize(kind, count, columns.length);
   const table: TextTable = {
     headers: columns.map((c) => c.header),
     rows: Array.from({ length: count }, (_, i) => columns.map((c) => c.values[i] ?? '')),
@@ -278,8 +284,8 @@ export function toGraphFileImport(
   return {
     format,
     title: raw.title,
-    nodes: toTable(`${base} (nodes)`, nodeColumns, raw.nodes.length),
-    edges: toTable(`${base} (edges)`, edgeColumns, raw.edges.length),
+    nodes: toTable(`${base} (nodes)`, 'node', nodeColumns, raw.nodes.length),
+    edges: toTable(`${base} (edges)`, 'edge', edgeColumns, raw.edges.length),
     graphMode,
     positions: raw.positions,
     restoredTime,

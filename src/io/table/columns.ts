@@ -3,6 +3,8 @@ import { parseDate } from '../../core/time';
 import { compileMissingTokens, EDGE_JUNK, matchMissingToken } from '../project/missing';
 import type { CompiledMissingTokens } from '../project/missing';
 import type { ColumnRef, MissingToken } from '../project/types';
+import { ioError, ioText } from '../text';
+import type { LocalizedText } from '../../core/util/localized';
 
 const TRAILING_JUNK_RE = new RegExp(`[${EDGE_JUNK}]+$`, 'u');
 const TRAILING_MARKS_RE = /[?\uFF1F\u061F]+$/u;
@@ -25,7 +27,8 @@ export interface ColumnOptions {
 /** セルの変換結果。失敗時も原文を残し、利用者が修正できるようにする。 */
 export interface CellResult {
   readonly value: AttrValue;
-  readonly warnings: readonly string[];
+  /** 説明（訳す前の文。設計書 D-85） */
+  readonly warnings: readonly LocalizedText[];
   readonly ok: boolean;
   /**
    * 失敗が日付の解析によるときだけ `'invalid-date'`。読み込みの警告の種類に使う。
@@ -63,8 +66,8 @@ export function convertCell(text: string, options: ColumnOptions): CellResult {
  */
 export function createCellConverter(options: ColumnOptions): (text: string) => CellResult {
   const tokens = compileMissingTokens(options.missingTokens ?? []);
-  if (tokens.problems.length > 0) throw new RangeError('欠損の記号に空欄または重複があります。');
-  if (options.separator === '') throw new RangeError('複数値の区切りは空にできません。');
+  if (tokens.problems.length > 0) throw ioError(RangeError, 'io.error.missingTokens');
+  if (options.separator === '') throw ioError(RangeError, 'io.error.separatorEmpty');
   return (text) => convertWithTokens(text, options, tokens);
 }
 
@@ -78,17 +81,17 @@ function convertWithTokens(
   const pieces = options.separator === undefined ? [text] : text.split(options.separator);
   const scalars: Scalar[] = [];
   const dates: FuzzyDate[] = [];
-  const warnings: string[] = [];
+  const warnings: LocalizedText[] = [];
   let possible = false;
   const invalid = (): CellResult => ({
     ok: false,
     value: { kind: 'value', value: text },
-    warnings: [`指定した列の型に変換できません（原文「${text}」）。この値は持たずに読み込みます。`],
+    warnings: [ioText('io.issue.cellType', { value: text })],
   });
-  const invalidDate = (reason: string): CellResult => ({
+  const invalidDate = (reason: LocalizedText): CellResult => ({
     ok: false,
     value: { kind: 'value', value: text },
-    warnings: [`${reason}（原文「${text}」）。この値は持たずに読み込みます。`],
+    warnings: [ioText('io.issue.cellDate', { reason, value: text })],
     code: 'invalid-date',
   });
   for (let piece of pieces) {
@@ -137,9 +140,9 @@ function convertWithTokens(
           piece,
           options.calendar === undefined ? {} : { calendar: options.calendar },
         );
-        if (!result.ok) return invalidDate(result.reason.message);
+        if (!result.ok) return invalidDate(result.reason.text);
         dates.push(result.value);
-        warnings.push(...result.warnings.map((w) => w.message));
+        warnings.push(...result.warnings.map((w) => w.text));
         break;
       }
     }
@@ -199,7 +202,7 @@ export function inferColumnType(
   missingTokens: readonly MissingToken[] = [],
 ): ValueType {
   const tokens = compileMissingTokens(missingTokens);
-  if (tokens.problems.length > 0) throw new RangeError('欠損の記号に空欄または重複があります。');
+  if (tokens.problems.length > 0) throw ioError(RangeError, 'io.error.missingTokens');
   const values = cells.filter((c) => matchMissingToken(c, tokens) === undefined);
   if (values.length === 0) return 'string';
   for (const type of ['boolean', 'number', 'date'] as const) {

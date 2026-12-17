@@ -26,6 +26,8 @@ import {
   type TableMapping,
 } from './dataset';
 import type { TextTable } from './text';
+import { ioError, ioText, type IoText } from '../text';
+import type { LocalizedText } from '../../core/util/localized';
 
 /** 始点または終点のラベル・型・任意の ID と属性列の指定。 */
 export interface SingleTableEndpoint {
@@ -102,7 +104,7 @@ export function importSingleTable(
   );
   const checkColumn = (column: number): void => {
     if (!Number.isInteger(column) || column < 0 || column >= table.headers.length)
-      throw new RangeError('列の対応が表の範囲外です。');
+      throw ioError(RangeError, 'io.error.columnOutOfRange');
   };
   // 【なぜ】空表・属性なしでも、指定された各範囲の欠損設定を検査する。
   // convertCell 自体も欠損判定より先に設定を検査するが、未使用列では呼ばれないため。
@@ -117,7 +119,7 @@ export function importSingleTable(
   ];
   for (const tokens of missingSettings)
     if (tokens !== undefined && compileMissingTokens(tokens).problems.length > 0)
-      throw new RangeError('欠損の記号に空欄または重複があります。');
+      throw ioError(RangeError, 'io.error.missingTokens');
   for (const column of Object.values(mapping.edge?.fields ?? {})) checkColumn(column);
   for (const attr of mapping.edge?.attributes ?? []) {
     checkColumn(attr.column);
@@ -127,23 +129,22 @@ export function importSingleTable(
     checkColumn(endpoint.column);
     if (endpoint.idColumn !== undefined) checkColumn(endpoint.idColumn);
     const typeText = endpoint.type.trim();
-    if (typeText === '') throw new RangeError('ノード型の ID は空にできません。');
+    if (typeText === '') throw ioError(RangeError, 'io.error.nodeTypeEmpty');
     const type = toNodeTypeId(typeText);
     const typeLabel = endpoint.typeLabel ?? typeText;
     if (types.has(type) && types.get(type) !== typeLabel)
-      throw new RangeError('同じノード型の名前が一致しません。');
+      throw ioError(RangeError, 'io.error.nodeTypeNameMismatch');
     types.set(type, typeLabel);
     const definitions = schemaByType.get(type) ?? new Map<string, AttributeDef>();
     const keys = new Set<string>();
     for (const attr of endpoint.attributes) {
       checkColumn(attr.column);
-      if (attr.key === '' || keys.has(attr.key))
-        throw new RangeError('属性キーが空または重複しています。');
+      if (attr.key === '' || keys.has(attr.key)) throw ioError(RangeError, 'io.error.attributeKey');
       keys.add(attr.key);
       // 【なぜ】Dataset の属性キーは appliesTo ごとに一意。同じキーを異型の nodeType 定義に分けられない。
       const owner = attributeOwners.get(attr.key);
       if (owner !== undefined && owner !== type)
-        throw new RangeError('異なるノード型の属性には異なるキーを指定してください: ' + attr.key);
+        throw ioError(RangeError, 'io.error.attributeKeyPerType', { key: attr.key });
       attributeOwners.set(attr.key, type);
       // 空表でも欠損記号と区切りの誤りを見逃さない。
       convertCell('', { missingTokens: globalMissing, ...attr });
@@ -157,7 +158,7 @@ export function importSingleTable(
       };
       const existing = definitions.get(attr.key);
       if (existing !== undefined && JSON.stringify(existing) !== JSON.stringify(definition))
-        throw new RangeError('同じ型・属性キーの定義が一致しません。');
+        throw ioError(RangeError, 'io.error.attributeDefMismatch');
       definitions.set(attr.key, definition);
     }
     schemaByType.set(type, definitions);
@@ -173,34 +174,34 @@ export function importSingleTable(
     endpoint: SingleTableEndpoint,
     row: readonly string[],
   ): {
-    readonly unusable: [string, number] | undefined;
-    readonly labelProblem: string | undefined;
+    readonly unusable: [IoText, number] | undefined;
+    readonly labelProblem: IoText | undefined;
     readonly rawId: string | undefined;
   } => {
     const label = row[endpoint.column] ?? '';
     const rawId = endpoint.idColumn === undefined ? undefined : (row[endpoint.idColumn] ?? '');
-    const end = endpoint === mapping.source ? '始点' : '終点';
+    const end = ioText(endpoint === mapping.source ? 'io.end.source' : 'io.end.target');
     // 【なぜ】端点を作れない行（ラベル・ID が空か欠損の記号）は、エッジを読み込まずに知らせる（D-34 の未決を
     //   2026-12-16 の利用者の指示「読み込んだうえで問題を示す」に合わせて決めた。D-83）。空のラベルのノードを
     //   作ると、名前の分からない人物がすべて 1 つに合流してしまう。
     // 【なぜ】空欄は欠損の記号の照合でも「記載なし」に当たるので、空かどうかを先に見る。
     const labelProblem =
       label.trim() === ''
-        ? `${end}のラベルが空`
+        ? ioText('io.problem.labelEmpty', { end })
         : matchMissingToken(label, globalMissing) !== undefined
-          ? `${end}のラベル「${label.trim()}」が欠損の記号`
+          ? ioText('io.problem.labelMissing', { end, value: label.trim() })
           : undefined;
     const idProblem =
       rawId === undefined
         ? undefined
         : rawId.trim() === ''
-          ? `${end}の ID が空`
+          ? ioText('io.problem.idEmpty', { end })
           : matchMissingToken(rawId, globalMissing) !== undefined
-            ? `${end}の ID「${rawId.trim()}」が欠損の記号`
+            ? ioText('io.problem.idMissing', { end, value: rawId.trim() })
             : undefined;
-    // 【TS】`[string, number] | undefined` は「理由と列番号の組、または無し」。組（タプル）は位置で意味が決まる配列の型。
+    // 【TS】`[IoText, number] | undefined` は「理由と列番号の組、または無し」。組（タプル）は位置で意味が決まる配列の型。
     //   ID 列があればノードは ID で識別できるので、ラベルの問題だけなら読み込む（ラベルに ID を入れる。2 表と同じ）。
-    const unusable: [string, number] | undefined =
+    const unusable: [IoText, number] | undefined =
       idProblem !== undefined
         ? [idProblem, endpoint.idColumn ?? endpoint.column]
         : rawId === undefined && labelProblem !== undefined
@@ -217,7 +218,7 @@ export function importSingleTable(
     let label = row[endpoint.column] ?? '';
     const warn = (
       code: SingleTableWarning['code'],
-      message: string,
+      text: LocalizedText,
       column: number,
       severity: 'warning' | 'error' = 'warning',
     ): void => {
@@ -227,7 +228,7 @@ export function importSingleTable(
         column: table.headers[column],
         code,
         severity,
-        message,
+        text,
         // 【なぜ】ノードが決まった後の問題（属性の競合など）は、そのノードの問題として表から抜き出せるようにする（D-83）。
         ...(current.id === undefined ? {} : { owner: { entity: 'node' as const, id: current.id } }),
       });
@@ -250,17 +251,12 @@ export function importSingleTable(
     //   属性の問題は、行を直すときのために知らせる。
     if (unusable !== undefined || otherUnusable) {
       for (const { attr, result } of values)
-        for (const message of result.warnings)
-          warn(
-            result.code ?? 'invalid-value',
-            message,
-            attr.column,
-            result.ok ? 'warning' : 'error',
-          );
+        for (const text of result.warnings)
+          warn(result.code ?? 'invalid-value', text, attr.column, result.ok ? 'warning' : 'error');
       if (unusable !== undefined)
         warn(
           'invalid-value',
-          `${unusable[0]}なので、この行のエッジは読み込みません。`,
+          ioText('io.issue.edgeSkipped', { problem: unusable[0] }),
           unusable[1],
           'error',
         );
@@ -274,35 +270,27 @@ export function importSingleTable(
     if (labelProblem !== undefined && rawId !== undefined) {
       warn(
         'invalid-value',
-        `${labelProblem}なので、ID「${rawId.trim()}」をラベルにしました。`,
+        ioText('io.issue.idAsLabel', { problem: labelProblem, id: rawId.trim() }),
         endpoint.column,
         'error',
       );
       label = rawId.trim();
     }
     for (const { attr, result } of values)
-      for (const message of result.warnings)
-        warn(result.code ?? 'invalid-value', message, attr.column, result.ok ? 'warning' : 'error');
+      for (const text of result.warnings)
+        warn(result.code ?? 'invalid-value', text, attr.column, result.ok ? 'warning' : 'error');
     let node = pending.get(id);
     if (node === undefined) {
       node = { id, type, label, attrs: new Map() };
       pending.set(id, node);
     } else if (node.label.normalize('NFC') !== label.normalize('NFC'))
-      warn(
-        'label-conflict',
-        '同じ ID に異なるラベルがあります。最初のラベルを保持しました。',
-        endpoint.column,
-      );
+      warn('label-conflict', ioText('io.issue.labelConflict'), endpoint.column);
     for (const { attr, value } of values) {
       if (value === undefined) continue;
       const existing = node.attrs.get(attr.key);
       // 欠損理由・複数値の順序も原文情報として比較する。後の有効値で欠損を自動補完しない。
       if (existing !== undefined && JSON.stringify(existing) !== JSON.stringify(value))
-        warn(
-          'attribute-conflict',
-          '同じノードの属性値が一致しません。最初の値を保持しました。元表で各行を確認してください。',
-          attr.column,
-        );
+        warn('attribute-conflict', ioText('io.issue.attributeConflict'), attr.column);
       else if (existing === undefined) node.attrs.set(attr.key, value);
     }
     return id;
@@ -325,7 +313,7 @@ export function importSingleTable(
         row: index + 2,
         code: 'column-count',
         severity: 'error',
-        message: 'ヘッダと列数が異なります。元表を保持しました。',
+        text: ioText('io.issue.columnCountSingle'),
       });
   }
   if (table.rows.length > 0 && endpoints.some((endpoint) => endpoint.idColumn === undefined))
@@ -333,8 +321,7 @@ export function importSingleTable(
       table: 'single',
       code: 'generated-ids',
       severity: 'warning',
-      message:
-        'ID 列のない端点は型とラベル（NFC のみ）で照合しました。同名異人には ID 列を指定してください。',
+      text: ioText('io.issue.generatedIds'),
     });
   const nodes: GraphNode[] = [...pending.values()].map((node) => {
     const entries: [string, AttrValue][] = [...(schemaByType.get(node.type)?.keys() ?? [])].map(

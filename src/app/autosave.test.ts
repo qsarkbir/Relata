@@ -351,6 +351,44 @@ describe('autosave', () => {
     expect(b.ui.getState().tasks).toHaveLength(0);
   });
 
+  it('FR-PJ-02: 問題の訳す前の文が深すぎる入れ子でも、その文だけを捨てて復元する（PR #88 のレビュー）', async () => {
+    const mem = memory();
+    const a = setup(mem);
+    a.auto.start();
+    a.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    // 保存された自動保存のデータに、深さ 4,000 の入れ子の text を持つ問題を足す（壊れた自動保存）。
+    const saved = JSON.parse(mem.value ?? '') as {
+      dataset: { nodes: { id: string }[]; issues?: unknown };
+    };
+    // 【なぜ】入れ子の JSON は文字列で組み立てる。オブジェクトを JSON.stringify すると、テストの側で再帰が溢れる。
+    let deep = '{"key":"io.what.empty"}';
+    for (let i = 0; i < 4000; i += 1)
+      deep = `{"key":"io.issue.edgeSkipped","params":{"problem":${deep}}}`;
+    const id = saved.dataset.nodes[0]?.id ?? '';
+    const issue = {
+      entity: 'node',
+      id,
+      code: 'invalid-value',
+      severity: 'error',
+      message: '日本語の文',
+    };
+    saved.dataset.issues = [
+      { ...issue, text: '__DEEP__' },
+      { ...issue, message: '浅い', text: { key: 'io.issue.columnCount' } },
+    ];
+    mem.value = JSON.stringify(saved).replace('"__DEEP__"', deep);
+
+    const b = setup(mem);
+    await expect(b.auto.restore()).resolves.toBeUndefined();
+    const issues = b.data.getState().dataset?.issues ?? [];
+    expect(issues).toHaveLength(2);
+    // 深すぎる text だけを捨て、日本語の文は残す。浅い text は残す。
+    expect(issues[0]).not.toHaveProperty('text');
+    expect(issues[0]?.message).toBe('日本語の文');
+    expect(issues[1]?.text).toEqual({ key: 'io.issue.columnCount' });
+  });
+
   it('FR-PJ-02: 新しい版の自動保存は復元せず、自動保存を止めて上書きしない', async () => {
     const mem = memory();
     mem.value = '{"app":"Relata","formatVersion":999}';

@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { translateText } from '../../i18n';
 import {
   convertCell,
   createCellConverter,
@@ -143,7 +144,10 @@ it('FR-TM-07 / FR-IN-05: 読めない日付は invalid-date として、暦の�
   const r = convertCell('1700-02-29', { type: 'date' });
   expect(r.ok).toBe(false);
   expect(r.code).toBe('invalid-date');
-  expect(r.warnings[0]).toContain('西暦の 1700 年 2 月に 29 日はありません');
+  const first = r.warnings[0];
+  expect(first === undefined ? '' : translateText('ja', first)).toContain(
+    '西暦の 1700 年 2 月に 29 日はありません',
+  );
   expect(convertCell('1700-02-29', { type: 'date', calendar: 'julian' }).ok).toBe(true);
   // 日付以外の型の失敗は、今までどおり invalid-value（code を持たない）
   expect(convertCell('abc', { type: 'number' }).code).toBeUndefined();

@@ -20,6 +20,7 @@
 import { isPlainObject } from '../../core/model';
 import type { ValueType } from '../../core/model';
 import type { TextTable } from '../table';
+import { ioError } from '../text';
 
 /** 列の用途の提案。ウィザードの用途（`ColumnRole`）と同じ名前のうち、ここで使うものだけ。 */
 // 【TS】文字列リテラルの合併型。決まった文字列だけを許し、綴りの誤りを型検査で見つけられる。
@@ -164,7 +165,7 @@ function cellText(value: unknown, where: string): string {
   if (value === undefined || value === null) return '';
   if (typeof value === 'string') return value;
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-  throw new TypeError(`${where} の値が文字列ではありません。`);
+  throw ioError(TypeError, 'io.palladio.notString', { where });
 }
 
 /**
@@ -175,7 +176,7 @@ function cellText(value: unknown, where: string): string {
  */
 function readField(value: unknown, where: string): Field {
   if (!isPlainObject(value) || typeof value.key !== 'string')
-    throw new TypeError(`${where} に項目名（key）がありません。`);
+    throw ioError(TypeError, 'io.palladio.noKey', { where });
   return {
     key: value.key,
     type: typeof value.type === 'string' ? value.type : 'text',
@@ -194,20 +195,20 @@ function readField(value: unknown, where: string): Field {
  */
 function readFile(value: unknown, index: number): PFile {
   const where = `files[${String(index)}]`;
-  if (!isPlainObject(value)) throw new TypeError(`${where} がオブジェクトではありません。`);
-  if (!Array.isArray(value.fields)) throw new TypeError(`${where} に fields がありません。`);
+  if (!isPlainObject(value)) throw ioError(TypeError, 'io.palladio.notObject', { where });
+  if (!Array.isArray(value.fields)) throw ioError(TypeError, 'io.palladio.noFields', { where });
   const fieldValues: unknown[] = value.fields;
   const fields = fieldValues.map((field, at) => readField(field, `${where}.fields[${String(at)}]`));
   const keys = new Set<string>();
   for (const field of fields) {
     if (keys.has(field.key))
-      throw new RangeError(`${where} の項目名が重複しています: ${field.key}`);
+      throw ioError(RangeError, 'io.palladio.duplicateField', { where, key: field.key });
     keys.add(field.key);
   }
   const data: unknown[] = Array.isArray(value.data) ? value.data : [];
   const rows = data.map((row, at) => {
     const rowWhere = `${where}.data[${String(at)}]`;
-    if (!isPlainObject(row)) throw new TypeError(`${rowWhere} がオブジェクトではありません。`);
+    if (!isPlainObject(row)) throw ioError(TypeError, 'io.palladio.notObject', { where: rowWhere });
     // 【なぜ】Object.hasOwn で自分の項目だけを読む。`__proto__` などの名前の項目でも、継承した値を拾わない。
     return fields.map((field) =>
       Object.hasOwn(row, field.key) ? cellText(row[field.key], `${rowWhere}.${field.key}`) : '',
@@ -245,7 +246,7 @@ function readEnd(value: unknown, where: string): { file: number; field: string }
     !isPlainObject(value.field) ||
     typeof value.field.key !== 'string'
   )
-    throw new TypeError(`${where} の表または項目が読めません。`);
+    throw ioError(TypeError, 'io.palladio.badEnd', { where });
   return { file: value.file.uniqueId, field: value.field.key };
 }
 
@@ -257,7 +258,7 @@ function readEnd(value: unknown, where: string): { file: number; field: string }
  */
 function readLink(value: unknown, index: number): Link {
   const where = `links[${String(index)}]`;
-  if (!isPlainObject(value)) throw new TypeError(`${where} がオブジェクトではありません。`);
+  if (!isPlainObject(value)) throw ioError(TypeError, 'io.palladio.notObject', { where });
   const source = readEnd(value.source, `${where}.source`);
   const lookup = readEnd(value.lookup, `${where}.lookup`);
   return {
@@ -470,7 +471,7 @@ function lookupMap(file: PFile, key: string, skipped: PalladioSkipped[]): Map<st
  */
 export function convertPalladioProject(value: unknown): PalladioImport {
   if (!isPalladioProject(value) || !isPlainObject(value))
-    throw new TypeError('旧 Palladio のプロジェクトファイルではありません。');
+    throw ioError(TypeError, 'io.palladio.notPalladio');
   // 【なぜ】isPalladioProject で配列であることを確かめたが、型は unknown のままなので、ここで受け直す。
   const fileValues: unknown[] = Array.isArray(value.files) ? value.files : [];
   const linkValues: unknown[] = Array.isArray(value.links) ? value.links : [];
@@ -480,25 +481,25 @@ export function convertPalladioProject(value: unknown): PalladioImport {
   const byId = new Map<number, PFile>();
   for (const file of files) {
     if (byId.has(file.id))
-      throw new RangeError(`表の番号（uniqueId）が重複しています: ${String(file.id)}`);
+      throw ioError(RangeError, 'io.palladio.duplicateTable', { id: String(file.id) });
     byId.set(file.id, file);
   }
   for (const link of links) {
     const source = byId.get(link.sourceFile);
     const lookup = byId.get(link.lookupFile);
     if (source === undefined || lookup === undefined)
-      throw new RangeError('結び付けの表がファイルにありません。');
+      throw ioError(RangeError, 'io.palladio.linkTableMissing');
     if (!source.fields.some((field) => field.key === link.sourceField))
-      throw new RangeError(`結び付けの項目が表にありません: ${link.sourceField}`);
+      throw ioError(RangeError, 'io.palladio.linkFieldMissing', { key: link.sourceField });
     if (!lookup.fields.some((field) => field.key === link.lookupField))
-      throw new RangeError(`結び付けの項目が表にありません: ${link.lookupField}`);
+      throw ioError(RangeError, 'io.palladio.linkFieldMissing', { key: link.lookupField });
   }
   const usable = files.filter((file) => {
     if (!file.fromUrl) return true;
     skipped.push({ kind: 'url-file', file: file.name });
     return false;
   });
-  if (usable.length === 0) throw new RangeError('読み込める表がありません。');
+  if (usable.length === 0) throw ioError(RangeError, 'io.palladio.noTables');
   for (const file of usable)
     for (const field of file.fields)
       if (field.hierDelimiter !== '')
@@ -529,7 +530,7 @@ export function convertPalladioProject(value: unknown): PalladioImport {
   for (const link of validLinks)
     if (central === undefined || central.id === link.lookupFile)
       central = byId.get(link.sourceFile);
-  if (central === undefined) throw new RangeError('読み込める表がありません。');
+  if (central === undefined) throw ioError(RangeError, 'io.palladio.noTables');
   const centralLinks = validLinks.filter((link) => link.sourceFile === central.id);
   const table = buildSingle(central, centralLinks, byId, value, skipped);
   const used = new Set([central.id, ...centralLinks.map((link) => link.lookupFile)]);

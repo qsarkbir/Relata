@@ -68,7 +68,8 @@ export function GraphFileSummary({
           t,
           'import.graphfile.skipped.position-attrs',
           {},
-          { names: item.names.join('」「') },
+          // 【なぜ】区切りも言語ごとに辞書から引く（日本語は「a」「b」、英語は “a”, “b”）。
+          { names: item.names.join(t('import.graphfile.namesSeparator')) },
         );
       case 'graph-data':
         return tRich(t, 'import.graphfile.skipped.graph-data', {}, { name: item.name });

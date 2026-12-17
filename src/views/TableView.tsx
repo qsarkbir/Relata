@@ -24,7 +24,18 @@ import {
 } from '../state';
 import type { CellItem, TableCell, TableColumn, TableItem } from '../state';
 import type { MessageKey } from '../i18n';
-import { useData, useFilter, useSelection, useT, useUi, useWorkspaceView } from './hooks';
+import {
+  useData,
+  useDescribe,
+  useFilter,
+  useSelection,
+  useT,
+  useUi,
+  useWorkspaceView,
+} from './hooks';
+
+/** 訳す前の文を今の言語の文にする関数（`useDescribe` の返す関数）。 */
+type Describe = ReturnType<typeof useDescribe>;
 import { getNumberFormat } from './intl';
 import { StatusMessage } from './ui/StatusMessage';
 import { Icon } from './ui/icons';
@@ -83,13 +94,21 @@ function roundedNumber(locale: string, value: number, digits: number): string {
  * @param item - セルの値
  * @param locale - 数の書式に使う言語
  * @param t - 翻訳の関数
+ * @param describe - 訳す前の文を今の言語の文にする関数（読み込みの問題の説明。D-85）
  * @returns 文字列
  */
-function itemText(item: CellItem, locale: string, t: (key: MessageKey) => string): string {
+function itemText(
+  item: CellItem,
+  locale: string,
+  t: (key: MessageKey) => string,
+  describe: Describe,
+): string {
   switch (item.kind) {
     case 'text':
     case 'date':
       return item.text;
+    case 'localized':
+      return describe(item.text, item.fallback);
     case 'number':
       return item.significantDigits === undefined
         ? plainNumber(locale, item.value)
@@ -113,6 +132,7 @@ function itemText(item: CellItem, locale: string, t: (key: MessageKey) => string
  */
 function CellView({ cell, locale }: { cell: TableCell; locale: string }) {
   const t = useT();
+  const describe = useDescribe();
   if (cell.kind === 'missing') {
     if (cell.reason === null) {
       // 属性が無い行は「欠損」ではなく「当てはまらない」。区別して示す（D-18、D-19）。
@@ -129,7 +149,7 @@ function CellView({ cell, locale }: { cell: TableCell; locale: string }) {
       </span>
     );
   }
-  const texts = cell.items.map((item) => itemText(item, locale, t));
+  const texts = cell.items.map((item) => itemText(item, locale, t, describe));
   return (
     <>
       {cell.items.map((item, i) => (
@@ -154,11 +174,17 @@ function CellView({ cell, locale }: { cell: TableCell; locale: string }) {
  * @param cell - 表のセル
  * @param locale - 数の書式に使う言語
  * @param t - 翻訳の関数
+ * @param describe - 訳す前の文を今の言語の文にする関数
  * @returns 値を `; ` でつないだ文字列。欠損は空
  */
-function cellTitle(cell: TableCell, locale: string, t: (key: MessageKey) => string): string {
+function cellTitle(
+  cell: TableCell,
+  locale: string,
+  t: (key: MessageKey) => string,
+  describe: Describe,
+): string {
   if (cell.kind === 'missing') return '';
-  return cell.items.map((i) => itemText(i, locale, t)).join('; ');
+  return cell.items.map((i) => itemText(i, locale, t, describe)).join('; ');
 }
 
 /**
@@ -167,6 +193,7 @@ function cellTitle(cell: TableCell, locale: string, t: (key: MessageKey) => stri
  * @param columns - 列の一覧（端のノードのラベルを引く）
  * @param locale - 数の書式に使う言語
  * @param t - 翻訳の関数
+ * @param describe - 訳す前の文を今の言語の文にする関数
  * @returns 名前
  */
 function rowName(
@@ -174,11 +201,12 @@ function rowName(
   columns: readonly TableColumn[],
   locale: string,
   t: (key: MessageKey) => string,
+  describe: Describe,
 ): string {
   if (!isEdgeItem(row)) return row.label;
   const text = (key: string): string => {
     const cell = columns.find((c) => c.key === key)?.cell(row);
-    return cell === undefined ? '' : cellTitle(cell, locale, t);
+    return cell === undefined ? '' : cellTitle(cell, locale, t, describe);
   };
   return `${text('sourceLabel')} → ${text('targetLabel')}`;
 }
@@ -212,6 +240,7 @@ function withoutIssuesOnly(settings: TableTargetSettings): TableTargetSettings {
  */
 export function TableView({ embedded = false }: { readonly embedded?: boolean }) {
   const t = useT();
+  const describe = useDescribe();
   const locale = useUi((s) => s.locale);
   const nf = getNumberFormat(locale);
   const dataset = useData((s) => s.dataset);
@@ -462,7 +491,7 @@ export function TableView({ embedded = false }: { readonly embedded?: boolean })
           <tbody>
             {pageRows.map((row) => {
               const selected = isSelected(row);
-              const name = rowName(row, columns, locale, t);
+              const name = rowName(row, columns, locale, t, describe);
               return (
                 <tr
                   key={row.id}
@@ -494,7 +523,7 @@ export function TableView({ embedded = false }: { readonly embedded?: boolean })
                       <td
                         key={c.key}
                         data-numeric={c.numeric}
-                        title={cellTitle(cell, locale, t) || undefined}
+                        title={cellTitle(cell, locale, t, describe) || undefined}
                       >
                         <CellView cell={cell} locale={locale} />
                       </td>

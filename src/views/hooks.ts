@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useStore } from 'zustand';
-import { translate } from '../i18n';
+import { translate, translateText } from '../i18n';
+import { errorText, type LocalizedText } from '../core/util/localized';
 import type { MessageKey, MessageParams } from '../i18n';
 import {
   dataStore,
@@ -90,6 +91,42 @@ export function useDetailHistory<T>(selector: (s: DetailHistoryState) => T): T {
 export function useT(): (key: MessageKey, params?: MessageParams) => string {
   const locale = useUi((s) => s.locale);
   return useCallback((key, params) => translate(locale, key, params), [locale]);
+}
+
+/**
+ * 訳す前の文（読み込みの問題の説明など。設計書 D-85）を、現在の言語の文にする関数を返す。
+ *
+ * 辞書に無いキーのとき（新しい版で保存したファイルなど）や `text` が無いとき（古いファイル）は、
+ * `fallback`（保存されている日本語の文など）を返す。
+ *
+ * @returns `describe(text, fallback)`
+ */
+export function useDescribe(): (text: LocalizedText | undefined, fallback?: string) => string {
+  const locale = useUi((s) => s.locale);
+  return useCallback(
+    (text, fallback) =>
+      (text === undefined ? undefined : translateText(locale, text)) ?? fallback ?? text?.key ?? '',
+    [locale],
+  );
+}
+
+/**
+ * 例外を、利用者に見せる現在の言語の文にする関数を返す。
+ *
+ * io が投げる例外は訳す前の文（`text`）を持つので、それを訳す。持たない例外（ブラウザの例外など）は
+ * `message` をそのまま出す。
+ *
+ * @returns `errorMessage(failure)`
+ */
+export function useErrorMessage(): (failure: unknown) => string {
+  const describe = useDescribe();
+  return useCallback(
+    (failure) => {
+      const fallback = failure instanceof Error ? failure.message : String(failure);
+      return describe(errorText(failure), fallback);
+    },
+    [describe],
+  );
 }
 
 /**

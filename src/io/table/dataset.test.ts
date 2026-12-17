@@ -3,6 +3,18 @@ import { getAttr, parseDataset } from '../../core/model';
 import { importTables } from './dataset';
 import type { TableMapping } from './dataset';
 import { parseTextTable } from './text';
+import { translateText } from '../../i18n';
+import type { LocalizedText } from '../../core/util/localized';
+
+/**
+ * 訳す前の文を日本語の文にする（説明の文の中身を確かめるテスト用。D-85）。
+ *
+ * @param text - 訳す前の文
+ * @returns 日本語の文（無ければ空）
+ */
+function ja(text: LocalizedText | undefined): string {
+  return text === undefined ? '' : (translateText('ja', text) ?? '');
+}
 
 const nodeMapping: TableMapping = { fields: { id: 0, label: 1, type: 2 }, attributes: [] };
 const edgeMapping: TableMapping = { fields: { source: 0, target: 1 }, attributes: [] };
@@ -274,7 +286,7 @@ it('FR-IN-02 / FR-IN-06: Excelセルの警告は、その行のノードの問�
   // 【TS】as const で警告コードの文字列リテラルを保つ。
   const table = {
     ...nodes,
-    warnings: [{ code: 'excel-cell', row: 2, message: '未計算の数式' }],
+    warnings: [{ code: 'excel-cell', row: 2, text: { key: 'io.issue.excelFormula' } }],
   } as const;
   const result = importTables(table, parseTextTable('source,target'), nodeMapping, edgeMapping);
   expect(result.tables.node).toBe(table);
@@ -322,7 +334,7 @@ describe('FR-IN-07: 2表のラベル・ID・端点の列の欠損記号', () => 
       { ...edgeMapping, missingTokens: lost },
     );
     expect(result.dataset?.nodes.map((n) => n.label)).toEqual(['A']);
-    const labelErrors = result.warnings.filter((w) => w.message.startsWith('ラベルが欠損の記号'));
+    const labelErrors = result.warnings.filter((w) => ja(w.text).startsWith('ラベルが欠損の記号'));
     expect(labelErrors.map((w) => [w.table, w.row, w.severity])).toEqual([
       ['node', 2, 'error'],
       ['node', 3, 'error'],
@@ -338,11 +350,10 @@ describe('FR-IN-07: 2表のラベル・ID・端点の列の欠損記号', () => 
     );
     expect(result.dataset?.nodes.map((n) => n.label)).toEqual(['B']);
     expect(result.warnings).toContainEqual(
-      expect.objectContaining({
-        table: 'node',
-        row: 2,
-        message: 'ID 列の値「〔欠〕」が欠損の記号なので、この行は読み込みません。',
-      }),
+      expect.objectContaining({ table: 'node', row: 2, code: 'invalid-value' }),
+    );
+    expect(result.warnings.map((w) => ja(w.text))).toContain(
+      'ID 列の値「〔欠〕」が欠損の記号なので、この行は読み込みません。',
     );
   });
   it('FR-IN-07: 端点が欠損記号なら、参照先が無いではなく欠損として報告する', () => {
@@ -356,10 +367,12 @@ describe('FR-IN-07: 2表のラベル・ID・端点の列の欠損記号', () => 
         table: 'edge',
         row: 2,
         code: 'invalid-value',
-        message: '終点の値「〔欠〕」が欠損の記号なので、このエッジは読み込みません。',
         severity: 'error',
       }),
     ]);
+    expect(ja(result.warnings[0]?.text)).toBe(
+      '終点の値「〔欠〕」が欠損の記号なので、このエッジは読み込みません。',
+    );
   });
   it('FR-IN-07: 欠損記号を指定していなければ、これまでどおり名前として読む', () => {
     const result = importTables(
@@ -417,7 +430,7 @@ describe('FR-DM-06: 確からしさの列', () => {
       ['node', 2, 'c', 'warning'],
       ['edge', 2, 'c', 'warning'],
     ]);
-    expect(w[0]?.message).toContain('たぶん');
+    expect(w[0]?.text.params?.value).toBe('たぶん');
     // 警告だけなので Dataset は作られ、読めた行は残る
     expect(result.dataset?.nodes.map((n) => n.certainty)).toEqual([undefined, 'certain']);
     expect(result.dataset?.edges[0]).not.toHaveProperty('certainty');
@@ -465,7 +478,7 @@ describe('FR-DM-06: 確からしさの列', () => {
       ['node', 2],
       ['edge', 2],
     ]);
-    expect(w[0]?.message).toContain('欠損の記号');
+    expect(ja(w[0]?.text)).toContain('欠損の記号');
     expect(result.dataset?.nodes.map((n) => n.certainty)).toEqual([
       undefined,
       undefined,
@@ -516,9 +529,8 @@ describe('D-83: 参照切れのエッジを読み込んだうえで問題にす�
     );
     expect(result.dataset?.edges).toHaveLength(1);
     expect(result.dataset?.issues).toBeUndefined();
-    expect(result.warnings).toMatchObject([
-      { code: 'invalid-value', row: 2, message: '終点が空なので、このエッジは読み込みません。' },
-    ]);
+    expect(result.warnings).toMatchObject([{ code: 'invalid-value', row: 2 }]);
+    expect(ja(result.warnings[0]?.text)).toBe('終点が空なので、このエッジは読み込みません。');
   });
 });
 
@@ -870,5 +882,38 @@ describe('D-83: PR #86 の 10 回目のレビュー', () => {
     // 自己ループは互いに依存して型が決まらないので読み込まず、place:X → 2 だけが残る。
     expect(result.dataset?.edges).toHaveLength(1);
     expect(performance.now() - started).toBeLessThan(5000);
+  });
+});
+
+describe('T4-19: 読み込みの問題の説明を言語ごとに出す（D-85）', () => {
+  it('FR-UI-01 / FR-IN-06: 問題は訳す前の文と日本語の文を持ち、保存して開き直しても訳す前の文が残る', () => {
+    const result = importTables(
+      nodes,
+      parseTextTable('source,target\n1,9'),
+      nodeMapping,
+      edgeMapping,
+    );
+    const issue = result.dataset?.issues?.find((i) => i.entity === 'edge');
+    expect(issue?.text).toEqual({
+      key: 'io.issue.unknownNode',
+      params: { end: { key: 'io.end.targetCap' }, value: '9' },
+    });
+    // 古い版のアプリと、訳せないときのために日本語の文も残す
+    expect(issue?.message).toBe(
+      '終点「9」がノード表にありません。この値で仮のノードを作ってつなぎました。',
+    );
+    expect(translateText('en', issue?.text ?? { key: '' })).toBe(
+      'Target "9" is not in the node table. A provisional node was created from this value and connected.',
+    );
+    // JSON を経ても（プロジェクトファイル）訳す前の文が残る
+    const reopened = parseDataset(JSON.parse(JSON.stringify(result.dataset)) as unknown);
+    expect(reopened.ok && reopened.value.issues?.find((i) => i.entity === 'edge')?.text).toEqual(
+      issue?.text,
+    );
+    // 訳す前の文の無い古いファイルも開ける
+    const old = JSON.parse(JSON.stringify(result.dataset)) as { issues: { text?: unknown }[] };
+    for (const i of old.issues) delete i.text;
+    const reopenedOld = parseDataset(old);
+    expect(reopenedOld.ok && reopenedOld.value.issues?.[0]?.text).toBeUndefined();
   });
 });

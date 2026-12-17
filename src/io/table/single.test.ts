@@ -225,13 +225,13 @@ describe('FR-IN-04: Palladio 式の 1 表', () => {
       {
         ...table,
         rows: [['A', 'B']],
-        warnings: [{ code: 'excel-cell', row: 2, message: 'bad date' }],
+        warnings: [{ code: 'excel-cell', row: 2, text: { key: 'io.issue.excelDate' } }],
       },
       mapping,
     );
     expect(excel.warnings.find((w) => w.code === 'excel-cell')).toMatchObject({
       row: 2,
-      message: 'bad date',
+      text: { key: 'io.issue.excelDate' },
     });
     // Excel のセルの警告は、その行のエッジの問題になる。
     expect(excel.dataset?.issues).toMatchObject([{ entity: 'edge', code: 'excel-cell' }]);
