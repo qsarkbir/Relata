@@ -9,6 +9,16 @@
  */
 
 /**
+ * 訳す前の文の入れ子の深さの上限。根を 0 と数え、これより深い入れ子は形が正しくないものとして扱う。
+ *
+ * 【なぜ】ファイルから来る値は、何段にでも入れ子にできる。上限なしに再帰でたどると、数千段の入れ子で
+ * 呼び出しの積み重ねが溢れ（Maximum call stack size exceeded）、プロジェクト全体を開けなくなる
+ * （PR #88 のレビュー）。実際の説明は 2 段（説明 → 日付の理由 → 暦の名前）なので、8 で十分に余裕がある。
+ * 検査（isLocalizedText）と訳す処理（i18n の translateText）で同じ値を使う。
+ */
+export const MAX_LOCALIZED_DEPTH = 8;
+
+/**
  * 差し込む値。文字列・数のほか、それ自体を訳す文（「始点」「西暦」など）も入れられる。
  */
 // 【TS】型の定義の中で自分自身（LocalizedText）を参照する「再帰的な型」。入れ子の深さに制限は無い。
@@ -45,13 +55,17 @@ export function localized<K extends string>(
 /**
  * 外から来た値（プロジェクトファイルなど）が、訳す前の文の形をしているかを確かめる。
  *
- * 計算量: O(入れ子の値の数)。
+ * 入れ子が {@link MAX_LOCALIZED_DEPTH} より深ければ false を返す（深さに比例して再帰しないため）。
+ *
+ * 計算量: O(入れ子の値の数)。再帰の深さは MAX_LOCALIZED_DEPTH まで。
  *
  * @param x - 確かめる値
+ * @param depth - 今の入れ子の深さ（根は 0。呼ぶ側は省く）
  * @returns 訳す前の文の形なら true
  */
 // 【TS】`x is LocalizedText` は型ガード。true を返した分岐では、x を LocalizedText として扱える。
-export function isLocalizedText(x: unknown): x is LocalizedText {
+export function isLocalizedText(x: unknown, depth = 0): x is LocalizedText {
+  if (depth > MAX_LOCALIZED_DEPTH) return false;
   if (typeof x !== 'object' || x === null || Array.isArray(x)) return false;
   const o = x as Record<string, unknown>; // 理由: 直前でオブジェクト（配列でも null でもない）と確かめた
   if (typeof o.key !== 'string' || o.key === '') return false;
@@ -61,7 +75,9 @@ export function isLocalizedText(x: unknown): x is LocalizedText {
   if (typeof params !== 'object' || params === null || Array.isArray(params)) return false;
   return Object.values(params).every(
     (v) =>
-      typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v)) || isLocalizedText(v),
+      typeof v === 'string' ||
+      (typeof v === 'number' && Number.isFinite(v)) ||
+      isLocalizedText(v, depth + 1),
   );
 }
 

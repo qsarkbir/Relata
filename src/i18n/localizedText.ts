@@ -2,7 +2,7 @@
  * 訳す前の文（core と io が返す `LocalizedText`）を、指定した言語の文にする（設計書 D-85）。
  */
 import type { DateTextKey } from '../core/time';
-import type { LocalizedText } from '../core/util/localized';
+import { MAX_LOCALIZED_DEPTH, type LocalizedText } from '../core/util/localized';
 import type { Locale } from './locale';
 import type { MessageKey } from './messages/ja';
 import { en } from './messages/en';
@@ -19,14 +19,12 @@ export const DATE_TEXT_KEYS_IN_DICTIONARY: [DateTextKey] extends [MessageKey] ? 
 
 const DICTIONARIES: Readonly<Record<Locale, Readonly<Record<string, string>>>> = { ja, en };
 
-/** 入れ子の深さの上限。壊れたファイルの値で、止まらない再帰にならないようにする。 */
-const MAX_DEPTH = 8;
-
 /**
  * 訳す前の文を、指定した言語の文にする。
  *
  * 差し込む値のうち、それ自体が訳す前の文（「始点」「西暦」など）は先に同じ言語の文にしてから入れる。
- * 辞書に無いキー（新しい版のアプリで保存したファイルなど）は undefined を返す。呼ぶ側は、
+ * 辞書に無いキー（新しい版のアプリで保存したファイルなど）と、入れ子が深すぎるもの（根を 0 として
+ * core の MAX_LOCALIZED_DEPTH を超えるもの。検査と同じ上限）は undefined を返す。呼ぶ側は、
  * 保存されている日本語の文（`DataIssue.message`）などで代える。
  *
  * 計算量: O(入れ子の値の数 × 文の長さ)。
@@ -53,7 +51,7 @@ export function translateText(locale: Locale, text: LocalizedText): string | und
 function render(locale: Locale, text: LocalizedText, depth: number): string | undefined {
   // 【なぜ】`Object.hasOwn` で見る。`text.key` が 'toString' などのとき、継承した関数を文言と取り違えないため。
   const dictionary = DICTIONARIES[locale];
-  if (depth > MAX_DEPTH || !Object.hasOwn(dictionary, text.key)) return undefined;
+  if (depth > MAX_LOCALIZED_DEPTH || !Object.hasOwn(dictionary, text.key)) return undefined;
   const template = dictionary[text.key];
   if (template === undefined) return undefined;
   if (text.params === undefined) return template;

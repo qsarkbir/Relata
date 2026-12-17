@@ -201,3 +201,24 @@ describe('訳す前の文を訳す（D-85、T4-19）', () => {
     expect(mismatched).toEqual([]);
   });
 });
+
+describe('訳す前の文の入れ子の上限（PR #88 のレビュー）', () => {
+  /**
+   * 根から depth 段の入れ子の訳す前の文を作る（根の深さは 0）。
+   *
+   * @param depth - いちばん内側の深さ
+   * @returns 入れ子の訳す前の文
+   */
+  function nested(depth: number): Parameters<typeof translateText>[1] {
+    let text: Parameters<typeof translateText>[1] = { key: 'io.what.empty' };
+    for (let i = 0; i < depth; i += 1)
+      text = { key: 'io.issue.edgeSkipped', params: { problem: text } };
+    return text;
+  }
+
+  it('FR-UI-01: 検査と同じ上限（深さ 8）まで訳し、それより深ければ訳さない', () => {
+    expect(translateText('en', nested(8))).toContain('was not imported');
+    expect(translateText('en', nested(9))).toBeUndefined();
+    expect(() => translateText('en', nested(4000))).not.toThrow();
+  });
+});
