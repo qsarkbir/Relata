@@ -128,6 +128,23 @@ test.describe('FR-VG-03 / FR-TB-01: 中心性でノードの大きさを決め�
     await expect(legend.getByText('ノードの大きさ（HITS（権威））')).toBeVisible();
   });
 
+  test('FR-VG-03 / FR-MT-01: PageRank を大きさに選ぶと、凡例と表に出る（T4-20）', async ({
+    page,
+  }) => {
+    await startApp(page);
+    await openProject(page, projectFile('directed'));
+    await openGraphSection(page, '見た目');
+    const size = page.getByLabel('ノードサイズの元', { exact: true });
+    await size.selectOption({ label: 'PageRank' });
+    const legend = page.getByRole('region', { name: '凡例' });
+    await expect(legend.getByText('ノードの大きさ（PageRank）')).toBeVisible();
+    await expect(legend.getByText('計算中…')).toHaveCount(0);
+    // 選んだ指標の列が、表に自動で出る（T4-15 と同じ）。
+    await openTable(page);
+    const table = page.getByRole('region', { name: /の表（横にスクロール/ });
+    await expect(table.getByRole('button', { name: /^PageRank/ })).toBeVisible();
+  });
+
   test('FR-VG-03 / FR-MT-03: 絞り込みを変えると中心性を計算し直して大きさが変わり、保存して開き直しても残る', async ({
     page,
   }) => {

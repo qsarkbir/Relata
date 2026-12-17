@@ -1,7 +1,7 @@
 /**
  * ノードの大きさに割り当てられる指標（FR-VG-03、FR-MT-01、D-81）。
  *
- * 次数（合計・入・出）は図のグラフからその場で数える。中心性（媒介・近接・固有ベクトル／HITS）は
+ * 次数（合計・入・出）は図のグラフからその場で数える。中心性（媒介・近接・PageRank・固有ベクトル／HITS）は
  * 指標の Worker の計算結果から取る。どちらも `NodeSizeSource` の `metric` に ID の文字列で保存する。
  *
  * 【なぜ】中心性の ID は、表の指標の列の ID（`metricColumns` の `betweenness.value` など）と同じにする。
@@ -20,8 +20,8 @@ export const DEGREE_SIZE_METRICS = ['degree', 'inDegree', 'outDegree'] as const;
 /**
  * 計算結果から取る中心性の指標。`kinds` は、その選択肢を出すグラフの種類。
  *
- * - 無向: 媒介・近接・固有ベクトル中心性。
- * - 有向（混在を含む）: 媒介、近接の入と出、固有ベクトル中心性の代わりの HITS のハブと権威（D-30）。
+ * - 無向: 媒介・近接・PageRank・固有ベクトル中心性。
+ * - 有向（混在を含む）: 媒介、近接の入と出、PageRank、固有ベクトル中心性の代わりの HITS のハブと権威（D-30）。
  */
 export const CENTRALITY_SIZE_METRICS = [
   {
@@ -32,6 +32,12 @@ export const CENTRALITY_SIZE_METRICS = [
   { id: 'closeness.value', label: 'metrics.closeness', kinds: ['undirected'] },
   { id: 'closeness.value', label: 'metrics.inCloseness', kinds: ['directed', 'mixed'] },
   { id: 'closeness.outgoing', label: 'metrics.outCloseness', kinds: ['directed', 'mixed'] },
+  // 【なぜ】PageRank は無向・有向のどちらにもある（2026-12-17 の利用者の依頼で追加。D-81 の補足、T4-20）。
+  {
+    id: 'pagerank.value',
+    label: 'metrics.pagerank',
+    kinds: ['undirected', 'directed', 'mixed'],
+  },
   { id: 'eigenvector.value', label: 'metrics.eigenvector', kinds: ['undirected'] },
   { id: 'eigenvector.hubs', label: 'metrics.hubs', kinds: ['directed', 'mixed'] },
   { id: 'eigenvector.authorities', label: 'metrics.authorities', kinds: ['directed', 'mixed'] },
