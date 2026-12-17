@@ -24,15 +24,13 @@ test('FR-UI-01 / FR-IN-06: in English, import issues are described in English in
   await edges.getByRole('button', { name: 'Preview', exact: true }).click();
   await dialog.getByRole('button', { name: 'Set up columns' }).click();
   await dialog.getByRole('button', { name: 'Review' }).click();
-  for (const head of await dialog.locator('.import-issue-groups summary').all()) await head.click();
-  for (const more of await dialog.locator('.import-warning-list details summary').all())
-    await more.click();
+  // 【なぜ】畳んだ一覧は開かずに、文書の文字（textContent）で確かめる。開く操作の順序に左右されないため。
   const list = dialog.locator('.import-warning-list');
   await expect(dialog).toContainText(
     'The number of columns differs from the header. The row was kept.',
   );
   await expect(dialog).toContainText('Target "absent" is not in the node table.');
-  for (const text of await list.allInnerTexts()) expect(text).not.toMatch(JAPANESE);
+  for (const text of await list.allTextContents()) expect(text).not.toMatch(JAPANESE);
   await dialog.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(counts(page)).toContainText('/ 3 nodes');
