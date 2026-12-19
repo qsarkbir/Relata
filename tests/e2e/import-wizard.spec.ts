@@ -404,6 +404,84 @@ test('NFR-03 / FR-IN-06: 変換中も画面が応答し、「中止」で列の�
   await expect(counts(page)).toContainText('3 / 3 ノード');
 });
 
+/**
+ * 列の多い 1 表（列の設定の本文がスクロールする大きさ）を作る。
+ *
+ * @returns CSV の文字列（From・To と 20 個の属性の列）
+ */
+function wideTable(): string {
+  const extra = Array.from({ length: 20 }, (_, i) => `attr${String(i + 1)}`);
+  return [
+    ['From', 'To', ...extra].join(','),
+    ['A', 'B', ...extra.map(() => 'x')].join(','),
+    ['B', 'C', ...extra.map(() => 'y')].join(','),
+  ].join('\n');
+}
+
+test('NFR-03 / NFR-06: 列の多い表でも、変換中の進行と「中止」がフッターで見える（PR #90 のレビュー）', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 560 });
+  const dialog = await begin(page);
+  await dialog.getByRole('textbox', { name: '表データを貼り付け', exact: true }).fill(wideTable());
+  await dialog.getByRole('button', { name: 'プレビュー', exact: true }).click();
+  await dialog.getByRole('button', { name: '列の設定へ' }).click();
+  const worker = await holdImportWorker(page);
+  const check = dialog.getByRole('button', { name: '確認へ', exact: true });
+  await expect(check).toBeInViewport();
+  await check.click();
+  // 【なぜ】toBeVisible は画面の外でも通る。見える範囲にあることを確かめる。
+  await expect(
+    dialog.getByRole('status').filter({ hasText: '表を変換しています' }),
+  ).toBeInViewport();
+  const stop = dialog.getByRole('button', { name: '中止', exact: true });
+  await expect(stop).toBeInViewport();
+  // 押した「確認へ」が「中止」に替わる（同じボタンなのでフォーカスが残る）。
+  await expect(stop).toBeFocused();
+  await stop.click();
+  await expect(dialog.getByRole('button', { name: '確認へ', exact: true })).toBeInViewport();
+  worker.release();
+});
+
+test('FR-UI-01 / FR-IN-06: Worker を読めなかったときは、列の設定ではなく再試行を案内する（PR #90 のレビュー）', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    locale: 'en-US',
+    viewport: { width: 900, height: 560 },
+  });
+  const page = await context.newPage();
+  await startApp(page);
+  await openImportWizard(page, 'paste');
+  const dialog = page.getByRole('dialog', { name: 'Import table data', exact: true });
+  await dialog.getByRole('textbox', { name: 'Paste table data', exact: true }).fill(wideTable());
+  await dialog.getByRole('button', { name: 'Preview', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Set up columns' }).click();
+  // 最初の 1 回だけ、Worker のスクリプトの取得を失敗させる。
+  let failed = false;
+  await page.route('**/importPreview.worker*', async (route) => {
+    if (failed) {
+      await route.continue();
+      return;
+    }
+    failed = true;
+    await route.abort();
+  });
+  await dialog.getByRole('button', { name: 'Review', exact: true }).click();
+  const alert = dialog
+    .getByRole('alert')
+    .filter({ hasText: 'Could not start converting the tables' });
+  await expect(alert).toBeInViewport();
+  await expect(alert).not.toContainText('Check the column mapping');
+  await expect(alert).not.toContainText('undefined');
+  await expect(alert).not.toContainText('Worker');
+  // 設定を変えずにもう一度押せば読める。
+  await dialog.getByRole('button', { name: 'Review', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: 'Import', exact: true })).toBeEnabled();
+  await expect(alert).toHaveCount(0);
+  await context.close();
+});
+
 test('FR-UI-04 / NFR-07: ウィザードの説明はアイコンのダイアログで読み、Esc で説明だけを閉じる', async ({
   page,
 }) => {

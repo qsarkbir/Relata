@@ -349,6 +349,8 @@ export const ja = {
   'import.validate': '確認へ',
   'import.validating': '表を変換しています',
   'import.cancelValidate': '中止',
+  'import.workerError':
+    '表の変換を始められませんでした。列の設定はそのままで、もう一度「確認へ」を押してください。',
   'import.blocked':
     '読み込めませんでした。戻って設定または元の表を確かめてください。現在のデータは変更されていません。',
   'import.empty': 'データの行がありません（ノード 0 件）。行のある表を選んでください。',

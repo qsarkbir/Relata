@@ -7,10 +7,14 @@
  */
 import {
   importPreviewClient,
+  isImportWorkerFailure,
   type ImportPreview,
   type ImportPreviewClient,
   type ImportPreviewRequest,
 } from '../workers/importPreview.client';
+
+// 【なぜ】views は workers を import しないので、Worker の失敗の判定をここから渡す。
+export { isImportWorkerFailure };
 
 /** 変換の依頼の口。 */
 export interface ImportPreviewController {

@@ -354,6 +354,8 @@ export const en = {
   'import.validate': 'Review',
   'import.validating': 'Converting tables',
   'import.cancelValidate': 'Stop',
+  'import.workerError':
+    'Could not start converting the tables. Your column settings are kept; press Review to try again.',
   'import.blocked':
     'The data could not be imported. Go back and check the settings or original table. Your current data has not changed.',
   'import.empty': 'The table has no data rows (0 nodes). Choose a table with rows.',

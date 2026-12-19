@@ -4,7 +4,14 @@ import type { GraphMode } from '../core/model';
 import { MISSING_REASONS, isMissingReason } from '../core/model';
 import type { MissingToken } from '../io/project';
 import { inferColumnType } from '../io/table';
-import { applySnapshot, dataStore, filterStore, importPreviewController, uiStore } from '../state';
+import {
+  applySnapshot,
+  dataStore,
+  filterStore,
+  importPreviewController,
+  isImportWorkerFailure,
+  uiStore,
+} from '../state';
 import { useData, useErrorMessage, useT, useUi } from './hooks';
 import { ConfirmOpenDialog } from './ConfirmOpenDialog';
 import { projectNoticeStore } from './projectNotice';
@@ -146,7 +153,15 @@ export function ImportWizard() {
   const [missing, setMissing] = useState<readonly MissingToken[]>([]);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  // 【なぜ】失敗の種類で見出しを分ける。列の設定の不備（mapping）は設定の確認を、Worker そのものの失敗
+  //   （worker。起動できない・通信できない）は、設定はそのままでもう一度試すことを案内する（PR #90 のレビュー）。
+  //   detail は「詳しく」に出す文で、空なら「詳しく」を出さない。
+  const [error, setError] = useState<{
+    readonly kind: 'mapping' | 'worker';
+    readonly detail: string;
+  } | null>(null);
+  // 失敗の知らせ。出たら見える範囲へ動かす（列の多い表では本文の下にあり、見落とすため）。
+  const errorRef = useRef<HTMLDivElement | null>(null);
   const [confirm, setConfirm] = useState(false);
   // 入力の方法のタブ（ファイル・貼り付け・他のツール。§6.1 B）と、2 表のときの表ごとの方法。
   const [source, setSource] = useState<SourceTab>('file');
@@ -220,7 +235,7 @@ export function ImportWizard() {
     setSecond(null);
     setMissing([]);
     setPreview(null);
-    setError('');
+    setError(null);
     setTitle('');
     setBusy(false);
     setExternal(null);
@@ -468,7 +483,7 @@ export function ImportWizard() {
     if (first === null) return;
     const own = ++attempt.current;
     setBusy(true);
-    setError('');
+    setError(null);
     setPreview(null);
     // 【なぜ】変換は Web Worker で行う（T4-17、設計書 D-86）。変換中も画面が応答し、進行の表示と
     //   「中止」「キャンセル」を押せる。以前は画面の側で同期に変換し、大きな表では画面が止まっていた。
@@ -488,7 +503,12 @@ export function ImportWizard() {
       setPreview(next);
       setStep('review');
     } catch (failure) {
-      if (own === attempt.current) setError(errorMessage(failure));
+      if (own !== attempt.current) return;
+      setError(
+        isImportWorkerFailure(failure)
+          ? { kind: 'worker', detail: failure instanceof Error ? failure.message : '' }
+          : { kind: 'mapping', detail: errorMessage(failure) },
+      );
     } finally {
       if (own === attempt.current) setBusy(false);
     }
@@ -548,12 +568,16 @@ export function ImportWizard() {
       });
       if (first !== null) setFirst(infer(first));
       if (second !== null) setSecond(infer(second));
-      setError('');
+      setError(null);
       setPreview(null);
     } catch (failure) {
-      setError(errorMessage(failure));
+      setError({ kind: 'mapping', detail: errorMessage(failure) });
     }
   };
+  useEffect(() => {
+    // 【なぜ】失敗の知らせが本文の見える範囲の外にあれば、そこまで動かす（PR #90 のレビュー）。
+    if (error !== null) errorRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [error]);
   useEffect(() => {
     // 【なぜ】開く要求（通し番号）が増えたときだけ開く。描画のたびには開かない。
     if (importRequest === seenRequest.current) return;
@@ -633,7 +657,7 @@ export function ImportWizard() {
   };
   const goColumns = (): void => {
     setStep('columns');
-    setError('');
+    setError(null);
   };
   const footer =
     step === 'files' ? (
@@ -652,24 +676,35 @@ export function ImportWizard() {
           disabled={busy}
           onClick={() => {
             setStep('files');
-            setError('');
+            setError(null);
           }}
         >
           {t('dialog.back')}
         </button>
+        {/* 【なぜ】変換中の進行と「中止」はフッターに出す。列の多い表では本文がスクロールし、本文の下に置くと
+            見えなかった（PR #90 のレビュー）。 */}
+        {busy && (
+          <p role="status" className="import-busy">
+            <Icon name="spinner" />
+            {t('import.validating')}
+            <progress aria-label={t('import.validating')} />
+          </p>
+        )}
         <DialogFooterSpacer />
         <button type="button" onClick={close}>
           {t('dialog.cancel')}
         </button>
+        {/* 【なぜ】変換中は同じボタンを「中止」に替える。別のボタンにすると、押した「確認へ」が消えて
+            フォーカスが失われる。中止は設定を残して止める操作で、主ボタン（青）にはしない。 */}
         <button
           type="button"
-          className="rl-primary"
-          disabled={busy}
+          className={busy ? undefined : 'rl-primary'}
           onClick={() => {
-            void check();
+            if (busy) abortCheck();
+            else void check();
           }}
         >
-          {t('import.validate')}
+          {t(busy ? 'import.cancelValidate' : 'import.validate')}
         </button>
       </>
     ) : (
@@ -1029,30 +1064,18 @@ export function ImportWizard() {
           </fieldset>
         )}
         {step === 'review' && preview !== null && <ImportReview preview={preview} />}
-        {busy && (
-          // 【なぜ】「中止」は知らせ（role=status）の外に置く。中に置くと、読み上げで知らせの文に
-          //   ボタンの名前が混ざる。
-          <div className="import-busy">
-            <p role="status">
-              <Icon name="spinner" />
-              {t('import.validating')}
-              <progress aria-label={t('import.validating')} />
-            </p>
-            <button type="button" onClick={abortCheck}>
-              {t('import.cancelValidate')}
-            </button>
-          </div>
-        )}
-        <div role="alert">
-          {error !== '' && (
+        <div role="alert" ref={errorRef}>
+          {error !== null && (
             <div className="rl-callout" data-kind="error">
               <Icon name="warning" />
               <div>
-                <p>{t('import.mappingError')}</p>
-                <details className="rl-disclosure">
-                  <summary>{t('import.details')}</summary>
-                  <bdi>{error}</bdi>
-                </details>
+                <p>{t(error.kind === 'worker' ? 'import.workerError' : 'import.mappingError')}</p>
+                {error.detail !== '' && (
+                  <details className="rl-disclosure">
+                    <summary>{t('import.details')}</summary>
+                    <bdi>{error.detail}</bdi>
+                  </details>
+                )}
               </div>
             </div>
           )}

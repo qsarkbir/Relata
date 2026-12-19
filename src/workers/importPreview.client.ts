@@ -17,6 +17,37 @@ import type { ImportPreviewOutcome, ImportPreviewWorkerApi } from './importPrevi
 //   型だけをここから再 export する。
 export type { ImportPreview, ImportPreviewRequest } from '../io/table/preview';
 
+/**
+ * Worker そのものの失敗（起動できない、スクリプトを読めない、メッセージを読めない）を表す例外の名前。
+ *
+ * 【なぜ】列の設定の不備（変換が投げる例外）と区別する。Worker の失敗は設定を直しても変わらず、
+ * もう一度試せば直ることが多いので、画面は「列の設定を確認してください」ではなく再試行を案内する
+ * （PR #90 のレビュー）。
+ */
+export const IMPORT_WORKER_FAILURE = 'ImportWorkerFailure';
+
+/**
+ * Worker そのものの失敗の例外を作る。
+ *
+ * @param detail - 環境が返した詳しい理由（空なら空のまま。画面は空のとき詳細を出さない）
+ * @returns 名前が `IMPORT_WORKER_FAILURE` の例外
+ */
+function workerFailure(detail: string): Error {
+  const error = new Error(detail);
+  error.name = IMPORT_WORKER_FAILURE;
+  return error;
+}
+
+/**
+ * 例外が Worker そのものの失敗か。
+ *
+ * @param failure - 捕まえた値
+ * @returns Worker の失敗なら true（列の設定の不備や中止なら false）
+ */
+export function isImportWorkerFailure(failure: unknown): boolean {
+  return failure instanceof Error && failure.name === IMPORT_WORKER_FAILURE;
+}
+
 /** 起動した Worker と、それを呼ぶ口。テストでは偽物に差し替える。 */
 export interface ImportPreviewWorkerHandle {
   readonly api: { preview(request: ImportPreviewRequest): Promise<ImportPreviewOutcome> };
@@ -38,7 +69,8 @@ export interface ImportPreviewClient {
    *
    * @param request - 変換の依頼
    * @returns 確認画面の結果。列の対応が不正なら、変換が投げた例外（訳す前の文 `text` を含む）で reject する。
-   *   `cancel()` されたら、`name` が 'AbortError' の例外で reject する
+   *   Worker そのものが失敗したら `isImportWorkerFailure` が true の例外で、`cancel()` されたら
+   *   `name` が 'AbortError' の例外で reject する
    */
   run(request: ImportPreviewRequest): Promise<ImportPreview>;
   /** 保留中の変換を AbortError で reject し、Worker を止め、次の `run` で作り直す。 */
@@ -63,10 +95,12 @@ function spawnImportPreviewWorker(): ImportPreviewWorkerHandle {
     },
     onFailure: (listener) => {
       worker.addEventListener('error', (event) => {
-        listener(new Error(`読み込みの変換の Worker でエラーが起きました: ${event.message}`));
+        // 【なぜ】スクリプトを読めなかったときなど、event.message は空（undefined）のことがある。
+        //   そのときは詳細を持たせない（「…: undefined」と出さない。PR #90 のレビュー）。
+        listener(new Error(typeof event.message === 'string' ? event.message : ''));
       });
       worker.addEventListener('messageerror', () => {
-        listener(new Error('読み込みの変換の Worker とのメッセージを読み取れませんでした'));
+        listener(new Error(''));
       });
     },
   };
@@ -117,14 +151,15 @@ export function createImportPreviewClient(
           const spawned = spawn();
           spawned.onFailure((error) => {
             // 古い（すでに捨てた）Worker の失敗は、新しい Worker に影響させない。
-            if (handle === spawned) rejectAllAndDiscard(error);
+            // 【なぜ】列の設定の不備と区別できるよう、Worker の失敗の例外にそろえる。
+            if (handle === spawned) rejectAllAndDiscard(workerFailure(error.message));
           });
           handle = spawned;
         }
         current = handle;
       } catch (error) {
-        // 【なぜ】spawn の同期の例外（Worker を作れない環境など）も、Promise の reject にそろえる。
-        return Promise.reject(toError(error));
+        // 【なぜ】spawn の同期の例外（Worker を作れない環境など）も、Worker の失敗として reject にそろえる。
+        return Promise.reject(workerFailure(toError(error).message));
       }
       return new Promise<ImportPreview>((resolve, reject) => {
         pending.add(reject);
@@ -137,7 +172,8 @@ export function createImportPreviewClient(
             else reject(fromErrorRecord(outcome.error));
           },
           (error: unknown) => {
-            if (pending.delete(reject)) reject(toError(error));
+            // 【なぜ】Worker の変換は例外を写しで返す（投げない）ので、ここに来るのは通信の失敗だけ。
+            if (pending.delete(reject)) reject(workerFailure(toError(error).message));
           },
         );
       });

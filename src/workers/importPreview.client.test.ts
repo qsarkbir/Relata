@@ -4,7 +4,11 @@
  * Worker は起動せず、偽の Worker に差し替える（本物の Worker は E2E で確かめる）。
  */
 import { describe, expect, it } from 'vitest';
-import { createImportPreviewClient, type ImportPreviewWorkerHandle } from './importPreview.client';
+import {
+  createImportPreviewClient,
+  isImportWorkerFailure,
+  type ImportPreviewWorkerHandle,
+} from './importPreview.client';
 import type { ImportPreview, ImportPreviewRequest } from '../io/table/preview';
 import type { ImportPreviewOutcome } from './importPreview.worker';
 import { errorText, localized } from '../core/util/localized';
@@ -96,6 +100,8 @@ describe('NFR-03: 読み込みの変換の client（T4-17）', () => {
     const failure: unknown = await p.catch((e: unknown) => e);
     expect(failure).toBeInstanceOf(RangeError);
     expect(errorText(failure)).toEqual(text);
+    // 変換の失敗は Worker の失敗ではない（列の設定の確認を案内する）
+    expect(isImportWorkerFailure(failure)).toBe(false);
   });
 
   it('NFR-03: cancel は保留中の変換を AbortError で reject し、Worker を止め、次は作り直す', async () => {
@@ -128,7 +134,10 @@ describe('NFR-03: 読み込みの変換の client（T4-17）', () => {
     const client = createImportPreviewClient(w.spawn);
     const p = client.run(request);
     w.fail(new Error('読めない'));
-    await expect(p).rejects.toThrow('読めない');
+    const failure: unknown = await p.catch((e: unknown) => e);
+    // 列の設定の不備と区別できる（画面は再試行を案内する。PR #90 のレビュー）
+    expect(isImportWorkerFailure(failure)).toBe(true);
+    expect(failure).toMatchObject({ message: '読めない' });
     expect(w.terminated()).toBe(1);
   });
 
@@ -136,6 +145,8 @@ describe('NFR-03: 読み込みの変換の client（T4-17）', () => {
     const client = createImportPreviewClient(() => {
       throw new Error('Worker がありません');
     });
-    await expect(client.run(request)).rejects.toThrow('Worker がありません');
+    const failure: unknown = await client.run(request).catch((e: unknown) => e);
+    expect(isImportWorkerFailure(failure)).toBe(true);
+    expect(failure).toMatchObject({ message: 'Worker がありません' });
   });
 });
