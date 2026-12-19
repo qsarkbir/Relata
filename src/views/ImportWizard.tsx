@@ -4,7 +4,7 @@ import type { GraphMode } from '../core/model';
 import { MISSING_REASONS, isMissingReason } from '../core/model';
 import type { MissingToken } from '../io/project';
 import { inferColumnType } from '../io/table';
-import { applySnapshot, dataStore, filterStore, uiStore } from '../state';
+import { applySnapshot, dataStore, filterStore, importPreviewController, uiStore } from '../state';
 import { useData, useErrorMessage, useT, useUi } from './hooks';
 import { ConfirmOpenDialog } from './ConfirmOpenDialog';
 import { projectNoticeStore } from './projectNotice';
@@ -13,7 +13,7 @@ import { TableInput, type InputMethod } from './import/TableInput';
 import { FileDrop } from './import/FileDrop';
 import { Warnings } from './import/Warnings';
 import { importReportStore } from './import/importReport';
-import { draftFromHints, draftFromPalladio, previewImport } from './import/model';
+import { draftFromHints, draftFromPalladio } from './import/model';
 import { PalladioSummary } from './import/PalladioSummary';
 import { GraphFileSummary } from './import/GraphFileSummary';
 import { positionsForDataset } from './import/positions';
@@ -190,8 +190,17 @@ export function ImportWizard() {
   const externalRead = useRef(0);
   // GEXF・GraphML の座標を最初の配置に使うか（R-52。既定は使う）。
   const [usePositions, setUsePositions] = useState(true);
-  const close = (): void => {
+  /**
+   * 途中の変換（check）を無効にする。Worker で変換中なら止めて、結果を捨てる（T4-17、設計書 D-86）。
+   * 【なぜ】番号（attempt）だけでは、変換は Worker で最後まで走り続ける。大きな表では、閉じた後や
+   *   やり直した後も CPU を使い続け、次の変換の開始も遅れる。
+   */
+  const invalidate = (): void => {
     attempt.current++;
+    importPreviewController.cancel();
+  };
+  const close = (): void => {
+    invalidate();
     setOpen(false);
     setBusy(false);
     setConfirm(false);
@@ -200,7 +209,10 @@ export function ImportWizard() {
     });
   };
   const launch = (): void => {
+    // 【なぜ】invalidate を呼ばずに同じことを書く。launch は開く要求の効果（useEffect）から呼ぶので、
+    //   描画ごとに作り直す関数（invalidate）を通すと、効果の依存に launch が要ると判定される。
     attempt.current++;
+    importPreviewController.cancel();
     setSession((value) => value + 1);
     setOpen(true);
     setStep('files');
@@ -311,7 +323,7 @@ export function ImportWizard() {
     // 【なぜ】ファイルの表は最初の画面からやり直す。途中の検査（check）も無効にする。読み取りの間に
     //   別の入力で「結果の確認」まで進んでいると、確認の結果だけが消え、「戻る」も「読み込む」も無い
     //   画面に取り残された（2026-12-12 のレビュー H-08）。
-    attempt.current++;
+    invalidate();
     setBusy(false);
     setStep('files');
     if (isXmlGraphFile(fileName, text)) applyGraphFile(fileName, text);
@@ -458,32 +470,33 @@ export function ImportWizard() {
     setBusy(true);
     setError('');
     setPreview(null);
-    // 【なぜ】同期の変換に入る前に描画し、時間がかかる場合の進行と取消操作を見せる。
-    await new Promise<void>((resolve) => {
-      requestAnimationFrame(() => {
-        setTimeout(resolve, 0);
-      });
-    });
-    if (own !== attempt.current) return;
+    // 【なぜ】変換は Web Worker で行う（T4-17、設計書 D-86）。変換中も画面が応答し、進行の表示と
+    //   「中止」「キャンセル」を押せる。以前は画面の側で同期に変換し、大きな表では画面が止まっていた。
     try {
-      setPreview(
-        previewImport(
-          mode,
-          first,
-          second,
-          sourceType,
-          targetType,
-          graphMode,
-          missing,
-          title || first.name,
-        ),
-      );
+      const next = await importPreviewController.request({
+        mode,
+        first,
+        second,
+        sourceType,
+        targetType,
+        graphMode,
+        missingTokens: missing,
+        title: title || first.name,
+      });
+      // 中止・やり直しの後に届いた結果は捨てる（controller が null を返すか、番号が変わっている）。
+      if (next === null || own !== attempt.current) return;
+      setPreview(next);
       setStep('review');
     } catch (failure) {
-      setError(errorMessage(failure));
+      if (own === attempt.current) setError(errorMessage(failure));
     } finally {
       if (own === attempt.current) setBusy(false);
     }
+  };
+  /** 変換を中止し、列の設定の画面に戻る（入力した設定はそのまま）。 */
+  const abortCheck = (): void => {
+    invalidate();
+    setBusy(false);
   };
   const commit = (): void => {
     if (preview?.dataset === null || preview?.dataset === undefined) return;
@@ -1017,11 +1030,18 @@ export function ImportWizard() {
         )}
         {step === 'review' && preview !== null && <ImportReview preview={preview} />}
         {busy && (
-          <p role="status" className="import-busy">
-            <Icon name="spinner" />
-            {t('import.validating')}
-            <progress aria-label={t('import.validating')} />
-          </p>
+          // 【なぜ】「中止」は知らせ（role=status）の外に置く。中に置くと、読み上げで知らせの文に
+          //   ボタンの名前が混ざる。
+          <div className="import-busy">
+            <p role="status">
+              <Icon name="spinner" />
+              {t('import.validating')}
+              <progress aria-label={t('import.validating')} />
+            </p>
+            <button type="button" onClick={abortCheck}>
+              {t('import.cancelValidate')}
+            </button>
+          </div>
         )}
         <div role="alert">
           {error !== '' && (

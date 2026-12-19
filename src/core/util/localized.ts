@@ -112,3 +112,53 @@ export function errorText(error: unknown): LocalizedText | undefined {
   if (!(error instanceof Error) || !('text' in error)) return undefined;
   return isLocalizedText(error.text) ? error.text : undefined;
 }
+
+/**
+ * Web Worker との間で送る、例外の写し（設計書 D-86）。
+ *
+ * 【なぜ】Worker が投げた例外は、Comlink が `name`・`message`・`stack` だけを写し、訳す前の文
+ * （`text`）を落とす。落とすと画面が今の言語で訳せない。そこで Worker は例外を投げず、この形の
+ * 素のオブジェクト（structured clone できる）にして返し、画面の側で例外に戻す。
+ */
+export interface ErrorRecord {
+  /** 例外の種類（`RangeError` など）。 */
+  readonly name: string;
+  /** 開発者向けの文。 */
+  readonly message: string;
+  /** 訳す前の文（あれば）。 */
+  readonly text?: LocalizedText;
+}
+
+/**
+ * 捕まえた例外を、Worker の外へ送れる写しにする。
+ *
+ * @param failure - 捕まえた値（何が来るか分からないので unknown）
+ * @returns 例外の写し
+ * @example
+ * try { previewImport(...) } catch (e) { return { ok: false, error: toErrorRecord(e) }; }
+ */
+export function toErrorRecord(failure: unknown): ErrorRecord {
+  if (!(failure instanceof Error)) return { name: 'Error', message: String(failure) };
+  const text = errorText(failure);
+  return { name: failure.name, message: failure.message, ...(text === undefined ? {} : { text }) };
+}
+
+/**
+ * 例外の写しを、例外に戻す（`toErrorRecord` の逆）。
+ *
+ * @param record - 例外の写し
+ * @returns 例外。組み込みの種類（RangeError、TypeError、SyntaxError）は同じ種類で作り、訳す前の文を戻す
+ */
+export function fromErrorRecord(record: ErrorRecord): Error {
+  // 【なぜ】io が投げる種類（RangeError など）は、テストや呼ぶ側が区別に使うので、組み込みの種類なら戻す。
+  const error =
+    record.name === 'RangeError'
+      ? new RangeError(record.message)
+      : record.name === 'TypeError'
+        ? new TypeError(record.message)
+        : record.name === 'SyntaxError'
+          ? new SyntaxError(record.message)
+          : new Error(record.message);
+  if (error.name !== record.name) error.name = record.name;
+  return record.text === undefined ? error : withText(error, record.text);
+}

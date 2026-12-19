@@ -311,6 +311,33 @@ for (const formulaProtection of [false, true]) {
     ]);
   });
 }
+/**
+ * 表の読み込みの変換の Worker（T4-17、設計書 D-86）のスクリプトの取得を止めておく。
+ *
+ * 【なぜ】変換は Web Worker で行い、小さな表ではすぐ終わる。変換中の画面を確かめるには、Worker が
+ * 起動しない（スクリプトが届かない）状態を作る。以前は画面の側で同期に変換していたので、描画の待ち
+ * （page.clock）で止めていたが、Worker は page.clock では止まらない。
+ *
+ * @param page - ページ
+ * @returns 止めた取得を通す関数と、取得が始まった回数を読む関数
+ */
+async function holdImportWorker(page: import('@playwright/test').Page): Promise<{
+  release: () => void;
+  requests: () => number;
+}> {
+  let requests = 0;
+  let release: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/importPreview.worker*', async (route) => {
+    requests++;
+    await released;
+    await route.continue();
+  });
+  return { release, requests: () => requests };
+}
+
 test('FR-IN-06 / FR-UI-03: 変換待機中は列・型名・欠損を変更できず、取消は使える', async ({
   page,
 }) => {
@@ -322,11 +349,10 @@ test('FR-IN-06 / FR-UI-03: 変換待機中は列・型名・欠損を変更で�
   await dialog.getByRole('button', { name: '列の設定へ' }).click();
   await openDisclosure(dialog, '欠損の記号と理由');
   await dialog.getByRole('button', { name: '欠損記号を追加' }).click();
-  // 【なぜ】描画待ちを止め、古い設定を捕捉している時間帯の入力制限を確かめる。
-  // 固定した仮想時刻から未来へ止め、ホスト時刻との前後関係に依存しない。
-  await page.clock.install({ time: new Date('2030-01-01T00:00:00Z') });
-  await page.clock.pauseAt(new Date('2030-01-02T00:00:00Z'));
+  // 【なぜ】Worker の起動を止め、古い設定を捕捉している時間帯の入力制限を確かめる。
+  const worker = await holdImportWorker(page);
   await dialog.getByRole('button', { name: '確認へ' }).click();
+  await expect(dialog.getByRole('status').filter({ hasText: '表を変換しています' })).toBeVisible();
   await expect(dialog.getByLabel('1表 3 note 用途', { exact: true })).toBeDisabled();
   await expect(dialog.getByLabel('1表 3 note 列の型', { exact: true })).toBeDisabled();
   await expect(dialog.getByLabel('記号', { exact: true })).toBeDisabled();
@@ -338,10 +364,44 @@ test('FR-IN-06 / FR-UI-03: 変換待機中は列・型名・欠損を変更で�
   await expect(cancel).toBeEnabled();
   await cancel.click();
   await expect(dialog).toBeHidden();
-  await page.clock.runFor(100);
+  // 閉じた後に Worker が届いても、結果はウィザードに出ない。
+  worker.release();
   await openImportWizard(page, 'paste');
   await expect(dialog.getByRole('button', { name: '列の設定へ' })).toBeDisabled();
   await expect(dialog.getByRole('button', { name: '読み込む', exact: true })).toHaveCount(0);
+});
+
+test('NFR-03 / FR-IN-06: 変換中も画面が応答し、「中止」で列の設定に戻って変換し直せる（T4-17）', async ({
+  page,
+}) => {
+  const dialog = await begin(page);
+  await dialog
+    .getByRole('textbox', { name: '表データを貼り付け', exact: true })
+    .fill('From,To,note\nA,B,x\nB,C,y');
+  await dialog.getByRole('button', { name: 'プレビュー', exact: true }).click();
+  await dialog.getByRole('button', { name: '列の設定へ' }).click();
+  const worker = await holdImportWorker(page);
+  await dialog.getByRole('button', { name: '確認へ' }).click();
+  const busy = dialog.getByRole('status').filter({ hasText: '表を変換しています' });
+  await expect(busy).toBeVisible();
+  // 変換中も画面の側は動く（同期の変換では、ここで画面が止まっていた）。
+  expect(
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve))),
+  ).toEqual(expect.any(Number));
+  await dialog.getByRole('button', { name: '中止', exact: true }).click();
+  await expect(busy).toHaveCount(0);
+  // 列の設定の画面に戻り、設定は使える。
+  await expect(dialog.getByLabel('1表 3 note 用途', { exact: true })).toBeEnabled();
+  // 中止は失敗ではないので、エラーの欄には何も出さない。
+  await expect(dialog.locator('.rl-callout[data-kind="error"]')).toHaveCount(0);
+  worker.release();
+  await dialog.getByRole('button', { name: '確認へ' }).click();
+  await expect(dialog).toContainText('ノード 3 件、エッジ 2 件');
+  // 中止で Worker を止めたので、次の変換で Worker を起動し直した。
+  expect(worker.requests()).toBe(2);
+  await dialog.getByRole('button', { name: '読み込む', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(counts(page)).toContainText('3 / 3 ノード');
 });
 
 test('FR-UI-04 / NFR-07: ウィザードの説明はアイコンのダイアログで読み、Esc で説明だけを閉じる', async ({

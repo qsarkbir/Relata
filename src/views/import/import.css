@@ -462,8 +462,15 @@ legend.import-source-label {
 }
 .import-busy {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+.import-busy p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
   color: var(--rl-text-muted);
 }
 .import-busy .icon {
