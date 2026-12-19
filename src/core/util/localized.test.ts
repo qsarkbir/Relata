@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   errorText,
+  fromErrorRecord,
   isLocalizedText,
   localized,
   MAX_LOCALIZED_DEPTH,
+  toErrorRecord,
   withText,
   type LocalizedText,
 } from './localized';
@@ -56,5 +58,28 @@ describe('訳す前の文（D-85、T4-19）', () => {
     // 持たない例外や例外でない値は undefined
     expect(errorText(new Error('plain'))).toBeUndefined();
     expect(errorText('text')).toBeUndefined();
+  });
+});
+
+describe('例外の写し（D-86、T4-17）', () => {
+  it('FR-IN-06: 種類と訳す前の文を写して戻せる（Worker の外へ送るため）', () => {
+    const text = localized('io.error.xlsxOnly');
+    const record = toErrorRecord(withText(new RangeError('xlsx だけ'), text));
+    // 素のオブジェクト（例外のインスタンスではない）なので、Worker との間で structured clone で写せる
+    expect(Object.getPrototypeOf(record)).toBe(Object.prototype);
+    expect(record).toEqual({ name: 'RangeError', message: 'xlsx だけ', text });
+    const back = fromErrorRecord(record);
+    expect(back).toBeInstanceOf(RangeError);
+    expect(back.message).toBe('xlsx だけ');
+    expect(errorText(back)).toEqual(text);
+  });
+
+  it('FR-IN-06: 組み込みでない種類は名前だけを戻し、例外でない値は文字列にする', () => {
+    const custom = new Error('x');
+    custom.name = 'ParseFailure';
+    const back = fromErrorRecord(toErrorRecord(custom));
+    expect(back.name).toBe('ParseFailure');
+    expect(errorText(back)).toBeUndefined();
+    expect(toErrorRecord('壊れた')).toEqual({ name: 'Error', message: '壊れた' });
   });
 });

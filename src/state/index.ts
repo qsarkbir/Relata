@@ -73,6 +73,12 @@ export type {
   BundlingView,
 } from './bundlingController';
 export { createLayoutController, layoutController } from './layoutController';
+export {
+  createImportPreviewController,
+  importPreviewController,
+  isImportWorkerFailure,
+} from './importPreviewController';
+export type { ImportPreviewController } from './importPreviewController';
 export type { LayoutController, LayoutOutcome, LayoutRequest } from './layoutController';
 export { bindSelectionToData, createSelectionStore, selectionStore } from './selectionStore';
 export type { SelectionSets, SelectionState } from './selectionStore';

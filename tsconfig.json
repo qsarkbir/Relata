@@ -13,7 +13,7 @@
   //   ブラウザ API を使っても tsc は止めない。そこで tsconfig.core.json を足して型の面から守り、
   //   値の参照や import は ESLint（no-restricted-globals など、T0-07）でも止める（設計書 §4.1）。
   //
-  //   - tsconfig.worker.json : src/**/*.worker.ts と、そこから使う core と render/bundling を、
+  //   - tsconfig.worker.json : src/**/*.worker.ts と、そこから使う core、render/bundling、io の表の変換、i18n を、
   //                            DOM なし・WebWorker ありで検査する（D-30）
   // 【なぜ】DOM と WebWorker の型は同じ名前の宣言がぶつかるため、同じ設定には同居できない。
   //   *.client.ts は画面側で動くので、tsconfig.app.json で検査する。

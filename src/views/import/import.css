@@ -464,7 +464,9 @@ legend.import-source-label {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin: 0;
   color: var(--rl-text-muted);
+  font-size: var(--rl-font-sm);
 }
 .import-busy .icon {
   inline-size: 16px;
@@ -472,7 +474,7 @@ legend.import-source-label {
   animation: rl-spin 0.9s linear infinite;
 }
 .import-busy progress {
-  inline-size: 120px;
+  inline-size: 96px;
 }
 
 /* ---- 狭い画面: 列の設定は列ごとの縦のフォーム（§6.1 E、§8） ---- */

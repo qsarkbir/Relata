@@ -1,6 +1,6 @@
 {
-  // Web Worker の中身（src/workers/*.worker.ts）と、そこから使う core と render/bundling だけを検査する設定
-  // （設計書 §4.1、§7.3、D-17、D-30、R-13）。
+  // Web Worker の中身（src/workers/*.worker.ts）と、そこから使う core、render/bundling、io の表の変換、i18n
+  // だけを検査する設定（設計書 §4.1、§7.3、D-17、D-30、D-86、R-13）。
   // 【なぜ】Worker には window も document も無い。tsconfig.app.json は lib に DOM を入れるので、
   //   Worker が document を使っても tsc は止めない。そこで DOM なし・WebWorker ありの設定に分ける。
   //   DOM と WebWorker の型は同じ名前の宣言がぶつかるため、同じ設定には同居できない。
@@ -34,5 +34,24 @@
     "noUnusedParameters": true
   },
   // 【なぜ】render/bundling は、まだ無くてもよい（無い場所の指定は何も含めないだけ）。
-  "include": ["../src/**/*.worker.ts", "../src/core", "../src/render/bundling"]
+  // 【なぜ】表の読み込みの変換の Worker（T4-17、設計書 D-86）は、io の表の変換と、問題の文を作る i18n を使う。
+  //   io の全体（Excel の読み取りなど）は入れず、Worker が使うファイルだけを並べる。足りなければ
+  //   tsc が TS6307 で止まるので、使うファイルが増えたらここに足す。
+  "include": [
+    "../src/**/*.worker.ts",
+    "../src/core",
+    "../src/render/bundling",
+    "../src/io/table/preview.ts",
+    "../src/io/table/dataset.ts",
+    "../src/io/table/single.ts",
+    "../src/io/table/columns.ts",
+    "../src/io/table/text.ts",
+    "../src/io/table/formula.ts",
+    "../src/io/project/missing.ts",
+    "../src/io/project/types.ts",
+    "../src/io/text.ts",
+    "../src/i18n"
+  ],
+  // 【なぜ】i18n の単体テストは Worker の中では動かさない（画面の側の設定 tsconfig.test.json で検査する）。
+  "exclude": ["../src/i18n/**/*.test.ts"]
 }

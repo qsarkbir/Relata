@@ -353,6 +353,9 @@ export const en = {
     'Rumi: the Ottoman fiscal calendar. It uses Julian months and days, and the year begins on 1 Mart (March); up to 1332, Rumi year + 584 = the Western year (+ 585 for January and February). In the 1917 reform, the day after 15 Şubat 1332 became 1 Mart 1333 (1 March 1917 Gregorian), and from then on months and days follow the Gregorian calendar. The year 1333 has no January or February, and 1334 begins on 1 Kânûn-ı Sânî (1 January 1918). Dates are read from 1255 (1839), when it came into use. Numbered months use the Western numbers ("1332-02-15" is 15 Şubat). Marks: R, R., Rumi, \u2068رومی\u2069. Month names (Mart, \u2068مارت\u2069, Teşrin-i Evvel, \u2068تشرین اول\u2069, etc.) are read only in a Rumi column or with a mark, because some are also names of Gregorian months.',
   'import.validate': 'Review',
   'import.validating': 'Converting tables',
+  'import.cancelValidate': 'Stop',
+  'import.workerError':
+    'Could not start converting the tables. Your column settings are kept; press Review to try again.',
   'import.blocked':
     'The data could not be imported. Go back and check the settings or original table. Your current data has not changed.',
   'import.empty': 'The table has no data rows (0 nodes). Choose a table with rows.',
