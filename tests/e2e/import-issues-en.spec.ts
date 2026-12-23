@@ -34,7 +34,8 @@ test('FR-UI-01 / FR-IN-06: in English, import issues are described in English in
   await dialog.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(counts(page)).toContainText('/ 3 nodes');
-  const notice = page.getByRole('region', { name: 'Data issues' });
+  const notice = page.getByRole('region', { name: 'Import issues', exact: true });
+  await notice.getByRole('button', { name: /^Import issues: / }).click();
   await notice.getByRole('button', { name: 'Show in table' }).click();
   const table = page.locator('.table-scroll table');
   await expect(table).toContainText('A provisional node created from the target value "absent"');

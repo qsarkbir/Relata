@@ -1,4 +1,5 @@
 import { createStore } from 'zustand/vanilla';
+import { useStore } from 'zustand';
 import type { Dataset } from '../core/model';
 
 /**
@@ -116,6 +117,17 @@ export function createMapGateStore(memory: GateMemory = nullGateMemory()) {
 
 /** アプリ全体の待ちの状態。 */
 export const mapGateStore = createMapGateStore(localGateMemory());
+
+/**
+ * 今のデータの地図が、利用者のタイルの許可待ちか。待ちは、読み込んだそのデータにだけ効く（別のデータに替われば無効）。
+ *
+ * @param dataset - 今のデータ
+ * @returns 待っているときの待ちの中身。待っていなければ null
+ */
+export function useMapHold(dataset: Dataset | null): MapGateState['hold'] {
+  const hold = useStore(mapGateStore, (s) => s.hold);
+  return hold !== null && hold.dataset === dataset ? hold : null;
+}
 
 /**
  * タイルの URL からホスト名を取り出す。雛形（`{z}` など）を含んでいてよい。

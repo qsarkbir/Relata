@@ -424,8 +424,11 @@
   align-items: flex-start;
   gap: 6px;
   max-inline-size: min(560px, calc(100% - var(--shell-left) - 100px));
+  /* 開いた一覧（読み込みの問題、地図に載らないノード）が、図の上端の検索や切り替えに届かないようにする。 */
+  max-block-size: calc(100% - 110px);
 }
 .shell-summary-card {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -546,27 +549,59 @@
   /* 色だけで伝えない: 太い枠線と見出しの文言も使う。 */
   border-inline-start: 6px solid var(--rl-danger);
 }
-.project-warnings {
-  flex-basis: 100%;
-  max-block-size: 10rem;
-  overflow-y: auto;
-  margin-block: 4px;
+/* 読み込みの問題の知らせ（D-83、D-87）。左下の要約の上の小さな札（地図の「地図に載らないノード」と同じ形）。 */
+.data-issue-notice {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  box-sizing: border-box;
+  /* 開いた一覧が図の高さに入りきらないときは、札を縮めて中身をスクロールする。 */
+  min-block-size: 32px;
+  max-inline-size: min(28rem, 100%);
+  background: var(--rl-surface);
+  border: var(--rl-border-width) solid var(--rl-border-float);
+  border-radius: var(--rl-radius-float);
+  box-shadow: var(--rl-shadow);
+  font-size: var(--rl-font-sm);
 }
-.project-report-reopen {
-  margin-inline: 0;
-  margin-block: 4px;
+.data-issue-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding-inline-end: 2px;
 }
-/* データの問題の知らせ（D-83）。ほかのお知らせと同じ欄（.shell-notices）に並ぶ（レビュー M-06）。 */
-.data-issue-notice[data-has-errors='true'] {
-  /* 色だけで伝えない: 見出しの文言（エラー n 件）と太い枠線も使う。 */
-  border-inline-start: 6px solid var(--rl-danger);
+.data-issue-toggle {
+  flex: 1 1 auto;
+  border: 0;
+  background: transparent;
+  justify-content: flex-start;
+  text-align: start;
 }
-.data-issue-details {
-  flex-basis: 100%;
+.data-issue-body {
+  flex: 0 1 auto;
+  min-block-size: 0;
+  max-block-size: 16rem;
+  overflow: auto;
+  padding: 0 12px 8px;
 }
-.data-issue-details .import-warning-list {
-  max-block-size: 30dvh;
-  overflow-y: auto;
+.data-issue-body[hidden] {
+  display: none;
+}
+.data-issue-body p {
+  margin: 0 0 6px;
+}
+.data-issue-body ul {
+  margin-block: 6px 0;
+  padding-inline-start: 1.2em;
+}
+/* データ表示と狭い画面: 図や表に重ねず、その下に 1 行で並べる。 */
+.shell-issues {
+  flex: 0 0 auto;
+  display: flex;
+  margin: 6px 10px 6px calc(var(--shell-left) + 10px);
+}
+.shell-issues:empty {
+  display: none;
 }
 
 /* ---- 帯の上の中央: 進行表示と取り消し（FR-UI-03） ---- */

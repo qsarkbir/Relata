@@ -27,11 +27,18 @@
   flex: 1 0 160px;
   min-block-size: 160px;
 }
-/* 図の下の補足。段が低いときは、図を縮めずに、この欄の中でスクロールする。 */
+/* 図の下の補足（操作の説明と凡例）。広ければ 1 行に並べ、入りきらなければ折り返す。
+   【なぜ】縮めない。以前は残った高さ（既定で約 15 px）に押し込んで中でスクロールさせていたので、文字の途中で
+   切れて見えた（2026-12-23 の利用者の指摘）。段の下限（TimeBand）がこの欄の高さを含む。窓が低くて
+   入りきらないときは、帯の全体（.time-band）をスクロールする。 */
 .timeline-foot {
-  flex: 0 1 auto;
-  min-block-size: 0;
-  overflow-y: auto;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--rl-space-1) var(--rl-space-4);
+}
+.timeline-foot > .hint {
+  margin-block: 0;
 }
 .timeline-chart {
   position: relative;

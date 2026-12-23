@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { assertNever } from '../core/util/assertNever';
 import { useProjectNotice, useT } from './hooks';
-import { describeFailure, describeWarning } from './projectDescribe';
+import { describeFailure } from './projectDescribe';
 import type { ProjectNotice as Notice } from './projectNotice';
 import { tRich } from './richText';
 import { palladioHandoffStore } from './palladioHandoff';
@@ -39,7 +39,8 @@ function isAlert(n: Notice): boolean {
  * 保存と読み込みの結果の知らせ。
  *
  * 構造（D-33 (3)）: ①一時的な知らせ（保存の失敗、消したこと、別のタブなど）と、②読み込みの結果
- * （題名と警告の一覧。データと組）は別の欄。①が出ても②は消えない。②は閉じても「警告 n 件」のボタンで開き直せる。
+ * （題名。データと組）は別の欄。①が出ても②は消えない。読み込めたファイルの警告は、ここには出さず、
+ * 左下の「読み込みの問題 n 件」（`DataIssueNotice`）にまとめる（D-87）。
  * 【なぜ】読み上げの入れ物（role="alert"、role="status"）は常に置き、中身だけ差し替える。
  * 後から入れた入れ物は、読み上げられないことがあるため。色だけで区別しないよう、見出しの文言と枠線も使う。
  *
@@ -156,7 +157,7 @@ export function ProjectNotice() {
           </section>
         )}
         {report !== null && reportOpen && (
-          <section className="project-notice" aria-label={t('project.warnings.label')}>
+          <section className="project-notice">
             <p>
               <strong>
                 {tRich(
@@ -165,18 +166,8 @@ export function ProjectNotice() {
                   {},
                   { title: report.title },
                 )}
-              </strong>{' '}
-              {report.warnings.length > 0 &&
-                t('project.warnings.count', { n: report.warnings.length })}
+              </strong>
             </p>
-            {report.warnings.length > 0 && (
-              <ul className="project-warnings">
-                {report.warnings.map((w, i) => (
-                  // 【なぜ】警告には安定した ID が無いので、位置を key にする（一覧は読み込みごとに作り直す）。
-                  <li key={i}>{describeWarning(w, t)}</li>
-                ))}
-              </ul>
-            )}
             <button
               type="button"
               onClick={() => {
@@ -187,17 +178,6 @@ export function ProjectNotice() {
               {t('project.dismiss')}
             </button>
           </section>
-        )}
-        {report !== null && !reportOpen && report.warnings.length > 0 && (
-          <button
-            type="button"
-            className="project-report-reopen"
-            onClick={() => {
-              setReportOpen(true);
-            }}
-          >
-            {t('project.warnings.show', { n: report.warnings.length })}
-          </button>
         )}
       </div>
     </div>

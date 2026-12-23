@@ -658,8 +658,8 @@ export function TimelineView() {
           </aside>
         )}
       </div>
-      {/* 【なぜ】図の下の補足（操作の説明、状態、凡例）は 1 つの欄にまとめる。段が低いときは、図を優先し、
-          この欄の中でスクロールする（D-49）。 */}
+      {/* 【なぜ】図の下の補足（操作の説明、状態、凡例）は 1 つの欄にまとめる。段の下限はこの欄の
+          高さも含むので、文字の途中で切れない（TimeBand、D-87）。 */}
       <div className="timeline-foot">
         <p className="hint" id={hintId}>
           {t('timeline.chartHintShort')}

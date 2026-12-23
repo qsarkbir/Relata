@@ -69,11 +69,18 @@ test('FR-IN-03 / FR-IN-06: 2表の参照切れも読み込み、問題を知ら�
   await dialog.getByRole('button', { name: '読み込む', exact: true }).click();
   await confirmReplaceButton(page).click();
   await expect(counts(page)).toContainText('/ 3 ノード');
-  // 閉じられる知らせが出て、「表で見る」で問題のある行だけの表へ移る。
-  const notice = page.getByRole('region', { name: 'データの問題' });
+  // 知らせは左下の設定の要約のすぐ上に、畳んだ 1 行で出る（D-87）。開いて「表で見る」で問題のある行だけの表へ移る。
+  const notice = page.getByRole('region', { name: '読み込みの問題', exact: true });
+  const noticeBox = await notice.boundingBox();
+  const summaryBox = await page.locator('.shell-summary-card:visible').boundingBox();
+  if (noticeBox === null || summaryBox === null) throw new Error('知らせか要約の位置が取れません');
+  expect(noticeBox.height).toBeLessThanOrEqual(40);
+  expect(noticeBox.y + noticeBox.height).toBeLessThanOrEqual(summaryBox.y);
+  expect(Math.abs(noticeBox.x - summaryBox.x)).toBeLessThanOrEqual(1);
+  await notice.getByRole('button', { name: '読み込みの問題 2 件' }).click();
   await expect(notice).toContainText('問題のあるノード 1 件、エッジ 1 件');
   await notice.getByRole('button', { name: '表で見る' }).click();
-  // 表の切り替えを覆わないよう、表へ移ったら知らせは閉じる。
+  // 表の切り替えの名前に件数が残るので、表へ移ったら知らせは閉じる。
   await expect(notice).toBeHidden();
   const issuesOnly = page.getByLabel('問題のあるノードだけ（1 件）');
   await expect(issuesOnly).toBeChecked();

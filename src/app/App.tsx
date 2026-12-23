@@ -12,6 +12,7 @@ import { LeftPanel } from '../views/panel/LeftPanel';
 import { ViewSwitch } from '../views/shell/FloatingControls';
 import { Legend } from '../views/shell/Legend';
 import { TimeBand } from '../views/shell/TimeBand';
+import { useMapHold } from '../views/mapGate';
 import { useNarrow, useSheetInset } from '../views/shell/insets';
 import { KeysDialog } from '../views/shell/shortcuts';
 import { useGlobalShortcuts } from '../views/shell/useGlobalShortcuts';
@@ -31,7 +32,7 @@ import '../views/shell/shell.css';
  * - 左: 唯一のパネル（上に検索・件数・条件、その下に 絞り込み｜詳細｜指標｜表示）。図に重ねる。
  * - 右上: 「グラフ｜地図｜データ」の切り替えと凡例。右下: 拡大・縮小・全体表示（各ビュー）。
  * - 左下: 「表示・レイアウト」と設定の要約（各ビュー）。下: 時間の帯（時間の情報があるときだけ）。
- * - 上端の中央: 一時的な知らせ。進行表示と取り消しは時間の帯の上の中央。
+ * - 上端の中央: 一時的な知らせ（失敗など）。読み込みの問題は左下に小さく出す（D-87）。進行表示と取り消しは時間の帯の上の中央。
  *
  * 文言は `src/i18n/` の辞書から取る（FR-UI-01）。
  *
@@ -47,6 +48,9 @@ export function App() {
   const panelOpen = useUi((s) => s.panelOpen);
   const mainView = useWorkspaceView((s) => s.workspace.mainView);
   const narrow = useNarrow();
+  const mapHeld = useMapHold(dataset) !== null;
+  // 左下の要約（SettingsSummary）が画面に無いとき。地図は、利用者のタイルの許可を待つ間（MapGate）は要約が無い。
+  const summaryHidden = narrow || mainView === 'data' || (mainView === 'map' && mapHeld);
   const appRef = useRef<HTMLDivElement>(null);
   useSheetInset(appRef, narrow && dataset !== null);
 
@@ -96,8 +100,14 @@ export function App() {
             浮かべるが、狭い画面では図と帯の間に並べ、帯の操作を覆わないようにする（shell.css）。 */}
         <div className="shell-notices">
           <ProjectNotice />
-          <DataIssueNotice />
         </div>
+        {/* 【なぜ】読み込みの問題は、図では左下の要約の上に小さく出す（SettingsSummary）。要約の無いデータ表示、
+            狭い画面、地図の許可待ちでは、図や表を覆わないよう、その下に 1 行で並べる（D-87）。 */}
+        {summaryHidden && (
+          <div className="shell-issues">
+            <DataIssueNotice />
+          </div>
+        )}
         <TimeBand />
       </div>
       <TaskPanel />
