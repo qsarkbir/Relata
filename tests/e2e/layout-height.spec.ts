@@ -145,6 +145,50 @@ test('FR-UI-02: D-49 600 px の窓でも、ページは窓より高くならな�
   expect(await pageHeight(page)).toBeLessThanOrEqual(600);
 });
 
+for (const size of [
+  { width: 1280, height: 900 },
+  { width: 1280, height: 720 },
+  { width: 800, height: 900 },
+]) {
+  test(`FR-TM-01 / D-87: ${String(size.width)}×${String(size.height)} の窓で、帯を最も低くしても年表の凡例が切れない`, async ({
+    page,
+  }) => {
+    // 【なぜ】凡例の欄を残りの高さ（既定で約 15 px）に押し込んでいたので、文字の途中で切れていた
+    //   （2026-12-23 の利用者の指摘）。既定の高さと、分割バーで最も低くした高さの両方で確かめる。
+    await page.setViewportSize(size);
+    await loadSample(page);
+    await openTimeline(page);
+    const clipped = () =>
+      page.locator('.timeline-foot').evaluate((foot) => {
+        const view = foot.closest('.timeline-view');
+        if (view === null) throw new Error('timeline-view');
+        return (
+          foot.scrollHeight > foot.clientHeight ||
+          view.scrollHeight > view.clientHeight ||
+          foot.getBoundingClientRect().bottom > window.innerHeight
+        );
+      });
+    await expect.poll(clipped).toBe(false);
+    await page.getByRole('separator', { name: '時間の帯の高さ' }).focus();
+    for (let i = 0; i < 6; i += 1) await page.keyboard.press('PageDown');
+    await expect.poll(clipped).toBe(false);
+  });
+}
+
+test('FR-TM-01 / D-87: 窓が低くて年表が入りきらないときも、帯の下端は窓の中にあり、凡例まで送れる', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 520 });
+  await loadSample(page);
+  await openTimeline(page);
+  const band = await timeBand(page).boundingBox();
+  expect((band?.y ?? 0) + (band?.height ?? 999)).toBeLessThanOrEqual(521);
+  await page.locator('.timeline-view').evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(page.locator('.timeline-legend')).toBeInViewport({ ratio: 0.99 });
+});
+
 test('FR-UI-02: D-49 左のパネルは、長くなってもパネルの中だけでスクロールする', async ({
   page,
 }) => {

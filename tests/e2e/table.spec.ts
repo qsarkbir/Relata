@@ -392,14 +392,23 @@ test.describe('日本語の画面', () => {
     await sortButton(page, '重み').click();
     await openBand(page, '年表');
     const bar = page.getByRole('separator', { name: '時間の帯の高さ' });
-    await expect(bar).toHaveAttribute('aria-valuenow', '290');
+    // 【なぜ】始めの高さは、既定（290 px）と、年表の凡例まで入る下限（D-87。文字の幅と折り返しで変わる）の
+    //   大きい方。決め打ちにせず、段の実際の高さに落ち着いた値を基準にする。
+    const body = page.getByRole('tabpanel', { name: '年表', exact: true });
+    let base = 0;
+    await expect(async () => {
+      base = Number(await bar.getAttribute('aria-valuenow'));
+      expect(base).toBeGreaterThanOrEqual(290);
+      expect(Math.round((await body.boundingBox())?.height ?? 0)).toBe(base);
+    }).toPass({ timeout: 5_000 });
+    const height = base + 48; // 矢印キー 2 回分（24 px ずつ）
     await bar.focus();
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('ArrowUp');
     // 自動保存にも入る。
     const saved = await waitForAutosave(
       page,
-      (s) => (s.view as { workspace?: { height?: number } }).workspace?.height === 338,
+      (s) => (s.view as { workspace?: { height?: number } }).workspace?.height === height,
     );
     const view = saved.view as unknown as {
       table: { target: string; edge: { sort: { column: string; direction: string } } };
@@ -424,13 +433,13 @@ test.describe('日本語の画面', () => {
         mimeType: 'application/json',
         buffer: Buffer.from(text, 'utf8'),
       });
-      // 【なぜ】D-49: 低い窓で開き直しても、保存した高さ（338）は書き換えない。表示は窓で丸められる。
+      // 【なぜ】D-49: 低い窓で開き直しても、保存した高さは書き換えない。表示は窓で丸められる。
       const body2 = page2.getByRole('tabpanel', { name: '年表', exact: true });
-      await expect(body2).toHaveAttribute('style', /338px/);
+      await expect(body2).toHaveAttribute('style', new RegExp(`${String(height)}px`));
       const bar2 = page2.getByRole('separator', { name: '時間の帯の高さ' });
       // 窓を広げると、保存した高さが効く。
       await page2.setViewportSize({ width: 1280, height: 1100 });
-      await expect(bar2).toHaveAttribute('aria-valuenow', '338');
+      await expect(bar2).toHaveAttribute('aria-valuenow', String(height));
       // 表の設定（エッジの表、重みの降順）も戻る。
       await openMainView(page2, 'データ');
       await expect(table(page2)).toBeVisible();

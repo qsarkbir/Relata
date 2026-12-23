@@ -680,7 +680,6 @@ export const ja = {
   'project.task.open': 'プロジェクトを読み込み中',
   'project.loaded.file': 'プロジェクト「{title}」を読み込みました。',
   'project.loaded.autosave': '前回の自動保存「{title}」を復元しました。',
-  'project.warnings.count': '確認が必要な点が {n} 件あります。',
   'project.warnings.label': '読み込みの警告',
   'project.warning.dataset': 'データの不整合（{code}、対象 {owner}）',
   'project.warning.filter': 'フィルタの問題（{kind}、フィルタ {id}）',
@@ -705,7 +704,6 @@ export const ja = {
   'project.palladio.open': 'ウィザードで読み込む',
   'project.dismiss': '閉じる',
   'project.autosave.cleared': '保存してある分を消しました。作業を続けると、また自動保存されます。',
-  'project.warnings.show': '警告 {n} 件を見る',
   'project.autosave.clearFailed':
     '自動保存を消せませんでした。ブラウザの設定で、このサイトのデータを削除してください。',
   'project.autosave.quota':
@@ -1151,13 +1149,14 @@ export const ja = {
   'table.col.issues': '問題',
   'table.issuesOnly.node': '問題のあるノードだけ（{count} 件）',
   'table.issuesOnly.edge': '問題のあるエッジだけ（{count} 件）',
-  'issues.notice.label': 'データの問題',
+  'issues.notice.label': '読み込みの問題',
+  'issues.notice.summary': '読み込みの問題 {count} 件',
+  'issues.notice.dismiss': '読み込みの問題の知らせを消す',
   'issues.notice.errors':
     'このデータには問題があります（エラー {errors} 件、警告 {warnings} 件）。',
   'issues.notice.warnings': 'このデータには確かめたい点があります（警告 {warnings} 件）。',
   'issues.notice.rows': '問題のあるノード {nodes} 件、エッジ {edges} 件。',
   'issues.notice.showInTable': '表で見る',
-  'issues.notice.details': '一覧（{count} 件）',
   'table.page.prev': '前のページ',
   'table.page.next': '次のページ',
   'table.pager': 'ページ送り',

@@ -7,9 +7,12 @@
   min-inline-size: 0;
   display: flex;
   flex-direction: column;
-  flex: 0 0 auto;
+  /* 窓が低いときは縮む（縮むのは .bottom-body だけ）。 */
+  flex: 0 1 auto;
+  min-block-size: 0;
 }
 .bottom-resizer {
+  flex: none;
   block-size: 8px;
   cursor: row-resize;
   touch-action: none;
@@ -29,6 +32,7 @@
 }
 .band-bar {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--rl-space-2);
   min-block-size: 52px;
@@ -44,11 +48,12 @@
   padding: var(--rl-space-2);
   box-sizing: border-box;
   /* 高さは style の block-size: min(保存した高さ, 中央の列の 40%)（D-49。保存する値は窓で変えない）。
-     下限は中身で決める（開いている段にだけ効く。閉じた段は hidden で、見出しの高さだけになる）。 */
-  flex: 0 0 auto;
-  min-block-size: 120px;
+     下限も中身で決めて style で与える（年表は、操作の部分・図・凡例の高さを測る）。
+     【なぜ】窓が低く、図の下限（240 px）と合わせて入りきらないときだけ縮む。縮まないと段の下端が窓の外に
+     出て切れる。縮んだ分は中身のスクロールで見る。 */
+  flex: 0 1 auto;
+  min-block-size: 0;
 }
-/* 下限は中身で決まる。年表と表の下限は BottomPanel が style で与える（年表は操作の部分の高さを測る）。 */
 /* display を指定した要素では、hidden 属性が効かなくなるため。 */
 .bottom-body[hidden] {
   display: none;

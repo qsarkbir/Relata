@@ -49,6 +49,8 @@
 /* 左下の要約の上の「地図に載らない n 件」（方針 §3.5。FR-MP-05）。開くと上へ一覧が伸びる。 */
 .map-unplaced {
   position: relative;
+  flex: 0 1 auto;
+  min-block-size: 32px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;

@@ -18,6 +18,7 @@ import {
   facetValue,
   fixturePath,
   loadedNotice,
+  openMainView,
   openAttr,
   openProject,
   readAutosave,
@@ -122,12 +123,16 @@ test.describe('UC-6 / FR-PJ-01: 保存と読み込みの往復', () => {
 });
 
 test.describe('FR-IN-08: 警告と失敗', () => {
-  test('FR-IN-08: 警告のあるファイルは読み込め、警告の一覧が出る。閉じても「警告を見る」で開き直せる', async ({
+  test('FR-IN-08: 警告のあるファイルは読み込め、警告は左下に畳んで出る。開くと一覧があり、1 回押すと消える（D-87）', async ({
     page,
   }) => {
     await startApp(page);
     await openProject(page, 'warnings.relata.json');
-    const report = page.getByRole('region', { name: '読み込みの警告' });
+    // 期待: 上端の中央の知らせには警告を出さない。左下の札は畳んである。
+    await expect(loadedNotice(page)).not.toContainText('futureFeature');
+    const report = page.getByRole('region', { name: '読み込みの問題', exact: true });
+    await expect(report.getByRole('listitem')).toHaveCount(0);
+    await report.getByRole('button', { name: '読み込みの問題 4 件' }).click();
     // 期待: 警告 4 件（未知の項目 2、存在しない属性、データにない値）が項目ごとに並ぶ。
     await expect(report.getByRole('listitem')).toHaveCount(4);
     await expect(report).toContainText('futureFeature');
@@ -136,11 +141,11 @@ test.describe('FR-IN-08: 警告と失敗', () => {
     await expect(report).toContainText('unknown-category');
     // 期待: 問題のあるフィルタは、適用中の一覧にも「確認が必要な点」として添えられる。
     await expect(appliedRegion(page)).toContainText('この属性はデータにありません。');
-    // 操作: 閉じる → 「警告 4 件を見る」で開き直す。
-    await report.getByRole('button', { name: '閉じる' }).click();
-    await expect(report).toBeHidden();
-    await page.getByRole('button', { name: '警告 4 件を見る' }).click();
-    await expect(report.getByRole('listitem')).toHaveCount(4);
+    // 操作: × を 1 回押すと消える。ビューを替えても戻らない。
+    await report.getByRole('button', { name: '読み込みの問題の知らせを消す' }).click();
+    await expect(report).toHaveCount(0);
+    await openMainView(page, 'データ');
+    await expect(report).toHaveCount(0);
   });
 
   const failures = [

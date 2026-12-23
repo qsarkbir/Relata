@@ -2,9 +2,11 @@ import type { ReactNode } from 'react';
 import type { MainView } from '../../core/project';
 import { uiStore, workspaceStore } from '../../state';
 import { useT, useUi, useWorkspaceView } from '../hooks';
+import { DataIssueNotice } from '../import/DataIssueNotice';
 import { Icon } from '../ui/icons';
 import type { IconName } from '../ui/icons';
 import { Tabs } from '../ui/Tabs';
+import { useNarrow } from './insets';
 
 /** パネル（`MainViews` の入れ物）の ID の接頭辞。 */
 export const MAIN_VIEW_PANEL_PREFIX = 'main-view';
@@ -108,7 +110,8 @@ interface SettingsSummaryProps {
 }
 
 /**
- * 左下の「表示・レイアウト」のボタンと、設定の要約（方針 §4）。要約はボタンに見えない文にする。
+ * 左下の「表示・レイアウト」のボタンと、設定の要約（方針 §4）。読み込みの問題があれば、その上に小さく出す（D-87）。
+ * 要約はボタンに見えない文にする。
  * ボタンで左パネルが「表示」に切り替わる（非モーダル。図を見ながら変えられる）。
  *
  * @param props - 要約、上に置くもの
@@ -116,9 +119,12 @@ interface SettingsSummaryProps {
  */
 export function SettingsSummary({ summary, above, status }: SettingsSummaryProps) {
   const t = useT();
+  const narrow = useNarrow();
   const displayOpen = useUi((s) => s.panelOpen && s.panelTab === 'display');
   return (
     <div className="shell-summary">
+      {/* 狭い画面ではこの欄ごと隠れるので、知らせは App が図の下に出す。 */}
+      {!narrow && <DataIssueNotice />}
       {above}
       <div className="shell-summary-card shell-float">
         <button

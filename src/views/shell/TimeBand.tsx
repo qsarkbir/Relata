@@ -27,7 +27,7 @@ export const BOTTOM_MAX_RATIO = 0.4;
 /** 年表の棒グラフの下限（CSS ピクセル）。方針 §3.7 で 160px 以上。timeline.css の `.timeline-main` と同じ。 */
 const TIMELINE_CHART_MIN = 160;
 /** 年表の下限を測れるまでの仮の値（初回の描画だけ）。 */
-const TIMELINE_FLOOR_FALLBACK = 290;
+const TIMELINE_FLOOR_FALLBACK = 300;
 const BIG_STEP = 96;
 
 /**
@@ -62,7 +62,8 @@ export function TimeBand() {
   //   すべてこの実際の高さにそろえる（そろえないと、操作が数十 px 空振りする）。保存する値は窓で
   //   書き換えない（D-44）。
   const [effective, setEffective] = useState<number>(height);
-  // 年表の下限: 操作の部分の高さ ＋ 棒グラフ ＋ 年表の中の間隔 ＋ 段の余白（D-49）。操作が折り返すと変わるので、測る。
+  // 年表の下限: 操作の部分 ＋ 棒グラフ ＋ 凡例 ＋ 年表の中の間隔 ＋ 段の余白（D-49、D-87）。操作や凡例が折り返すと
+  // 変わるので、測る。
   const [timelineFloor, setTimelineFloor] = useState<number>(TIMELINE_FLOOR_FALLBACK);
   // 分割バーで実際に広げられる上限（aria-valuemax）。窓と図の余裕で変わるので、測る。
   const [growthMax, setGrowthMax] = useState<number>(WORKSPACE_HEIGHT_MAX);
@@ -106,6 +107,7 @@ export function TimeBand() {
     const body = panel.current?.querySelector<HTMLElement>('.bottom-body:not([hidden])');
     if (!open || body === null || body === undefined) return;
     const head = body.querySelector<HTMLElement>('.timeline-head');
+    const foot = body.querySelector<HTMLElement>('.timeline-foot');
     const view = body.querySelector<HTMLElement>('.timeline-view');
     const measure = () => {
       const now = Math.round(body.getBoundingClientRect().height);
@@ -116,7 +118,18 @@ export function TimeBand() {
         const padding =
           parseFloat(bodyStyle.paddingBlockStart) + parseFloat(bodyStyle.paddingBlockEnd);
         const gap = parseFloat(getComputedStyle(view).rowGap) || 0;
-        setTimelineFloor(Math.ceil(head.offsetHeight + gap + TIMELINE_CHART_MIN + padding));
+        // 【なぜ】図以外の部品（操作、案内の文、凡例）をすべて足す。凡例を数えずに、残りの高さへ押し込んでいた
+        //   ため、文字の途中で切れていた（D-87）。offsetHeight は整数に丸めるので、小数のまま足して切り上げる。
+        const parts = Array.from(view.children);
+        const fixed = parts.reduce(
+          (sum, el) =>
+            sum +
+            (el.classList.contains('timeline-main')
+              ? TIMELINE_CHART_MIN
+              : el.getBoundingClientRect().height),
+          0,
+        );
+        setTimelineFloor(Math.ceil(fixed + gap * Math.max(0, parts.length - 1) + padding));
       }
     };
     measure();
@@ -124,6 +137,7 @@ export function TimeBand() {
     const observer = new ResizeObserver(measure);
     observer.observe(body);
     if (head !== null) observer.observe(head);
+    if (foot !== null) observer.observe(foot);
     const col = column();
     if (col !== null) observer.observe(col.el);
     return () => {
@@ -263,7 +277,7 @@ export function TimeBand() {
         role={open ? 'tabpanel' : undefined}
         aria-labelledby={open ? tabElementId(PREFIX, 'timeline') : undefined}
         className="bottom-body bottom-body-timeline"
-        style={{ blockSize: bodySize, minBlockSize: timelineFloor }}
+        style={{ blockSize: `max(${String(timelineFloor)}px, ${bodySize})` }}
         hidden={!open || tab !== 'timeline'}
       >
         <TimelineView />
@@ -273,7 +287,7 @@ export function TimeBand() {
         role={open ? 'tabpanel' : undefined}
         aria-labelledby={open ? tabElementId(PREFIX, 'timeMetrics') : undefined}
         className="bottom-body bottom-body-time-metrics"
-        style={{ blockSize: bodySize }}
+        style={{ blockSize: `max(${String(WORKSPACE_HEIGHT_MIN)}px, ${bodySize})` }}
         hidden={!open || tab !== 'timeMetrics'}
       >
         <TimeMetricsView active={open && tab === 'timeMetrics'} />
