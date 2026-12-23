@@ -7,9 +7,12 @@
   min-inline-size: 0;
   display: flex;
   flex-direction: column;
-  /* 窓が低いときは縮む（縮むのは .bottom-body だけ）。 */
+  /* 【なぜ】窓が低く、図の下限（240 px）と合わせて入りきらないときは、帯を縮めて帯の全体をスクロールする。
+     中身だけを縮めると、横長の低い画面（844×390 など）では操作の行だけで高さを使い切り、年表の高さが 0 に
+     なって届かない（PR #91 のレビュー）。 */
   flex: 0 1 auto;
   min-block-size: 0;
+  overflow-y: auto;
 }
 .bottom-resizer {
   flex: none;
@@ -49,10 +52,8 @@
   box-sizing: border-box;
   /* 高さは style の block-size: min(保存した高さ, 中央の列の 40%)（D-49。保存する値は窓で変えない）。
      下限も中身で決めて style で与える（年表は、操作の部分・図・凡例の高さを測る）。
-     【なぜ】窓が低く、図の下限（240 px）と合わせて入りきらないときだけ縮む。縮まないと段の下端が窓の外に
-     出て切れる。縮んだ分は中身のスクロールで見る。 */
-  flex: 0 1 auto;
-  min-block-size: 0;
+     窓が低くて入りきらないときは、縮めずに .time-band をスクロールする。 */
+  flex: none;
 }
 /* display を指定した要素では、hidden 属性が効かなくなるため。 */
 .bottom-body[hidden] {

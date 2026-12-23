@@ -771,6 +771,7 @@ export function MapView({ active }: Props) {
         }}
       />
       <SettingsSummary
+        active={active}
         summary={summary}
         above={<MapUnplaced placement={placement} onPick={pick} selected={selected} />}
         status={

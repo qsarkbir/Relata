@@ -1379,6 +1379,7 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
         disabled={{ zoom: zoomOff, fit: zoomOff }}
       />
       <SettingsSummary
+        active={active}
         summary={summary}
         status={
           // 【なぜ】「表示」を開いている間は、束ねる計算の状態をパネルの中だけに出す（二重の読み上げを防ぐ）。

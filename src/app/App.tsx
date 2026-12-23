@@ -12,6 +12,7 @@ import { LeftPanel } from '../views/panel/LeftPanel';
 import { ViewSwitch } from '../views/shell/FloatingControls';
 import { Legend } from '../views/shell/Legend';
 import { TimeBand } from '../views/shell/TimeBand';
+import { useMapHold } from '../views/mapGate';
 import { useNarrow, useSheetInset } from '../views/shell/insets';
 import { KeysDialog } from '../views/shell/shortcuts';
 import { useGlobalShortcuts } from '../views/shell/useGlobalShortcuts';
@@ -47,6 +48,9 @@ export function App() {
   const panelOpen = useUi((s) => s.panelOpen);
   const mainView = useWorkspaceView((s) => s.workspace.mainView);
   const narrow = useNarrow();
+  const mapHeld = useMapHold(dataset) !== null;
+  // 左下の要約（SettingsSummary）が画面に無いとき。地図は、利用者のタイルの許可を待つ間（MapGate）は要約が無い。
+  const summaryHidden = narrow || mainView === 'data' || (mainView === 'map' && mapHeld);
   const appRef = useRef<HTMLDivElement>(null);
   useSheetInset(appRef, narrow && dataset !== null);
 
@@ -97,9 +101,9 @@ export function App() {
         <div className="shell-notices">
           <ProjectNotice />
         </div>
-        {/* 【なぜ】読み込みの問題は、図では左下の要約の上に小さく出す（SettingsSummary）。要約の無いデータ表示と
-            狭い画面では、図や表を覆わないよう、その下に 1 行で並べる（D-87）。 */}
-        {(narrow || mainView === 'data') && (
+        {/* 【なぜ】読み込みの問題は、図では左下の要約の上に小さく出す（SettingsSummary）。要約の無いデータ表示、
+            狭い画面、地図の許可待ちでは、図や表を覆わないよう、その下に 1 行で並べる（D-87）。 */}
+        {summaryHidden && (
           <div className="shell-issues">
             <DataIssueNotice />
           </div>

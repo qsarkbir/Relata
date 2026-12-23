@@ -132,6 +132,9 @@ test.describe('FR-IN-08: 警告と失敗', () => {
     await expect(loadedNotice(page)).not.toContainText('futureFeature');
     const report = page.getByRole('region', { name: '読み込みの問題', exact: true });
     await expect(report.getByRole('listitem')).toHaveCount(0);
+    // 一覧は、開くまで描かない。札は見えているビューの 1 つだけ。
+    await expect(page.locator('.project-warnings')).toHaveCount(0);
+    await expect(page.locator('.data-issue-notice')).toHaveCount(1);
     await report.getByRole('button', { name: '読み込みの問題 4 件' }).click();
     // 期待: 警告 4 件（未知の項目 2、存在しない属性、データにない値）が項目ごとに並ぶ。
     await expect(report.getByRole('listitem')).toHaveCount(4);
@@ -141,11 +144,60 @@ test.describe('FR-IN-08: 警告と失敗', () => {
     await expect(report).toContainText('unknown-category');
     // 期待: 問題のあるフィルタは、適用中の一覧にも「確認が必要な点」として添えられる。
     await expect(appliedRegion(page)).toContainText('この属性はデータにありません。');
+    // 操作: 同じファイルを読み直すと、畳んだ状態から始まる。
+    await openProject(page, 'warnings.relata.json');
+    await expect(report.getByRole('button', { name: '読み込みの問題 4 件' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    await expect(page.locator('.project-warnings')).toHaveCount(0);
     // 操作: × を 1 回押すと消える。ビューを替えても戻らない。
     await report.getByRole('button', { name: '読み込みの問題の知らせを消す' }).click();
     await expect(report).toHaveCount(0);
     await openMainView(page, 'データ');
     await expect(report).toHaveCount(0);
+  });
+
+  test('FR-IN-08 / D-87: 地図が利用者のタイルの許可待ちでも、許した後も、見える札が 1 つある', async ({
+    page,
+  }) => {
+    await page.route('https://tiles.example.org/**', (route) => route.abort());
+    const file = JSON.parse(readFileSync(fixturePath('warnings.relata.json'), 'utf8')) as Record<
+      string,
+      unknown
+    >; // 理由: 自分たちの試験用のファイル。最上位の項目だけを差し替える
+    const view = (file.view ?? {}) as Record<string, unknown>;
+    await startApp(page);
+    await openProject(page, {
+      name: 'held.relata.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(
+        JSON.stringify({
+          ...file,
+          formatVersion: 4,
+          view: {
+            ...view,
+            workspace: { mainView: 'map' },
+            map: {
+              background: 'custom',
+              customTiles: {
+                url: 'https://tiles.example.org/{z}/{x}/{y}.png',
+                attribution: 'test',
+              },
+            },
+          },
+        }),
+      ),
+    });
+    const gate = page.getByTestId('map-gate');
+    await expect(gate).toBeVisible();
+    const chip = page.locator('.data-issue-notice');
+    await expect(chip).toHaveCount(1);
+    await expect(chip).toBeVisible();
+    await gate.getByRole('button', { name: '地図を表示する' }).click();
+    await expect(page.locator('.map-view')).toBeVisible();
+    await expect(chip).toHaveCount(1);
+    await expect(chip).toBeVisible();
   });
 
   const failures = [

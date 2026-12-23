@@ -4,7 +4,7 @@
  *
  * 見本は「サンプルを読み込む」のデータ（public/samples/maghrib.relata.json。219 ノード、年表に年代がある）。座標は使わず、要素の大きさとスクロールの量だけを調べる。
  */
-import { expect, test, type Page } from './fixtures';
+import { expect, test, type Locator, type Page } from './fixtures';
 import {
   counts,
   loadedNotice,
@@ -175,19 +175,37 @@ for (const size of [
   });
 }
 
-test('FR-TM-01 / D-87: 窓が低くて年表が入りきらないときも、帯の下端は窓の中にあり、凡例まで送れる', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 520 });
-  await loadSample(page);
-  await openTimeline(page);
-  const band = await timeBand(page).boundingBox();
-  expect((band?.y ?? 0) + (band?.height ?? 999)).toBeLessThanOrEqual(521);
-  await page.locator('.timeline-view').evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
+for (const size of [
+  { width: 1280, height: 520 },
+  // 横長の低い画面（横に持ったスマートフォン）。操作の行が折り返し、帯の高さをほぼ使い切る（PR #91 のレビュー）。
+  { width: 844, height: 390 },
+  { width: 740, height: 360 },
+]) {
+  test(`FR-TM-01 / D-87: ${String(size.width)}×${String(size.height)} の低い窓でも、帯の下端は窓の中にあり、凡例と指標まで送れる`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await loadSample(page);
+    await openTimeline(page);
+    const band = await timeBand(page).boundingBox();
+    expect((band?.y ?? 0) + (band?.height ?? 999)).toBeLessThanOrEqual(size.height + 1);
+    // 帯の全体をマウスのホイールで送る（ホイールが中の欄で止まらないことも確かめる）。
+    const reveal = async (target: Locator) => {
+      const box = await timeBand(page).boundingBox();
+      if (box === null) throw new Error('帯の位置が取れません');
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(async () => {
+        await page.mouse.wheel(0, 200);
+        await expect(target).toBeInViewport({ ratio: 0.99, timeout: 200 });
+      }).toPass({ timeout: 5_000 });
+    };
+    await reveal(page.locator('.timeline-legend'));
+    await openBand(page, '時点ごとの指標');
+    const body = page.locator('.bottom-body-time-metrics');
+    expect((await body.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(120);
+    await reveal(body.locator('button, select, input').last());
   });
-  await expect(page.locator('.timeline-legend')).toBeInViewport({ ratio: 0.99 });
-});
+}
 
 test('FR-UI-02: D-49 左のパネルは、長くなってもパネルの中だけでスクロールする', async ({
   page,

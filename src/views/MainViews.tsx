@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import { useStore } from 'zustand';
 import { GraphView } from './GraphView';
 import { MapView } from './MapView';
 import { MapGate } from './MapGatePanel';
 import { DataView } from './data/DataView';
 import { MAIN_VIEW_PANEL_PREFIX } from './shell/FloatingControls';
-import { mapGateStore } from './mapGate';
+import { useMapHold } from './mapGate';
 import { shellStore } from './shell/shellStore';
 import { useData, useWorkspaceView } from './hooks';
 import { tabElementId, tabPanelElementId } from './ui/tabIds';
@@ -26,9 +25,7 @@ import './map.css';
 export function MainViews() {
   const dataset = useData((s) => s.dataset);
   const mainView = useWorkspaceView((s) => s.workspace.mainView);
-  const hold = useStore(mapGateStore, (s) => s.hold);
-  // 待ちは、読み込んだそのデータにだけ効く（別のデータに替われば無効）。
-  const held = hold !== null && hold.dataset === dataset ? hold : null;
+  const held = useMapHold(dataset);
   const [mapOpened, setMapOpened] = useState(false);
   // 【なぜ】描画の中での状態の更新は、「前の値から導く状態」の定石（useEffect で後から直すと 1 回余分に描く）。
   if (mainView === 'map' && dataset !== null && held === null && !mapOpened) setMapOpened(true);

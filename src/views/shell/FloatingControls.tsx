@@ -101,6 +101,8 @@ export function ZoomControls({ labels, onZoomIn, onZoomOut, onFit, disabled }: Z
 
 /** {@link SettingsSummary} の props。 */
 interface SettingsSummaryProps {
+  /** このビューを表示中か。 */
+  readonly active: boolean;
   /** 主な 3〜4 項目の要約（読み取り専用の文）。 */
   readonly summary: string;
   /** 要約の上に置くもの（地図の「地図に載らない n 件」、束ねる計算の状態など）。 */
@@ -117,14 +119,15 @@ interface SettingsSummaryProps {
  * @param props - 要約、上に置くもの
  * @returns 左下の操作
  */
-export function SettingsSummary({ summary, above, status }: SettingsSummaryProps) {
+export function SettingsSummary({ active, summary, above, status }: SettingsSummaryProps) {
   const t = useT();
   const narrow = useNarrow();
   const displayOpen = useUi((s) => s.panelOpen && s.panelTab === 'display');
   return (
     <div className="shell-summary">
-      {/* 狭い画面ではこの欄ごと隠れるので、知らせは App が図の下に出す。 */}
-      {!narrow && <DataIssueNotice />}
+      {/* 【なぜ】グラフと地図は隠しても描いたままなので、見えているビューにだけ知らせを置く（重ねて描かない）。
+          狭い画面ではこの欄ごと隠れるので、知らせは App が図の下に出す。 */}
+      {active && !narrow && <DataIssueNotice />}
       {above}
       <div className="shell-summary-card shell-float">
         <button
