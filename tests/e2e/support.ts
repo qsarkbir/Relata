@@ -500,6 +500,9 @@ export async function seedAutosave(page: Page, value: unknown): Promise<void> {
 /**
  * 自動保存の中身が条件を満たすまで待つ（自動保存は変更の 1 秒後。完了を待つ手段が画面に無いので、保存先を調べる）。
  *
+ * 【なぜ】待つ上限は、既定の 5 秒ではなく 15 秒にする。全件を並行に動かすと、地図の最初の描画（GPU が無い環境）で
+ *   画面の処理が詰まり、保存が現れるまで 5 秒前後かかることがある（2026-12-24 に計測）。
+ *
  * @returns 保存された JSON（解析済み）
  */
 export async function waitForAutosave(
@@ -508,12 +511,15 @@ export async function waitForAutosave(
 ): Promise<SavedProject> {
   let last: SavedProject | undefined;
   await expect
-    .poll(async () => {
-      const text = await readAutosave(page);
-      if (text === null) return false;
-      last = JSON.parse(text) as SavedProject; // 理由: アプリが書いた JSON。形は下の型で必要な項目だけ宣言する
-      return accept(last);
-    })
+    .poll(
+      async () => {
+        const text = await readAutosave(page);
+        if (text === null) return false;
+        last = JSON.parse(text) as SavedProject; // 理由: アプリが書いた JSON。形は下の型で必要な項目だけ宣言する
+        return accept(last);
+      },
+      { timeout: 15_000 },
+    )
     .toBe(true);
   if (last === undefined) throw new Error('unreachable');
   return last;
