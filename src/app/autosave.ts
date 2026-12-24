@@ -249,6 +249,9 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
     },
     start: () => {
       const unsubData = data.subscribe((s: DataState, prev: DataState) => {
+        // 【なぜ】前の知らせは、次のデータを読み込むと画面から消える。自動保存を見合わせている間は、データが
+        //   替わるたびに知らせ直さないと、保存されていないことに気づけない（PR #93 の 3 回目のレビュー）。
+        if (s.dataset !== prev.dataset) told.delete('waiting');
         if (s.dataset !== prev.dataset || s.importSettings !== prev.importSettings) schedule();
       });
       const unsubFilter = filter.subscribe((s: FilterStoreState, prev: FilterStoreState) => {
