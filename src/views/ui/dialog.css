@@ -1,5 +1,5 @@
 /*
- * ダイアログの共通の骨格と部品（UI 改善 第二弾 §5。設計書 D-84）。値は src/app/tokens.css の --rl-… から取る。
+ * ダイアログの共通の骨格と部品（UI 改善 第二弾 §5。設計書 D-84）。値は src/app/ui-tokens.css の --ui-… から取る。
  *
  * 【なぜ】ダイアログごとに余白・見出し・ボタンの並びを決めていたので、画面ごとに規則が違っていた。
  * ヘッダー・本文・フッターの 3 段と、その中で使う部品（ラベル、折りたたみ、注意、キー、ファイルの欄、
@@ -19,11 +19,11 @@ dialog.rl-dialog {
       env(safe-area-inset-bottom, 0px)
   );
   padding: 0;
-  border: var(--rl-border-width) solid var(--rl-border-float);
+  border: 1px solid transparent;
   border-radius: var(--ui-radius-float);
-  box-shadow: var(--rl-shadow-menu);
-  color: var(--rl-text);
-  font-size: var(--rl-font-md);
+  box-shadow: var(--ui-shadow);
+  color: var(--ui-ink);
+  font-size: var(--ui-text);
   overflow: hidden;
 }
 dialog.rl-dialog[open] {
@@ -59,27 +59,26 @@ dialog.rl-dialog[data-size='wide'] {
   gap: 8px;
   padding-block: 14px 12px;
   padding-inline: 20px 12px;
-  border-block-end: var(--rl-border-width) solid var(--rl-divider);
+  border-block-end: 1px solid var(--ui-line);
 }
 .rl-dialog-title {
   flex: 1 1 auto;
   min-inline-size: 0;
   margin: 0;
-  font-size: 16px;
+  font-size: var(--ui-text-xl);
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 .rl-dialog-close {
   flex: none;
-  inline-size: 32px;
-  min-inline-size: 32px;
-  block-size: 32px;
-  min-block-size: 32px;
+  inline-size: var(--ui-control-sm);
+  min-inline-size: var(--ui-control-sm);
+  min-block-size: var(--ui-control-sm);
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--rl-text-muted);
+  color: var(--ui-muted);
 }
 .rl-dialog-close .icon {
   inline-size: 18px;
@@ -112,27 +111,22 @@ dialog.rl-dialog[data-size='wide'] {
   justify-content: flex-end;
   gap: 8px;
   padding: 12px 20px;
-  border-block-start: var(--rl-border-width) solid var(--rl-divider);
-  background: var(--rl-surface);
+  border-block-start: 1px solid var(--ui-line);
+  background: var(--ui-float);
 }
 .rl-dialog-foot-spacer {
   flex: 1 1 auto;
 }
 .rl-dialog-foot button {
-  min-block-size: 36px;
   padding-inline: 14px;
-  font-size: var(--rl-font-md);
-  font-weight: 500;
 }
 
 /* ---- ボタンの種類（墨色の塗りは 1 画面に 1 つ。§5.4） ---- */
 button.rl-danger {
-  border-color: var(--rl-danger);
-  color: var(--rl-danger);
+  color: var(--ui-danger);
 }
 button.rl-danger-fill {
-  border-color: var(--rl-danger);
-  background: var(--rl-danger);
+  background: var(--ui-danger);
   color: var(--ui-on-ink);
 }
 button.rl-danger-fill:hover:not(:disabled):not([aria-disabled='true']) {
@@ -142,15 +136,15 @@ button.rl-danger-fill:hover:not(:disabled):not([aria-disabled='true']) {
 /* ---- 文字の階層（§5.3） ---- */
 .rl-dialog .rl-dialog-section-title {
   margin: 0 0 8px;
-  font-size: 14px;
+  font-size: var(--ui-text);
   font-weight: 600;
 }
 .rl-form-label {
   display: block;
   margin-block-end: 4px;
-  font-size: 13px;
+  font-size: var(--ui-text);
   font-weight: 500;
-  color: var(--rl-text);
+  color: var(--ui-ink);
 }
 .rl-form-row {
   display: flex;
@@ -160,8 +154,6 @@ button.rl-danger-fill:hover:not(:disabled):not([aria-disabled='true']) {
 .rl-form-row > select,
 .rl-form-row > input {
   inline-size: 100%;
-  min-block-size: 36px;
-  font-size: 13.5px;
 }
 .rl-form-grid {
   display: grid;
@@ -169,8 +161,8 @@ button.rl-danger-fill:hover:not(:disabled):not([aria-disabled='true']) {
   gap: 0 16px;
 }
 .rl-muted {
-  color: var(--rl-text-muted);
-  font-size: var(--rl-font-sm);
+  color: var(--ui-muted);
+  font-size: var(--ui-text);
 }
 .rl-num {
   font-variant-numeric: tabular-nums;
@@ -192,15 +184,15 @@ details.rl-disclosure > summary {
   gap: 4px;
   min-block-size: 32px;
   padding-inline-end: 6px;
-  border-radius: var(--rl-radius);
-  color: var(--rl-text);
-  font-size: 13px;
+  border-radius: var(--ui-radius);
+  color: var(--ui-ink);
+  font-size: var(--ui-text);
   font-weight: 500;
   cursor: pointer;
-  list-style: none;
 }
-details.rl-disclosure > summary::-webkit-details-marker {
-  display: none;
+/* ダイアログの折りたたみは、文字の前の矢印だけにする（行が短く、右端に置くと離れて見えるため）。 */
+details.rl-disclosure > summary::after {
+  content: none;
 }
 details.rl-disclosure > summary::before {
   content: '';
@@ -210,7 +202,7 @@ details.rl-disclosure > summary::before {
   border-inline-end: 1.6px solid currentColor;
   border-block-end: 1.6px solid currentColor;
   transform: rotate(-45deg);
-  transition: transform 0.12s;
+  transition: transform var(--ui-motion-open);
 }
 [dir='rtl'] details.rl-disclosure > summary::before {
   transform: rotate(135deg);
@@ -219,7 +211,7 @@ details.rl-disclosure[open] > summary::before {
   transform: rotate(45deg);
 }
 details.rl-disclosure > summary:hover {
-  background: var(--rl-surface-hover);
+  background: var(--ui-field);
 }
 .rl-disclosure-body {
   padding-block: 8px 4px;
@@ -232,10 +224,10 @@ details.rl-disclosure > summary:hover {
   gap: 8px;
   align-items: flex-start;
   padding: 10px 12px;
-  border-radius: var(--rl-radius);
-  background: var(--rl-warn-surface);
-  color: var(--rl-warn-text);
-  font-size: 13px;
+  border-radius: var(--ui-radius);
+  background: var(--ui-warning-soft);
+  color: var(--ui-warning);
+  font-size: var(--ui-text);
   line-height: 1.55;
 }
 .rl-callout > .icon {
@@ -243,17 +235,17 @@ details.rl-disclosure > summary:hover {
   inline-size: 18px;
   block-size: 18px;
   margin-block-start: 1px;
-  color: var(--rl-warn-icon);
+  color: var(--ui-warning);
 }
 .rl-callout p {
   margin: 0;
 }
 .rl-callout[data-kind='error'] {
   background: var(--ui-danger-soft);
-  color: var(--rl-danger);
+  color: var(--ui-danger);
 }
 .rl-callout[data-kind='error'] > .icon {
-  color: var(--rl-danger);
+  color: var(--ui-danger);
 }
 
 /* ---- キーの表示（§6.6） ---- */
@@ -270,13 +262,13 @@ kbd.rl-kbd {
   min-inline-size: 22px;
   block-size: 22px;
   padding: 0 6px;
-  border: 1px solid var(--rl-border);
+  border: 1px solid var(--ui-line);
   border-block-end-width: 2px;
-  border-radius: 5px;
-  background: var(--rl-surface-subtle);
-  color: var(--rl-text);
-  font-family: var(--rl-font-mono);
-  font-size: 11.5px;
+  border-radius: calc(var(--ui-radius) - 2px);
+  background: var(--ui-chrome);
+  color: var(--ui-ink);
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-xs);
   line-height: 1;
 }
 
@@ -288,8 +280,8 @@ kbd.rl-kbd {
   margin: 0 0 14px;
 }
 .rl-compare dt {
-  color: var(--rl-text-muted);
-  font-size: 13px;
+  color: var(--ui-muted);
+  font-size: var(--ui-text);
 }
 .rl-compare dd {
   margin: 0;
@@ -311,24 +303,7 @@ kbd.rl-kbd {
   .rl-dialog-foot {
     padding: 10px 16px;
   }
-  /* 【なぜ】iOS は 16px 未満の入力欄に入ると画面を拡大する。入力の文字を 16px 以上にする。 */
-  dialog.rl-dialog input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
-  dialog.rl-dialog select,
-  dialog.rl-dialog textarea {
-    font-size: 16px;
-  }
 }
-@media (pointer: coarse) {
-  .rl-dialog-foot button,
-  .rl-dialog-close {
-    min-block-size: 44px;
-  }
-  .rl-dialog-close {
-    inline-size: 44px;
-    min-inline-size: 44px;
-  }
-}
-
 /* 読み込み中のアイコンを回す（動きを減らす設定では各所で止める）。 */
 @keyframes rl-spin {
   to {

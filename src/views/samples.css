@@ -1,6 +1,6 @@
 /*
  * 見本の一覧（FR-IN-09。UI 改善 第二弾 §6.2）。空の画面と「サンプルを開く」のダイアログで使う。
- * 値は tokens.css の --rl-… から取る。
+ * 値は ui-tokens.css の --ui-… から取る。
  *
  * 【なぜ】縦長のカードを横に並べると、高さをそろえるための空白が生まれ、スマートフォンでは 2 つ目まで
  * スクロールが要った。横長の行を縦に並べ、説明は「詳細」の中に畳む。カードや影は重ねない（§5.4）。
@@ -10,7 +10,7 @@
 }
 .samples > h3 {
   margin: 20px 0 8px;
-  font-size: var(--rl-font-md);
+  font-size: var(--ui-text);
   text-align: center;
 }
 .sample-list {
@@ -24,7 +24,7 @@
   gap: 4px 14px;
   align-items: start;
   padding-block: 14px;
-  border-block-end: var(--rl-border-width) solid var(--rl-divider);
+  border-block-end: 1px solid var(--ui-line);
 }
 .sample-item:first-child {
   padding-block-start: 2px;
@@ -37,9 +37,9 @@
   display: block;
   inline-size: 96px;
   block-size: 72px;
-  border: var(--rl-border-width) solid var(--rl-border-panel);
-  border-radius: var(--rl-radius);
-  background: var(--rl-canvas);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  background: var(--ui-stage);
 }
 .sample-main {
   min-inline-size: 0;
@@ -48,23 +48,23 @@
   margin: 0;
 }
 .sample-meta {
-  color: var(--rl-text-muted);
-  font-size: 12.5px;
+  color: var(--ui-muted);
+  font-size: var(--ui-text);
 }
 /* 架空のデータは、史実と取り違えないよう、文字の色と太さを変えて目立たせる（色だけに頼らず語でも示す）。 */
 .sample-fictional {
-  color: var(--rl-warn-text);
+  color: var(--ui-warning);
   font-weight: 600;
 }
 .sample-name {
   margin: 1px 0 0;
-  font-size: 14px;
+  font-size: var(--ui-text);
   font-weight: 600;
   line-height: 1.45;
 }
 .sample-size {
-  color: var(--rl-text-muted);
-  font-size: 12.5px;
+  color: var(--ui-muted);
+  font-size: var(--ui-text);
 }
 .sample-details {
   margin-block-start: 2px;
@@ -72,16 +72,16 @@
 .sample-details > summary {
   margin-inline-start: -6px;
   min-block-size: 28px;
-  color: var(--rl-accent);
-  font-size: 12.5px;
+  color: var(--ui-accent);
+  font-size: var(--ui-text);
 }
 .sample-subtitle {
-  color: var(--rl-text-muted);
-  font-size: var(--rl-font-sm);
+  color: var(--ui-muted);
+  font-size: var(--ui-text);
 }
 .sample-description {
   margin-block-start: 6px !important;
-  font-size: var(--rl-font-sm);
+  font-size: var(--ui-text);
   line-height: 1.6;
 }
 .sample-tables {
@@ -90,14 +90,14 @@
   align-items: center;
   gap: 4px 12px;
   margin-block-start: 8px;
-  color: var(--rl-text-muted);
-  font-size: var(--rl-font-sm);
+  color: var(--ui-muted);
+  font-size: var(--ui-text);
 }
 .sample-tables a {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--rl-accent);
+  color: var(--ui-accent);
 }
 .sample-tables .icon {
   inline-size: 14px;
@@ -118,8 +118,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--rl-text-muted);
-  font-size: 12.5px;
+  color: var(--ui-muted);
+  font-size: var(--ui-text);
   white-space: nowrap;
 }
 .sample-loading .icon {
@@ -138,8 +138,8 @@
   align-items: center;
   gap: 4px 8px;
   margin-block-start: 8px;
-  color: var(--rl-danger);
-  font-size: var(--rl-font-sm);
+  color: var(--ui-danger);
+  font-size: var(--ui-text);
 }
 /* 狭い画面: 図を小さくし、「開く」は名前の下に回す（1 列。§8）。 */
 @media (max-width: 479.98px) {
