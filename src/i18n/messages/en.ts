@@ -440,6 +440,8 @@ export const en = {
     'Only the checked values are shown. Counts are "matching the other filters / total".',
   'filter.facet.count': '{filtered} / {total}',
   'filter.facet.countLabel': '{filtered} matching the other filters, {total} in total',
+  // Shown as the value of a filter row that is not in use.
+  'filter.row.all': 'All',
   'filter.facet.selected': '{count} selected',
   'filter.missing.unrecorded': '(missing: unrecorded)',
   'filter.missing.lost': '(missing: lost)',

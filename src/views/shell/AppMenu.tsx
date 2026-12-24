@@ -494,7 +494,7 @@ export function AppMenu() {
                 {item('keyboard', t('menu.keys'), () => {
                   uiStore.getState().setOpenDialog('keys');
                 })}
-                {item('about', t('about.open'), () => {
+                {item('info', t('about.open'), () => {
                   uiStore.getState().setOpenDialog('about');
                 })}
               </>

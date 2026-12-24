@@ -428,6 +428,8 @@ export const ja = {
   'filter.facet.hint': 'チェックした値だけを表示します。件数は「他の条件に合う件数 / 全体」です。',
   'filter.facet.count': '{filtered} / {total}',
   'filter.facet.countLabel': '他の条件に合う件数 {filtered}、全体 {total}',
+  // 条件の行（ConditionRow）で、その条件を使っていないことを示す値。
+  'filter.row.all': 'すべて',
   'filter.facet.selected': '{count} 件選択',
   'filter.missing.unrecorded': '（欠損: 記載なし）',
   'filter.missing.lost': '（欠損: 失われた）',

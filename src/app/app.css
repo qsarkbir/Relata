@@ -1,14 +1,14 @@
 /*
- * 全体の基本の見た目（D-65）。値は tokens.css の --rl-… から取る。
+ * 全体の基本の見た目（D-65）。値は ui-tokens.css の --ui-… と tokens.css の --rl-… から取る。
  * 画面の骨格（全面の図、浮いた操作部、左パネル、時間の帯）は views/shell/shell.css にある。
  * 左右は論理プロパティで書く（D-25）。dir="rtl" でも崩れない。
  */
 :root {
-  font-family: var(--rl-font-family);
-  font-size: var(--rl-font-md);
-  line-height: var(--rl-leading);
-  color: var(--rl-text);
-  background: var(--rl-surface);
+  font-family: var(--ui-font);
+  font-size: var(--ui-text);
+  line-height: var(--ui-leading);
+  color: var(--ui-ink);
+  background: var(--ui-float);
   -webkit-font-smoothing: antialiased;
 }
 body {
@@ -20,94 +20,167 @@ body {
   box-sizing: border-box;
 }
 
-/* ---- 操作部の基本（P4: 大きさと見た目をそろえる。標準 32px） ---- */
+/* ---- 操作部の基本（デザイン仕様書 §2.3、§3） ---- */
+/* 【なぜ】表・パネル・時間の帯は、狭い場所に多くの操作部を並べるので、小さいほうの高さを使う。
+   部品ごとに高さを書かず、変数の値を場所で置き換えるだけにすると、44px への切り替えも 1 か所で済む。 */
+.panel-body,
+.data-view,
+.time-band {
+  --ui-control: var(--ui-control-sm);
+}
+/* 補助のボタン（種類を書かないボタン）: 淡い塗り、枠線なし。
+   【なぜ】枠線は消さずに透明にする。強制カラーモードでは、この線が見える縁になる（NFR-07）。 */
 button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-block-size: var(--rl-control-size);
+  min-block-size: var(--ui-control);
   padding-block: 0;
-  padding-inline: var(--rl-space-3);
-  border: var(--rl-border-width) solid var(--rl-border);
-  border-radius: var(--rl-radius);
-  background: var(--rl-surface);
-  color: var(--rl-text);
+  padding-inline: 12px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius);
+  background: var(--ui-field);
+  color: var(--ui-ink);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--ui-text);
+  font-weight: 500;
   line-height: 1.3;
   cursor: pointer;
+  transition: background-color var(--ui-motion-color);
 }
 /* 【なぜ】aria-disabled のボタン（フォーカスを保つため disabled にしないもの）も、押せない見た目にそろえる。
    見た目が押せそうなのに無反応だった（2026-12-12 のレビュー M-13）。 */
 button:hover:not(:disabled):not([aria-disabled='true']) {
-  background: var(--rl-surface-hover);
+  background: var(--ui-field-hover);
+}
+button:active:not(:disabled):not([aria-disabled='true']) {
+  background: var(--ui-field-active);
 }
 button:disabled,
 button[aria-disabled='true'] {
   cursor: default;
   opacity: 0.45;
 }
-
+/* 押されたまま（オン）のボタン。色だけで伝えない: 枠線も付ける。 */
 button[aria-pressed='true'] {
-  background: var(--rl-selected);
-  border-color: var(--rl-accent);
-  color: var(--rl-selected-text);
+  background: var(--ui-accent-soft);
+  border-color: var(--ui-accent);
+  color: var(--ui-accent);
   font-weight: 600;
 }
+/* 主なボタン: 墨色の塗り。1 つの領域に 1 つまで。 */
 .rl-primary {
   background: var(--ui-ink);
-  border-color: var(--ui-ink);
   color: var(--ui-on-ink);
 }
 /* 【なぜ】上の button:hover（:not が 2 つ）より強くするため、同じ :not を重ねる。弱いままだと、主ボタンに
    重ねたときに背景が淡い灰色になり、白い文字が読めなかった（T4-18 で見つけた）。 */
-.rl-primary:hover:not(:disabled):not([aria-disabled='true']) {
+.rl-primary:hover:not(:disabled):not([aria-disabled='true']),
+.rl-primary:active:not(:disabled):not([aria-disabled='true']) {
   background: var(--ui-ink-hover);
 }
+/* 控えめなボタン: 背景なし。重ねると淡い塗りが出る。 */
 .rl-link {
-  min-block-size: 28px;
+  min-block-size: var(--ui-control-sm);
   padding-inline: 6px;
-  border: 0;
   background: transparent;
-  color: var(--rl-accent);
+  color: var(--ui-accent);
 }
-.rl-link:hover:not(:disabled):not([aria-disabled='true']) {
-  background: var(--rl-selected);
+select,
+textarea,
+input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']) {
+  max-inline-size: 100%;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius);
+  background-color: var(--ui-field);
+  color: var(--ui-ink);
+  font: inherit;
+  font-size: var(--ui-text);
+  transition: background-color var(--ui-motion-color);
 }
 select,
 input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']) {
-  min-block-size: var(--rl-control-size);
-  max-inline-size: 100%;
+  min-block-size: var(--ui-control);
   padding-block: 0;
   padding-inline: 10px;
-  border: var(--rl-border-width) solid var(--rl-border);
-  border-radius: var(--rl-radius);
-  background: var(--rl-surface);
-  color: var(--rl-text);
-  font: inherit;
-  font-size: 13px;
 }
+:is(select, textarea):hover:not(:disabled),
+input:not(
+    [type='checkbox'],
+    [type='radio'],
+    [type='range'],
+    [type='file'],
+    [type='color']
+  ):hover:not(:disabled) {
+  background-color: var(--ui-field-hover);
+}
+/* 選択欄の矢印は、OS の絵ではなく共通のアイコンにする。 */
 select {
-  padding-inline-end: 4px;
+  appearance: none;
+  padding-inline-end: 30px;
+  background-image: var(--ui-chevron);
+  background-position: right 8px center;
+  background-repeat: no-repeat;
+  background-size: 16px;
+  text-overflow: ellipsis;
 }
-input::placeholder {
-  color: var(--rl-text-placeholder);
+[dir='rtl'] select {
+  background-position: left 8px center;
+}
+:is(select, input, textarea):disabled {
+  opacity: 0.45;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--ui-muted);
+  opacity: 1;
 }
 input[type='checkbox'],
 input[type='radio'] {
   inline-size: 16px;
   block-size: 16px;
   margin: 0;
-  accent-color: var(--rl-accent);
+  accent-color: var(--ui-accent);
   flex: none;
 }
 input[type='range'] {
-  accent-color: var(--rl-accent);
+  accent-color: var(--ui-accent);
 }
 :focus-visible {
   outline: var(--ui-focus-ring);
   outline-offset: 2px;
+}
+/* 【なぜ】iOS は 16px 未満の入力欄に入ると画面を拡大する。指で触る端末と狭い画面だけ、入力の文字を 16px にする
+   （文字の大きさの段階の例外。デザイン仕様書 §2.2）。!important は、部品ごとの指定より必ず優先させるため。 */
+@media (pointer: coarse), (max-width: 719.98px) {
+  select,
+  textarea,
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']) {
+    font-size: 16px !important;
+  }
+}
+/* 開閉する行: 右端に共通の矢印を置き、開くと上を向く（色に頼らず、形で開閉を示す）。 */
+summary {
+  display: flex;
+  align-items: center;
+  list-style: none;
+  cursor: pointer;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::after {
+  content: '';
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  margin-inline-start: auto;
+  background: var(--ui-chevron) center / contain no-repeat;
+  transition: transform var(--ui-motion-open);
+}
+details[open] > summary::after {
+  transform: rotate(180deg);
 }
 /* fieldset は枠線を消して見出しにする（方針 §3.3。中身と意味は変えない）。 */
 fieldset {
@@ -118,21 +191,23 @@ fieldset {
 }
 legend {
   padding: 0;
-  margin-block-end: var(--rl-space-2);
-  color: var(--rl-text-muted);
-  font-size: var(--rl-font-xs);
+  margin-block-end: 8px;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
   font-weight: 600;
-  letter-spacing: 0.02em;
 }
 dialog {
-  border: var(--rl-border-width) solid var(--rl-border-float);
+  border: 1px solid transparent;
   border-radius: var(--ui-radius-float);
-  box-shadow: var(--rl-shadow-menu);
-  color: var(--rl-text);
+  box-shadow: var(--ui-shadow);
+  color: var(--ui-ink);
   padding: 20px 24px;
 }
 dialog::backdrop {
   background: var(--ui-scrim);
+}
+a {
+  color: var(--ui-accent);
 }
 table {
   font-variant-numeric: tabular-nums;
@@ -144,26 +219,29 @@ bdi,
 /* アラビア文字など右書きの文字（NFR-09）。書体は同梱したもの（fonts.css）を先に使う。 */
 :lang(ar),
 :lang(fa) {
-  font-family: var(--rl-font-arabic);
+  font-family: var(--ui-font-arabic);
 }
 
 .placeholder {
-  color: var(--rl-text-muted);
+  color: var(--ui-muted);
 }
 .rl-dialog h3 {
   margin-block: 1rem 0.25rem;
-  font-size: 14px;
+  font-size: var(--ui-text);
   font-weight: 600;
 }
 .about-dialog table {
   border-collapse: collapse;
+}
+.about-dialog th {
+  white-space: nowrap;
 }
 .about-dialog th,
 .about-dialog td {
   text-align: start;
   padding-block: 0.15rem;
   padding-inline: 0.75rem;
-  border-block-end: 1px solid var(--rl-divider);
+  border-block-end: 1px solid var(--ui-line);
 }
 .visually-hidden {
   position: absolute;
@@ -183,8 +261,8 @@ dialog.about-dialog[data-size='about'] {
   z-index: 1;
   margin: -16px -20px 0;
   padding: 4px 20px 0;
-  background: var(--rl-surface);
-  border-block-end: 1px solid var(--rl-divider);
+  background: var(--ui-float);
+  border-block-end: 1px solid var(--ui-line);
 }
 .about-nav-select {
   display: none;
@@ -198,13 +276,13 @@ dialog.about-dialog[data-size='about'] {
 .about-hero {
   margin-block: 14px 18px;
   padding-block-end: 14px;
-  border-block-end: 1px solid var(--rl-divider);
+  border-block-end: 1px solid var(--ui-line);
 }
 .about-hero p {
   margin: 0 !important;
 }
 .about-name {
-  font-size: 20px;
+  font-size: var(--ui-text-xl);
   font-weight: 600;
   line-height: 1.3;
 }
@@ -231,17 +309,17 @@ dialog.about-dialog[data-size='about'] {
 }
 .license-text {
   white-space: pre-wrap;
-  font-size: 0.8rem;
+  font-size: var(--ui-text-xs);
 }
 
 .hint {
-  color: var(--rl-text-muted);
-  font-size: var(--rl-font-sm);
+  color: var(--ui-muted);
+  font-size: var(--ui-text);
   margin-block: 0.25rem;
 }
 .error {
-  color: var(--rl-danger);
-  font-weight: bold;
+  color: var(--ui-danger);
+  font-weight: 600;
 }
 .error::before {
   /* 色だけで伝えない: 記号も付ける。 */
@@ -265,20 +343,20 @@ dialog.about-dialog[data-size='about'] {
   justify-content: space-between;
   gap: 0.25rem 0.5rem;
   padding-block: 0.25rem;
-  border-block-end: 1px solid var(--rl-divider);
+  border-block-end: 1px solid var(--ui-line);
 }
 .applied-summary {
   overflow-wrap: anywhere;
 }
 .applied-target {
-  font-weight: bold;
+  font-weight: 600;
 }
 .issues {
   flex-basis: 100%;
   margin: 0;
   padding-inline-start: 1.25rem;
-  color: var(--rl-warn-text);
-  font-size: 0.85rem;
+  color: var(--ui-warning);
+  font-size: var(--ui-text);
 }
 .issues li::marker {
   content: '! ';
@@ -302,12 +380,7 @@ dialog.about-dialog[data-size='about'] {
 }
 .facet-count {
   font-variant-numeric: tabular-nums;
-  color: var(--rl-text-muted);
-}
-.facet summary,
-.range summary {
-  cursor: pointer;
-  padding-block: 0.2rem;
+  color: var(--ui-muted);
 }
 .range-fields,
 .text-search {
@@ -319,19 +392,19 @@ dialog.about-dialog[data-size='about'] {
   flex-direction: row;
 }
 .range-fields label,
-.range form > label,
+.cond-row form > label,
 .text-search label {
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
 }
-.range form,
+.cond-row form,
 .text-search {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
 }
-.range input[type='number'],
+.cond-row input[type='number'],
 .text-search input {
   inline-size: 100%;
   box-sizing: border-box;
@@ -353,35 +426,38 @@ fieldset {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.3rem;
-  min-inline-size: 2rem;
-  min-block-size: 2rem;
+  min-inline-size: var(--ui-control);
+  padding: 0;
+  background: transparent;
 }
 .info-tip {
   display: inline-flex;
   align-items: center;
-  gap: 0.15rem;
-  padding: 0.1rem;
+  gap: 2px;
+  min-inline-size: 22px;
+  min-block-size: 22px;
+  padding: 0 2px;
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--rl-accent);
+  color: var(--ui-muted);
   cursor: pointer;
   vertical-align: middle;
   font-size: 1rem;
   font-weight: normal;
 }
-.info-tip:hover {
-  background: var(--rl-selected);
+/* 注意があるときだけ「！」と件数にし、色も変える（D-88）。 */
+.info-tip[data-attention='true'] {
+  color: var(--ui-warning);
 }
 .info-count {
   min-inline-size: 1.1rem;
   padding-inline: 0.25rem;
   border-radius: 999px;
-  background: var(--rl-danger);
+  background: var(--ui-warning);
   color: var(--ui-on-ink);
-  font-size: 0.75rem;
-  font-weight: bold;
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
   line-height: 1.1rem;
   text-align: center;
 }
@@ -390,7 +466,7 @@ fieldset {
   justify-content: flex-end;
 }
 .info-dialog dt {
-  font-weight: bold;
+  font-weight: 600;
   margin-block-start: 0.6rem;
 }
 .info-dialog dd {
@@ -409,17 +485,17 @@ fieldset {
   flex: none;
   inline-size: 20px;
   block-size: 20px;
-  color: var(--rl-text-muted);
+  color: var(--ui-muted);
 }
 .save-file-name {
-  font-family: var(--rl-font-mono);
-  font-size: 13px;
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text);
   overflow-wrap: anywhere;
 }
 .save-autosave {
   margin-block-start: 12px;
   padding-block-start: 8px;
-  border-block-start: 1px solid var(--rl-divider);
+  border-block-start: 1px solid var(--ui-line);
 }
 /* ラベルと説明のアイコンを 1 行に並べる。 */
 .label-row {
@@ -467,5 +543,5 @@ fieldset {
   margin-block: 4px 8px !important;
 }
 .export-alert {
-  color: var(--rl-danger);
+  color: var(--ui-danger);
 }

@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 /** アイコンの種類。 */
 export type IconName =
   | 'info'
+  | 'attention'
   | 'zoomIn'
   | 'zoomOut'
   | 'fit'
@@ -52,19 +53,26 @@ export type IconName =
   | 'upload'
   | 'globe'
   | 'keyboard'
-  | 'about'
   | 'file'
   | 'spinner';
 
 // 【TS】`Record<IconName, ReactNode>` は、IconName のすべての値をキーに持つことを型で強制する。
 //       種類を足して図を書き忘れると、型検査で分かる。
 const PATHS: Record<IconName, ReactNode> = {
-  // 〇の中に「！」。注意書きや説明をまとめるアイコン（利用者の提案）。
+  // 〇の中に「i」。説明を開くアイコン（D-88）。
   info: (
     <>
-      <circle cx="12" cy="12" r="9.5" />
-      <line x1="12" y1="6.8" x2="12" y2="13.2" />
-      <circle cx="12" cy="16.8" r="0.6" fill="currentColor" />
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 11v5.5" />
+      <circle cx="12" cy="7.8" r="0.6" fill="currentColor" />
+    </>
+  ),
+  // 〇の中に「！」。説明のうち、注意があるときだけ使う（D-88）。
+  attention: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5v5.5" />
+      <circle cx="12" cy="16.2" r="0.6" fill="currentColor" />
     </>
   ),
   zoomIn: (
@@ -232,13 +240,6 @@ const PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   // 〇の中に「i」。Relata について（info は「！」で注意書きに使うので別にする）。
-  about: (
-    <>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M12 11v5.5" />
-      <circle cx="12" cy="7.8" r="0.6" fill="currentColor" />
-    </>
-  ),
   // 書類。選んだファイル。
   file: (
     <>
@@ -261,11 +262,11 @@ export function Icon({ name }: { readonly name: IconName }) {
     <svg
       className="icon"
       viewBox="0 0 24 24"
-      width="1.25em"
-      height="1.25em"
+      width="18"
+      height="18"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
