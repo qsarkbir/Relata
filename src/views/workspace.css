@@ -1,9 +1,9 @@
-/* 時間の帯（D-49 改訂）と表ビュー（T2-07a）。値は src/app/tokens.css の --rl-… から取る。 */
+/* 時間の帯（D-49 改訂）と表ビュー（T2-07a）。値は src/app/ui-tokens.css の --ui-… から取る。 */
 .time-band {
   position: relative;
   z-index: 4;
-  background: var(--rl-surface);
-  border-block-start: var(--rl-border-width) solid var(--rl-border-panel);
+  background: var(--ui-chrome);
+  border-block-start: 1px solid var(--ui-line);
   min-inline-size: 0;
   display: flex;
   flex-direction: column;
@@ -19,27 +19,27 @@
   block-size: 8px;
   cursor: row-resize;
   touch-action: none;
-  background: var(--rl-surface);
+  background: var(--ui-chrome);
   /* つまみの印（色だけに頼らず、形で「つかめる」ことを示す） */
-  background-image: linear-gradient(var(--rl-border), var(--rl-border));
+  background-image: linear-gradient(var(--ui-line), var(--ui-line));
   background-size: 36px 3px;
   background-repeat: no-repeat;
   background-position: center;
 }
 .bottom-resizer:hover {
-  background-color: var(--rl-selected);
+  background-color: var(--ui-accent-soft);
 }
 .bottom-resizer:focus-visible {
-  outline: var(--rl-focus-ring);
+  outline: var(--ui-focus-ring);
   outline-offset: -3px;
 }
 .band-bar {
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--rl-space-2);
+  gap: 8px;
   min-block-size: 52px;
-  padding-inline: var(--rl-space-3);
+  padding-inline: 12px;
 }
 .time-band[data-open='true'] .band-bar {
   min-block-size: 44px;
@@ -47,8 +47,8 @@
 .bottom-body {
   display: flex;
   flex-direction: column;
-  gap: var(--rl-space-2);
-  padding: var(--rl-space-2);
+  gap: 8px;
+  padding: 8px 12px;
   box-sizing: border-box;
   /* 高さは style の block-size: min(保存した高さ, 中央の列の 40%)（D-49。保存する値は窓で変えない）。
      下限も中身で決めて style で与える（年表は、操作の部分・図・凡例の高さを測る）。
@@ -64,58 +64,39 @@
 .table-view {
   display: flex;
   flex-direction: column;
-  gap: var(--rl-space-2);
+  gap: 8px;
   min-block-size: 0;
   flex: 1 1 auto;
-  font-size: var(--rl-font-md);
-  line-height: var(--rl-leading);
+  font-size: var(--ui-text);
+  line-height: var(--ui-leading);
 }
 .table-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--rl-space-2) var(--rl-space-3);
+  gap: 8px 12px;
 }
 .table-target {
   display: inline-flex;
-}
-.table-target button {
-  min-block-size: var(--rl-control-size);
-  border: var(--rl-border-width) solid var(--rl-border-strong);
-  background: var(--rl-surface);
-  color: var(--rl-text);
-}
-.table-target button:first-child {
-  border-start-start-radius: var(--rl-radius);
-  border-end-start-radius: var(--rl-radius);
-}
-.table-target button:last-child {
-  border-start-end-radius: var(--rl-radius);
-  border-end-end-radius: var(--rl-radius);
-}
-.table-target button[aria-pressed='true'] {
-  background: var(--rl-selected);
-  font-weight: 700;
-  border-color: var(--rl-accent);
+  gap: 2px;
 }
 .table-target[hidden] {
   display: none;
 }
 .table-toolbar > button {
-  min-block-size: var(--rl-control-size);
+  min-block-size: var(--ui-control);
 }
 .table-columns {
   position: relative;
 }
 .table-columns > summary {
   display: inline-flex;
-  align-items: center;
-  min-block-size: var(--rl-control-size);
-  padding-inline: var(--rl-space-3);
-  border: var(--rl-border-width) solid var(--rl-border-strong);
-  border-radius: var(--rl-radius);
-  cursor: pointer;
-  box-sizing: border-box;
+  gap: 6px;
+  min-block-size: var(--ui-control);
+  padding-inline: 12px 8px;
+  border-radius: var(--ui-radius);
+  background: var(--ui-field);
+  font-weight: 500;
 }
 .table-columns-menu {
   position: absolute;
@@ -126,34 +107,34 @@
   max-inline-size: min(24rem, 80vw);
   max-block-size: 16rem;
   overflow: auto;
-  margin-block-start: var(--rl-space-1);
-  padding: var(--rl-space-2);
-  background: var(--rl-surface);
-  border: var(--rl-border-width) solid var(--rl-border-strong);
-  border-radius: var(--rl-radius);
-  box-shadow: var(--rl-shadow);
+  margin-block-start: 4px;
+  padding: 8px;
+  background: var(--ui-float);
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-float);
+  box-shadow: var(--ui-shadow);
 }
 .table-columns-menu label {
   display: flex;
   align-items: center;
-  gap: var(--rl-space-2);
-  min-block-size: var(--rl-control-size);
+  gap: 8px;
+  min-block-size: var(--ui-control);
 }
 .table-note {
   margin: 0;
-  color: var(--rl-text-muted);
-  font-size: var(--rl-font-sm);
+  color: var(--ui-muted);
+  font-size: var(--ui-text);
 }
 .table-count {
-  color: var(--rl-text-muted);
-  font-size: var(--rl-font-sm);
+  color: var(--ui-muted);
+  font-size: var(--ui-text);
 }
 .table-scroll {
   flex: 1 1 auto;
   min-block-size: 0;
   overflow: auto;
-  border: var(--rl-border-width) solid var(--rl-border);
-  border-radius: var(--rl-radius);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius);
 }
 .table-scroll table {
   border-collapse: separate;
@@ -166,11 +147,11 @@
   /* 行の高さを詰めすぎない。アラビア文字の上下の記号（ダイアクリティカルマーク）が切れないため。 */
   /* 【なぜ】上下 4px。行の高さはおよそ 32px（文字 24px ＋ 余白）。以前の 0.35rem と 32px の選択ボタンでは
      約 43px になり、表として間延びして見えた（2026-12 の利用者の確認）。 */
-  padding: 4px var(--rl-space-3);
+  padding: 4px 12px;
   line-height: 1.8;
   text-align: start;
   vertical-align: middle;
-  border-block-end: var(--rl-border-width) solid var(--rl-border);
+  border-block-end: 1px solid var(--ui-line);
   max-inline-size: 22rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -180,7 +161,7 @@
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
-  background: var(--rl-surface-subtle);
+  background: var(--ui-chrome);
   font-weight: 600;
 }
 .table-scroll td[data-numeric='true'],
@@ -191,9 +172,9 @@
 .table-sort {
   display: inline-flex;
   align-items: center;
-  gap: var(--rl-space-1);
-  min-block-size: var(--rl-control-size);
-  padding-inline: var(--rl-space-1);
+  gap: 4px;
+  min-block-size: var(--ui-control);
+  padding-inline: 4px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -201,20 +182,20 @@
   cursor: pointer;
 }
 .table-sort:hover {
-  background: var(--rl-selected);
+  background: var(--ui-field-hover);
 }
 .table-scroll tbody tr {
   cursor: pointer;
 }
 .table-scroll tbody tr:hover {
-  background: var(--rl-surface-subtle);
+  background: var(--ui-chrome);
 }
 /* 選択中の行: 背景と左端の太い線と、選ぶボタンのチェックで示す（色だけに頼らない）。 */
 .table-scroll tbody tr[data-selected='true'] {
-  background: var(--rl-selected);
+  background: var(--ui-accent-soft);
 }
 .table-scroll tbody tr[data-selected='true'] > :first-child {
-  border-inline-start: 4px solid var(--rl-accent);
+  border-inline-start: 4px solid var(--ui-accent);
 }
 .table-select {
   /* 【なぜ】チェックボックスほどの大きさにする（行の高さを決めないように）。押せる範囲は 20px を保つ。 */
@@ -222,64 +203,65 @@
   min-inline-size: 20px;
   block-size: 20px;
   min-block-size: 20px;
-  font-size: 12px;
+  font-size: var(--ui-text-xs);
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: var(--rl-border-width) solid var(--rl-border-strong);
-  border-radius: var(--rl-radius);
-  background: var(--rl-surface);
-  color: var(--rl-text);
+  border: 1px solid var(--ui-control-line);
+  border-radius: calc(var(--ui-radius) - 2px);
+  background: var(--ui-float);
+  color: var(--ui-ink);
+  vertical-align: middle;
 }
 .table-select[aria-pressed='true'] {
-  background: var(--rl-accent);
-  color: var(--rl-accent-text);
+  background: var(--ui-accent);
+  color: var(--ui-on-ink);
 }
 .table-missing {
-  color: var(--rl-text-muted);
+  color: var(--ui-muted);
   font-style: italic;
-  border-block-end: 1px dashed var(--rl-border-strong);
+  border-block-end: 1px dashed var(--ui-control-line);
 }
 .table-na {
-  color: var(--rl-text-muted);
+  color: var(--ui-muted);
 }
 .table-sep {
-  color: var(--rl-text-muted);
+  color: var(--ui-muted);
 }
 .table-pager {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--rl-space-2) var(--rl-space-3);
+  gap: 8px 12px;
 }
 .table-pager button {
-  min-block-size: var(--rl-control-size);
+  min-block-size: var(--ui-control);
 }
 
 /* ---- 欠損の一覧（T2-04） ---- */
 .missing-view {
   display: flex;
   flex-direction: column;
-  gap: var(--rl-space-2);
+  gap: 8px;
   min-block-size: 0;
   flex: 1 1 auto;
 }
 .missing-target {
-  color: var(--rl-text-muted);
+  color: var(--ui-muted);
   font-weight: 400;
 }
 .missing-view tbody tr[data-scope='whole'] {
-  color: var(--rl-text-muted);
+  color: var(--ui-muted);
 }
 .missing-period {
   display: flex;
   flex-direction: column;
-  gap: var(--rl-space-2);
+  gap: 8px;
 }
 .missing-period h3 {
-  margin: var(--rl-space-2) 0 0;
-  font-size: var(--rl-font-md);
+  margin: 8px 0 0;
+  font-size: var(--ui-text);
 }
 /* 時期ごとの節を下に足したので、タブの中身全体をスクロールさせる。 */
 .missing-view {
@@ -303,5 +285,5 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: var(--rl-font-sm);
+  font-size: var(--ui-text);
 }

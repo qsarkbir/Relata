@@ -1,56 +1,78 @@
-/* 共通部品（フェーズ 2 の新しい画面だけが使う）。値は src/app/tokens.css の --rl-… から取る。 */
+/* 共通部品（フェーズ 2 の新しい画面だけが使う）。値は src/app/ui-tokens.css の --ui-… から取る。 */
 
-/* 折りたたみの節 */
-.rl-section {
-  border-block-end: var(--rl-border-width) solid var(--rl-border);
+/* 条件の行（ConditionRow）: 左に名前、右に今の値と矢印。押すと下に編集欄が開く。 */
+.cond-row > summary {
+  gap: 8px;
+  min-block-size: var(--ui-control);
+  /* 【なぜ】重ねたときの塗りだけを左右に 8px 広げる。文字の位置は、見出しや入力欄とそろえたまま。 */
+  margin-inline: -8px;
+  padding-inline: 8px;
+  border-radius: var(--ui-radius);
+  color: var(--ui-ink);
 }
-.rl-section > summary {
-  display: flex;
-  align-items: center;
-  min-block-size: var(--rl-control-size);
-  padding-inline: var(--rl-space-2);
-  cursor: pointer;
-  font-size: var(--rl-font-md);
+.cond-row > summary:hover {
+  background: var(--ui-field);
+}
+.cond-row-name,
+.cond-row-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cond-row-name {
+  flex: 0 1 auto;
+  min-inline-size: 4em;
+}
+.cond-row-value {
+  flex: 0 1 auto;
+  min-inline-size: 3em;
+  margin-inline-start: auto;
+  color: var(--ui-muted);
+  text-align: end;
+}
+/* 使っている条件は、色だけでなく太さでも示す。 */
+.cond-row-value[data-active='true'] {
+  color: var(--ui-accent);
   font-weight: 600;
-  line-height: var(--rl-leading);
 }
-.rl-section > summary:hover {
-  background: var(--rl-surface-subtle);
+.cond-row > summary::after {
+  margin-inline-start: 0;
 }
-.rl-section-body {
+.cond-row-body {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--rl-space-2);
-  padding: var(--rl-space-2);
+  gap: 10px;
+  padding-block: 8px 16px;
 }
 .rl-section-note {
   margin: 0;
-  color: var(--rl-text-muted);
-  font-size: var(--rl-font-sm);
+  color: var(--ui-muted);
+  font-size: var(--ui-text);
 }
 
 /* ラベルつきの欄 */
 .rl-field {
   display: flex;
   flex-direction: column;
-  gap: var(--rl-space-1);
-  font-size: var(--rl-font-md);
+  gap: 4px;
+  font-size: var(--ui-text);
 }
 .rl-field-label {
-  color: var(--rl-text-muted);
-  font-size: var(--rl-font-sm);
+  color: var(--ui-muted);
+  font-size: var(--ui-text);
 }
 .rl-field input:not([type='checkbox']),
 .rl-field select {
-  min-block-size: var(--rl-control-size);
+  min-block-size: var(--ui-control);
   max-inline-size: 100%;
   box-sizing: border-box;
 }
 .rl-field-inline {
   flex-direction: row;
   align-items: center;
-  gap: var(--rl-space-2);
-  min-block-size: var(--rl-control-size);
+  gap: 8px;
+  min-block-size: var(--ui-control);
 }
 
 /* ツールバー（1 行。狭いときは折り返す） */
@@ -58,12 +80,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: var(--rl-space-2) var(--rl-space-3);
+  gap: 8px 12px;
 }
 .rl-toolbar-group {
   display: flex;
   align-items: center;
-  gap: var(--rl-space-1);
+  gap: 4px;
 }
 .rl-toolbar-spacer {
   flex: 1;
@@ -73,24 +95,21 @@
 .rl-chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--rl-space-1);
-  min-block-size: var(--rl-control-size);
+  gap: 4px;
+  min-block-size: var(--ui-control);
   max-inline-size: 100%;
   box-sizing: border-box;
-  padding-inline: var(--rl-space-2);
-  border: var(--rl-border-width) solid var(--rl-border);
-  border-radius: var(--rl-radius);
-  background: var(--rl-surface);
-  color: var(--rl-text);
+  padding-inline: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius);
+  background: var(--ui-field);
+  color: var(--ui-ink);
   font: inherit;
-  font-size: var(--rl-font-sm);
-  line-height: var(--rl-leading);
+  font-size: var(--ui-text);
+  line-height: var(--ui-leading);
 }
 button.rl-chip {
   cursor: pointer;
-}
-button.rl-chip:hover {
-  background: var(--rl-selected);
 }
 .rl-chip-text {
   overflow: hidden;
@@ -101,76 +120,77 @@ button.rl-chip:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-inline-size: var(--rl-control-size);
-  min-block-size: var(--rl-control-size);
-  margin-inline-end: calc(var(--rl-space-2) * -1);
+  min-inline-size: var(--ui-control);
+  min-block-size: var(--ui-control);
+  margin-inline-end: calc(8px * -1);
   padding: 0;
   border: 0;
-  border-radius: var(--rl-radius);
+  border-radius: var(--ui-radius);
   background: transparent;
   color: inherit;
   cursor: pointer;
 }
 .rl-chip-remove:hover {
-  background: var(--rl-selected);
+  background: var(--ui-accent-soft);
 }
 
 /* 状態の表示（処理中／データなし／該当なし／エラー） */
 .rl-status {
   margin: 0;
-  padding: var(--rl-space-2) var(--rl-space-3);
-  border: var(--rl-border-width) dashed var(--rl-border-strong);
-  border-radius: var(--rl-radius);
-  color: var(--rl-text-muted);
-  font-size: var(--rl-font-md);
-  line-height: var(--rl-leading);
+  padding: 8px 12px;
+  border: 1px dashed var(--ui-control-line);
+  border-radius: var(--ui-radius);
+  color: var(--ui-muted);
+  font-size: var(--ui-text);
+  line-height: var(--ui-leading);
 }
 /* 色だけで区別しない: エラーは実線の枠と太字にもする。 */
 .rl-status[data-kind='error'] {
   border-style: solid;
-  border-color: var(--rl-danger);
-  color: var(--rl-danger);
+  border-color: var(--ui-danger);
+  color: var(--ui-danger);
   font-weight: 600;
 }
 .rl-status-hint {
   display: block;
-  color: var(--rl-text-muted);
-  font-size: var(--rl-font-sm);
+  color: var(--ui-muted);
+  font-size: var(--ui-text);
   font-weight: normal;
 }
-/* display:flex にすると標準の開閉の印が消えるので、自前で付ける（色に頼らず形で開閉を示す）。 */
-.rl-section > summary::before {
-  content: '▸';
-  inline-size: 1.25em;
-  flex: none;
-}
-.rl-section[open] > summary::before {
-  content: '▾';
-}
-.rl-section > summary::-webkit-details-marker {
-  display: none;
-}
-
-/* タブ（下の段で使う。選択中は下線と太字で示し、色だけに頼らない） */
+/*
+ * 切り替え（2〜4 択）とタブ: 淡い溝の中で、選択中だけ白い面にする（デザイン仕様書 §3）。
+ * 色だけで伝えない: 選択中は文字を太くし、強制カラーモードでは枠線を出す。
+ */
 .rl-tabs {
-  display: flex;
-  gap: var(--rl-space-1);
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--ui-radius);
+  background: var(--ui-field);
 }
 .rl-tab {
-  min-block-size: var(--rl-control-size);
-  padding-inline: var(--rl-space-3);
+  /* 【なぜ】溝の余白（上下 3px ずつ）を引き、溝の全体を操作部の高さにそろえる。 */
+  min-block-size: calc(var(--ui-control) - 6px);
+  padding-inline: 12px;
   border: 0;
-  border-block-end: 3px solid transparent;
-  border-radius: 0;
+  border-radius: calc(var(--ui-radius) - 2px);
   background: transparent;
-  color: var(--rl-text);
-  font-size: var(--rl-font-md);
-  cursor: pointer;
+  color: var(--ui-muted);
+  white-space: nowrap;
 }
-.rl-tab[aria-selected='true'] {
-  border-block-end-color: var(--rl-accent);
-  font-weight: 700;
+.rl-tab:hover:not(:disabled):not([aria-disabled='true']) {
+  background: transparent;
+  color: var(--ui-ink);
 }
-.rl-tab:hover {
-  background: var(--rl-selected);
+.rl-tab[aria-selected='true'],
+.rl-tab[aria-selected='true']:hover:not(:disabled):not([aria-disabled='true']) {
+  background: var(--ui-float);
+  color: var(--ui-ink);
+  font-weight: 600;
+}
+@media (forced-colors: active) {
+  .rl-tab[aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }

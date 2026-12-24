@@ -158,7 +158,7 @@ export function DataIssueNotice() {
             setOpenFor(open ? null : dataset);
           }}
         >
-          <span aria-hidden="true">{open ? '▾' : '▸'}</span>{' '}
+          <Icon name={open ? 'chevronDown' : 'chevronRight'} />
           {t('issues.notice.summary', { count: String(total) })}
         </button>
         <button

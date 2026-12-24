@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { expect, test, type Page } from './fixtures';
-import { openProject, startApp } from './support';
+import { openProject, startApp, openTextSearch } from './support';
 
 test.use({ locale: 'ja-JP' });
 
@@ -89,7 +89,7 @@ test.describe('NFR-03: 0 件の図の拡大・縮小', () => {
 
   /** 全ノードを除く絞り込みを適用する。 */
   async function applyEmptyFilter(page: Page): Promise<void> {
-    const search = page.getByRole('search', { name: 'ノードのテキスト検索' });
+    const search = await openTextSearch(page, 'ノード');
     await search.getByRole('searchbox').fill('zzzz-none');
     await search.getByRole('button', { name: '検索', exact: true }).click();
     await expect(page.getByText('絞り込みや表示の条件に合うノードがありません')).toBeVisible();

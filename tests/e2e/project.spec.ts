@@ -6,6 +6,7 @@
  * maghrib-filtered.relata.json は、地名と年のフィルタ、片端の規則、孤立ノードを表示する設定つき
  * （件数は「ノード 7 / 15、エッジ 6 / 17」）。
  */
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { readFileSync } from 'node:fs';
 import {
@@ -35,6 +36,7 @@ import {
   closeMenu,
   menuButton,
   menuItem,
+  nodeTypeCheckbox,
 } from './support';
 
 test.use({ locale: 'ja-JP' });
@@ -54,7 +56,7 @@ test.describe('UC-6 / FR-PJ-01: 保存と読み込みの往復', () => {
     await startApp(page);
     await openProject(page, 'maghrib-filtered.relata.json');
     // 操作: フィルタを 1 つ足す（ノード型「タイプ 1」）。
-    await page.getByRole('checkbox', { name: 'タイプ 1' }).check();
+    await (await nodeTypeCheckbox(page, 'タイプ 1')).check();
     await expect(appliedRegion(page).getByRole('listitem')).toHaveCount(3);
     const savedCounts = await counts(page).textContent();
     const appliedItems = appliedRegion(page).getByRole('listitem');
@@ -332,7 +334,7 @@ test.describe('FR-PJ-02: 自動保存', () => {
     await waitForAutosave(page);
     const initial = await readAutosave(page);
     // 配置済みノードの絞り込みなら座標更新は起きない。この明示操作から1秒を測る。
-    await page.getByRole('checkbox', { name: 'タイプ 1', exact: true }).check();
+    await (await nodeTypeCheckbox(page, 'タイプ 1')).check();
     await page.clock.runFor(900);
     expect(await readAutosave(page)).toBe(initial);
     await page.clock.runFor(200);
@@ -345,7 +347,7 @@ test.describe('FR-PJ-02: 自動保存', () => {
   }) => {
     await startApp(page);
     await openProject(page, 'maghrib-filtered.relata.json');
-    await page.getByRole('checkbox', { name: 'タイプ 1' }).check();
+    await (await nodeTypeCheckbox(page, 'タイプ 1')).check();
     // 待ち: 最新の状態（フィルタ 3 つ）が保存先に入るまで（保存の完了を知らせる画面が無いので、IndexedDB を調べる）。
     await waitForAutosave(page, (s) => s.view.filter.filters.length === 3);
     const before = await counts(page).textContent();
@@ -415,6 +417,91 @@ test.describe('FR-PJ-02: 自動保存', () => {
     expect(await readAutosave(page)).toBeNull();
   });
 
+  test('FR-PJ-05: 「新しいプロジェクト」で最初の画面に戻り、再読み込みしても前のデータは戻らない', async ({
+    page,
+  }) => {
+    const empty = page.getByRole('heading', { name: 'データがまだ読み込まれていません' });
+    const confirm = page.getByRole('dialog', { name: '新しいプロジェクトを始めますか？' });
+    await startApp(page);
+    // 期待: 最初の画面では、閉じるものが無いので押せない。
+    await expect(await menuItem(page, '新しいプロジェクト…')).toBeDisabled();
+    await closeMenu(page);
+    await openProject(page, 'maghrib-filtered.relata.json');
+    await openMainView(page, '地図');
+    await waitForAutosave(page);
+
+    // 操作 1: 確認でやめる。期待: データはそのまま。
+    await (await menuItem(page, '新しいプロジェクト…')).click();
+    await expect(confirm.getByRole('button', { name: 'キャンセル' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(confirm).toBeHidden();
+    await expect(counts(page)).toBeVisible();
+
+    // 操作 2: 閉じて始める。期待: 最初の画面。前の知らせは残らず、自動保存も消える。
+    await (await menuItem(page, '新しいプロジェクト…')).click();
+    await confirm.getByRole('button', { name: '閉じて始める' }).click();
+    await expect(empty).toBeVisible();
+    await expect(menuButton(page)).toBeFocused();
+    await expect(loadedNotice(page)).toHaveCount(0);
+    await expect.poll(() => readAutosave(page)).toBeNull();
+    await page.reload();
+    await expect(empty).toBeVisible();
+
+    // 期待: 次に開くプロジェクトに、前のフィルタとビューが残らない（確認も出ない）。
+    await openProject(page, 'maghrib.relata.json');
+    await expectCounts(page, [14, 15], [17, 17]);
+    await expect(page.getByRole('img', { name: 'ネットワーク図' })).toBeVisible();
+  });
+
+  test('FR-PJ-05 / FR-PJ-02: 別のタブが開いている間は、「新しいプロジェクト」でも自動保存を消さない', async ({
+    page,
+    context,
+  }) => {
+    const startNew = async (tab: Page): Promise<void> => {
+      await (await menuItem(tab, '新しいプロジェクト…')).click();
+      await tab.getByRole('button', { name: '閉じて始める' }).click();
+      await expect(
+        tab.getByRole('heading', { name: 'データがまだ読み込まれていません' }),
+      ).toBeVisible();
+    };
+    const kept = (tab: Page) => tab.getByRole('status').filter({ hasText: '自動保存は残しました' });
+    // タブ A で開いて自動保存し、タブ B がそれを復元する。
+    await startApp(page);
+    await openProject(page, 'maghrib.relata.json');
+    await waitForAutosave(page);
+    const other = await context.newPage();
+    await startApp(other);
+    await expectCounts(other, [14, 15], [17, 17]);
+
+    // 操作: B で閉じる。期待: A を再読み込みしても、作業が戻る。
+    await startNew(other);
+    await expect(kept(other)).toBeVisible();
+    // 操作: B で次のデータを開く。期待: A の保存を上書きせず、自動保存を見合わせていることを知らせる。
+    const saved = await readAutosave(page);
+    await openProject(other, 'maghrib-filtered.relata.json');
+    await expect(alerts(other, 'まだ自動保存していません')).toBeVisible();
+    expect(await readAutosave(page)).toBe(saved);
+    await page.reload();
+    await expectCounts(page, [14, 15], [17, 17]);
+
+    // 操作: B を閉じてから、A で閉じる。期待: タブが 1 つなので消える。
+    await other.close();
+    await startNew(page);
+    await expect.poll(() => readAutosave(page)).toBeNull();
+    await expect(kept(page)).toHaveCount(0);
+  });
+
+  test('NFR-07: 狭い画面で、お知らせが無いときも、読み上げの入れ物が残る（余白は取らない）', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await startApp(page);
+    const notices = page.locator('.shell-notices');
+    await expect(notices.getByRole('alert')).toHaveCount(1);
+    await expect(notices.getByRole('status')).not.toHaveCount(0);
+    expect(await notices.evaluate((el) => el.getBoundingClientRect().height)).toBe(0);
+  });
+
   const unavailable = [
     {
       label: 'indexedDB が無い',
@@ -474,11 +561,12 @@ test.describe('NFR-07: 保存と開くのキーボード操作', () => {
     await openProject(page, 'maghrib.relata.json');
     await page.locator('body').click({ position: { x: 1, y: 1 } });
 
-    // 操作: Tab でメニューのボタンへ進み、Enter で開いて、↓ で「プロジェクトを保存…」へ（読み込む・サンプル・開く・保存の順）。
+    // 操作: Tab でメニューのボタンへ進み、Enter で開いて、↓ で「プロジェクトを保存…」へ（読み込む・サンプル・新しい・開く・保存の順）。
     await page.keyboard.press('Tab');
     await expect(menuButton(page)).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('menuitem', { name: '表データを読み込む…' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');

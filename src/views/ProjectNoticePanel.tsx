@@ -16,6 +16,7 @@ import { uiStore } from '../state';
 function isAlert(n: Notice): boolean {
   switch (n.kind) {
     case 'autosave-cleared':
+    case 'autosave-kept':
     case 'other-tab':
     case 'tile-keys-stripped':
     case 'tile-url-dropped':
@@ -28,6 +29,7 @@ function isAlert(n: Notice): boolean {
     case 'autosave-serialize':
     case 'autosave-stopped':
     case 'autosave-conflict':
+    case 'autosave-waiting':
     case 'autosave-clear-failed':
       return true;
     default:
@@ -92,10 +94,14 @@ export function ProjectNotice() {
         return t('project.autosave.stopped');
       case 'autosave-conflict':
         return t('project.autosave.conflict');
+      case 'autosave-waiting':
+        return t('project.autosave.waiting');
       case 'autosave-clear-failed':
         return t('project.autosave.clearFailed');
       case 'autosave-cleared':
         return t('project.autosave.cleared');
+      case 'autosave-kept':
+        return t('project.autosave.kept');
       case 'other-tab':
         return t('project.otherTab');
       case 'tile-keys-stripped':

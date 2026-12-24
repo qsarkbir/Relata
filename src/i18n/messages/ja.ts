@@ -428,6 +428,8 @@ export const ja = {
   'filter.facet.hint': 'チェックした値だけを表示します。件数は「他の条件に合う件数 / 全体」です。',
   'filter.facet.count': '{filtered} / {total}',
   'filter.facet.countLabel': '他の条件に合う件数 {filtered}、全体 {total}',
+  // 条件の行（ConditionRow）で、その条件を使っていないことを示す値。
+  'filter.row.all': 'すべて',
   'filter.facet.selected': '{count} 件選択',
   'filter.missing.unrecorded': '（欠損: 記載なし）',
   'filter.missing.lost': '（欠損: 失われた）',
@@ -663,7 +665,11 @@ export const ja = {
   'about.harfbuzz':
     'PDF の文字の整形には、HarfBuzz（Old MIT ライセンス）を、npm パッケージ harfbuzzjs（MIT）を通して使っています。',
   'about.fonts.note':
-    'PDF の書き出しのときだけ、このサイトから読み込みます（外部のサーバーには接続しません）。',
+    'どの書体もこのサイトから読み込みます（外部のサーバーには接続しません）。PDF 用の書体は、PDF を書き出すときだけ読み込みます。',
+  'about.fonts.usedIn': '使う場所',
+  'about.fonts.screen': '画面',
+  'about.fonts.pdf': 'PDF',
+  'about.fonts.separator': '、',
   'about.palladioLink': 'Palladio のリポジトリ（GitHub）',
   'about.copyright': '著作権表示',
   'about.licenseFull': 'ライセンス全文（BSD 3-Clause）',
@@ -704,6 +710,9 @@ export const ja = {
   'project.palladio.open': 'ウィザードで読み込む',
   'project.dismiss': '閉じる',
   'project.autosave.cleared': '保存してある分を消しました。作業を続けると、また自動保存されます。',
+  'project.autosave.kept': '別のタブで保存した作業かもしれないため、自動保存は残しました。',
+  'project.autosave.waiting':
+    '別のタブの作業を上書きしないため、このタブの内容はまだ自動保存していません。別のタブを閉じると、次の変更から自動保存します。すぐに残すときは「保存」でファイルに保存してください。',
   'project.autosave.clearFailed':
     '自動保存を消せませんでした。ブラウザの設定で、このサイトのデータを削除してください。',
   'project.autosave.quota':
@@ -1402,6 +1411,7 @@ export const ja = {
   'menu.open': 'メニュー',
   'menu.label': 'メニュー',
   'menu.import': '表データを読み込む…',
+  'menu.new': '新しいプロジェクト…',
   'menu.openProject': 'プロジェクトを開く…',
   'menu.save': 'プロジェクトを保存…',
   'menu.export': '書き出す…',
@@ -1454,6 +1464,11 @@ export const ja = {
   'replace.warning': 'ファイルに保存していない変更は失われます。自動保存も上書きされます。',
   'replace.confirmOpen': '置き換えて開く',
   'replace.confirmImport': '置き換えて読み込む',
+  'new.title': '新しいプロジェクトを始めますか？',
+  'new.body': '今のプロジェクトを閉じて、最初の画面に戻ります。',
+  'new.warning':
+    'ファイルに保存していない変更は失われ、自動保存も消えます。残すときは、先に「プロジェクトを保存…」で保存してください。',
+  'new.confirm': '閉じて始める',
   'menu.back': 'メニュー',
   'save.download': 'ダウンロード',
   'save.contents': 'データ・絞り込み・配置・表示設定',

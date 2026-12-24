@@ -1,5 +1,5 @@
 /*
- * グラフ図（フェーズ 3.5 で全面の図に。D-62）。値は src/app/tokens.css の --rl-… から取る。
+ * グラフ図（フェーズ 3.5 で全面の図に。D-62）。値は src/app/ui-tokens.css の --ui-… から取る。
  * 浮いた操作部（ズーム、左下の要約）は views/shell/shell.css。設定と詳細は左パネル（panel.css）。
  */
 .graph-view {
@@ -17,13 +17,16 @@
   touch-action: none;
 }
 .graph-canvas svg {
+  /* 【なぜ】図の文字は、幅の測定（graphMeasure.ts）と書き出しが使う sans-serif で描く。画面の書体を継ぐと、
+     測った幅と描いた幅が食い違い、ラベルの重なりの判定がずれて、書き出した図とも違って見える（T45-1）。 */
+  font-family: sans-serif;
   display: block;
   width: 100%;
   height: 100%;
   user-select: none;
 }
 .graph-canvas svg:focus-visible {
-  outline: 3px solid var(--rl-focus);
+  outline: var(--ui-focus-ring);
   outline-offset: -3px;
 }
 .graph-canvas [data-id] {
@@ -31,17 +34,17 @@
 }
 .graph-card-hidden {
   margin: 0;
-  color: var(--rl-warn-text);
-  font-size: var(--rl-font-sm);
+  color: var(--ui-warning);
+  font-size: var(--ui-text);
 }
 .graph-card-hidden::before {
   /* 色だけで伝えない: 記号も付ける。 */
   content: '! ';
 }
 .graph-search-id {
-  color: var(--rl-text-muted);
-  font-family: var(--rl-font-mono);
-  font-size: 11.5px;
+  color: var(--ui-muted);
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-xs);
   margin-inline-start: auto;
 }
 
@@ -56,7 +59,7 @@
 }
 
 .evidence h4 {
-  margin-block: var(--rl-space-2) var(--rl-space-1);
+  margin-block: 8px 4px;
 }
 .evidence ul {
   margin: 0;
@@ -72,24 +75,24 @@
   list-style: disc;
 }
 .evidence li {
-  margin-block-end: var(--rl-space-1);
+  margin-block-end: 4px;
   overflow-wrap: anywhere;
 }
 .evidence button {
-  min-block-size: var(--rl-control-size);
+  min-block-size: var(--ui-control);
 }
 .evidence-edge-title {
   margin: 0;
-  color: var(--rl-text);
+  color: var(--ui-ink);
   font-weight: 600;
 }
 .evidence-count {
-  color: var(--rl-text-muted);
+  color: var(--ui-muted);
 }
 
 /* ---- 欠損の表示（T2-04） ---- */
 .missing-display-group {
-  margin: 0 0 var(--rl-space-2);
+  margin: 0 0 8px;
   padding: 0;
   border: 0;
   min-inline-size: 0;
@@ -101,14 +104,14 @@
 .missing-display-item {
   display: flex;
   align-items: center;
-  gap: var(--rl-space-2);
-  min-block-size: var(--rl-control-size);
+  gap: 8px;
+  min-block-size: var(--ui-control);
 }
 .graph-no-coordinates {
   margin: 0;
-  padding: var(--rl-space-1) var(--rl-space-2);
-  color: var(--rl-text-muted);
-  font-size: var(--rl-font-sm);
+  padding: 4px 8px;
+  color: var(--ui-muted);
+  font-size: var(--ui-text);
 }
 .graph-column-order {
   margin: 0;
@@ -117,37 +120,37 @@
 }
 .graph-column-order li {
   display: flex;
-  gap: var(--rl-space-1);
+  gap: 4px;
   align-items: center;
 }
 .graph-column-name {
   flex: 1;
 }
 .graph-range {
-  fill: color-mix(in srgb, var(--rl-accent, #2563eb) 15%, transparent);
-  stroke: var(--rl-accent, #2563eb);
+  fill: color-mix(in srgb, var(--ui-accent) 15%, transparent);
+  stroke: var(--ui-accent);
   stroke-width: 1.5;
   stroke-dasharray: 5 3;
   pointer-events: none;
 }
 .graph-range-summary ul {
-  margin-block: 0 var(--rl-space-2);
+  margin-block: 0 8px;
   padding-inline-start: 1.2em;
 }
 .graph-time-note {
   /* 【なぜ】図の上端の中央に小さく重ねる（方針 §3.5）。操作（パン、ドラッグ、クリック）は通す。 */
   position: absolute;
-  inset-block-start: var(--rl-space-3);
+  inset-block-start: 12px;
   inset-inline-start: 50%;
   transform: translateX(-50%);
   z-index: 1;
   max-inline-size: calc(100% - 4rem);
   margin: 0;
-  padding: 0 var(--rl-space-1);
-  color: var(--rl-text-muted);
-  font-size: 0.75rem;
+  padding: 0 4px;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
   line-height: 1.4;
-  background: color-mix(in srgb, var(--rl-surface, #fff) 80%, transparent);
+  background: color-mix(in srgb, var(--ui-stage) 80%, transparent);
   border-radius: 2px;
   pointer-events: none;
   overflow-wrap: anywhere;

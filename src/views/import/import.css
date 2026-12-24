@@ -1,6 +1,6 @@
 /*
  * 表データの読み込み（UI 改善 第二弾 §6.1。設計書 D-84）。骨格は ui/dialog.css の共通のダイアログ。
- * 値は tokens.css の --rl-… から取る。
+ * 値は ui-tokens.css の --ui-… から取る。
  */
 
 /* ---- 工程の表示（❶ 入力 ─ ② 列の設定 ─ ③ 確認） ---- */
@@ -11,7 +11,7 @@
   margin: 0 0 16px;
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: var(--ui-text);
 }
 .rl-steps li {
   display: flex;
@@ -19,7 +19,7 @@
   gap: 6px;
   flex: 0 1 auto;
   min-inline-size: 0;
-  color: var(--rl-text-muted);
+  color: var(--ui-muted);
 }
 /* 工程の間の線（2 つ目以降の前に引く）。 */
 .rl-steps li + li::before {
@@ -28,7 +28,7 @@
   min-inline-size: 12px;
   block-size: 1px;
   margin-inline-end: 2px;
-  background: var(--rl-border);
+  background: var(--ui-line);
 }
 .rl-step-num {
   display: inline-flex;
@@ -37,9 +37,9 @@
   justify-content: center;
   inline-size: 22px;
   block-size: 22px;
-  border: 1px solid var(--rl-border-strong);
+  border: 1px solid var(--ui-control-line);
   border-radius: 999px;
-  font-size: 12px;
+  font-size: var(--ui-text-xs);
   font-variant-numeric: tabular-nums;
 }
 .rl-step-num .icon {
@@ -50,23 +50,23 @@
   white-space: nowrap;
 }
 .rl-steps li[aria-current='step'] {
-  color: var(--rl-text);
+  color: var(--ui-ink);
   font-weight: 600;
 }
 .rl-steps li[aria-current='step'] .rl-step-num {
-  border-color: var(--rl-accent);
-  background: var(--rl-accent);
-  color: #fff;
+  border-color: var(--ui-accent);
+  background: var(--ui-accent);
+  color: var(--ui-on-ink);
 }
 .rl-steps li[data-done='true'] .rl-step-num {
-  border-color: var(--rl-accent);
-  color: var(--rl-accent);
+  border-color: var(--ui-accent);
+  color: var(--ui-accent);
 }
 
 /* ---- 入力の方法のタブ ---- */
 .import-step-files > .rl-tabs {
   margin-block-end: 14px;
-  border-block-end: 1px solid var(--rl-divider);
+  border-block-end: 1px solid var(--ui-line);
 }
 .import-source-panel {
   display: flex;
@@ -95,13 +95,13 @@
 .import-slots + .import-method-switch {
   align-self: flex-start;
   margin-block-start: -4px;
-  font-size: 12.5px;
+  font-size: var(--ui-text);
 }
 legend.import-source-label {
   margin-block-end: 6px;
   padding: 0;
-  color: var(--rl-text);
-  font-size: 14px;
+  color: var(--ui-ink);
+  font-size: var(--ui-text);
   font-weight: 600;
   letter-spacing: 0;
 }
@@ -109,10 +109,10 @@ legend.import-source-label {
   inline-size: 100%;
   min-block-size: 112px;
   padding: 8px 10px;
-  border: 1px solid var(--rl-border);
-  border-radius: var(--rl-radius);
-  font-family: var(--rl-font-mono);
-  font-size: 13px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text);
   /* 【なぜ】表の文字は左から右の区切り（, や タブ）で並ぶので、欄は左から右にする。中の値の向きは bdi に任せない
      （貼り付けた原文を書き換えないため、表示だけの指定）。 */
   direction: ltr;
@@ -139,19 +139,19 @@ legend.import-source-label {
   align-items: center;
   gap: 10px;
   padding: 24px 16px 20px;
-  border: 1.5px dashed var(--rl-border);
-  border-radius: var(--rl-radius-float);
-  background: var(--rl-surface-subtle);
+  border: 1.5px dashed var(--ui-line);
+  border-radius: var(--ui-radius-float);
+  background: var(--ui-chrome);
   text-align: center;
 }
 .rl-drop[data-dragging='true'] {
-  border-color: var(--rl-accent);
-  background: var(--rl-selected);
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-soft);
 }
 .rl-drop > .icon {
   inline-size: 28px;
   block-size: 28px;
-  color: var(--rl-text-muted);
+  color: var(--ui-muted);
 }
 .rl-drop button {
   min-block-size: 36px;
@@ -162,12 +162,12 @@ legend.import-source-label {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  color: var(--rl-text-muted);
-  font-size: 12.5px;
+  color: var(--ui-muted);
+  font-size: var(--ui-text);
 }
 .rl-drop-formats {
-  font-family: var(--rl-font-mono);
-  font-size: 12px;
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-text-xs);
 }
 /* タッチの端末にはドラッグ＆ドロップが無いので、案内を出さない。 */
 @media (pointer: coarse) {
@@ -182,14 +182,14 @@ legend.import-source-label {
   align-items: center;
   gap: 10px;
   padding: 10px 6px 10px 12px;
-  border: 1px solid var(--rl-border);
-  border-radius: var(--rl-radius-float);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-float);
 }
 .import-file > .icon {
   flex: none;
   inline-size: 22px;
   block-size: 22px;
-  color: var(--rl-text-muted);
+  color: var(--ui-muted);
 }
 .import-file[data-busy='true'] > .icon {
   animation: rl-spin 0.9s linear infinite;
@@ -226,18 +226,18 @@ legend.import-source-label {
   overflow: auto;
   max-block-size: 16rem;
   margin-block-start: 6px;
-  border: 1px solid var(--rl-border-panel);
-  border-radius: var(--rl-radius);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius);
 }
 .import-table-wrap table {
   border-collapse: collapse;
   inline-size: 100%;
-  font-size: 12.5px;
+  font-size: var(--ui-text);
 }
 .import-table-wrap th,
 .import-table-wrap td {
   padding: 4px 8px;
-  border-block-end: 1px solid var(--rl-divider);
+  border-block-end: 1px solid var(--ui-line);
   text-align: start;
   vertical-align: top;
   white-space: nowrap;
@@ -245,7 +245,7 @@ legend.import-source-label {
 .import-table-wrap th {
   position: sticky;
   inset-block-start: 0;
-  background: var(--rl-surface-subtle);
+  background: var(--ui-chrome);
   font-weight: 600;
 }
 .import-sample-link {
@@ -284,9 +284,9 @@ legend.import-source-label {
 }
 .import-col-head {
   padding: 0 4px 6px;
-  border-block-end: 1px solid var(--rl-border);
-  color: var(--rl-text-muted);
-  font-size: 12.5px;
+  border-block-end: 1px solid var(--ui-line);
+  color: var(--ui-muted);
+  font-size: var(--ui-text);
   font-weight: 500;
 }
 .import-col-head > span {
@@ -301,7 +301,7 @@ legend.import-source-label {
 }
 .import-col {
   padding: 6px 4px;
-  border-block-end: 1px solid var(--rl-divider);
+  border-block-end: 1px solid var(--ui-line);
 }
 .import-col-name {
   font-weight: 500;
@@ -331,10 +331,10 @@ legend.import-source-label {
   padding: 0;
   border-color: transparent;
   background: transparent;
-  color: var(--rl-text-muted);
+  color: var(--ui-muted);
 }
 .import-col-toggle[aria-expanded='true'] {
-  background: var(--rl-surface-hover);
+  background: var(--ui-field);
 }
 .import-col-toggle .icon {
   inline-size: 18px;
@@ -349,8 +349,8 @@ legend.import-source-label {
 }
 .import-col-details .import-col-label {
   margin-block-end: 2px;
-  color: var(--rl-text-muted);
-  font-size: 12.5px;
+  color: var(--ui-muted);
+  font-size: var(--ui-text);
 }
 .import-col-suffix {
   display: flex;
@@ -385,25 +385,25 @@ legend.import-source-label {
 }
 .import-stats > div {
   padding: 10px 4px;
-  border-block-end: 1px solid var(--rl-divider);
+  border-block-end: 1px solid var(--ui-line);
 }
 .import-stats dd {
   margin: 0;
-  font-size: 28px;
+  font-size: var(--ui-text-num);
   font-weight: 500;
   line-height: 1.2;
 }
 .import-stats dt {
   order: 2;
-  color: var(--rl-text-muted);
-  font-size: 12.5px;
+  color: var(--ui-muted);
+  font-size: var(--ui-text);
 }
 .import-stats > div {
   display: flex;
   flex-direction: column-reverse;
 }
 .import-stats > div[data-kind='warn'] dd {
-  color: var(--rl-warn-text);
+  color: var(--ui-warning);
 }
 .import-review .rl-callout {
   margin-block-end: 10px;
@@ -412,10 +412,10 @@ legend.import-source-label {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-block-start: 1px solid var(--rl-divider);
+  border-block-start: 1px solid var(--ui-line);
 }
 .import-issue-groups > li {
-  border-block-end: 1px solid var(--rl-divider);
+  border-block-end: 1px solid var(--ui-line);
 }
 .import-issue-groups details.rl-disclosure {
   margin: 0;
@@ -430,13 +430,13 @@ legend.import-source-label {
   flex: none;
   padding: 0 6px;
   border-radius: 4px;
-  background: var(--rl-warn-surface);
-  color: var(--rl-warn-text);
-  font-size: 12px;
+  background: var(--ui-warning-soft);
+  color: var(--ui-warning);
+  font-size: var(--ui-text-xs);
 }
 .import-issue-kind[data-severity='error'] {
-  background: #fdecea;
-  color: var(--rl-danger);
+  background: var(--ui-danger-soft);
+  color: var(--ui-danger);
 }
 .import-issue-name {
   flex: 1 1 auto;
@@ -445,13 +445,13 @@ legend.import-source-label {
 }
 .import-issue-count {
   flex: none;
-  color: var(--rl-text-muted);
+  color: var(--ui-muted);
 }
 .import-warning-list {
   max-block-size: 18rem;
   overflow: auto;
   padding-inline-start: 22px;
-  font-size: 12.5px;
+  font-size: var(--ui-text);
 }
 .import-warning-list ul {
   margin: 0;
@@ -465,8 +465,8 @@ legend.import-source-label {
   align-items: center;
   gap: 8px;
   margin: 0;
-  color: var(--rl-text-muted);
-  font-size: var(--rl-font-sm);
+  color: var(--ui-muted);
+  font-size: var(--ui-text);
 }
 .import-busy .icon {
   inline-size: 16px;
@@ -480,7 +480,7 @@ legend.import-source-label {
 /* ---- 狭い画面: 列の設定は列ごとの縦のフォーム（§6.1 E、§8） ---- */
 @media (max-width: 719.98px) {
   .rl-step-label {
-    font-size: 12px;
+    font-size: var(--ui-text-xs);
   }
   .rl-steps li + li::before {
     flex-basis: 16px;
@@ -506,8 +506,8 @@ legend.import-source-label {
     overflow: visible;
     clip-path: none;
     margin-block-end: 2px;
-    color: var(--rl-text-muted);
-    font-size: 12.5px;
+    color: var(--ui-muted);
+    font-size: var(--ui-text);
   }
   .import-col > .import-col-field:nth-of-type(3) {
     grid-column: 1 / 3;
@@ -520,7 +520,7 @@ legend.import-source-label {
     grid-template-columns: 1fr;
   }
   .import-stats dd {
-    font-size: 24px;
+    font-size: var(--ui-text-num);
   }
 }
 /* 表の欄のまとまり（他のツールのタブでは隠して残す）。 */

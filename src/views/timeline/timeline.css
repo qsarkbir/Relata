@@ -1,8 +1,8 @@
-/* 年表（T2-05b）。値は src/app/tokens.css の --rl-… から取る。色だけに頼らず、模様と枠でも区別する。 */
+/* 年表（T2-05b）。値は src/app/ui-tokens.css の --ui-… から取る。色だけに頼らず、模様と枠でも区別する。 */
 .timeline-view {
   display: flex;
   flex-direction: column;
-  gap: var(--rl-space-2);
+  gap: 8px;
   min-block-size: 0;
   flex: 1;
   /* 段が低いときは、年表の中でスクロールする（棒グラフを潰さない）。 */
@@ -12,17 +12,17 @@
   display: flex;
   flex-direction: column;
   flex: none;
-  gap: var(--rl-space-2);
+  gap: 8px;
 }
 .timeline-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: var(--rl-space-3);
+  gap: 12px;
 }
 .timeline-main {
   display: flex;
-  gap: var(--rl-space-3);
+  gap: 12px;
   /* 【なぜ】D-49: 棒グラフを優先する。下限 160 px を割らず（方針 §3.7）、余りがあれば伸びる。 */
   flex: 1 0 160px;
   min-block-size: 160px;
@@ -35,7 +35,7 @@
   display: flex;
   flex: none;
   flex-wrap: wrap;
-  gap: var(--rl-space-1) var(--rl-space-4);
+  gap: 4px 16px;
 }
 .timeline-foot > .hint {
   margin-block: 0;
@@ -52,7 +52,7 @@
   display: none;
 }
 .timeline-chart:focus-visible {
-  outline: var(--rl-focus-ring);
+  outline: var(--ui-focus-ring);
   outline-offset: 2px;
 }
 .timeline-chart svg {
@@ -61,16 +61,15 @@
 .timeline-nodate {
   flex: 0 0 11rem;
   align-self: flex-start;
-  padding: var(--rl-space-2);
-  border: var(--rl-border-width) dashed var(--rl-border-strong);
-  border-radius: var(--rl-radius);
-  background: var(--rl-surface-subtle);
+  padding: 8px;
+  border-radius: var(--ui-radius);
+  background: var(--ui-field);
 }
 .timeline-nodate {
   overflow-wrap: anywhere;
 }
 .timeline-nodate p {
-  margin: 0 0 var(--rl-space-1);
+  margin: 0 0 4px;
 }
 /* 【なぜ】状態の文と指している区切りの文は 1 行に固定する（2026-12-06 の利用者の指摘）。折り返すと、
    ポインタを棒の上で動かすたびに行の数が変わり、下の棒グラフが細かく上下して見苦しい。
@@ -80,7 +79,7 @@
   flex-wrap: nowrap;
   /* 【なぜ】baseline でそろえると、字の小さい子が下へずれて行の外にはみ出し、下端が切れる。 */
   align-items: center;
-  gap: 0 var(--rl-space-3);
+  gap: 0 12px;
   block-size: 1.5em;
   line-height: 1.5;
   overflow: hidden;
@@ -90,7 +89,7 @@
   flex: 0 1 auto;
   min-inline-size: 0;
   margin: 0;
-  font-size: var(--rl-font-sm);
+  font-size: var(--ui-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -103,48 +102,48 @@
 .timeline-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--rl-space-1) var(--rl-space-3);
+  gap: 4px 12px;
 }
 .timeline-legend[hidden] {
   display: none;
 }
 .tl-bar-contained {
-  fill: var(--rl-accent);
+  fill: var(--ui-accent);
 }
 .tl-hatch-bg {
-  fill: var(--rl-surface);
+  fill: var(--ui-chrome);
 }
 .tl-hatch-line {
-  stroke: var(--rl-accent);
+  stroke: var(--ui-accent);
   stroke-width: 3;
 }
 .tl-bar-spanning {
-  stroke: var(--rl-accent);
+  stroke: var(--ui-accent);
   stroke-width: 1;
 }
 .tl-total {
   fill: none;
-  stroke: var(--rl-border-strong);
+  stroke: var(--ui-control-line);
   stroke-dasharray: 3 2;
 }
 .tl-band {
-  fill: var(--rl-selected);
-  stroke: var(--rl-accent);
+  fill: var(--ui-accent-soft);
+  stroke: var(--ui-accent);
   stroke-dasharray: 4 3;
 }
 .tl-selection {
-  fill: var(--rl-accent);
+  fill: var(--ui-accent);
   fill-opacity: 0.18;
-  stroke: var(--rl-accent);
+  stroke: var(--ui-accent);
   stroke-width: 2;
 }
 .tl-axis {
-  stroke: var(--rl-border-strong);
+  stroke: var(--ui-control-line);
   stroke-width: 1;
 }
 .tl-tick {
-  fill: var(--rl-text-muted);
-  font-size: 11px;
+  fill: var(--ui-muted);
+  font-size: var(--ui-text-xs);
 }
 .timeline-chart svg {
   user-select: none;
@@ -170,12 +169,12 @@
   min-inline-size: 0;
 }
 .time-controls .time-play {
-  background: var(--rl-accent);
-  color: var(--rl-accent-text);
-  border-radius: 18px;
+  background: var(--ui-ink);
+  color: var(--ui-on-ink);
+  border-radius: 999px;
 }
 .time-controls .time-play:hover:not(:disabled) {
-  background: var(--rl-accent-hover);
+  background: var(--ui-ink-hover);
 }
 .time-controls .time-play .icon {
   inline-size: 16px;
@@ -185,22 +184,16 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--rl-text-muted);
-  font-size: var(--rl-font-sm);
-}
-.time-inline select {
-  min-block-size: 28px;
-  font-size: var(--rl-font-sm);
-}
-.time-controls > button:not(.shell-icon-button) {
-  min-block-size: 28px;
-  font-size: var(--rl-font-sm);
+  color: var(--ui-muted);
+  font-size: var(--ui-text);
+  /* 狭い画面で、選択欄に押されたラベルが 1 文字ずつ折り返さないようにする。入らないときは組ごと次の行へ送る */
+  white-space: nowrap;
 }
 .time-slider {
   display: inline-flex;
   align-items: center;
-  gap: var(--rl-space-1);
-  font-size: var(--rl-font-sm);
+  gap: 4px;
+  font-size: var(--ui-text);
   min-inline-size: 6rem;
   flex: 1 1 8rem;
 }
@@ -216,47 +209,33 @@
   min-inline-size: 96px;
   text-align: center;
   font-variant-numeric: tabular-nums;
-  font-size: 13.5px;
+  font-size: var(--ui-text);
 }
 .time-end {
-  color: var(--rl-text-muted);
-  font-size: 12px;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
   font-variant-numeric: tabular-nums;
 }
 .time-settings-text {
   margin: 0 0 0 8px;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: var(--ui-text-xs);
 }
 .time-controls .rl-tabs {
   margin-inline: 8px;
-  padding: 3px;
-  border: var(--rl-border-width) solid var(--rl-border-float);
-  border-radius: var(--rl-radius-float);
-}
-.time-controls .rl-tab {
-  min-block-size: 28px;
-  border: 0;
-  border-radius: 5px;
-  font-size: 13px;
-}
-.time-controls .rl-tab[aria-selected='true'] {
-  background: var(--rl-selected);
-  color: var(--rl-selected-text);
-  font-weight: 600;
 }
 /* カーソルは実線と三角の頭で示す（色だけに頼らない）。窓は帯と両端の線。 */
 .tl-time-cursor {
-  stroke: var(--rl-text);
+  stroke: var(--ui-ink);
   stroke-width: 2;
 }
 .tl-time-head {
-  fill: var(--rl-text);
+  fill: var(--ui-ink);
 }
 .tl-time-window {
-  fill: var(--rl-text);
+  fill: var(--ui-ink);
   fill-opacity: 0.1;
-  stroke: var(--rl-text);
+  stroke: var(--ui-ink);
   stroke-width: 1;
   stroke-dasharray: 1 3;
   pointer-events: none;

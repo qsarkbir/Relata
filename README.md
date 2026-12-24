@@ -39,7 +39,7 @@
 
 v0.4 で加わった主な機能:
 
-- **新しい画面の配置**: 図を画面いっぱいに出し、操作は左のパネル（絞り込み・詳細・指標・表示の 4 タブ）とメニュー（≡）にまとめました。適用中の条件はチップで示し、× で外せます。表と欠損の一覧は「データ」の表示にまとめ、時間の帯は下に畳めます。狭い画面では、パネルが下からのシートになります。キーボード操作の一覧はメニューから開けます。
+- **新しい画面の配置**: 図を画面いっぱいに出し、操作は左のパネル（絞り込み・詳細・指標・表示の 4 タブ）とメニュー（≡）にまとめました。適用中の条件はチップで示し、× で外せます。表と欠損の一覧は「データ」の表示にまとめ、時間の帯は下に畳めます。狭い画面では、パネルが下からのシートになります。キーボード操作の一覧はメニューから開けます。サンプルなどを閉じて最初の画面に戻るときは、メニューの「新しいプロジェクト…」を使います。
 - **暦**: 読み込みで、ユリウス暦、太陽ヒジュラ暦（イランの暦）、ルーミー暦（オスマン朝の財務暦。1917 年の改暦を含む）の列を読めます。読めなかった日付は、暦と年月とともに理由を示します。
 - **コミュニティ**: Louvain 法でコミュニティを求め、ノードの色・凡例・表・CSV に使えます。乱数の種と解像度を保存するので、同じファイルから同じ分割になります。
 - **エゴネットワーク**: 「詳細」タブから、選んだ人物の 1〜3 段先までに絞れます（有向のときは向きも）。射影した後のグラフで段数を数えます。
@@ -50,7 +50,7 @@ v0.4 で加わった主な機能:
 
 v0.4.0 の後に加えた機能（v0.4.x として出す予定。公開サイトには反映済み）: 旧 Palladio のプロジェクトファイル、GEXF・GraphML の直接の読み込み（読み込みのウィザードの「他のツールのファイルから」）と、地図・グラフで同じ地点のノードを 1 つにまとめる表示。性能測定の条件とブラウザごとの確認状況は、公開前チェックに記録しています。
 
-> **Safari について:** Mac の Safari での動作は、2026-12-17 に確かめました。iPhone と iPad の Safari での動作は、まだ確かめていません。v0.1 では Chrome、Edge、Firefox と WebKit（Safari と同じ描画エンジン）での自動テストが通っています。v0.2 から v0.4 の自動テストは Chromium で行いました。
+> **Safari について:** Mac の Safari での動作は、2026-12-17 に確かめました。iPhone と iPad でも、2026-12-24 に確かめました。v0.1 では Chrome、Edge、Firefox と WebKit（Safari と同じ描画エンジン）での自動テストが通っています。v0.2 から v0.4 の自動テストは Chromium で行いました。
 
 ### Palladio との関係
 
@@ -138,7 +138,7 @@ Try the samples on the empty screen (the approved Maghrib scholars and Sufis dat
 
 Direct import of legacy Palladio projects, GEXF and GraphML is planned for later v0.4.x releases. The release checklist records performance measurement conditions and verification status for each browser.
 
-> **About Safari:** Relata was checked in Safari on a Mac on 2026-12-17. It has not yet been tested in Safari on an iPhone or iPad. For v0.1, automated tests passed in Chrome, Edge, Firefox and WebKit, the engine Safari uses. The automated tests for v0.2 through v0.4 ran in Chromium.
+> **About Safari:** Relata was checked in Safari on a Mac on 2026-12-17. It was also checked on an iPhone and an iPad on 2026-12-24. For v0.1, automated tests passed in Chrome, Edge, Firefox and WebKit, the engine Safari uses. The automated tests for v0.2 through v0.4 ran in Chromium.
 
 ### Relationship to Palladio
 

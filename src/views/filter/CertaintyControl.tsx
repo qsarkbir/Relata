@@ -5,6 +5,7 @@ import { getNumberFormat } from '../intl';
 import type { FilterOfKind } from './activeFilters';
 import { DuplicateNotice } from './DuplicateNotice';
 import { certaintyFilterId } from './filterIds';
+import { ConditionRow } from '../ui/ConditionRow';
 import { InfoTip } from '../ui/InfoTip';
 
 /** 確からしさの絞り込みの部品の入力。 */
@@ -95,23 +96,15 @@ export function CertaintyControl({ target, getCounts, active, duplicates }: Cert
   }
 
   return (
-    <details
-      className="facet"
-      onToggle={(e) => {
-        setOpen(e.currentTarget.open);
-      }}
+    <ConditionRow
+      name={t('filter.certainty')}
+      {...(selected.size === 0
+        ? {}
+        : { value: t('filter.facet.selected', { count: selected.size }) })}
+      onToggle={setOpen}
     >
-      <summary>
-        {t('filter.certainty')}
-        {selected.size > 0 && (
-          <span className="facet-selected">
-            {' '}
-            ({t('filter.facet.selected', { count: selected.size })})
-          </span>
-        )}
-      </summary>
       <DuplicateNotice count={duplicates} />
       {body}
-    </details>
+    </ConditionRow>
   );
 }

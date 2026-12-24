@@ -41,10 +41,14 @@ export type ProjectNotice =
   | { readonly kind: 'autosave-stopped' }
   /** 別のタブが後から自動保存したので、このタブの自動保存を止めた（C-01）。 */
   | { readonly kind: 'autosave-conflict' }
+  /** 閉じたときに残した保存を別のタブが使っているので、このタブの自動保存を見合わせている（D-89）。 */
+  | { readonly kind: 'autosave-waiting' }
   /** 自動保存を消した。 */
   | { readonly kind: 'autosave-cleared' }
   /** 自動保存を消せなかった。 */
   | { readonly kind: 'autosave-clear-failed' }
+  /** プロジェクトを閉じたが、別のタブが使っているので自動保存は残した（D-89）。 */
+  | { readonly kind: 'autosave-kept' }
   /** 同じアプリを別のタブでも開いている。 */
   | { readonly kind: 'other-tab' }
   /** 保存するとき、地図のタイルの URL から鍵らしい項目を除いた（D-52）。項目名だけを持つ（値は持たない）。 */
@@ -73,6 +77,11 @@ export interface ProjectNoticeState {
   readonly show: (notice: ProjectNotice) => void;
   /** 一時的な知らせを閉じる。 */
   readonly dismiss: () => void;
+  /**
+   * プロジェクトを閉じたときに、そのプロジェクトについての知らせを消す（FR-PJ-05）。
+   * 自動保存と別のタブについての知らせは、閉じた後も効いているので残す。
+   */
+  readonly projectClosed: () => void;
 }
 
 /**
@@ -99,6 +108,13 @@ export function createProjectNoticeStore() {
     },
     dismiss: () => {
       set({ notice: null });
+    },
+    projectClosed: () => {
+      set(({ notice }) => {
+        const aboutTab =
+          notice !== null && (notice.kind === 'other-tab' || notice.kind.startsWith('autosave-'));
+        return { report: null, reportOpen: false, notice: aboutTab ? notice : null };
+      });
     },
   }));
 }

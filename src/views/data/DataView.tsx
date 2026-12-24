@@ -53,7 +53,7 @@ export function DataView() {
         {t('main.view.data')}
       </h2>
       <div className="data-head">
-        <div className="data-tabs shell-segmented">
+        <div className="data-tabs">
           <Tabs
             label={t('data.tabs')}
             idPrefix={PREFIX}

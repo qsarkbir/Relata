@@ -440,6 +440,8 @@ export const en = {
     'Only the checked values are shown. Counts are "matching the other filters / total".',
   'filter.facet.count': '{filtered} / {total}',
   'filter.facet.countLabel': '{filtered} matching the other filters, {total} in total',
+  // Shown as the value of a filter row that is not in use.
+  'filter.row.all': 'All',
   'filter.facet.selected': '{count} selected',
   'filter.missing.unrecorded': '(missing: unrecorded)',
   'filter.missing.lost': '(missing: lost)',
@@ -680,7 +682,11 @@ export const en = {
   'about.harfbuzz':
     'PDF text is shaped with HarfBuzz (Old MIT license), used through the npm package harfbuzzjs (MIT).',
   'about.fonts.note':
-    'Loaded from this site only when you export a PDF (no external server is contacted).',
+    'All fonts are loaded from this site (no external server is contacted). The fonts for PDF are loaded only when you export a PDF.',
+  'about.fonts.usedIn': 'Used in',
+  'about.fonts.screen': 'Screen',
+  'about.fonts.pdf': 'PDF',
+  'about.fonts.separator': ', ',
   'about.palladioLink': 'Palladio repository (GitHub)',
   'about.copyright': 'Copyright notices',
   'about.licenseFull': 'Full license text (BSD 3-Clause)',
@@ -724,6 +730,10 @@ export const en = {
   'project.dismiss': 'Close',
   'project.autosave.cleared':
     'Cleared the saved copy. If you keep working, it will be autosaved again.',
+  'project.autosave.kept':
+    'The autosave was kept because it may contain work saved in another tab.',
+  'project.autosave.waiting':
+    'This tab is not being autosaved yet, so that the work in your other tab is not overwritten. Close the other tab, and autosaving resumes with your next change. To keep your work now, use Save.',
   'project.autosave.clearFailed':
     "Could not clear the autosave. Delete this site's data in the browser settings.",
   'project.autosave.quota': 'Not enough storage space to autosave. Use Save to keep a file.',
@@ -1437,6 +1447,7 @@ export const en = {
   'menu.open': 'Menu',
   'menu.label': 'Menu',
   'menu.import': 'Import table data…',
+  'menu.new': 'New project…',
   'menu.openProject': 'Open project…',
   'menu.save': 'Save project…',
   'menu.export': 'Export…',
@@ -1489,6 +1500,11 @@ export const en = {
   'replace.warning': 'Unsaved changes will be lost. The autosave will also be overwritten.',
   'replace.confirmOpen': 'Replace and open',
   'replace.confirmImport': 'Replace and import',
+  'new.title': 'Start a new project?',
+  'new.body': 'This closes the current project and returns to the start screen.',
+  'new.warning':
+    'Unsaved changes will be lost, and the autosave will be deleted. To keep your work, choose “Save project…” first.',
+  'new.confirm': 'Close and start new',
   'menu.back': 'Menu',
   'save.download': 'Download',
   'save.contents': 'Data, filters, layout and display settings',

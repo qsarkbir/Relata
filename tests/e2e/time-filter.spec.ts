@@ -18,6 +18,7 @@ import {
   setCalendar,
   calendarValue,
   expectFilterChips,
+  openTimeFilter,
 } from './support';
 
 test.use({ locale: 'ja-JP' });
@@ -49,7 +50,7 @@ async function loadSample(page: Page): Promise<void> {
 
 /** 開始と終了を入れ、「適用」を押す。 */
 async function applyTime(page: Page, start: string, end: string): Promise<void> {
-  const section = timeSection(page);
+  const section = await openTimeFilter(page);
   await section.getByLabel('開始').fill(start);
   await section.getByLabel('終了').fill(end);
   await section.getByRole('button', { name: '適用' }).click();
@@ -68,7 +69,7 @@ test.describe('日本語の画面', () => {
     await page.getByRole('checkbox', { name: '孤立ノードを表示する' }).check();
     const total = await shownNodes(page);
     // 出どころの候補は、日付の属性だけ（要素の期間を持つ要素が無いので「要素の期間」は出ない）。
-    const source = timeSection(page).getByLabel('日付の出どころ');
+    const source = (await openTimeFilter(page)).getByLabel('日付の出どころ');
     await expect(source.locator('option')).toHaveText(['属性: Year (AH)']);
     // 西暦 1495 年は、ヒジュラ暦 900 年と 901 年にまたがる。
     await applyTime(page, '1495', '1495');
@@ -82,7 +83,7 @@ test.describe('日本語の画面', () => {
     // 適用中の条件の行にも期間が出る。
     await expect(conditions(page)).toContainText('時間（ノード）: 1495年（重なる）');
     // 「収まる」にすると、1 年にまたがる幅は 1495 年に収まらないので 0 件になる。即時に反映される。
-    await timeSection(page).getByLabel('範囲との関係').selectOption('within');
+    await (await openTimeFilter(page)).getByLabel('範囲との関係').selectOption('within');
     await expect(counts(page)).toContainText('0 / 219 ノード');
     await expect(applied).toContainText('（収まる）');
     // Undo で「重なる」に戻る。
@@ -97,7 +98,7 @@ test.describe('日本語の画面', () => {
 
   test('FR-FL-03: 読めない入力は、どちらの欄かを示して適用しない', async ({ page }) => {
     const total = await shownNodes(page);
-    const section = timeSection(page);
+    const section = await openTimeFilter(page);
     await applyTime(page, '1500', 'abc');
     const alert = section.getByRole('alert');
     await expect(alert).toContainText('終了');
@@ -117,7 +118,7 @@ test.describe('日本語の画面', () => {
   });
 
   test('FR-FL-03: 適用前の値は欄の中だけにあり、適用中の条件には出ない', async ({ page }) => {
-    const section = timeSection(page);
+    const section = await openTimeFilter(page);
     await section.getByLabel('開始').fill('1500');
     await expect(section).toContainText('未適用の変更があります');
     await expect(conditions(page)).not.toContainText('1500');
@@ -172,7 +173,7 @@ test.describe('日本語の画面', () => {
   }) => {
     await applyTime(page, '1495', '1495');
     const count = await shownNodes(page);
-    const section = timeSection(page);
+    const section = await openTimeFilter(page);
     await section.getByLabel('開始').fill('1400');
     await section.locator('summary').click(); // 畳む
     await section.locator('summary').click(); // 開く
@@ -225,7 +226,7 @@ for (const width of [1280, 1024]) {
     await page.setViewportSize({ width, height: 800 });
     await switchLocale(page, 'English');
     await setCalendar(page, 'both');
-    const section = page.locator('details#filter-time');
+    const section = await openTimeFilter(page);
     await section.getByLabel('Start').fill('1495');
     await section.getByLabel('End').fill('1496');
     await section.getByRole('button', { name: 'Apply' }).click();
@@ -299,7 +300,7 @@ test.describe('開いた端と、ヒジュラ以前の日付', () => {
       page,
       projectWithSpans({ filter: { filters: [], edgeRule: 'both-ends', showIsolated: true } }),
     );
-    const section = timeSection(page);
+    const section = await openTimeFilter(page);
     await expect(counts(page)).toContainText('15 / 15 ノード');
     await section.getByLabel('範囲との関係').selectOption('within');
     await applyTime(page, '1600', '');
@@ -339,7 +340,7 @@ test.describe('開いた端と、ヒジュラ以前の日付', () => {
         display: { calendar: 'hijri' },
       }),
     );
-    const section = timeSection(page);
+    const section = await openTimeFilter(page);
     const start = section.getByLabel('開始');
     await expect(start).toHaveValue(/ BH$/);
     const before = await appliedRegion(page).textContent();

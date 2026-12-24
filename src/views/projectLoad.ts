@@ -42,7 +42,8 @@ export interface ProjectLoadTargets {
   readonly notice: StoreApi<ProjectNoticeState>;
 }
 
-const DEFAULT_TARGETS: ProjectLoadTargets = {
+/** アプリ全体のストア（読み込みと、閉じるときの既定の出力先）。 */
+export const DEFAULT_TARGETS: ProjectLoadTargets = {
   data: dataStore,
   graph: graphViewStore,
   workspace: workspaceStore,

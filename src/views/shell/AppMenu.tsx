@@ -433,6 +433,17 @@ export function AppMenu() {
                   uiStore.getState().setOpenDialog('samples');
                 })}
                 <div className="shell-menu-sep" role="separator" />
+                {/* 【なぜ】見本を開いた後、最初の画面への戻り方が分からないという試用者の意見による（FR-PJ-05）。
+                    データが無いときは、すでに最初の画面なので押せない。 */}
+                {item(
+                  'plus',
+                  t('menu.new'),
+                  () => {
+                    uiStore.getState().setOpenDialog('new');
+                  },
+                  undefined,
+                  dataset === null,
+                )}
                 {item(
                   'folderOpen',
                   t('menu.openProject'),
@@ -494,7 +505,7 @@ export function AppMenu() {
                 {item('keyboard', t('menu.keys'), () => {
                   uiStore.getState().setOpenDialog('keys');
                 })}
-                {item('about', t('about.open'), () => {
+                {item('info', t('about.open'), () => {
                   uiStore.getState().setOpenDialog('about');
                 })}
               </>

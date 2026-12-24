@@ -11,6 +11,7 @@ import {
   openGraphSection,
   selectNode,
   openPanelTab,
+  openTextSearch,
 } from './support';
 
 test.use({ locale: 'ja-JP' });
@@ -446,6 +447,7 @@ test('FR-UI-02 / FR-VG-11 / D-62: 左パネルを畳むと図の見える範囲�
     'viewBox',
     new RegExp(`^0 0 (${String(width - 1)}|${String(width)}|${String(width + 1)}) `),
   );
+  await openTextSearch(page, 'ノード');
   await page.getByLabel('ノードの検索語', { exact: true }).fill('下書き');
   await page.getByRole('button', { name: 'パネルを畳む', exact: true }).click();
   await expect(page.getByLabel('ノードの検索語', { exact: true })).toBeHidden();

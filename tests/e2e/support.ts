@@ -386,6 +386,49 @@ export async function openAttr(page: Page, label: string): Promise<Locator> {
   return box;
 }
 
+/**
+ * 「絞り込み」のノード型の行を開き、型のチェックボックスを返す（条件は 1 行に畳まれている。D-88）。
+ *
+ * @param page - ページ
+ * @param name - 型の名前
+ * @returns チェックボックス
+ */
+export async function nodeTypeCheckbox(page: Page, name: string): Promise<Locator> {
+  const box = await openAttr(page, 'ノード型');
+  return box.getByRole('checkbox', { name, exact: true });
+}
+
+/**
+ * 「絞り込み」のテキスト検索の行を開き、検索の欄（role="search"）を返す。
+ *
+ * @param page - ページ
+ * @param target - ノードかエッジ
+ * @returns 検索の欄
+ */
+export async function openTextSearch(page: Page, target: 'ノード' | 'エッジ'): Promise<Locator> {
+  const search = page.getByRole('search', { name: `${target}のテキスト検索` });
+  const heading = target === 'ノード' ? '#filter-target-node' : '#filter-target-edge';
+  const row = page
+    .locator(`.filter-target:has(${heading}) details`)
+    .filter({ has: page.locator('summary', { hasText: 'テキスト検索' }) });
+  if ((await row.getAttribute('open')) === null) await row.locator('summary').click();
+  await expect(search).toBeVisible();
+  return search;
+}
+
+/**
+ * 「絞り込み」の時間の行を開いて返す。
+ *
+ * @param page - ページ
+ * @returns 時間の行（details）
+ */
+export async function openTimeFilter(page: Page): Promise<Locator> {
+  const row = page.locator('details#filter-time');
+  if ((await row.getAttribute('open')) === null) await row.locator('summary').click();
+  await expect(row).toHaveAttribute('open', '');
+  return row;
+}
+
 /** ファセットの 1 項目（チェックボックス）。名前は「値 他の条件に合う件数…」なので、値の前方一致で選ぶ。 */
 export function facetValue(box: Locator, value: string | RegExp): Locator {
   const name =
@@ -457,6 +500,9 @@ export async function seedAutosave(page: Page, value: unknown): Promise<void> {
 /**
  * 自動保存の中身が条件を満たすまで待つ（自動保存は変更の 1 秒後。完了を待つ手段が画面に無いので、保存先を調べる）。
  *
+ * 【なぜ】待つ上限は、既定の 5 秒ではなく 15 秒にする。全件を並行に動かすと、地図の最初の描画（GPU が無い環境）で
+ *   画面の処理が詰まり、保存が現れるまで 5 秒前後かかることがある（2026-12-24 に計測）。
+ *
  * @returns 保存された JSON（解析済み）
  */
 export async function waitForAutosave(
@@ -465,12 +511,15 @@ export async function waitForAutosave(
 ): Promise<SavedProject> {
   let last: SavedProject | undefined;
   await expect
-    .poll(async () => {
-      const text = await readAutosave(page);
-      if (text === null) return false;
-      last = JSON.parse(text) as SavedProject; // 理由: アプリが書いた JSON。形は下の型で必要な項目だけ宣言する
-      return accept(last);
-    })
+    .poll(
+      async () => {
+        const text = await readAutosave(page);
+        if (text === null) return false;
+        last = JSON.parse(text) as SavedProject; // 理由: アプリが書いた JSON。形は下の型で必要な項目だけ宣言する
+        return accept(last);
+      },
+      { timeout: 15_000 },
+    )
     .toBe(true);
   if (last === undefined) throw new Error('unreachable');
   return last;

@@ -19,7 +19,7 @@ import { EncodingControls } from './EncodingControls';
 import { GeoSourceControls, GeoSourceInfo } from './GeoSourceControls';
 import { useMapView, useT, useUi } from './hooks';
 import { getNumberFormat } from './intl';
-import { PanelSection } from './ui/CollapsibleSection';
+import { PanelSection } from './ui/PanelSection';
 import { Field } from './ui/Field';
 import { isImeComposing } from './ui/ime';
 import { tRich } from './richText';

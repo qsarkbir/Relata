@@ -15,6 +15,8 @@ import {
   openProject,
   startApp,
   menuItem,
+  nodeTypeCheckbox,
+  openTextSearch,
 } from './support';
 
 test.use({ locale: 'ja-JP' });
@@ -37,16 +39,32 @@ test.describe('FR-FL-01 / FR-FL-02: 対象ごとのフィルタとノード型',
   test('FR-FL-01: ノード用とエッジ用が別の区画として並ぶ', async ({ page }) => {
     await expect(page.getByRole('region', { name: 'ノード' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'エッジ' })).toBeVisible();
-    // 期待: ノードにもエッジにも、別々のテキスト検索がある。
-    await expect(page.getByRole('search', { name: 'ノードのテキスト検索' })).toBeVisible();
-    await expect(page.getByRole('search', { name: 'エッジのテキスト検索' })).toBeVisible();
+    // 期待: ノードにもエッジにも、別々のテキスト検索がある（使っていない条件は 1 行に畳まれ、開くと欄が出る）。
+    await expect(page.getByRole('search')).toHaveCount(0);
+    await expect(await openTextSearch(page, 'ノード')).toBeVisible();
+    await expect(await openTextSearch(page, 'エッジ')).toBeVisible();
+  });
+
+  test('FR-FL-07: 条件の行は、使っていなければ「すべて」、使うと今の値を畳んだまま見せる', async ({
+    page,
+  }) => {
+    const row = await openAttr(page, '地名');
+    const summary = row.locator('summary');
+    await expect(summary).toContainText('すべて');
+    await facetValue(row, 'مكناس').check();
+    await summary.click(); // 畳む
+    await expect(summary).toContainText('مكناس');
+    await expect(summary).not.toContainText('すべて');
+    await summary.click(); // 開く
+    await facetValue(row, 'مراكش').check();
+    await expect(summary).toContainText('2 件選択');
   });
 
   test('FR-FL-02: ノード型「タイプ 2」だけにすると、そのノードと間のエッジだけが残る', async ({
     page,
   }) => {
     // 操作: タイプ 2 をチェック。タイプ 2 は p18、p19、p39、p35b（4 人）。
-    await page.getByRole('checkbox', { name: 'タイプ 2' }).check();
+    await (await nodeTypeCheckbox(page, 'タイプ 2')).check();
     // 期待: 両端がタイプ 2 のエッジは e9（18→19）と e-35b（35b→39）の 2 本。端点の 4 人が見える。
     await expectCounts(page, [4, 15], [2, 17]);
     await expect(appliedRegion(page)).toContainText('タイプ 2');
@@ -58,7 +76,7 @@ test.describe('FR-FL-01 / FR-FL-02: 対象ごとのフィルタとノード型',
 
   test('FR-FL-02: エッジ用のテキスト検索は、関係の名前（relation）に当たる', async ({ page }) => {
     // 操作: エッジの検索語に「ذكر」（自己ループ e-self の relation「ذكر نفسه」の一部）。
-    const search = page.getByRole('search', { name: 'エッジのテキスト検索' });
+    const search = await openTextSearch(page, 'エッジ');
     await search.getByRole('searchbox').fill('ذكر');
     await search.getByRole('button', { name: '検索', exact: true }).click();
     // 期待: エッジは e-self の 1 本。両端（p6）だけが残るのでノード 1。
@@ -204,7 +222,7 @@ test.describe('FR-FL-12: テキスト検索のゆるい／厳密', () => {
   test('FR-FL-12: ゆるいならハムザなしの「احمد」が「أحمد」に当たり、厳密に切り替えると当たらない', async ({
     page,
   }) => {
-    const search = page.getByRole('search', { name: 'ノードのテキスト検索' });
+    const search = await openTextSearch(page, 'ノード');
     // 操作: ハムザ付きのアリフを含まない「احمد」で検索（既定は「ゆるい」）。
     await search.getByRole('searchbox').fill('احمد');
     await search.getByRole('button', { name: '検索', exact: true }).click();
@@ -226,7 +244,7 @@ test.describe('FR-FL-12: テキスト検索のゆるい／厳密', () => {
   });
 
   test('FR-FL-12: 空の検索語で確定すると、検索を解除する', async ({ page }) => {
-    const search = page.getByRole('search', { name: 'ノードのテキスト検索' });
+    const search = await openTextSearch(page, 'ノード');
     await search.getByRole('searchbox').fill('احمد');
     await search.getByRole('button', { name: '検索', exact: true }).click();
     await expectCounts(page, [2, 15], [1, 17]);
@@ -332,9 +350,7 @@ test.describe('FR-FL-10: Undo / Redo', () => {
     await facetValue(box, 'مكناس').check();
     await expectCounts(page, [2, 15], [1, 17]);
     // 操作: 検索欄に入力してフォーカスを置いたまま Ctrl+Z。
-    const searchbox = page
-      .getByRole('search', { name: 'ノードのテキスト検索' })
-      .getByRole('searchbox');
+    const searchbox = (await openTextSearch(page, 'ノード')).getByRole('searchbox');
     await searchbox.fill('abc');
     await searchbox.press('Control+z');
     // 期待: フィルタは戻らない。

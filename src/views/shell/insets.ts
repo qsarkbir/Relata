@@ -3,7 +3,7 @@ import type { RefObject } from 'react';
 import { useUi } from '../hooks';
 
 /** 左パネルの幅（CSS ピクセル。tokens.css の --rl-panel-width と同じ）。 */
-export const PANEL_WIDTH = 360;
+export const PANEL_WIDTH = 308;
 
 /** 狭い画面の境（CSS ピクセル。これ未満ではパネルを下からのシートにする。NFR-06 補足）。 */
 export const NARROW_WIDTH = 720;

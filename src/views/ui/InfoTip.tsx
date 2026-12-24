@@ -15,9 +15,10 @@ interface InfoTipProps {
 }
 
 /**
- * 〇の中に「！」のアイコンを押すと、説明のダイアログが開く。
+ * 〇の中に「i」のアイコンを押すと、説明のダイアログが開く。注意（件数）があるときだけ「！」にする。
  *
  * 【なぜ】画面に説明の文を並べると、操作の部品が間延びして見える（利用者の指摘、2026-11-22）。
+ * 以前はいつも「！」だったので、説明を開くだけの印が警告のように見えていた（D-88）。
  * 説明はアイコンにまとめ、ダイアログでは場所を気にせず詳しく書く。
  * 開閉はこの部品の中だけの状態なので、ストアには入れない（フィルタなどの共有する状態ではないため）。
  * ネイティブの `<dialog>` を使い、Esc で閉じる・フォーカスを戻す、を標準の動きに任せる（NFR-07）。
@@ -31,15 +32,14 @@ export function InfoTip({ topic, children, count }: InfoTipProps) {
   // 【なぜ】閉じている間は見出しと本文を描かない。画面の中に同じ文が隠れて二重に存在すると、
   // 支援技術の検索や文字での探索が紛らわしくなるため。
   const [open, setOpen] = useState(false);
-  const label =
-    count !== undefined && count > 0
-      ? t('info.openWithCount', { topic, count })
-      : t('info.open', { topic });
+  const attention = count !== undefined && count > 0;
+  const label = attention ? t('info.openWithCount', { topic, count }) : t('info.open', { topic });
   return (
     <>
       <button
         type="button"
         className="info-tip"
+        data-attention={attention}
         aria-label={label}
         title={label}
         aria-haspopup="dialog"
@@ -48,8 +48,8 @@ export function InfoTip({ topic, children, count }: InfoTipProps) {
           ref.current?.showModal();
         }}
       >
-        <Icon name="info" />
-        {count !== undefined && count > 0 && (
+        <Icon name={attention ? 'attention' : 'info'} />
+        {attention && (
           <span className="info-count" aria-hidden="true">
             {count}
           </span>

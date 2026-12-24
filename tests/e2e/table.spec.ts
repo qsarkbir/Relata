@@ -19,6 +19,8 @@ import {
   openBand,
   openMainView,
   openPanelTab,
+  nodeTypeCheckbox,
+  openTextSearch,
 } from './support';
 
 test.use({ locale: 'ja-JP' });
@@ -96,7 +98,7 @@ test.describe('日本語の画面', () => {
     // 既定はグラフ。データ表示は描いたまま隠す（D-48）。
     await expect(table(page)).toBeHidden();
     // 状態を作る: フィルタ、選択、ズーム。
-    await page.getByRole('checkbox', { name: 'タイプ 2' }).check();
+    await (await nodeTypeCheckbox(page, 'タイプ 2')).check();
     await selectNode(page, 'p18');
     await page.getByRole('button', { name: '拡大', exact: true }).click();
     const figure = page.getByRole('img', { name: 'ネットワーク図' });
@@ -186,13 +188,13 @@ test.describe('日本語の画面', () => {
     await openProject(page, 'maghrib.relata.json');
     await openBottom(page);
     await expect(table(page).locator('tbody tr')).toHaveCount(14);
-    await page.getByRole('checkbox', { name: 'タイプ 2' }).check();
+    await (await nodeTypeCheckbox(page, 'タイプ 2')).check();
     await expect(table(page).locator('tbody tr')).toHaveCount(4);
     await expect(workspace(page)).toContainText('全体 15 件');
     // エッジ表: 端のノードのラベル（ID ではない）が出る。
     await openTable(page, 'edge');
     await expect(table(page).locator('tbody tr')).toHaveCount(2);
-    await page.getByRole('checkbox', { name: 'タイプ 2' }).uncheck();
+    await (await nodeTypeCheckbox(page, 'タイプ 2')).uncheck();
     await expect(table(page).locator('tbody tr')).toHaveCount(17);
     await expect(table(page).locator('tbody tr[data-id="e1"]')).toContainText('ابن عسكر');
     await expect(table(page).locator('tbody tr[data-id="e1"]')).toContainText(
@@ -346,7 +348,7 @@ test.describe('日本語の画面', () => {
   test('FR-TB-01: データなし・絞り込みで 0 件・列が 0 は、別の文言になる', async ({ page }) => {
     await openProject(page, 'maghrib.relata.json');
     await openBottom(page);
-    const search = page.getByRole('search', { name: 'ノードのテキスト検索' });
+    const search = await openTextSearch(page, 'ノード');
     await search.getByRole('searchbox').fill('zzzz-none');
     await search.getByRole('button', { name: '検索', exact: true }).click();
     await expect(workspace(page)).toContainText('絞り込みに合うノードがありません');
