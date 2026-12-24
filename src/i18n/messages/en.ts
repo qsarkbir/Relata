@@ -680,7 +680,11 @@ export const en = {
   'about.harfbuzz':
     'PDF text is shaped with HarfBuzz (Old MIT license), used through the npm package harfbuzzjs (MIT).',
   'about.fonts.note':
-    'Loaded from this site only when you export a PDF (no external server is contacted).',
+    'All fonts are loaded from this site (no external server is contacted). The fonts for PDF are loaded only when you export a PDF.',
+  'about.fonts.usedIn': 'Used in',
+  'about.fonts.screen': 'Screen',
+  'about.fonts.pdf': 'PDF',
+  'about.fonts.separator': ', ',
   'about.palladioLink': 'Palladio repository (GitHub)',
   'about.copyright': 'Copyright notices',
   'about.licenseFull': 'Full license text (BSD 3-Clause)',

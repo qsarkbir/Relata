@@ -1,0 +1,49 @@
+/*
+ * 共通の値（デザイン仕様書 §2、D-88）。
+ *
+ * 【なぜ】tokens.css（Relata だけの --rl-…）と分ける。このファイルの値は他のアプリとも共有する規則なので、
+ * Relata の事情（パネルの幅、帯の高さなど）を混ぜない。値を変えるときは、先にデザイン仕様書を直す。
+ * 操作の色だけを置く。図のデータの色（core/encode の配色）はここに入れない（D-65）。
+ */
+:root {
+  /* 面。主役（図・表）は白、操作部は淡い灰色 */
+  --ui-stage: #ffffff;
+  --ui-chrome: #f6f6f7;
+  --ui-float: #ffffff;
+  --ui-field: #ebebee;
+
+  /* 線。control-line は、線だけで形を示す部品（背景と 3:1 以上） */
+  --ui-line: #e6e6ea;
+  --ui-control-line: #767a84;
+
+  /* 文字と、主なボタンの塗り */
+  --ui-ink: #17181c;
+  --ui-ink-hover: #363841;
+  --ui-on-ink: #ffffff;
+  --ui-muted: #62656e;
+
+  /* 選択、フォーカス、リンク */
+  --ui-accent: #2a45c4;
+  --ui-accent-soft: #e9ecfb;
+  --ui-selection: #cfd8fa;
+
+  /* 注意と失敗。色だけで伝えず、文も必ず書く（NFR-07） */
+  --ui-warning: #9a3412;
+  --ui-warning-soft: #fdf1ea;
+  --ui-danger: #b3261e;
+  --ui-danger-hover: #8c1d18;
+  --ui-danger-soft: #fdecea;
+
+  /* 書体。日本語は端末のもの、欧文とアラビア文字は同梱したもの（fonts.css） */
+  --ui-font:
+    Inter, 'Noto Naskh Arabic', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI',
+    'Yu Gothic', 'Noto Sans JP', system-ui, sans-serif;
+
+  /* 形 */
+  --ui-radius: 7px;
+  --ui-radius-float: 10px;
+  /* 【なぜ】1 つめの影は、幅 1px の輪郭の線。白い面が白い図の上に浮かんでも、境目が見えるようにする。 */
+  --ui-shadow: 0 0 0 1px rgb(23 24 28 / 0.07), 0 6px 20px rgb(23 24 28 / 0.07);
+  --ui-scrim: rgb(23 24 28 / 0.32);
+  --ui-focus-ring: 2px solid var(--ui-accent);
+}

@@ -17,13 +17,16 @@
   touch-action: none;
 }
 .graph-canvas svg {
+  /* 【なぜ】図の文字は、幅の測定（graphMeasure.ts）と書き出しが使う sans-serif で描く。画面の書体を継ぐと、
+     測った幅と描いた幅が食い違い、ラベルの重なりの判定がずれて、書き出した図とも違って見える（T45-1）。 */
+  font-family: sans-serif;
   display: block;
   width: 100%;
   height: 100%;
   user-select: none;
 }
 .graph-canvas svg:focus-visible {
-  outline: 3px solid var(--rl-focus);
+  outline: var(--ui-focus-ring);
   outline-offset: -3px;
 }
 .graph-canvas [data-id] {
@@ -124,8 +127,8 @@
   flex: 1;
 }
 .graph-range {
-  fill: color-mix(in srgb, var(--rl-accent, #2563eb) 15%, transparent);
-  stroke: var(--rl-accent, #2563eb);
+  fill: color-mix(in srgb, var(--ui-accent) 15%, transparent);
+  stroke: var(--ui-accent);
   stroke-width: 1.5;
   stroke-dasharray: 5 3;
   pointer-events: none;
@@ -147,7 +150,7 @@
   color: var(--rl-text-muted);
   font-size: 0.75rem;
   line-height: 1.4;
-  background: color-mix(in srgb, var(--rl-surface, #fff) 80%, transparent);
+  background: color-mix(in srgb, var(--ui-stage) 80%, transparent);
   border-radius: 2px;
   pointer-events: none;
   overflow-wrap: anywhere;

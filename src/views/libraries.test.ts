@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 // 【なぜ】`?raw` で文字列として読む。app の tsconfig に node の型も JSON モジュールの設定も無いため。
 import packageText from '../../package.json?raw';
+import interLicense from '../../public/fonts/OFL-Inter.txt?raw';
 import latinLicense from '../../public/fonts/OFL-NotoSans.txt?raw';
 import sansLicense from '../../public/fonts/OFL-NotoSansJP.txt?raw';
 import arabicLicense from '../../public/fonts/OFL-NotoNaskhArabic.txt?raw';
@@ -28,8 +29,13 @@ describe('使用ライブラリの一覧', () => {
   });
 
   it('D-43: 使用フォントの一覧が、PDF が読み込むファイルと一致し、ライセンス全文に著作権表示がある', () => {
-    expect(FONTS.map((f) => f.file).sort()).toEqual(Object.values(PDF_FONT_FILES).sort());
+    expect(FONTS.flatMap((f) => f.pdfFile ?? []).sort()).toEqual(
+      Object.values(PDF_FONT_FILES).sort(),
+    );
+    const pdfFonts = FONTS.filter((f) => f.usedIn.includes('pdf'));
+    expect(pdfFonts.every((f) => f.pdfFile !== undefined)).toBe(true);
     const licenses: Record<string, string> = {
+      'OFL-Inter.txt': interLicense,
       'OFL-NotoSans.txt': latinLicense,
       'OFL-NotoSansJP.txt': sansLicense,
       'OFL-NotoNaskhArabic.txt': arabicLicense,

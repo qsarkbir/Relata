@@ -56,14 +56,14 @@ button[aria-pressed='true'] {
   font-weight: 600;
 }
 .rl-primary {
-  background: var(--rl-accent);
-  border-color: var(--rl-accent);
-  color: var(--rl-accent-text);
+  background: var(--ui-ink);
+  border-color: var(--ui-ink);
+  color: var(--ui-on-ink);
 }
 /* 【なぜ】上の button:hover（:not が 2 つ）より強くするため、同じ :not を重ねる。弱いままだと、主ボタンに
    重ねたときに背景が淡い灰色になり、白い文字が読めなかった（T4-18 で見つけた）。 */
 .rl-primary:hover:not(:disabled):not([aria-disabled='true']) {
-  background: var(--rl-accent-hover);
+  background: var(--ui-ink-hover);
 }
 .rl-link {
   min-block-size: 28px;
@@ -106,7 +106,7 @@ input[type='range'] {
   accent-color: var(--rl-accent);
 }
 :focus-visible {
-  outline: 3px solid var(--rl-focus);
+  outline: var(--ui-focus-ring);
   outline-offset: 2px;
 }
 /* fieldset は枠線を消して見出しにする（方針 §3.3。中身と意味は変えない）。 */
@@ -126,13 +126,13 @@ legend {
 }
 dialog {
   border: var(--rl-border-width) solid var(--rl-border-float);
-  border-radius: 10px;
+  border-radius: var(--ui-radius-float);
   box-shadow: var(--rl-shadow-menu);
   color: var(--rl-text);
   padding: 20px 24px;
 }
 dialog::backdrop {
-  background: rgb(31 35 40 / 0.32);
+  background: var(--ui-scrim);
 }
 table {
   font-variant-numeric: tabular-nums;
@@ -141,7 +141,7 @@ bdi,
 [dir='auto'] {
   unicode-bidi: isolate;
 }
-/* アラビア文字など右書きの文字（NFR-09）。書体は利用者の環境にあるものを使う（外部から読み込まない）。 */
+/* アラビア文字など右書きの文字（NFR-09）。書体は同梱したもの（fonts.css）を先に使う。 */
 :lang(ar),
 :lang(fa) {
   font-family: var(--rl-font-arabic);
@@ -379,7 +379,7 @@ fieldset {
   padding-inline: 0.25rem;
   border-radius: 999px;
   background: var(--rl-danger);
-  color: #fff;
+  color: var(--ui-on-ink);
   font-size: 0.75rem;
   font-weight: bold;
   line-height: 1.1rem;

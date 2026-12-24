@@ -20,7 +20,7 @@ dialog.rl-dialog {
   );
   padding: 0;
   border: var(--rl-border-width) solid var(--rl-border-float);
-  border-radius: 10px;
+  border-radius: var(--ui-radius-float);
   box-shadow: var(--rl-shadow-menu);
   color: var(--rl-text);
   font-size: var(--rl-font-md);
@@ -125,7 +125,7 @@ dialog.rl-dialog[data-size='wide'] {
   font-weight: 500;
 }
 
-/* ---- ボタンの種類（青い塗りは 1 画面に 1 つ。§5.4） ---- */
+/* ---- ボタンの種類（墨色の塗りは 1 画面に 1 つ。§5.4） ---- */
 button.rl-danger {
   border-color: var(--rl-danger);
   color: var(--rl-danger);
@@ -133,10 +133,10 @@ button.rl-danger {
 button.rl-danger-fill {
   border-color: var(--rl-danger);
   background: var(--rl-danger);
-  color: #fff;
+  color: var(--ui-on-ink);
 }
 button.rl-danger-fill:hover:not(:disabled):not([aria-disabled='true']) {
-  background: #8c1d18;
+  background: var(--ui-danger-hover);
 }
 
 /* ---- 文字の階層（§5.3） ---- */
@@ -249,7 +249,7 @@ details.rl-disclosure > summary:hover {
   margin: 0;
 }
 .rl-callout[data-kind='error'] {
-  background: #fdecea;
+  background: var(--ui-danger-soft);
   color: var(--rl-danger);
 }
 .rl-callout[data-kind='error'] > .icon {

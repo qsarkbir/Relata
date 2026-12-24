@@ -20,6 +20,8 @@ import { useData, useT, useUi, useWorkspaceView } from '../views/hooks';
 import { uiStore } from '../state';
 import { clearAutosave } from './autosaveService';
 import { usePlaybackClock } from './playbackClock';
+import './fonts.css';
+import './ui-tokens.css';
 import './tokens.css';
 import './app.css';
 import '../views/shell/shell.css';

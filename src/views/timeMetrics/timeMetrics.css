@@ -27,10 +27,10 @@
   block-size: auto;
 }
 .time-metrics-axis line {
-  stroke: #888888;
+  stroke: var(--ui-control-line);
 }
 .time-metrics-axis text {
-  fill: #444444;
+  fill: var(--ui-muted);
 }
 .time-metrics-hit {
   fill: transparent;
@@ -38,10 +38,10 @@
 }
 /* 値が不安定な時点の背景。色だけに頼らず、点の白抜きと注記でも示す。 */
 .time-metrics-unstable {
-  fill: #ececec;
+  fill: var(--ui-field);
 }
 .time-metrics-cursor {
-  stroke: #222222;
+  stroke: var(--ui-ink);
   stroke-dasharray: 4 3;
 }
 .time-metrics-legend {
@@ -61,7 +61,7 @@
 }
 .time-metrics-table th,
 .time-metrics-table td {
-  border-block-end: 1px solid #dddddd;
+  border-block-end: 1px solid var(--ui-line);
   padding: 2px 8px;
   text-align: start;
 }

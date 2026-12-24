@@ -183,6 +183,7 @@ export function AboutDialog() {
             <thead>
               <tr>
                 <th scope="col">{t('about.libraries.name')}</th>
+                <th scope="col">{t('about.fonts.usedIn')}</th>
                 <th scope="col">{t('about.libraries.license')}</th>
                 <th scope="col">{t('about.copyright')}</th>
               </tr>
@@ -191,6 +192,11 @@ export function AboutDialog() {
               {FONTS.map((font) => (
                 <tr key={font.name}>
                   <td dir="ltr">{font.name}</td>
+                  <td>
+                    {font.usedIn
+                      .map((place) => t(`about.fonts.${place}`))
+                      .join(t('about.fonts.separator'))}
+                  </td>
                   <td dir="ltr">
                     <a
                       href={`${import.meta.env.BASE_URL}fonts/${font.licenseFile}`}

@@ -10,9 +10,8 @@
   inline-size: var(--rl-panel-width);
   display: flex;
   flex-direction: column;
-  background: var(--rl-surface);
+  background: var(--ui-chrome);
   border-inline-end: var(--rl-border-width) solid var(--rl-border-panel);
-  box-shadow: 2px 0 8px rgb(31 35 40 / 0.05);
 }
 /* 【なぜ】メニュー（≡）と検索の候補は左パネルの中にあるので、パネルの重なりの順で描かれる。開いている間は、
    パネルごと知らせ（z-index 20）や進行表示（25）より上に出す。狭い画面で、読み込みの知らせがメニューの
@@ -24,7 +23,6 @@
 .left-panel[data-open='false'] {
   background: none;
   border: 0;
-  box-shadow: none;
   pointer-events: none;
 }
 .left-panel[data-open='false'] .panel-top,
@@ -138,7 +136,7 @@
   color: inherit;
 }
 .cond-chip-x:hover:not(:disabled) {
-  background: rgb(11 61 145 / 0.1);
+  background: var(--ui-selection);
 }
 .cond-chip-x .icon {
   inline-size: 14px;
@@ -168,7 +166,7 @@
 .panel-body > .rl-tabs {
   gap: 2px;
   padding: 0 12px;
-  border-block-end: 1px solid #e6e9ed;
+  border-block-end: 1px solid var(--ui-line);
 }
 .panel-body > .rl-tabs .rl-tab {
   block-size: 38px;
@@ -230,8 +228,8 @@
   padding: 0;
   border: var(--rl-border-width) solid var(--rl-border-panel);
   border-inline-start: 0;
-  border-radius: 0 6px 6px 0;
-  background: var(--rl-surface);
+  border-radius: 0 var(--ui-radius) var(--ui-radius) 0;
+  background: var(--ui-chrome);
   color: var(--rl-text-muted);
 }
 .left-panel[data-open='false'] .panel-handle {
@@ -258,7 +256,7 @@
   border-block-end: 1px solid var(--rl-divider);
 }
 .rl-panel-section:focus-visible {
-  outline: 3px solid var(--rl-focus);
+  outline: var(--ui-focus-ring);
   outline-offset: -3px;
 }
 .rl-panel-section-title,
@@ -290,7 +288,7 @@
   border: 0;
   border-radius: 13px;
   background: var(--rl-surface-hover);
-  color: #3b434c;
+  color: var(--ui-ink);
   font-size: var(--rl-font-sm);
 }
 .panel-category:hover:not(:disabled) {
@@ -360,7 +358,7 @@
   overflow-wrap: anywhere;
 }
 .detail-head h3:focus-visible {
-  outline: 3px solid var(--rl-focus);
+  outline: var(--ui-focus-ring);
   outline-offset: 2px;
 }
 .detail-meta {
@@ -490,9 +488,9 @@
     inline-size: auto;
     max-block-size: 45dvh;
     border: 0;
-    border-radius: 14px 14px 0 0;
-    background: var(--rl-surface);
-    box-shadow: 0 -4px 16px rgb(31 35 40 / 0.12);
+    border-radius: var(--ui-radius-float) var(--ui-radius-float) 0 0;
+    background: var(--ui-chrome);
+    box-shadow: var(--ui-shadow);
     pointer-events: auto;
   }
   .left-panel[data-open='false'] {
@@ -525,7 +523,7 @@
     block-size: 22px;
     min-block-size: 22px;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--ui-radius);
     background: transparent;
     color: transparent;
   }

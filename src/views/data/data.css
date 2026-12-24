@@ -18,7 +18,7 @@
   /* 右上の「グラフ｜地図｜データ」と重ならないよう、右に余白を取る。 */
   padding-block: 10px;
   padding-inline: var(--data-gutter) 140px;
-  border-block-end: 1px solid #e6e9ed;
+  border-block-end: 1px solid var(--ui-line);
 }
 /* 【なぜ】パネルを畳むと、左上の検索と件数・チップの箱が表の上に浮いて残る。見出しをその右に寄せ、
    高さを箱に合わせて、小タブと表の操作部が隠れないようにする（箱の高さは LeftPanel が測って変数に書く）。 */
@@ -47,7 +47,7 @@
 }
 .shell-segmented {
   padding: 3px;
-  border: var(--rl-border-width) solid var(--rl-border-float);
+  border: var(--rl-border-width) solid var(--rl-border);
   border-radius: var(--rl-radius-float);
 }
 .data-count {

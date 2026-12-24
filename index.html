@@ -3,6 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- 基本のラテン文字の書体だけを先に読み込む。最初の表示で文字の幅が変わって見えるのを減らすため（D-88） -->
+    <link
+      rel="preload"
+      href="/src/app/fonts/inter-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <title>Relata</title>
   </head>
   <body>

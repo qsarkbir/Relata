@@ -56,7 +56,7 @@
 .rl-steps li[aria-current='step'] .rl-step-num {
   border-color: var(--rl-accent);
   background: var(--rl-accent);
-  color: #fff;
+  color: var(--ui-on-ink);
 }
 .rl-steps li[data-done='true'] .rl-step-num {
   border-color: var(--rl-accent);
@@ -435,7 +435,7 @@ legend.import-source-label {
   font-size: 12px;
 }
 .import-issue-kind[data-severity='error'] {
-  background: #fdecea;
+  background: var(--ui-danger-soft);
   color: var(--rl-danger);
 }
 .import-issue-name {

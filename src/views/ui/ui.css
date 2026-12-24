@@ -15,7 +15,7 @@
   line-height: var(--rl-leading);
 }
 .rl-section > summary:hover {
-  background: var(--rl-surface-subtle);
+  background: var(--ui-field);
 }
 .rl-section-body {
   display: flex;

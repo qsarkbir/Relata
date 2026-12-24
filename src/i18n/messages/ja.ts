@@ -663,7 +663,11 @@ export const ja = {
   'about.harfbuzz':
     'PDF の文字の整形には、HarfBuzz（Old MIT ライセンス）を、npm パッケージ harfbuzzjs（MIT）を通して使っています。',
   'about.fonts.note':
-    'PDF の書き出しのときだけ、このサイトから読み込みます（外部のサーバーには接続しません）。',
+    'どの書体もこのサイトから読み込みます（外部のサーバーには接続しません）。PDF 用の書体は、PDF を書き出すときだけ読み込みます。',
+  'about.fonts.usedIn': '使う場所',
+  'about.fonts.screen': '画面',
+  'about.fonts.pdf': 'PDF',
+  'about.fonts.separator': '、',
   'about.palladioLink': 'Palladio のリポジトリ（GitHub）',
   'about.copyright': '著作権表示',
   'about.licenseFull': 'ライセンス全文（BSD 3-Clause）',

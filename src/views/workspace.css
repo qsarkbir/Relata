@@ -2,7 +2,7 @@
 .time-band {
   position: relative;
   z-index: 4;
-  background: var(--rl-surface);
+  background: var(--ui-chrome);
   border-block-start: var(--rl-border-width) solid var(--rl-border-panel);
   min-inline-size: 0;
   display: flex;
@@ -19,7 +19,7 @@
   block-size: 8px;
   cursor: row-resize;
   touch-action: none;
-  background: var(--rl-surface);
+  background: var(--ui-chrome);
   /* つまみの印（色だけに頼らず、形で「つかめる」ことを示す） */
   background-image: linear-gradient(var(--rl-border), var(--rl-border));
   background-size: 36px 3px;

@@ -1,41 +1,44 @@
 /*
- * デザイントークン（D-65。フェーズ 3.5 で全 CSS に広げた）。
+ * Relata のデザイントークン（D-65、D-88）。
  *
- * 【なぜ】色・余白・文字・操作部の大きさを 1 か所に集める。値は Design のキャンバス（UI 刷新案）に合わせる。
- * 色は 2 系統に分ける。操作の色（--rl-accent, --rl-focus, --rl-selected）は選択・フォーカス・押された
- * ボタンだけに使い、データの色（core/encode の配色と、入／出の強調色）には使わない。
+ * 【なぜ】色と形の値はここに書かず、共通の値（ui-tokens.css の --ui-…）を指す別名にする。今の部品を書き換えずに
+ * 新しい値へ移すため。部品を直すタスク（T45-2〜T45-5）で --ui-… に書き換え、使わなくなった別名は T45-6 で消す。
+ * Relata だけの寸法（パネルの幅、帯の高さなど）は、この先も --rl-… のまま残す。
+ * 色は 2 系統に分ける。操作の色は選択・フォーカス・押されたボタンだけに使い、データの色（core/encode の配色と、
+ * 入／出の強調色）には使わない。
  * 長さは px で書く（画面の配置を窓の大きさで決めるので、文字の大きさの設定で配置を崩さない）。
  */
 :root {
   /* 文字と面 */
-  --rl-text: #1f2328;
-  --rl-text-muted: #59636e;
+  --rl-text: var(--ui-ink);
+  --rl-text-muted: var(--ui-muted);
   /* 入力欄の見本の文字（4.5:1 を満たす濃さ） */
-  --rl-text-placeholder: #6b737c;
-  --rl-surface: #ffffff;
-  --rl-surface-subtle: #f6f8fa;
-  --rl-surface-hover: #f3f5f7;
-  /* 図の背景（紙に近い、わずかに暖かい灰色） */
-  --rl-canvas: #f4f5f2;
-  --rl-border: #d1d9e0;
-  --rl-border-float: #d9dee4;
-  --rl-border-panel: #e1e5e9;
-  --rl-divider: #eef0f2;
-  --rl-border-strong: #8c959f;
+  --rl-text-placeholder: var(--ui-muted);
+  --rl-surface: var(--ui-float);
+  --rl-surface-subtle: var(--ui-chrome);
+  --rl-surface-hover: var(--ui-field);
+  /* 図の背景 */
+  --rl-canvas: var(--ui-stage);
+  /* 入力欄とボタンの枠線。T45-2 で枠線をなくすまでの間、今までと同じ濃さを保つ */
+  --rl-border: color-mix(in srgb, var(--ui-line) 75%, var(--ui-control-line));
+  /* 浮かぶ面の縁は影（--ui-shadow の 1 つめ）が描く。強制カラーモードでは、この透明な線が見える縁になる */
+  --rl-border-float: transparent;
+  --rl-border-panel: var(--ui-line);
+  --rl-divider: var(--ui-line);
+  --rl-border-strong: var(--ui-control-line);
 
   /* 操作の色（データの色とは別系統） */
-  --rl-accent: #0b57d0;
-  --rl-accent-hover: #0842a0;
-  --rl-accent-text: #ffffff;
-  --rl-selected: #eef3fd;
-  --rl-selected-text: #0b3d91;
-  --rl-focus: #0b57d0;
-  --rl-danger: #b3261e;
+  --rl-accent: var(--ui-accent);
+  --rl-accent-text: var(--ui-on-ink);
+  --rl-selected: var(--ui-accent-soft);
+  --rl-selected-text: var(--ui-accent);
+  --rl-focus: var(--ui-accent);
+  --rl-danger: var(--ui-danger);
   /* 注意（射影の問題、未適用の値など）。色だけで伝えず、記号と文言を添える */
-  --rl-warn-surface: #fff4e5;
-  --rl-warn-text: #7a4a00;
-  --rl-warn-icon: #a15c00;
-  --rl-warn-border: #e8862a;
+  --rl-warn-surface: var(--ui-warning-soft);
+  --rl-warn-text: var(--ui-warning);
+  --rl-warn-icon: var(--ui-warning);
+  --rl-warn-border: var(--ui-warning);
 
   /* 余白（4px 基準） */
   --rl-space-1: 4px;
@@ -44,7 +47,7 @@
   --rl-space-4: 16px;
 
   /* 文字（本文 13.5px、行間 1.5。アラビア文字の記号が切れないよう詰めすぎない） */
-  --rl-font-family: Inter, 'Noto Sans JP', system-ui, sans-serif;
+  --rl-font-family: var(--ui-font);
   --rl-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --rl-font-arabic: 'Noto Naskh Arabic', 'Geeza Pro', 'Arial', serif;
   --rl-font-xs: 11.5px;
@@ -54,19 +57,19 @@
   --rl-leading: 1.5;
 
   /* 形 */
-  --rl-radius: 6px;
-  --rl-radius-float: 8px;
+  --rl-radius: var(--ui-radius);
+  --rl-radius-float: var(--ui-radius-float);
   --rl-border-width: 1px;
   /* 影は浮いた操作部とメニューだけに使う */
-  --rl-shadow: 0 1px 2px rgb(31 35 40 / 0.06), 0 4px 12px rgb(31 35 40 / 0.08);
-  --rl-shadow-menu: 0 4px 16px rgb(31 35 40 / 0.16);
+  --rl-shadow: var(--ui-shadow);
+  --rl-shadow-menu: var(--ui-shadow);
 
   /* 操作の大きさ（クリックの領域は 32px 以上。D-65） */
   --rl-control-size: 32px;
   --rl-control-size-lg: 36px;
 
   /* フォーカスの線 */
-  --rl-focus-ring: 3px solid var(--rl-focus);
+  --rl-focus-ring: var(--ui-focus-ring);
 
   /* 画面の骨格（D-62） */
   --rl-panel-width: 360px;

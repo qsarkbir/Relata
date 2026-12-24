@@ -170,12 +170,12 @@
   min-inline-size: 0;
 }
 .time-controls .time-play {
-  background: var(--rl-accent);
-  color: var(--rl-accent-text);
+  background: var(--ui-ink);
+  color: var(--ui-on-ink);
   border-radius: 18px;
 }
 .time-controls .time-play:hover:not(:disabled) {
-  background: var(--rl-accent-hover);
+  background: var(--ui-ink-hover);
 }
 .time-controls .time-play .icon {
   inline-size: 16px;
@@ -231,7 +231,7 @@
 .time-controls .rl-tabs {
   margin-inline: 8px;
   padding: 3px;
-  border: var(--rl-border-width) solid var(--rl-border-float);
+  border: var(--rl-border-width) solid var(--rl-border);
   border-radius: var(--rl-radius-float);
 }
 .time-controls .rl-tab {
