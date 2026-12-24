@@ -29,6 +29,7 @@ import {
   setCalendar,
   calendarValue,
   expectFilterChips,
+  openTimeFilter,
 } from './support';
 import { importPair } from './uc-support';
 
@@ -51,9 +52,6 @@ function conditions(page: Page): Locator {
 }
 function bottom(page: Page): Locator {
   return workArea(page);
-}
-function timeSection(page: Page): Locator {
-  return page.locator('details#filter-time');
 }
 function nodes(page: Page): Locator {
   return page.locator('.graph-canvas #graph-view-nodes > [data-id]');
@@ -78,7 +76,7 @@ async function bar(page: Page, period: string): Promise<string> {
   return found;
 }
 async function applyTime(page: Page, start: string, end: string): Promise<void> {
-  const section = timeSection(page);
+  const section = await openTimeFilter(page);
   await section.getByLabel('開始').fill(start);
   await section.getByLabel('終了').fill(end);
   await section.getByRole('button', { name: '適用' }).click();
@@ -151,13 +149,13 @@ test('UC-5 / FR-FL-03: 幅を保ったまま時間で絞り込む。幅が範囲
   await expect(counts(page)).toContainText('1 / 7 ノード');
   await expect(nodes(page)).toHaveCount(1);
   // 「収まる」にすると、幅が範囲からはみ出す a1 は外れる（即時に反映される）。
-  await timeSection(page).getByLabel('範囲との関係').selectOption('within');
+  await (await openTimeFilter(page)).getByLabel('範囲との関係').selectOption('within');
   await expect(counts(page)).toContainText('0 / 7 ノード');
   // 範囲を 1040〜1060 年にすると、a1 の幅（1045〜1055）が収まるので残る。
   await applyTime(page, '1040', '1060');
   await expect(counts(page)).toContainText('1 / 7 ノード');
   // 重なる、に戻して、ヒジュラ暦（505 AH）と、範囲（1100-1150）を同時に拾う。
-  await timeSection(page).getByLabel('範囲との関係').selectOption('overlaps');
+  await (await openTimeFilter(page)).getByLabel('範囲との関係').selectOption('overlaps');
   await applyTime(page, '1105', '1115');
   // a2（1100〜1150）と a3（505 AH = 1111〜1112 年ごろ）。
   await expect(counts(page)).toContainText('2 / 7 ノード');

@@ -72,6 +72,6 @@
   --rl-focus-ring: var(--ui-focus-ring);
 
   /* 画面の骨格（D-62） */
-  --rl-panel-width: 360px;
+  --rl-panel-width: 308px;
   --rl-band-collapsed: 52px;
 }

@@ -35,6 +35,7 @@ import {
   closeMenu,
   menuButton,
   menuItem,
+  nodeTypeCheckbox,
 } from './support';
 
 test.use({ locale: 'ja-JP' });
@@ -54,7 +55,7 @@ test.describe('UC-6 / FR-PJ-01: 保存と読み込みの往復', () => {
     await startApp(page);
     await openProject(page, 'maghrib-filtered.relata.json');
     // 操作: フィルタを 1 つ足す（ノード型「タイプ 1」）。
-    await page.getByRole('checkbox', { name: 'タイプ 1' }).check();
+    await (await nodeTypeCheckbox(page, 'タイプ 1')).check();
     await expect(appliedRegion(page).getByRole('listitem')).toHaveCount(3);
     const savedCounts = await counts(page).textContent();
     const appliedItems = appliedRegion(page).getByRole('listitem');
@@ -332,7 +333,7 @@ test.describe('FR-PJ-02: 自動保存', () => {
     await waitForAutosave(page);
     const initial = await readAutosave(page);
     // 配置済みノードの絞り込みなら座標更新は起きない。この明示操作から1秒を測る。
-    await page.getByRole('checkbox', { name: 'タイプ 1', exact: true }).check();
+    await (await nodeTypeCheckbox(page, 'タイプ 1')).check();
     await page.clock.runFor(900);
     expect(await readAutosave(page)).toBe(initial);
     await page.clock.runFor(200);
@@ -345,7 +346,7 @@ test.describe('FR-PJ-02: 自動保存', () => {
   }) => {
     await startApp(page);
     await openProject(page, 'maghrib-filtered.relata.json');
-    await page.getByRole('checkbox', { name: 'タイプ 1' }).check();
+    await (await nodeTypeCheckbox(page, 'タイプ 1')).check();
     // 待ち: 最新の状態（フィルタ 3 つ）が保存先に入るまで（保存の完了を知らせる画面が無いので、IndexedDB を調べる）。
     await waitForAutosave(page, (s) => s.view.filter.filters.length === 3);
     const before = await counts(page).textContent();

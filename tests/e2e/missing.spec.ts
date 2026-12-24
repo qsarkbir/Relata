@@ -16,6 +16,8 @@ import {
   workArea,
   counts,
   openMainView,
+  nodeTypeCheckbox,
+  openTextSearch,
 } from './support';
 
 test.use({ locale: 'ja-JP' });
@@ -55,7 +57,7 @@ test('FR-VG-12: データ表示の「欠損」は属性ごとに、絞り込み�
   await expect(table.getByRole('columnheader', { name: '判読不能' })).toBeVisible();
   // 絞り込みを変えると数え直す: タイプ 2 だけに絞る前後で、絞り込み後の件数が変わる。
   const before = await row('地名', 'filtered').textContent();
-  await page.getByRole('checkbox', { name: 'タイプ 2' }).check();
+  await (await nodeTypeCheckbox(page, 'タイプ 2')).check();
   await expect(row('地名', 'filtered').getByTestId('missing-total')).toHaveText(/^1（25%）$/);
   expect(before).not.toContain('1（25%）');
   await expect(row('地名', 'whole').getByTestId('missing-total')).toHaveText(/^4（26\.7%）$/);
@@ -108,7 +110,7 @@ test('FR-VG-12: 絞り込みで 0 件のとき、データなしと区別して�
   await openMissing(page);
   await expect(page.getByText('絞り込みで 0 件です')).toBeHidden();
   // ノードのテキスト検索で、合うものが無い条件にする（表の E2E と同じ手順）。
-  const search = page.getByRole('search', { name: 'ノードのテキスト検索' });
+  const search = await openTextSearch(page, 'ノード');
   await search.getByRole('searchbox').fill('zzzz-none');
   await search.getByRole('button', { name: '検索', exact: true }).click();
   await expect(page.getByText('絞り込みで 0 件です')).toBeVisible();
@@ -175,7 +177,7 @@ test.describe('時期ごとの欠損率（サンプル）', () => {
   }) => {
     await page.goto('./');
     await loadSample(page);
-    const search = page.getByRole('search', { name: 'ノードのテキスト検索' });
+    const search = await openTextSearch(page, 'ノード');
     await search.getByRole('searchbox').fill('zzzz-none');
     await search.getByRole('button', { name: '検索', exact: true }).click();
     await openMissing(page);

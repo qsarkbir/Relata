@@ -55,7 +55,7 @@ export function EncodingControls({ dataset, settings, onChange, showShape = true
           ? 'community'
           : 'metric:' + color.metric;
   return (
-    // 【なぜ】見出しと開閉は、表示の設定の引き出しの節（CollapsibleSection）が持つ。ここでは中身だけを返す。
+    // 【なぜ】見出しと開閉は、表示の設定の引き出しの節（PanelSection）が持つ。ここでは中身だけを返す。
     <div className="graph-encoding">
       <label>
         {t('graph.sizeSource')}{' '}

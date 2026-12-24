@@ -15,6 +15,7 @@ import {
   searchBox,
   selectNode,
   startApp,
+  nodeTypeCheckbox,
 } from './support';
 
 test.use({ locale: 'ja-JP' });
@@ -41,7 +42,7 @@ test.describe('日本語の画面', () => {
     await expect(counts(page)).toHaveText('14 / 15 ノード · 17 / 17 エッジ');
     // 既定のままなら、チップは出さない。
     await expect(conditionChips(page)).toHaveCount(0);
-    await page.getByRole('checkbox', { name: 'タイプ 2' }).check();
+    await (await nodeTypeCheckbox(page, 'タイプ 2')).check();
     await expect(counts(page)).toHaveText('4 / 15 ノード · 2 / 17 エッジ');
     const chip = conditionChips(page).getByRole('button', { name: /^ノード ノード型: タイプ 2$/ });
     await expect(chip).toBeVisible();
@@ -57,7 +58,7 @@ test.describe('日本語の画面', () => {
   test('FR-FL-08: チップを押すと、畳んだパネルでも開いて一覧へ移る。2 つ以上で「すべて解除」が出る', async ({
     page,
   }) => {
-    await page.getByRole('checkbox', { name: 'タイプ 2' }).check();
+    await (await nodeTypeCheckbox(page, 'タイプ 2')).check();
     await page.getByRole('radio', { name: 'どちらかの端が通過したとき' }).check();
     // 左のパネルを畳んでも、件数とチップは浮いて残る（Design の「パネルを畳んだ状態」）。
     await page.getByRole('button', { name: 'パネルを畳む' }).click();
@@ -156,14 +157,14 @@ test.describe('日本語の画面', () => {
     await expect(page.getByRole('button', { name: '位置を固定', exact: true })).toBeVisible();
     // p6 はタイプ 2 ではない。
     await openPanelTab(page, '絞り込み');
-    await page.getByRole('checkbox', { name: 'タイプ 2' }).check();
+    await (await nodeTypeCheckbox(page, 'タイプ 2')).check();
     await openPanelTab(page, '詳細');
     const card = page.getByRole('region', { name: '選択したノードの詳細' });
     await expect(card).toContainText('表示されていません');
     await expect(page.getByRole('button', { name: '位置を固定', exact: true })).toBeHidden();
     // 解除すると、また表示されて操作できる。
     await openPanelTab(page, '絞り込み');
-    await page.getByRole('checkbox', { name: 'タイプ 2' }).uncheck();
+    await (await nodeTypeCheckbox(page, 'タイプ 2')).uncheck();
     await openPanelTab(page, '詳細');
     await expect(page.getByRole('button', { name: '位置を固定', exact: true })).toBeVisible();
   });

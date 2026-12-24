@@ -1,10 +1,13 @@
 import { useId, useState } from 'react';
 import type { MissingPolicy, Target } from '../../core/filter';
 import type { AttributeDef } from '../../core/model';
-import { useFilter, useT } from '../hooks';
+import { useFilter, useT, useUi } from '../hooks';
+import { getNumberFormat } from '../intl';
+import { ConditionRow } from '../ui/ConditionRow';
 import type { FilterOfKind } from './activeFilters';
 import { DuplicateNotice } from './DuplicateNotice';
 import { rangeFilterId } from './filterIds';
+import { rangeText } from './filterText';
 import { parseNumber } from './parseNumber';
 
 /** 数値の範囲 1 属性の部品の入力。 */
@@ -34,6 +37,7 @@ interface RangeControlProps {
  */
 export function RangeControl({ target, def, active, duplicates, excluded }: RangeControlProps) {
   const t = useT();
+  const locale = useUi((s) => s.locale);
   const add = useFilter((s) => s.add);
   const remove = useFilter((s) => s.remove);
   // 【なぜ】aria-describedby の ID は useId で作る。属性名に空白などが入っていても壊れない。
@@ -97,10 +101,12 @@ export function RangeControl({ target, def, active, duplicates, excluded }: Rang
     [error === null ? null : errorId, dirty ? dirtyId : null].filter((x) => x !== null).join(' ') ||
     undefined;
   return (
-    <details className="range">
-      <summary>
-        <bdi>{def.label}</bdi>
-      </summary>
+    <ConditionRow
+      name={<bdi>{def.label}</bdi>}
+      {...(active === undefined
+        ? {}
+        : { value: rangeText(t, getNumberFormat(locale), active.min, active.max) })}
+    >
       <DuplicateNotice count={duplicates} />
       <form
         onSubmit={(e) => {
@@ -166,6 +172,6 @@ export function RangeControl({ target, def, active, duplicates, excluded }: Rang
       {excluded !== undefined && (
         <p className="hint">{t('filter.range.excluded', { count: excluded })}</p>
       )}
-    </details>
+    </ConditionRow>
   );
 }

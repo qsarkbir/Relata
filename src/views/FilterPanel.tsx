@@ -144,7 +144,9 @@ function PanelBody({ dataset }: PanelBodyProps) {
       })}
 
       {/* FR-FL-03: 時間の節。対象ごとの時間の条件を、日付の出どころを選んで設定する。 */}
-      <TimeControl dataset={dataset} filters={state.filters} />
+      <section aria-label={t('filter.time.title')}>
+        <TimeControl dataset={dataset} filters={state.filters} />
+      </section>
 
       <fieldset className="filter-rules" id={FILTER_RULES_ID} tabIndex={-1}>
         <legend>{t('filter.rules')}</legend>

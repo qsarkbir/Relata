@@ -1,16 +1,16 @@
 import { useId, useMemo, useState } from 'react';
-import { dateAttributes, timeDataExtent } from '../../core/filter';
+import { dateAttributes, describeTimeFilter, timeDataExtent } from '../../core/filter';
 import type { FilterDef, Target } from '../../core/filter';
 import type { MissingPolicy, TimeMatch } from '../../core/filter';
 import type { Dataset } from '../../core/model';
 import { describeDayRange, inputCalendarOf, type DisplayCalendarId } from '../../core/time';
 import { useDisplay, useFilter, useT } from '../hooks';
-import { CollapsibleSection } from '../ui/CollapsibleSection';
+import { ConditionRow } from '../ui/ConditionRow';
 import { Field } from '../ui/Field';
 import { findFilters } from './activeFilters';
 import { DuplicateNotice } from './DuplicateNotice';
 import { timeFilterId } from './filterIds';
-import { renderingsText } from './timeText';
+import { renderingsText, timeBoundText } from './timeText';
 import { formatTimeInput, resolveTimeInput, sourceToValue, valueToSource } from './timeInput';
 import type { TimeInputError } from './timeInput';
 
@@ -203,6 +203,8 @@ export function TimeControl({ dataset, filters }: TimeControlProps) {
       .join(' ') || undefined;
   const invalid = (field: 'start' | 'end'): boolean =>
     error !== null && (error.field === undefined || error.field === field);
+  // 行の右に出す今の値。編集中の対象の条件を先に、無ければもう一方の対象の条件を出す（使っていることが分かるように）。
+  const shown = active ?? firstTime;
   const extentText =
     extent === undefined
       ? undefined
@@ -212,7 +214,13 @@ export function TimeControl({ dataset, filters }: TimeControlProps) {
         );
 
   return (
-    <CollapsibleSection title={t('filter.time.title')} id={TIME_SECTION_ID} defaultOpen>
+    <ConditionRow
+      name={t('filter.time.title')}
+      id={TIME_SECTION_ID}
+      {...(shown === undefined
+        ? {}
+        : { value: timeBoundText(t, describeTimeFilter(shown, dataset, display)) })}
+    >
       <form
         className="time-control"
         onSubmit={(e) => {
@@ -331,7 +339,7 @@ export function TimeControl({ dataset, filters }: TimeControlProps) {
           </>
         )}
       </form>
-    </CollapsibleSection>
+    </ConditionRow>
   );
 }
 

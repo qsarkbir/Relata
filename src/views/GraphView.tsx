@@ -35,7 +35,7 @@ import type { FigureRequest } from './figureExport';
 import { buildFigureLegend } from './figureLegend';
 import { Icon } from './ui/icons';
 import { InfoTip } from './ui/InfoTip';
-import { PanelSection } from './ui/CollapsibleSection';
+import { PanelSection } from './ui/PanelSection';
 import { Field } from './ui/Field';
 import { LayoutMethodControls, NoCoordinatesNote } from './LayoutMethodControls';
 import { effectiveGeoAttrs, geoInputsFor, geoLayoutState } from './geoInputs';
@@ -1085,7 +1085,6 @@ export function GraphView({ active = true }: { readonly active?: boolean }) {
         <div className="panel-action-row">
           <button
             type="button"
-            className="rl-primary"
             disabled={busy}
             onClick={() => {
               refitAfterLayout.current = true;

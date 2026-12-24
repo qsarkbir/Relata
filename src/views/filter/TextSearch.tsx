@@ -4,6 +4,7 @@ import { useFilter, useT } from '../hooks';
 import type { FilterOfKind } from './activeFilters';
 import { DuplicateNotice } from './DuplicateNotice';
 import { textFilterId } from './filterIds';
+import { ConditionRow } from '../ui/ConditionRow';
 import { InfoTip } from '../ui/InfoTip';
 
 /** テキスト検索の部品の入力。 */
@@ -46,64 +47,71 @@ export function TextSearch({ target, active, duplicates }: TextSearchProps) {
   const label = t(target === 'node' ? 'filter.search.titleNode' : 'filter.search.titleEdge');
 
   return (
-    <form
-      className="text-search"
-      role="search"
-      aria-label={label}
-      onSubmit={(e) => {
-        e.preventDefault();
-        const id = active?.id ?? textFilterId(target);
-        if (query.trim() === '') {
-          if (active !== undefined) remove(id);
-        } else if (active === undefined || dirty || active.matching !== matching) {
-          // 【なぜ】内容が適用中のものと同じなら追加しない（履歴に空振りを積まない）。
-          add({ id, kind: 'text', target, query, matching });
-        }
-      }}
+    <ConditionRow
+      name={t('filter.search.title')}
+      {...(active === undefined ? {} : { value: <bdi>{active.query}</bdi> })}
     >
-      <DuplicateNotice count={duplicates} />
-      <div className="label-row">
-        <label htmlFor={inputId}>
-          {t(target === 'node' ? 'filter.search.queryNode' : 'filter.search.queryEdge')}
-        </label>
-        <InfoTip
-          topic={t(target === 'node' ? 'filter.search.queryNode' : 'filter.search.queryEdge')}
-        >
-          <p>{t(target === 'node' ? 'filter.search.target.node' : 'filter.search.target.edge')}</p>
-        </InfoTip>
-      </div>
-      {/* 【なぜ】検索語はアラビア文字などの右から左の文字も入る。dir="auto" で入力の向きを文字から決める。 */}
-      <input
-        id={inputId}
-        type="search"
-        dir="auto"
-        value={query}
-        aria-describedby={dirty ? dirtyId : undefined}
-        onChange={(e) => {
-          setQuery(e.currentTarget.value);
+      <form
+        className="text-search"
+        role="search"
+        aria-label={label}
+        onSubmit={(e) => {
+          e.preventDefault();
+          const id = active?.id ?? textFilterId(target);
+          if (query.trim() === '') {
+            if (active !== undefined) remove(id);
+          } else if (active === undefined || dirty || active.matching !== matching) {
+            // 【なぜ】内容が適用中のものと同じなら追加しない（履歴に空振りを積まない）。
+            add({ id, kind: 'text', target, query, matching });
+          }
         }}
-      />
-      <label>
-        {t('filter.search.matching')}
-        <select
-          value={matching}
+      >
+        <DuplicateNotice count={duplicates} />
+        <div className="label-row">
+          <label htmlFor={inputId}>
+            {t(target === 'node' ? 'filter.search.queryNode' : 'filter.search.queryEdge')}
+          </label>
+          <InfoTip
+            topic={t(target === 'node' ? 'filter.search.queryNode' : 'filter.search.queryEdge')}
+          >
+            <p>
+              {t(target === 'node' ? 'filter.search.target.node' : 'filter.search.target.edge')}
+            </p>
+          </InfoTip>
+        </div>
+        {/* 【なぜ】検索語はアラビア文字などの右から左の文字も入る。dir="auto" で入力の向きを文字から決める。 */}
+        <input
+          id={inputId}
+          type="search"
+          dir="auto"
+          value={query}
+          aria-describedby={dirty ? dirtyId : undefined}
           onChange={(e) => {
-            const next: TextMatching = e.currentTarget.value === 'strict' ? 'strict' : 'loose';
-            setMatching(next);
-            // 適用中なら、照合の強さだけ即時に反映する（検索語は適用中の値のまま）。
-            if (active !== undefined) add({ ...active, matching: next });
+            setQuery(e.currentTarget.value);
           }}
-        >
-          <option value="loose">{t('filter.search.loose')}</option>
-          <option value="strict">{t('filter.search.strict')}</option>
-        </select>
-      </label>
-      <button type="submit">{t('filter.search.apply')}</button>
-      {dirty && (
-        <p id={dirtyId} className="hint">
-          {t('filter.unapplied')}
-        </p>
-      )}
-    </form>
+        />
+        <label>
+          {t('filter.search.matching')}
+          <select
+            value={matching}
+            onChange={(e) => {
+              const next: TextMatching = e.currentTarget.value === 'strict' ? 'strict' : 'loose';
+              setMatching(next);
+              // 適用中なら、照合の強さだけ即時に反映する（検索語は適用中の値のまま）。
+              if (active !== undefined) add({ ...active, matching: next });
+            }}
+          >
+            <option value="loose">{t('filter.search.loose')}</option>
+            <option value="strict">{t('filter.search.strict')}</option>
+          </select>
+        </label>
+        <button type="submit">{t('filter.search.apply')}</button>
+        {dirty && (
+          <p id={dirtyId} className="hint">
+            {t('filter.unapplied')}
+          </p>
+        )}
+      </form>
+    </ConditionRow>
   );
 }

@@ -3,6 +3,7 @@ import { useFilter, useT } from '../hooks';
 import type { FilterOfKind } from './activeFilters';
 import { DuplicateNotice } from './DuplicateNotice';
 import { NODE_TYPE_FILTER_ID } from './filterIds';
+import { ConditionRow } from '../ui/ConditionRow';
 import { InfoTip } from '../ui/InfoTip';
 
 /** ノード型の部品の入力。 */
@@ -39,15 +40,26 @@ export function NodeTypeControl({ nodeTypes, active, duplicates }: NodeTypeContr
     else add({ id: fid, kind: 'nodeType', include });
   };
 
+  // 行の右に出す今の値。1 つだけなら型の名前、2 つ以上なら数を出す。
+  const [first] = active?.include ?? [];
+  const current =
+    first === undefined ? undefined : selected.size === 1 ? (
+      <bdi>{nodeTypes.find((nt) => nt.id === first)?.label ?? first}</bdi>
+    ) : (
+      t('filter.facet.selected', { count: selected.size })
+    );
+
   return (
-    <fieldset className="node-types">
-      <legend>
-        {t('filter.nodeTypes')}{' '}
+    <ConditionRow
+      name={t('filter.nodeTypes')}
+      {...(current === undefined ? {} : { value: current })}
+    >
+      <DuplicateNotice count={duplicates} />
+      <div className="info-row">
         <InfoTip topic={t('filter.nodeTypes')}>
           <p>{t('filter.nodeTypes.hint')}</p>
         </InfoTip>
-      </legend>
-      <DuplicateNotice count={duplicates} />
+      </div>
       <ul className="facet-list">
         {nodeTypes.map((nt) => (
           <li key={nt.id}>
@@ -64,6 +76,6 @@ export function NodeTypeControl({ nodeTypes, active, duplicates }: NodeTypeContr
           </li>
         ))}
       </ul>
-    </fieldset>
+    </ConditionRow>
   );
 }

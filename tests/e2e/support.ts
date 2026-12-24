@@ -386,6 +386,49 @@ export async function openAttr(page: Page, label: string): Promise<Locator> {
   return box;
 }
 
+/**
+ * 「絞り込み」のノード型の行を開き、型のチェックボックスを返す（条件は 1 行に畳まれている。D-88）。
+ *
+ * @param page - ページ
+ * @param name - 型の名前
+ * @returns チェックボックス
+ */
+export async function nodeTypeCheckbox(page: Page, name: string): Promise<Locator> {
+  const box = await openAttr(page, 'ノード型');
+  return box.getByRole('checkbox', { name, exact: true });
+}
+
+/**
+ * 「絞り込み」のテキスト検索の行を開き、検索の欄（role="search"）を返す。
+ *
+ * @param page - ページ
+ * @param target - ノードかエッジ
+ * @returns 検索の欄
+ */
+export async function openTextSearch(page: Page, target: 'ノード' | 'エッジ'): Promise<Locator> {
+  const search = page.getByRole('search', { name: `${target}のテキスト検索` });
+  const heading = target === 'ノード' ? '#filter-target-node' : '#filter-target-edge';
+  const row = page
+    .locator(`.filter-target:has(${heading}) details`)
+    .filter({ has: page.locator('summary', { hasText: 'テキスト検索' }) });
+  if ((await row.getAttribute('open')) === null) await row.locator('summary').click();
+  await expect(search).toBeVisible();
+  return search;
+}
+
+/**
+ * 「絞り込み」の時間の行を開いて返す。
+ *
+ * @param page - ページ
+ * @returns 時間の行（details）
+ */
+export async function openTimeFilter(page: Page): Promise<Locator> {
+  const row = page.locator('details#filter-time');
+  if ((await row.getAttribute('open')) === null) await row.locator('summary').click();
+  await expect(row).toHaveAttribute('open', '');
+  return row;
+}
+
 /** ファセットの 1 項目（チェックボックス）。名前は「値 他の条件に合う件数…」なので、値の前方一致で選ぶ。 */
 export function facetValue(box: Locator, value: string | RegExp): Locator {
   const name =

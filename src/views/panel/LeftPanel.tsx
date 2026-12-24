@@ -23,7 +23,7 @@ import { tRich } from '../richText';
 import { SearchBox } from '../shell/SearchBox';
 import { shellStore, useShell } from '../shell/shellStore';
 import type { PanelSlotId } from '../shell/shellStore';
-import { PanelSection } from '../ui/CollapsibleSection';
+import { PanelSection } from '../ui/PanelSection';
 import { Field } from '../ui/Field';
 import { Icon } from '../ui/icons';
 import { Tabs } from '../ui/Tabs';

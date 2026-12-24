@@ -13,6 +13,7 @@ import {
   saveSvgFile,
   startApp,
   openImportWizard,
+  openTextSearch,
 } from './support';
 
 /**
@@ -61,7 +62,7 @@ test('UC-1 / FR-IN-04 / FR-VG-03 / FR-MT-04 / FR-OUT-01/02 / FR-PJ-01: 書簡を
   await expect(build).toBeHidden();
   // 【なぜ】図の自己ループ設定を指標・CSVも使うことを確認する（元表には4件ある）。
   expect(await csvText(page, 'global')).toContain('edgeCount,3,ok,directed');
-  const search = page.getByRole('search', { name: 'ノードのテキスト検索' });
+  const search = await openTextSearch(page, 'ノード');
   await search.getByRole('searchbox').fill('Group A');
   await search.getByRole('button', { name: '検索', exact: true }).click();
   await expect(counts(page)).toContainText('2 / 3 ノード');

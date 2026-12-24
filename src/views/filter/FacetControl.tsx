@@ -8,6 +8,7 @@ import type { FilterOfKind } from './activeFilters';
 import { DuplicateNotice } from './DuplicateNotice';
 import { categoryFilterId } from './filterIds';
 import { categoryKeyText } from './labels';
+import { ConditionRow } from '../ui/ConditionRow';
 import { InfoTip } from '../ui/InfoTip';
 
 /** 最初に表示する項目の数（種類の多い属性で、一覧が長くなりすぎないように）。 */
@@ -144,25 +145,23 @@ export function FacetControl({ target, def, getCounts, active, duplicates }: Fac
     );
   }
 
+  // 行の右に出す今の値。1 つだけなら値そのもの、2 つ以上なら数を出す（長い値の列で行があふれないように）。
+  const [first] = active?.include ?? [];
+  const current =
+    first === undefined ? undefined : selected.size === 1 ? (
+      <bdi>{categoryKeyText(t, first, def)}</bdi>
+    ) : (
+      t('filter.facet.selected', { count: selected.size })
+    );
   return (
-    <details
-      className="facet"
-      onToggle={(e) => {
-        setOpen(e.currentTarget.open);
-      }}
+    <ConditionRow
+      name={<bdi>{def.label}</bdi>}
+      {...(current === undefined ? {} : { value: current })}
+      onToggle={setOpen}
     >
-      <summary>
-        <bdi>{def.label}</bdi>
-        {selected.size > 0 && (
-          <span className="facet-selected">
-            {' '}
-            ({t('filter.facet.selected', { count: selected.size })})
-          </span>
-        )}
-      </summary>
       <DuplicateNotice count={duplicates} />
       {body}
-    </details>
+    </ConditionRow>
   );
 }
 
