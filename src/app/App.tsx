@@ -77,31 +77,34 @@ export function App() {
         </div>
       )}
       <div className="shell-stage" data-bottom-column>
-        <main className="shell-main" aria-label={t('app.region.main')}>
-          <MainViews />
-          {dataset === null && (
-            <div className="shell-empty">
-              <h2>{t('app.empty.title')}</h2>
-              <p>{t('app.empty.body')}</p>
-              <div className="shell-empty-actions">
-                <button
-                  type="button"
-                  className="rl-primary"
-                  onClick={() => {
-                    uiStore.getState().requestImport();
-                  }}
-                >
-                  {t('menu.import')}
-                </button>
+        {/* 【なぜ】図とお知らせを 1 つの枠に入れる。広い画面では、お知らせを図の上（失敗は上の中央、ほかは
+            左下の要約の上）に浮かべるので、時間の帯を除いた「図の枠」を基準に置けるようにするため。
+            狭い画面では枠を消し（display: contents）、お知らせを図と帯の間に並べて、帯の操作を覆わない（shell.css）。 */}
+        <div className="shell-figure">
+          <main className="shell-main" aria-label={t('app.region.main')}>
+            <MainViews />
+            {dataset === null && (
+              <div className="shell-empty">
+                <h2>{t('app.empty.title')}</h2>
+                <p>{t('app.empty.body')}</p>
+                <div className="shell-empty-actions">
+                  <button
+                    type="button"
+                    className="rl-primary"
+                    onClick={() => {
+                      uiStore.getState().requestImport();
+                    }}
+                  >
+                    {t('menu.import')}
+                  </button>
+                </div>
+                <SampleCard />
               </div>
-              <SampleCard />
-            </div>
-          )}
-        </main>
-        {/* 【なぜ】お知らせを骨格の中（図と時間の帯の間）に置く。広い画面では今までどおり図の上に
-            浮かべるが、狭い画面では図と帯の間に並べ、帯の操作を覆わないようにする（shell.css）。 */}
-        <div className="shell-notices">
-          <ProjectNotice />
+            )}
+          </main>
+          <div className="shell-notices">
+            <ProjectNotice />
+          </div>
         </div>
         {/* 【なぜ】読み込みの問題は、図では左下の要約の上に小さく出す（SettingsSummary）。要約の無いデータ表示、
             狭い画面、地図の許可待ちでは、図や表を覆わないよう、その下に 1 行で並べる（D-87）。 */}

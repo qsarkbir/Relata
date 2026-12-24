@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import type { MapPlacement } from '../state';
 import { UNPLACED_REASONS } from '../state';
 import type { NodeId } from '../core/model';
+import { Icon } from './ui/icons';
 import { useT, useUi } from './hooks';
 import { getNumberFormat } from './intl';
 
@@ -47,7 +48,7 @@ export function MapUnplaced({ placement, onPick, selected }: Props) {
           setOpen(!open);
         }}
       >
-        <span aria-hidden="true">{open ? '▾' : '▸'}</span>{' '}
+        <Icon name={open ? 'chevronDown' : 'chevronRight'} />
         {t('map.unplaced.summary', { count: nf.format(total) })}
       </button>
       <div id={bodyId} className="map-unplaced-body" hidden={!open}>

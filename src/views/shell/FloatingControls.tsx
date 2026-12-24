@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import type { MainView } from '../../core/project';
 import { uiStore, workspaceStore } from '../../state';
 import { useT, useUi, useWorkspaceView } from '../hooks';
@@ -99,6 +100,33 @@ export function ZoomControls({ labels, onZoomIn, onZoomOut, onFit, disabled }: Z
   );
 }
 
+/**
+ * 左下の要約の欄の高さを測り、CSS 変数 `--shell-summary-h` としてアプリの要素に書く。
+ *
+ * 【なぜ】お知らせ（読み込めた、など）は、この欄のすぐ上に出す（D-88）。欄の高さは、読み込みの問題や地図に
+ * 載らないノードの札が付いたり、その一覧を開いたりすると変わる。決め打ちの位置では重なるので、測って渡す。
+ *
+ * @param active - 測るか（この欄が見えているときだけ）
+ * @returns 欄の要素に付ける ref
+ */
+function useSummaryHeight(active: boolean): RefObject<HTMLDivElement | null> {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    const app = el?.closest<HTMLElement>('.app');
+    if (!active || el === null || app === null || app === undefined) return;
+    const observer = new ResizeObserver(() => {
+      app.style.setProperty('--shell-summary-h', `${String(Math.ceil(el.offsetHeight))}px`);
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      app.style.removeProperty('--shell-summary-h');
+    };
+  }, [active]);
+  return ref;
+}
+
 /** {@link SettingsSummary} の props。 */
 interface SettingsSummaryProps {
   /** このビューを表示中か。 */
@@ -123,8 +151,9 @@ export function SettingsSummary({ active, summary, above, status }: SettingsSumm
   const t = useT();
   const narrow = useNarrow();
   const displayOpen = useUi((s) => s.panelOpen && s.panelTab === 'display');
+  const root = useSummaryHeight(active && !narrow);
   return (
-    <div className="shell-summary">
+    <div className="shell-summary" ref={root}>
       {/* 【なぜ】グラフと地図は隠しても描いたままなので、見えているビューにだけ知らせを置く（重ねて描かない）。
           狭い画面ではこの欄ごと隠れるので、知らせは App が図の下に出す。 */}
       {active && !narrow && <DataIssueNotice />}
