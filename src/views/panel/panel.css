@@ -235,7 +235,6 @@
 .filter-panel > section,
 .filter-panel > .applied,
 .filter-panel > fieldset,
-.filter-panel > details,
 .metrics-panel > section {
   display: flex;
   flex-direction: column;
@@ -575,7 +574,6 @@
     .filter-panel > section,
     .filter-panel > .applied,
     .filter-panel > fieldset,
-    .filter-panel > details,
     .metrics-panel > section
   ) {
   gap: var(--pn-gap);
@@ -598,9 +596,8 @@
 .left-panel .rl-panel-section {
   position: relative;
 }
-/* 節を兼ねる fieldset（表示の規則）と details（時間）の見出しは、節の見出しと同じ形にする。 */
-.left-panel .filter-panel > fieldset > legend,
-.left-panel .filter-panel > details > summary {
+/* 節を兼ねる fieldset（表示の規則）の見出しは、節の見出しと同じ形にする。 */
+.left-panel .filter-panel > fieldset > legend {
   float: inline-start; /* 【なぜ】legend を枠の線の位置から外し、中身と同じ流れに置く（余白をそろえる） */
   inline-size: 100%;
   margin: 0 0 var(--pn-gap);
@@ -608,16 +605,6 @@
   color: var(--ui-ink);
   font-size: var(--ui-text);
   font-weight: 600;
-}
-.left-panel .filter-panel > details > summary {
-  float: none;
-  margin: 0;
-  cursor: pointer;
-}
-.left-panel .filter-panel > details .rl-section-body,
-.left-panel .filter-panel > details form {
-  margin: 0;
-  padding: 0;
 }
 /* 2. まとまりと小見出し */
 .left-panel .panel-tabpanel fieldset:where(:not(.filter-panel > fieldset)) {

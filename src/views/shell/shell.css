@@ -767,8 +767,10 @@
     overflow-y: auto;
     padding: 1px 10px 8px;
   }
+  /* 【なぜ】お知らせが無いときは余白だけを無くす。display: none にすると、読み上げの入れ物（role=alert、
+     role=status）ごと読み上げの対象から外れ、次のお知らせが読まれないことがある（D-33 (3)）。 */
   .shell-notices:not(:has(.project-notice)) {
-    display: none;
+    padding: 0;
   }
   .project-alert-slot,
   .app .project-status-slot {

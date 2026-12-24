@@ -45,6 +45,8 @@ export type ProjectNotice =
   | { readonly kind: 'autosave-cleared' }
   /** 自動保存を消せなかった。 */
   | { readonly kind: 'autosave-clear-failed' }
+  /** プロジェクトを閉じたが、別のタブが使っているので自動保存は残した（D-89）。 */
+  | { readonly kind: 'autosave-kept' }
   /** 同じアプリを別のタブでも開いている。 */
   | { readonly kind: 'other-tab' }
   /** 保存するとき、地図のタイルの URL から鍵らしい項目を除いた（D-52）。項目名だけを持つ（値は持たない）。 */

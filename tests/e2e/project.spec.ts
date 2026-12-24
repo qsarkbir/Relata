@@ -6,6 +6,7 @@
  * maghrib-filtered.relata.json は、地名と年のフィルタ、片端の規則、孤立ノードを表示する設定つき
  * （件数は「ノード 7 / 15、エッジ 6 / 17」）。
  */
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { readFileSync } from 'node:fs';
 import {
@@ -450,6 +451,50 @@ test.describe('FR-PJ-02: 自動保存', () => {
     await openProject(page, 'maghrib.relata.json');
     await expectCounts(page, [14, 15], [17, 17]);
     await expect(page.getByRole('img', { name: 'ネットワーク図' })).toBeVisible();
+  });
+
+  test('FR-PJ-05 / FR-PJ-02: 別のタブが開いている間は、「新しいプロジェクト」でも自動保存を消さない', async ({
+    page,
+    context,
+  }) => {
+    const startNew = async (tab: Page): Promise<void> => {
+      await (await menuItem(tab, '新しいプロジェクト…')).click();
+      await tab.getByRole('button', { name: '閉じて始める' }).click();
+      await expect(
+        tab.getByRole('heading', { name: 'データがまだ読み込まれていません' }),
+      ).toBeVisible();
+    };
+    const kept = (tab: Page) => tab.getByRole('status').filter({ hasText: '自動保存は残しました' });
+    // タブ A で開いて自動保存し、タブ B がそれを復元する。
+    await startApp(page);
+    await openProject(page, 'maghrib.relata.json');
+    await waitForAutosave(page);
+    const other = await context.newPage();
+    await startApp(other);
+    await expectCounts(other, [14, 15], [17, 17]);
+
+    // 操作: B で閉じる。期待: A を再読み込みしても、作業が戻る。
+    await startNew(other);
+    await expect(kept(other)).toBeVisible();
+    await page.reload();
+    await expectCounts(page, [14, 15], [17, 17]);
+
+    // 操作: B を閉じてから、A で閉じる。期待: タブが 1 つなので消える。
+    await other.close();
+    await startNew(page);
+    await expect.poll(() => readAutosave(page)).toBeNull();
+    await expect(kept(page)).toHaveCount(0);
+  });
+
+  test('NFR-07: 狭い画面で、お知らせが無いときも、読み上げの入れ物が残る（余白は取らない）', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await startApp(page);
+    const notices = page.locator('.shell-notices');
+    await expect(notices.getByRole('alert')).toHaveCount(1);
+    await expect(notices.getByRole('status')).not.toHaveCount(0);
+    expect(await notices.evaluate((el) => el.getBoundingClientRect().height)).toBe(0);
   });
 
   const unavailable = [

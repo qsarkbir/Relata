@@ -730,6 +730,8 @@ export const en = {
   'project.dismiss': 'Close',
   'project.autosave.cleared':
     'Cleared the saved copy. If you keep working, it will be autosaved again.',
+  'project.autosave.kept':
+    'The autosave was kept because Relata is open in another tab. It will be restored next time.',
   'project.autosave.clearFailed':
     "Could not clear the autosave. Delete this site's data in the browser settings.",
   'project.autosave.quota': 'Not enough storage space to autosave. Use Save to keep a file.',

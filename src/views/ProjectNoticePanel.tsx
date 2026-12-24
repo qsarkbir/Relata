@@ -16,6 +16,7 @@ import { uiStore } from '../state';
 function isAlert(n: Notice): boolean {
   switch (n.kind) {
     case 'autosave-cleared':
+    case 'autosave-kept':
     case 'other-tab':
     case 'tile-keys-stripped':
     case 'tile-url-dropped':
@@ -96,6 +97,8 @@ export function ProjectNotice() {
         return t('project.autosave.clearFailed');
       case 'autosave-cleared':
         return t('project.autosave.cleared');
+      case 'autosave-kept':
+        return t('project.autosave.kept');
       case 'other-tab':
         return t('project.otherTab');
       case 'tile-keys-stripped':

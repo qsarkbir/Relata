@@ -15,7 +15,7 @@ import type { ProjectNotice } from '../views/projectNotice';
 import { createAutosave } from './autosave';
 import type { AutosaveProblem } from './autosave';
 import { createIdbStorage } from './idbStorage';
-import { watchOtherTabs } from './tabWatch';
+import { createTabPresence, watchOtherTabs } from './tabWatch';
 
 const PROBLEM_NOTICE: Readonly<Record<AutosaveProblem, ProjectNotice>> = {
   unavailable: { kind: 'autosave-unavailable' },
@@ -24,6 +24,13 @@ const PROBLEM_NOTICE: Readonly<Record<AutosaveProblem, ProjectNotice>> = {
   stopped: { kind: 'autosave-stopped' },
   conflict: { kind: 'autosave-conflict' },
 };
+
+/** このタブが開いている印と、ほかのタブの有無（D-89）。 */
+// 【TS】型の上では `navigator.locks` は必ずあるが、https でないページや古いブラウザには無い。
+//       `| undefined` の型の変数で受けて、無い場合の扱いを型検査に確かめさせる。
+const locks: LockManager | undefined =
+  typeof navigator === 'undefined' ? undefined : navigator.locks;
+const tabPresence = createTabPresence(locks);
 
 /**
  * アプリ全体の自動保存（FR-PJ-02）。本物のストアと IndexedDB につなぐ。
@@ -49,6 +56,7 @@ export const autosave = createAutosave({
     projectNoticeStore.getState().show(PROBLEM_NOTICE[p]);
   },
   ui: uiStore,
+  otherTabsOpen: tabPresence.othersOpen,
 });
 
 /**
@@ -60,13 +68,14 @@ export async function clearAutosave(): Promise<void> {
 }
 
 /**
- * 閉じたプロジェクトの自動保存を消す（FR-PJ-05）。失敗したときだけ知らせる。
+ * 閉じたプロジェクトの自動保存を消す（FR-PJ-05）。消せなかったときと、別のタブのために残したときだけ知らせる。
  *
  * 【なぜ】消さないと、閉じたはずのプロジェクトが、次に開いたときに復元される（D-33 (9)）。
  */
 export async function discardAutosave(): Promise<void> {
-  const ok = await autosave.discard();
-  if (!ok) projectNoticeStore.getState().show({ kind: 'autosave-clear-failed' });
+  const result = await autosave.discard();
+  if (result === 'failed') projectNoticeStore.getState().show({ kind: 'autosave-clear-failed' });
+  if (result === 'kept') projectNoticeStore.getState().show({ kind: 'autosave-kept' });
 }
 
 /**
@@ -79,6 +88,7 @@ export function startTabWatch(): () => void {
   return watchOtherTabs(
     (name) => (typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel(name)),
     () => {
+      tabPresence.noteOther();
       if (told) return;
       told = true;
       projectNoticeStore.getState().show({ kind: 'other-tab' });

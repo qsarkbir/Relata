@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { watchOtherTabs } from './tabWatch';
-import type { TabChannel } from './tabWatch';
+import { createTabPresence, watchOtherTabs } from './tabWatch';
+import type { TabChannel, TabLocks } from './tabWatch';
 
 function fakeChannel() {
   const sent: unknown[] = [];
@@ -40,5 +40,49 @@ describe('watchOtherTabs', () => {
       }, on)();
     }).not.toThrow();
     expect(on).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * 共有のロックの偽物。`held` に、持っているロックの名前が並ぶ。
+ *
+ * @returns 偽物と、その中身
+ */
+function fakeLocks() {
+  const held: { name: string }[] = [];
+  const locks: TabLocks = {
+    request: (name, _options, callback) => {
+      held.push({ name });
+      return callback();
+    },
+    query: () => Promise.resolve({ held }),
+  };
+  return { held, locks };
+}
+
+describe('createTabPresence', () => {
+  it('FR-PJ-05: ロックの数で、別のタブが今も開いているかを調べる（閉じれば「無い」に戻る）', async () => {
+    const { held, locks } = fakeLocks();
+    const a = createTabPresence(locks);
+    held.push({ name: '別の用途のロック' });
+    await expect(a.othersOpen()).resolves.toBe(false);
+    createTabPresence(locks); // 2 つめのタブ
+    a.noteOther();
+    await expect(a.othersOpen()).resolves.toBe(true);
+    held.pop(); // 2 つめのタブを閉じる
+    await expect(a.othersOpen()).resolves.toBe(false);
+  });
+
+  it('FR-PJ-05: Web Locks が無い、または失敗する環境では、別のタブを見つけたことがあれば「開いている」とみなす', async () => {
+    const failing: TabLocks = {
+      request: () => Promise.reject(new Error('x')),
+      query: () => Promise.reject(new Error('x')),
+    };
+    for (const locks of [undefined, failing]) {
+      const presence = createTabPresence(locks);
+      await expect(presence.othersOpen()).resolves.toBe(false);
+      presence.noteOther();
+      await expect(presence.othersOpen()).resolves.toBe(true);
+    }
   });
 });

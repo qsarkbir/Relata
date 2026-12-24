@@ -239,7 +239,6 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M7 10h.01M10 10h.01M13 10h.01M16 10h.01M7 13.5h.01M17 13.5h.01M9.5 13.5h5" />
     </>
   ),
-  // 〇の中に「i」。Relata について（info は「！」で注意書きに使うので別にする）。
   // 書類。選んだファイル。
   file: (
     <>

@@ -37,3 +37,60 @@ export function watchOtherTabs(
     ch.close();
   };
 }
+
+/** {@link createTabPresence} が使う Web Locks の部分だけの型（テストで偽物に替えられる）。 */
+export interface TabLocks {
+  request: (
+    name: string,
+    options: { mode: 'shared' },
+    callback: () => Promise<void>,
+  ) => Promise<unknown>;
+  query: () => Promise<{ held?: readonly { name?: string }[] }>;
+}
+
+/** ほかのタブの有無。 */
+export interface TabPresence {
+  /** 今、同じアプリが別のタブでも開いているか。 */
+  readonly othersOpen: () => Promise<boolean>;
+  /** 別のタブを見つけたことを覚える（{@link watchOtherTabs} から呼ぶ。Web Locks が使えないときの判断に使う）。 */
+  readonly noteOther: () => void;
+}
+
+const TAB_LOCK = 'relata-open-tab';
+
+/**
+ * 「このタブが開いている」という印を置き、ほかのタブが今も開いているかを調べられるようにする（D-89）。
+ *
+ * 【なぜ】{@link watchOtherTabs} の合図では、見つけたタブがその後に閉じたことが分からない。Web Locks の共有の
+ * ロックをタブごとに 1 つ持つと、タブを閉じたり落ちたりしたときにブラウザが外すので、数えるだけで済む。
+ * 使えない環境では、一度でも別のタブを見つけていれば、開いているとみなす（自動保存を残す側に倒す）。
+ *
+ * @param locks - `navigator.locks`。無い環境では undefined
+ * @returns ほかのタブの有無
+ */
+export function createTabPresence(locks: TabLocks | undefined): TabPresence {
+  let seen = false;
+  let holding = false;
+  // 終わらない Promise を返すと、タブが閉じるまでロックを持ち続ける。
+  const hold = (): Promise<void> => {
+    holding = true;
+    return new Promise<void>(() => undefined);
+  };
+  // 【なぜ】失敗しても、上の「見つけたか」で判断できるので、知らせずに続ける。
+  locks?.request(TAB_LOCK, { mode: 'shared' }, hold).catch(() => undefined);
+  return {
+    noteOther: () => {
+      seen = true;
+    },
+    othersOpen: async () => {
+      if (locks === undefined || !holding) return seen;
+      try {
+        const { held = [] } = await locks.query();
+        // 自分の分の 1 つを除いて、まだあれば別のタブ。
+        return held.filter((lock) => lock.name === TAB_LOCK).length > 1;
+      } catch {
+        return seen;
+      }
+    },
+  };
+}

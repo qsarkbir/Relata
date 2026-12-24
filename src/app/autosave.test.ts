@@ -17,7 +17,7 @@ import { AUTOSAVE_DELAY_MS, createAutosave } from './autosave';
 import type { AutosaveStorage } from './autosave';
 import { createIdbStorage } from './idbStorage';
 
-function setup(storage: AutosaveStorage) {
+function setup(storage: AutosaveStorage, otherTabsOpen?: () => Promise<boolean>) {
   const data = createDataStore();
   const filter = createFilterStore();
   bindFilterToData(filter, data);
@@ -31,6 +31,7 @@ function setup(storage: AutosaveStorage) {
     now: () => '2026-11-19T00:00:00.000Z',
     onProblem,
     ui,
+    ...(otherTabsOpen === undefined ? {} : { otherTabsOpen }),
   });
   return { data, filter, notice, onProblem, ui, auto, display };
 }
@@ -335,7 +336,7 @@ describe('autosave', () => {
     // 操作: 保存待ちの変更がある状態で閉じる。
     filter.getState().setShowIsolated(!selectFilterState(filter.getState()).showIsolated);
     data.getState().setDataset(null);
-    await expect(auto.discard()).resolves.toBe(true);
+    await expect(auto.discard()).resolves.toBe('done');
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS * 2);
     expect(m.value).toBeNull();
     // 期待: 次のデータは、また自動保存される。
@@ -352,7 +353,7 @@ describe('autosave', () => {
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
     m.value = '別のタブの作業';
     data.getState().setDataset(null);
-    await expect(auto.discard()).resolves.toBe(true);
+    await expect(auto.discard()).resolves.toBe('kept');
     expect(m.value).toBe('別のタブの作業');
   });
 
@@ -364,11 +365,11 @@ describe('autosave', () => {
     expect(onProblem).toHaveBeenCalledWith('stopped');
     data.getState().setDataset(sampleDataset());
     data.getState().setDataset(null);
-    await expect(auto.discard()).resolves.toBe(true);
+    await expect(auto.discard()).resolves.toBe('done');
     expect(m.value).not.toBeNull();
   });
 
-  it('FR-PJ-05: 消すのに失敗したら false を返す', async () => {
+  it('FR-PJ-05: 消すのに失敗したら failed を返す', async () => {
     const m = memory();
     const { data, auto } = setup({ ...m, clear: () => Promise.reject(new Error('x')) });
     await auto.restore();
@@ -376,7 +377,37 @@ describe('autosave', () => {
     data.getState().setDataset(sampleDataset());
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
     data.getState().setDataset(null);
-    await expect(auto.discard()).resolves.toBe(false);
+    await expect(auto.discard()).resolves.toBe('failed');
+  });
+
+  it('FR-PJ-05: 別のタブが開いている間は、復元しただけの保存も、自分が書いた保存も消さない（D-89）', async () => {
+    const m = memory();
+    const others = { open: true };
+    const isOpen = () => Promise.resolve(others.open);
+    const a = setup(m, isOpen);
+    const b = setup(m, isOpen);
+    // タブ A が保存し、後から開いたタブ B がそれを復元する。
+    a.auto.start();
+    a.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    const saved = m.value;
+    expect(saved).not.toBeNull();
+    b.auto.start();
+    await b.auto.restore();
+    expect(b.data.getState().dataset).not.toBeNull();
+
+    // 操作: B で閉じる。期待: A の作業の保存が残る。
+    b.data.getState().setDataset(null);
+    await expect(b.auto.discard()).resolves.toBe('kept');
+    expect(m.value).toBe(saved);
+    // 操作: 逆に、書いた側の A で閉じる。期待: B のために残る。
+    a.data.getState().setDataset(null);
+    await expect(a.auto.discard()).resolves.toBe('kept');
+    expect(m.value).toBe(saved);
+    // 操作: 別のタブが閉じた後に、もう一度消す。期待: 消える。
+    others.open = false;
+    await expect(b.auto.discard()).resolves.toBe('done');
+    expect(m.value).toBeNull();
   });
 
   it('FR-PJ-02: 読み取りの間に利用者がデータを入れたら、復元は適用しない', async () => {
