@@ -31,7 +31,9 @@ export type AutosaveProblem =
   /** 保存してあったものがこのアプリより新しい版なので、自動保存を止めた。 */
   | 'stopped'
   /** 別のタブが後から自動保存したので、このタブの自動保存を止めた（上書きしない）。 */
-  | 'conflict';
+  | 'conflict'
+  /** プロジェクトを閉じたときに残した保存を、別のタブがまだ使っているので、上書きを見合わせている（D-89）。 */
+  | 'waiting';
 
 /** createAutosave の部品。 */
 export interface AutosaveDeps {
@@ -124,6 +126,10 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
   //   別のタブが後から保存したとみなして上書きしない（2026-12-12 のレビュー C-01、利用者の決定）。
   //   以前は「最後に変更したタブのものだけが残る」と知らせるだけで、別のタブの作業を黙って上書きした。
   let lastSeen: string | null | undefined;
+  // 【なぜ】閉じたときに、別のタブのために残した保存か。中身は lastSeen と同じなので、上の照合だけでは
+  //   「自分の保存」とみなされ、次のデータで上書きしてしまう（PR #93 の再レビュー）。
+  let keptForOthers = false;
+  const othersOpen = async (): Promise<boolean> => (await deps.otherTabsOpen?.()) ?? false;
   const isStopped = (): boolean => stopped;
 
   // 【なぜ】失敗は黙らせない。ただし毎回知らせると邪魔なので、種類ごとに一度だけ。動作は続ける。
@@ -170,10 +176,18 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
         problem('conflict');
         return;
       }
+      // 【なぜ】残した保存は、別のタブが開いている間は上書きしない。自動保存は止めずに見合わせるだけにし、
+      //   別のタブが閉じた後の次の変更から、また保存する。
+      if (current !== null && keptForOthers && (await othersOpen())) {
+        problem('waiting');
+        return;
+      }
+      if (isStopped()) return;
     }
     try {
       await deps.storage.save(text);
       lastSeen = text;
+      keptForOthers = false;
       told.clear();
     } catch (e) {
       problem(classify(e));
@@ -330,7 +344,10 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
       // 【なぜ】中身が同じでも、別のタブが開いていれば残す。2 つめのタブは起動時に 1 つめの保存を復元するので、
       //   両方のタブの「最後に見た中身」が同じになる。片方で閉じて消すと、もう片方の作業が、
       //   再読み込みで戻らなくなる（PR #93 のレビュー）。
-      if ((await deps.otherTabsOpen?.()) === true) return 'kept';
+      if (await othersOpen()) {
+        keptForOthers = true;
+        return 'kept';
+      }
       // 【なぜ】待っている間に次のデータを開いていたら消さない。1 秒後の保存が上書きする。
       if (data.getState().dataset !== null) return 'done';
       try {

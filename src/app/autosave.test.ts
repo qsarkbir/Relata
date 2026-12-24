@@ -410,6 +410,52 @@ describe('autosave', () => {
     expect(m.value).toBeNull();
   });
 
+  it('FR-PJ-05 / FR-PJ-02: 残した保存は、次のデータを開いても、別のタブが開いている間は上書きしない（D-89）', async () => {
+    const m = memory();
+    const others = { open: true };
+    const isOpen = () => Promise.resolve(others.open);
+    const a = setup(m, isOpen);
+    const b = setup(m, isOpen);
+    a.auto.start();
+    a.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    b.auto.start();
+    await b.auto.restore();
+    b.data.getState().setDataset(null);
+    await expect(b.auto.discard()).resolves.toBe('kept');
+    const saved = m.value;
+
+    // 操作: B で次のデータを開く。期待: A の保存は残り、見合わせていることを知らせる。
+    b.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(m.value).toBe(saved);
+    expect(m.saves).toBe(1);
+    expect(b.onProblem.mock.calls).toEqual([['waiting']]);
+    // 操作: A を閉じてから、B で変更する。期待: B の自動保存が再開する。
+    others.open = false;
+    b.filter.getState().setShowIsolated(!selectFilterState(b.filter.getState()).showIsolated);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(m.saves).toBe(2);
+    expect(a.onProblem).not.toHaveBeenCalled();
+  });
+
+  it('FR-PJ-02: 残した保存の後も、元のタブは自動保存を続けられる（D-89）', async () => {
+    const m = memory();
+    const isOpen = () => Promise.resolve(true);
+    const a = setup(m, isOpen);
+    const b = setup(m, isOpen);
+    a.auto.start();
+    a.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    await b.auto.restore();
+    b.data.getState().setDataset(null);
+    await b.auto.discard();
+    a.filter.getState().setShowIsolated(!selectFilterState(a.filter.getState()).showIsolated);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(m.saves).toBe(2);
+    expect(a.onProblem).not.toHaveBeenCalled();
+  });
+
   it('FR-PJ-02: 読み取りの間に利用者がデータを入れたら、復元は適用しない', async () => {
     const src = memory();
     const a = setup(src);

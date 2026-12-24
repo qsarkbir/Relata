@@ -710,8 +710,9 @@ export const ja = {
   'project.palladio.open': 'ウィザードで読み込む',
   'project.dismiss': '閉じる',
   'project.autosave.cleared': '保存してある分を消しました。作業を続けると、また自動保存されます。',
-  'project.autosave.kept':
-    '別のタブでも開かれているため、自動保存は残しました。次に開いたときに復元されます。',
+  'project.autosave.kept': '別のタブで保存した作業かもしれないため、自動保存は残しました。',
+  'project.autosave.waiting':
+    '別のタブの作業を上書きしないため、このタブの内容はまだ自動保存していません。別のタブを閉じると、次の変更から自動保存します。すぐに残すときは「保存」でファイルに保存してください。',
   'project.autosave.clearFailed':
     '自動保存を消せませんでした。ブラウザの設定で、このサイトのデータを削除してください。',
   'project.autosave.quota':

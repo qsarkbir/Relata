@@ -23,6 +23,7 @@ const PROBLEM_NOTICE: Readonly<Record<AutosaveProblem, ProjectNotice>> = {
   serialize: { kind: 'autosave-serialize' },
   stopped: { kind: 'autosave-stopped' },
   conflict: { kind: 'autosave-conflict' },
+  waiting: { kind: 'autosave-waiting' },
 };
 
 /** このタブが開いている印と、ほかのタブの有無（D-89）。 */

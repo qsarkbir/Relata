@@ -731,7 +731,9 @@ export const en = {
   'project.autosave.cleared':
     'Cleared the saved copy. If you keep working, it will be autosaved again.',
   'project.autosave.kept':
-    'The autosave was kept because Relata is open in another tab. It will be restored next time.',
+    'The autosave was kept because it may contain work saved in another tab.',
+  'project.autosave.waiting':
+    'This tab is not being autosaved yet, so that the work in your other tab is not overwritten. Close the other tab, and autosaving resumes with your next change. To keep your work now, use Save.',
   'project.autosave.clearFailed':
     "Could not clear the autosave. Delete this site's data in the browser settings.",
   'project.autosave.quota': 'Not enough storage space to autosave. Use Save to keep a file.',

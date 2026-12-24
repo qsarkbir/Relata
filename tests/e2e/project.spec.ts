@@ -476,6 +476,11 @@ test.describe('FR-PJ-02: 自動保存', () => {
     // 操作: B で閉じる。期待: A を再読み込みしても、作業が戻る。
     await startNew(other);
     await expect(kept(other)).toBeVisible();
+    // 操作: B で次のデータを開く。期待: A の保存を上書きせず、自動保存を見合わせていることを知らせる。
+    const saved = await readAutosave(page);
+    await openProject(other, 'maghrib-filtered.relata.json');
+    await expect(alerts(other, 'まだ自動保存していません')).toBeVisible();
+    expect(await readAutosave(page)).toBe(saved);
     await page.reload();
     await expectCounts(page, [14, 15], [17, 17]);
 
