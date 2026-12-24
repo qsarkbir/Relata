@@ -7,6 +7,7 @@
 |---|---|
 | [docs/requirements.md](docs/requirements.md) | 要件定義書（仕様書を兼ねる）。何をするか。要件 ID（`FR-…`、`NFR-…`）を定める |
 | [docs/design.md](docs/design.md) | 設計書（開発計画書を兼ねる）。どう作り、どう進めるか |
+| [docs/design-system.md](docs/design-system.md) | デザイン仕様書。色、文字、余白、部品の規則。画面を変えるときに読む |
 | [docs/progress.md](docs/progress.md) | 進行表。今どの段階にいて、次に何をするか |
 | [docs/filter-audit.md](docs/filter-audit.md) | 旧 Palladio のフィルタ精査 |
 
