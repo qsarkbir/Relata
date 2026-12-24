@@ -60,6 +60,16 @@ export async function clearAutosave(): Promise<void> {
 }
 
 /**
+ * 閉じたプロジェクトの自動保存を消す（FR-PJ-05）。失敗したときだけ知らせる。
+ *
+ * 【なぜ】消さないと、閉じたはずのプロジェクトが、次に開いたときに復元される（D-33 (9)）。
+ */
+export async function discardAutosave(): Promise<void> {
+  const ok = await autosave.discard();
+  if (!ok) projectNoticeStore.getState().show({ kind: 'autosave-clear-failed' });
+}
+
+/**
  * 別のタブの検出を始める。知らせは最初の 1 回だけ出す。
  *
  * @returns 止める関数

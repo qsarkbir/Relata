@@ -416,6 +416,42 @@ test.describe('FR-PJ-02: 自動保存', () => {
     expect(await readAutosave(page)).toBeNull();
   });
 
+  test('FR-PJ-05: 「新しいプロジェクト」で最初の画面に戻り、再読み込みしても前のデータは戻らない', async ({
+    page,
+  }) => {
+    const empty = page.getByRole('heading', { name: 'データがまだ読み込まれていません' });
+    const confirm = page.getByRole('dialog', { name: '新しいプロジェクトを始めますか？' });
+    await startApp(page);
+    // 期待: 最初の画面では、閉じるものが無いので押せない。
+    await expect(await menuItem(page, '新しいプロジェクト…')).toBeDisabled();
+    await closeMenu(page);
+    await openProject(page, 'maghrib-filtered.relata.json');
+    await openMainView(page, '地図');
+    await waitForAutosave(page);
+
+    // 操作 1: 確認でやめる。期待: データはそのまま。
+    await (await menuItem(page, '新しいプロジェクト…')).click();
+    await expect(confirm.getByRole('button', { name: 'キャンセル' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(confirm).toBeHidden();
+    await expect(counts(page)).toBeVisible();
+
+    // 操作 2: 閉じて始める。期待: 最初の画面。前の知らせは残らず、自動保存も消える。
+    await (await menuItem(page, '新しいプロジェクト…')).click();
+    await confirm.getByRole('button', { name: '閉じて始める' }).click();
+    await expect(empty).toBeVisible();
+    await expect(menuButton(page)).toBeFocused();
+    await expect(loadedNotice(page)).toHaveCount(0);
+    await expect.poll(() => readAutosave(page)).toBeNull();
+    await page.reload();
+    await expect(empty).toBeVisible();
+
+    // 期待: 次に開くプロジェクトに、前のフィルタとビューが残らない（確認も出ない）。
+    await openProject(page, 'maghrib.relata.json');
+    await expectCounts(page, [14, 15], [17, 17]);
+    await expect(page.getByRole('img', { name: 'ネットワーク図' })).toBeVisible();
+  });
+
   const unavailable = [
     {
       label: 'indexedDB が無い',
@@ -475,11 +511,12 @@ test.describe('NFR-07: 保存と開くのキーボード操作', () => {
     await openProject(page, 'maghrib.relata.json');
     await page.locator('body').click({ position: { x: 1, y: 1 } });
 
-    // 操作: Tab でメニューのボタンへ進み、Enter で開いて、↓ で「プロジェクトを保存…」へ（読み込む・サンプル・開く・保存の順）。
+    // 操作: Tab でメニューのボタンへ進み、Enter で開いて、↓ で「プロジェクトを保存…」へ（読み込む・サンプル・新しい・開く・保存の順）。
     await page.keyboard.press('Tab');
     await expect(menuButton(page)).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('menuitem', { name: '表データを読み込む…' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');

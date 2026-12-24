@@ -9,7 +9,7 @@ import { bindTimelineToData, createTimelineStore } from './timelineStore';
 import { DEFAULT_BUNDLING_VIEW, DEFAULT_GRAPH_VIEW } from '../core/project';
 import { createGraphViewStore } from './graphViewStore';
 import type { GraphViewState } from './graphViewStore';
-import { applySnapshot, takeSnapshot } from './project';
+import { applySnapshot, clearProject, takeSnapshot } from './project';
 import { bindMetricsSettingsToData, createMetricsSettingsStore } from './metricsSettingsStore';
 
 const f: FilterDef = {
@@ -52,6 +52,31 @@ describe('state/project', () => {
     data.subscribe(() => updates++);
     data.getState().loadDataset(sampleDataset(), { missingTokens: [], columnCalendars: [] });
     expect(updates).toBe(1);
+  });
+
+  it('FR-PJ-05: 閉じると、データ、フィルタ、暦、年表の設定が、アプリを開いたときの状態に戻る', () => {
+    const { data, filter } = stores();
+    const display = createDisplayStore();
+    const timeline = createTimelineStore();
+    bindTimelineToData(timeline, data);
+    const first = {
+      display: display.getState().calendar,
+      timeline: timeline.getState().timeline,
+    };
+    data.getState().loadDataset(sampleDataset(), {
+      missingTokens: [],
+      columnCalendars: [],
+      encoding: 'utf-8',
+    });
+    filter.getState().add(f);
+    display.getState().setCalendar('hijri');
+    timeline.getState().patchTimeline({ target: 'edge' });
+    clearProject(data, filter, { display, timeline });
+    expect(data.getState().dataset).toBeNull();
+    expect(data.getState().importSettings).toBe(EMPTY_IMPORT_SETTINGS);
+    expect(selectFilterState(filter.getState()).filters).toHaveLength(0);
+    expect(display.getState().calendar).toBe(first.display);
+    expect(timeline.getState().timeline).toEqual(first.timeline);
   });
 
   it('FR-PJ-01: データが無ければスナップショットは null、あれば現在の状態を返す', () => {

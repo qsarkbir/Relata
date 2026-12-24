@@ -21,6 +21,7 @@ import { ConfirmDialog } from './ui/ConfirmDialog';
 import { Icon } from './ui/icons';
 import { downloadText, projectFileName } from './projectFile';
 import { localDateString } from './export/exportActions';
+import { closeProject } from './projectClose';
 import { openProjectFile } from './projectLoad';
 import { projectNoticeStore } from './projectNotice';
 
@@ -28,6 +29,8 @@ import { projectNoticeStore } from './projectNotice';
 export interface ProjectMenuProps {
   /** 自動保存を消す操作。IndexedDB は app が持つので、呼ぶ側が渡す（views は app を import しない。D-26）。 */
   readonly onClearAutosave: () => void;
+  /** プロジェクトを閉じた後に呼ぶ操作（閉じたプロジェクトの自動保存を消す。D-89）。 */
+  readonly onProjectClosed: () => void;
 }
 
 /**
@@ -37,13 +40,15 @@ export interface ProjectMenuProps {
  * 【なぜ】図（SVG・PNG・PDF）やグラフのデータ、CSV の書き出しは、別の「書き出し」のダイアログにまとめた
  * （T2-08。保存はプロジェクトだけ。保存と書き出しは別の操作）。
  *
- * @param props - 自動保存を消す操作
+ * @param props - 自動保存を消す操作、プロジェクトを閉じた後の操作
  * @returns ボタンの並び
  */
-export function ProjectMenu({ onClearAutosave }: ProjectMenuProps) {
+export function ProjectMenu({ onClearAutosave, onProjectClosed }: ProjectMenuProps) {
   const t = useT();
   const hasData = useData((s) => s.dataset !== null);
+  const title = useData((s) => s.dataset?.meta.title ?? '');
   const setOpenDialog = useUi((s) => s.setOpenDialog);
+  const confirmNew = useUi((s) => s.openDialog === 'new');
   // 【TS】`useRef<HTMLInputElement>(null)` は、型引数で「中身は input 要素」と指定する。描画前は null。
   const input = useRef<HTMLInputElement>(null);
   // 【なぜ】データがあるときは、選んだファイルをいったん持ち、確認の後で読む（D-33 (1)）。
@@ -129,6 +134,30 @@ export function ProjectMenu({ onClearAutosave }: ProjectMenuProps) {
         }}
       >
         <p>{t('save.clear.body')}</p>
+      </ConfirmDialog>
+      {/* 新しいプロジェクト（FR-PJ-05）。閉じると戻せないので、今の名前を示して確かめる。 */}
+      <ConfirmDialog
+        open={confirmNew}
+        title={t('new.title')}
+        confirmLabel={t('new.confirm')}
+        onCancel={close}
+        onConfirm={() => {
+          close();
+          closeProject();
+          onProjectClosed();
+        }}
+      >
+        <dl className="rl-compare">
+          <dt>{t('replace.current')}</dt>
+          <dd>
+            <bdi>{title}</bdi>
+          </dd>
+        </dl>
+        <p>{t('new.body')}</p>
+        <div className="rl-callout">
+          <Icon name="warning" />
+          <p>{t('new.warning')}</p>
+        </div>
       </ConfirmDialog>
       {/* 【なぜ】見えない input を、メニューの「プロジェクトを開く…」と Ctrl/⌘+O から開く（ID で探す）。 */}
       <input

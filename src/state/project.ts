@@ -1,6 +1,7 @@
 import type { StoreApi } from 'zustand/vanilla';
 
 import type { DataState } from './dataStore';
+import { EMPTY_IMPORT_SETTINGS } from './dataStore';
 import type { FilterStoreState } from './filterStore';
 import { selectFilterState } from './filterStore';
 
@@ -163,4 +164,31 @@ export function applySnapshot(
   });
   // 【なぜ】項目が無いファイル（版 3 以前、既定のままのファイル）は既定に戻す（前のプロジェクトの種を残さない）。
   targets.metrics?.getState().reset(snapshot.view.metrics);
+}
+
+/**
+ * 今のプロジェクトを閉じ、データと表示の設定をアプリを開いたときの状態に戻す（FR-PJ-05）。
+ *
+ * 【なぜ】データを null にするだけでは、データの差し替えで引き継ぐ設定（地図の背景、年表の対象、暦、帯の高さなど）が
+ * 次のプロジェクトに残る。「新しいプロジェクト」では、前の作業の設定を残さない。
+ *
+ * @param data - dataStore
+ * @param filter - filterStore
+ * @param targets - 任意の表示設定のストア
+ */
+export function clearProject(
+  data: StoreApi<DataState>,
+  filter: StoreApi<FilterStoreState>,
+  targets: ViewTargets = {},
+): void {
+  // 順序は applySnapshot と同じ（データが先。データに連動する初期化の後に、残りを既定へ戻す）。
+  data.getState().loadDataset(null, EMPTY_IMPORT_SETTINGS);
+  filter.getState().reset();
+  targets.graph?.getState().setView(null);
+  targets.workspace?.getState().reset({});
+  targets.display?.getState().setCalendar(DEFAULT_CALENDAR_DISPLAY);
+  targets.timeline?.getState().reset();
+  targets.time?.getState().reset();
+  targets.map?.getState().reset({});
+  targets.metrics?.getState().reset();
 }

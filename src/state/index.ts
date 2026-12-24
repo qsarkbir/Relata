@@ -2,7 +2,7 @@ export { createUiStore, PANEL_TABS, uiStore } from './uiStore';
 export type { DialogId, PanelTab, Task, UiState } from './uiStore';
 export { createDataStore, dataStore, EMPTY_IMPORT_SETTINGS } from './dataStore';
 export type { DataState, StoredImportSettings } from './dataStore';
-export { applySnapshot, takeSnapshot } from './project';
+export { applySnapshot, clearProject, takeSnapshot } from './project';
 export type { ProjectSnapshot, ProjectSnapshotView, ViewTargets } from './project';
 export {
   bindFilterToData,

@@ -42,10 +42,10 @@ export interface DataState {
    *
    * 【なぜ】2 回に分けると、購読者（自動保存など）が「新しい設定と古いデータ」の組を見てしまう。
    *
-   * @param dataset - 新しいデータ
+   * @param dataset - 新しいデータ。空にするときは null（{@link clearProject}）
    * @param settings - 新しい読み込みの設定
    */
-  readonly loadDataset: (dataset: Dataset, settings: StoredImportSettings) => void;
+  readonly loadDataset: (dataset: Dataset | null, settings: StoredImportSettings) => void;
 }
 
 /**

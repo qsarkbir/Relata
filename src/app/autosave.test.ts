@@ -325,6 +325,60 @@ describe('autosave', () => {
     await expect(auto.clear()).resolves.toBe(false);
   });
 
+  it('FR-PJ-05: 閉じると、このタブが書いた自動保存を消す（待っている保存も書かない）', async () => {
+    const m = memory();
+    const { data, filter, auto } = setup(m);
+    auto.start();
+    data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(m.value).not.toBeNull();
+    // 操作: 保存待ちの変更がある状態で閉じる。
+    filter.getState().setShowIsolated(!selectFilterState(filter.getState()).showIsolated);
+    data.getState().setDataset(null);
+    await expect(auto.discard()).resolves.toBe(true);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS * 2);
+    expect(m.value).toBeNull();
+    // 期待: 次のデータは、また自動保存される。
+    data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(m.value).not.toBeNull();
+  });
+
+  it('FR-PJ-05: 閉じても、別のタブが後から保存した作業は消さない（C-01）', async () => {
+    const m = memory();
+    const { data, auto } = setup(m);
+    auto.start();
+    data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    m.value = '別のタブの作業';
+    data.getState().setDataset(null);
+    await expect(auto.discard()).resolves.toBe(true);
+    expect(m.value).toBe('別のタブの作業');
+  });
+
+  it('FR-PJ-05: より新しい版の自動保存で止まっているときは、閉じても消さない（D-33 (6)）', async () => {
+    const m = memory();
+    m.value = '{"app":"Relata","formatVersion":999}';
+    const { data, auto, onProblem } = setup(m);
+    await auto.restore();
+    expect(onProblem).toHaveBeenCalledWith('stopped');
+    data.getState().setDataset(sampleDataset());
+    data.getState().setDataset(null);
+    await expect(auto.discard()).resolves.toBe(true);
+    expect(m.value).not.toBeNull();
+  });
+
+  it('FR-PJ-05: 消すのに失敗したら false を返す', async () => {
+    const m = memory();
+    const { data, auto } = setup({ ...m, clear: () => Promise.reject(new Error('x')) });
+    await auto.restore();
+    auto.start();
+    data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    data.getState().setDataset(null);
+    await expect(auto.discard()).resolves.toBe(false);
+  });
+
   it('FR-PJ-02: 読み取りの間に利用者がデータを入れたら、復元は適用しない', async () => {
     const src = memory();
     const a = setup(src);

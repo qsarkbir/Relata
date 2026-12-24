@@ -73,6 +73,11 @@ export interface ProjectNoticeState {
   readonly show: (notice: ProjectNotice) => void;
   /** 一時的な知らせを閉じる。 */
   readonly dismiss: () => void;
+  /**
+   * プロジェクトを閉じたときに、そのプロジェクトについての知らせを消す（FR-PJ-05）。
+   * 自動保存と別のタブについての知らせは、閉じた後も効いているので残す。
+   */
+  readonly projectClosed: () => void;
 }
 
 /**
@@ -99,6 +104,13 @@ export function createProjectNoticeStore() {
     },
     dismiss: () => {
       set({ notice: null });
+    },
+    projectClosed: () => {
+      set(({ notice }) => {
+        const aboutTab =
+          notice !== null && (notice.kind === 'other-tab' || notice.kind.startsWith('autosave-'));
+        return { report: null, reportOpen: false, notice: aboutTab ? notice : null };
+      });
     },
   }));
 }

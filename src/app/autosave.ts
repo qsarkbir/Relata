@@ -63,6 +63,14 @@ export interface Autosave {
    * @returns 消せたら true、失敗したら false（呼ぶ側が毎回知らせる）
    */
   readonly clear: () => Promise<boolean>;
+  /**
+   * プロジェクトを閉じた後に、このタブが書いた（または復元した）保存だけを消す（D-33 (9)、D-89）。
+   *
+   * {@link clear} と違い、別のタブが後から保存した作業や、より新しい版の保存は消さない。
+   *
+   * @returns 消すべきものを消せなかったときだけ false
+   */
+  readonly discard: () => Promise<boolean>;
 }
 
 /**
@@ -280,6 +288,34 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
       while (inflight !== undefined) {
         await inflight;
       }
+      try {
+        await deps.storage.clear();
+        lastSeen = null;
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    discard: async () => {
+      if (timer !== undefined) clearTimeout(timer);
+      timer = undefined;
+      // 閉じる前に始まっていた保存が、消した後に書き込まないよう、終わるのを待つ。
+      while (inflight !== undefined) {
+        await inflight;
+      }
+      // 【なぜ】止まっているときの保存先は、別のタブの作業か、より新しい版の保存。どちらも消さない。
+      if (isStopped()) return true;
+      let current: string | null;
+      try {
+        current = await deps.storage.load();
+      } catch {
+        // 読めない保存先からは、次に開いたときも復元されない（使えないことは、すでに知らせてある）。
+        return true;
+      }
+      // 【なぜ】最後に見た中身と違えば、別のタブが後から保存した作業なので残す（C-01 と同じ規則）。
+      if (current === null || current !== lastSeen) return true;
+      // 【なぜ】待っている間に次のデータを開いていたら消さない。1 秒後の保存が上書きする。
+      if (data.getState().dataset !== null) return true;
       try {
         await deps.storage.clear();
         lastSeen = null;

@@ -18,7 +18,7 @@ import { KeysDialog } from '../views/shell/shortcuts';
 import { useGlobalShortcuts } from '../views/shell/useGlobalShortcuts';
 import { useData, useT, useUi, useWorkspaceView } from '../views/hooks';
 import { uiStore } from '../state';
-import { clearAutosave } from './autosaveService';
+import { clearAutosave, discardAutosave } from './autosaveService';
 import { usePlaybackClock } from './playbackClock';
 import './fonts.css';
 import './ui-tokens.css';
@@ -121,6 +121,9 @@ export function App() {
       <ProjectMenu
         onClearAutosave={() => {
           void clearAutosave();
+        }}
+        onProjectClosed={() => {
+          void discardAutosave();
         }}
       />
       <ExportMenu />
