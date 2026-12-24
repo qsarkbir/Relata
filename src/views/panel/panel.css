@@ -496,7 +496,7 @@
   }
   /* 【なぜ】押せる範囲（64×22px）と見える棒（40×5px）を分ける。以前は棒そのもの（48×12px、背景との
      コントラスト約 1.4:1）だけが押せる範囲で、指で押しにくく、押せることも伝わりにくかった
-     （2026-12-12 のレビュー M-10）。棒は濃い境界の色（--rl-border-strong）にする。 */
+     （2026-12-12 のレビュー M-10）。棒は濃い境界の色（--ui-control-line）にする。 */
   .panel-handle,
   .left-panel[data-open='false'] .panel-handle {
     inset-block-start: 0;
