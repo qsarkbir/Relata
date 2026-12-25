@@ -431,6 +431,17 @@ describe('autosave', () => {
     expect(m.value).toBe(saved);
     expect(m.saves).toBe(1);
     expect(b.onProblem.mock.calls).toEqual([['waiting']]);
+    // 期待: 同じデータを変えただけでは、繰り返し知らせない。
+    b.filter.getState().setShowIsolated(!selectFilterState(b.filter.getState()).showIsolated);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(b.onProblem).toHaveBeenCalledTimes(1);
+    // 操作: もう一度閉じて、別のデータを開く。期待: 見合わせていることを、もう一度知らせる。
+    b.data.getState().setDataset(null);
+    await expect(b.auto.discard()).resolves.toBe('kept');
+    b.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(b.onProblem.mock.calls).toEqual([['waiting'], ['waiting']]);
+    expect(m.value).toBe(saved);
     // 操作: A を閉じてから、B で変更する。期待: B の自動保存が再開する。
     others.open = false;
     b.filter.getState().setShowIsolated(!selectFilterState(b.filter.getState()).showIsolated);
