@@ -126,6 +126,15 @@ describe('FR-MP-01・D-59: 地図の設定のスナップショット', () => {
     expect(map.getState().map.background).toBe('simple');
     expect(map.getState().geoSource).toBeUndefined();
   });
+
+  it('FR-VG-04: 以前の版のファイルの後に別のデータを読み込むと、地図の割り当ては今の既定（線形）に戻る', () => {
+    const data = createDataStore();
+    const map = createMapViewStore();
+    bindMapViewToData(map, data);
+    map.getState().reset({ map: OMITTED_MAP_VIEW });
+    data.getState().setDataset(sampleDataset());
+    expect(map.getState().map).toEqual(DEFAULT_MAP_VIEW);
+  });
 });
 
 describe('NFR-02・D-52: タイルの URL の鍵', () => {
