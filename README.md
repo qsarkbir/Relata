@@ -48,7 +48,7 @@ v0.4 で加わった主な機能:
 
 最初は空画面のサンプルから試せます（承認済みのマグリブの学者とスーフィーのデータと、チュートリアル用の架空の書簡網）。配置と指標の計算中は進行表示から取り消せます。公開先は [GitHub Pages](https://qsarkbir.github.io/Relata/) です。
 
-v0.4.0 の後に加えた機能（v0.4.x として出す予定。公開サイトには反映済み）: 旧 Palladio のプロジェクトファイル、GEXF・GraphML の直接の読み込み（読み込みのウィザードの「他のツールのファイルから」）と、地図・グラフで同じ地点のノードを 1 つにまとめる表示。性能測定の条件とブラウザごとの確認状況は、公開前チェックに記録しています。
+v0.4.0 の後に加えた機能（v0.4.5 として出す予定。公開サイトには反映済み）: 旧 Palladio のプロジェクトファイル、GEXF・GraphML の直接の読み込み（読み込みのウィザードの「他のツールのファイルから」）と、地図・グラフで同じ地点のノードを 1 つにまとめる表示。性能測定の条件とブラウザごとの確認状況は、公開前チェックに記録しています。
 
 > **Safari について:** Mac の Safari での動作は、2026-12-17 に確かめました。iPhone と iPad でも、2026-12-24 に確かめました。v0.1 では Chrome、Edge、Firefox と WebKit（Safari と同じ描画エンジン）での自動テストが通っています。v0.2 から v0.4 の自動テストは Chromium で行いました。
 
@@ -136,7 +136,12 @@ Main additions in v0.4:
 
 Try the samples on the empty screen (the approved Maghrib scholars and Sufis dataset, and the fictional correspondence network for the tutorial). Layout and metric jobs can be cancelled from the progress panel. The deployment URL is [GitHub Pages](https://qsarkbir.github.io/Relata/).
 
-Direct import of legacy Palladio projects, GEXF and GraphML is planned for later v0.4.x releases. The release checklist records performance measurement conditions and verification status for each browser.
+Main additions in v0.4.5:
+
+- **Import**: direct import of legacy Palladio projects, GEXF and GraphML.
+- **Node Grouping**: an option to group nodes at the same place on the map and graph.
+
+The release checklist records performance measurement conditions and verification status for each browser.
 
 > **About Safari:** Relata was checked in Safari on a Mac on 2026-12-17. It was also checked on an iPhone and an iPad on 2026-12-24. For v0.1, automated tests passed in Chrome, Edge, Firefox and WebKit, the engine Safari uses. The automated tests for v0.2 through v0.4 ran in Chromium.
 
