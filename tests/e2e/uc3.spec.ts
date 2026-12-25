@@ -117,7 +117,7 @@ test('UC-3 / FR-MP-01〜05 / FR-VG-13 / FR-OUT-06 / FR-PJ-01: 書簡の表を読
   await expect(slider).toBeEnabled();
   const note = page.getByTestId('time-state');
   await slider.fill('0');
-  await expect(note).toContainText('（累積）');
+  await expect(note).toContainText('まで');
   const early = await exportMapSvg(page);
   const last = await slider.getAttribute('max');
   await slider.fill(last ?? '0');

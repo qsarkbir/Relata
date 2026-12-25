@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_GRAPH_VIEW, parseGraphView } from './graphView';
 import { DEFAULT_BUNDLING_VIEW, parseBundlingView } from './bundlingView';
 import { parseGeoSource, resolveGeoSource } from './geoSource';
-import { DEFAULT_MAP_VIEW, parseMapView, parseMapViewDetailed } from './mapView';
+import { DEFAULT_MAP_VIEW, OMITTED_MAP_VIEW, parseMapView, parseMapViewDetailed } from './mapView';
 import { DEFAULT_WORKSPACE, parseWorkspace } from './tableView';
 
 describe('view.map（D-59、FR-MP-01）', () => {
   it('FR-MP-01: 空のオブジェクトは既定で補う（D-24）', () => {
-    expect(parseMapView({})).toEqual({ ok: true, value: DEFAULT_MAP_VIEW });
+    expect(parseMapView({})).toEqual({ ok: true, value: OMITTED_MAP_VIEW });
     expect(DEFAULT_MAP_VIEW).toMatchObject({
       background: 'osm',
       viewport: null,
@@ -56,7 +56,7 @@ describe('view.map（D-59、FR-MP-01）', () => {
       playback: { particles: 'yes' },
       bundling: 5,
     });
-    expect(r).toEqual({ ok: true, value: DEFAULT_MAP_VIEW });
+    expect(r).toEqual({ ok: true, value: OMITTED_MAP_VIEW });
   });
   it('FR-MP-01: タイルの URL は https で雛形があるものだけ。使えないものは空にする', () => {
     const url = (u: unknown) => {

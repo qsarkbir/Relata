@@ -10,6 +10,7 @@ import {
 import {
   CATEGORY_COLORS,
   DEFAULT_ENCODING,
+  OMITTED_ENCODING,
   MISSING_COLOR,
   OTHER_COLOR,
   VIRIDIS_STOPS,
@@ -339,12 +340,14 @@ describe('FR-VG-04: parseEncodingSettings', () => {
     const r = parseEncodingSettings(JSON.parse(JSON.stringify(DEFAULT_ENCODING)));
     expect(r).toEqual({ ok: true, value: DEFAULT_ENCODING });
   });
-  it('既定のスケールは平方根（D-08）', () => {
-    expect(DEFAULT_ENCODING.nodeSize.scale).toBe('sqrt');
-    expect(DEFAULT_ENCODING.edgeWidth.scale).toBe('sqrt');
+  it('FR-VG-04: 既定のスケールは線形（D-08 改訂）', () => {
+    expect(DEFAULT_ENCODING.nodeSize.scale).toBe('linear');
+    expect(DEFAULT_ENCODING.edgeWidth.scale).toBe('linear');
   });
-  it('空のオブジェクトは既定値、全項目の往復', () => {
-    expect(parseEncodingSettings({})).toEqual({ ok: true, value: DEFAULT_ENCODING });
+  it('省いた項目は以前の既定（平方根）で補う（D-08 改訂）、全項目の往復', () => {
+    expect(parseEncodingSettings({})).toEqual({ ok: true, value: OMITTED_ENCODING });
+    expect(OMITTED_ENCODING.nodeSize.scale).toBe('sqrt');
+    expect(OMITTED_ENCODING.edgeWidth.scale).toBe('sqrt');
     const full = {
       nodeSize: { source: { kind: 'metric', metric: 'degree' }, scale: 'log', min: 2, max: 30 },
       nodeColor: { kind: 'attr', attr: 'religion' },
@@ -374,7 +377,7 @@ describe('FR-VG-04: parseEncodingSettings', () => {
   });
   it('余分な項目と __proto__ は引き継がない', () => {
     const r = parseEncodingSettings(JSON.parse('{"__proto__":{"x":1},"extra":1}'));
-    expect(r).toEqual({ ok: true, value: DEFAULT_ENCODING });
+    expect(r).toEqual({ ok: true, value: OMITTED_ENCODING });
   });
 });
 

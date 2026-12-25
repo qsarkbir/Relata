@@ -1,7 +1,12 @@
 /**
  * グラフ画面の保存可能な設定（FR-PJ-01、FR-VG-09/11、NFR-08）。
  */
-import { DEFAULT_ENCODING, parseEncodingSettings, type EncodingSettings } from '../encode';
+import {
+  DEFAULT_ENCODING,
+  OMITTED_ENCODING,
+  parseEncodingSettings,
+  type EncodingSettings,
+} from '../encode';
 import { DEFAULT_GRAPH_OPTIONS, parseGraphOptions, type GraphOptions } from '../graph';
 import { parseBundlingView, type BundlingViewSettings } from './bundlingView';
 import { DEFAULT_MISSING_DISPLAY, parseMissingDisplay, type MissingDisplay } from '../missing';
@@ -56,7 +61,7 @@ export function parseGraphView(x: unknown): ParseResult<GraphViewSettings> {
   if (!isPlainObject(x)) return fail('');
   const get = (key: string): unknown => (Object.hasOwn(x, key) ? x[key] : undefined);
   const encoding = parseEncodingSettings(
-    get('encoding') === undefined ? DEFAULT_ENCODING : get('encoding'),
+    get('encoding') === undefined ? OMITTED_ENCODING : get('encoding'),
   );
   if (!encoding.ok) return fail('encoding.' + encoding.path);
   const graphOptions = parseGraphOptions(

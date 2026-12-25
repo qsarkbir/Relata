@@ -15,7 +15,7 @@ import type { MessageKey } from '../../i18n';
 import { getPlaybackAxis, getTimeAxis, selectFilterState, timeStore } from '../../state';
 import { useData, useDisplay, useFilter, useT, useTime, useTimelineView } from '../hooks';
 import { renderingsText } from '../filter/timeText';
-import { timeStateText } from '../timeFade';
+import { timePeriodText } from '../timeFade';
 import { InfoTip } from '../ui/InfoTip';
 import { Icon } from '../ui/icons';
 import './timeline.css';
@@ -41,7 +41,7 @@ interface TimeControlsProps {
 /**
  * 時間の再生の操作（FR-TM-02、FR-TM-03、D-38、R-17）。時間の帯に置く（D-49 改訂）。
  *
- * 再生、一時停止、コマ送り（前後）、時刻のつまみ、速度、方式（累積／移動窓）、窓の幅、時刻の解除。
+ * 再生、一時停止、コマ送り（前後）、時刻のつまみ、速度、方式（累積／窓内）、窓の幅、時刻の解除。
  * すべて `timeStore` の操作を呼ぶだけで、この部品は時計も写しも持たない（時計は `app/playbackClock.ts`）。
  * 再生は表示だけを変える（R-17）。時刻で絞り込むときは年表で範囲を選ぶことを、画面に書く。
  *
@@ -71,8 +71,20 @@ export function TimeControls({ variant = 'full', middle }: TimeControlsProps) {
     axis !== null && dataset !== null && getTimeAxis(dataset, timeline, display) !== axis;
   const store = timeStore.getState();
   const disabled = axis === null;
-  const text = timeStateText(t, display, { at, mode, windowYears, speed });
+  const text = timePeriodText(t, display, { at, mode, windowYears, speed });
   const binIndex = axis === null || at === null ? -1 : binIndexOfTime(at, axis);
+  // 時刻の文の欄の幅を決める、最も長くなりうる文（軸の両端を、両方の表示方式で書いたものと「未設定」）。
+  // 【なぜ】文の長さで欄の幅が変わると、隣のつまみの幅も変わり、同じ時刻でもつまみの位置が動いて見える
+  //   （2026-12-25 の利用者の指摘。D-90）。先に幅を取っておけば、再生中も方式を変えても動かない。
+  const stateSizers = useMemo(() => {
+    const texts = [t('time.none')];
+    for (const bin of [axis?.bins[0], axis?.bins.at(-1)]) {
+      if (bin === undefined) continue;
+      for (const m of TIME_MODES)
+        texts.push(timePeriodText(t, display, { at: bin.latest, mode: m, windowYears, speed }));
+    }
+    return [...new Set(texts)];
+  }, [t, display, axis, windowYears, speed]);
   const full = variant === 'full';
   // 軸の両端の年（表示の暦）。スクラバーの両側に小さく出す。
   const ends =
@@ -97,11 +109,13 @@ export function TimeControls({ variant = 'full', middle }: TimeControlsProps) {
     value: string,
     onChange: (v: string) => void,
     options: readonly (readonly [string, string])[],
+    off = false,
   ) => (
     <label className="time-inline">
       <span>{label}</span>
       <select
         value={value}
+        disabled={off}
         onChange={(e) => {
           onChange(e.currentTarget.value);
         }}
@@ -157,9 +171,16 @@ export function TimeControls({ variant = 'full', middle }: TimeControlsProps) {
         <Icon name="stepForward" />
       </button>
       {/* 【なぜ】時刻の文字は操作と同じ行に置く（行を増やさない。D-49）。 */}
-      <strong className="time-state" data-testid="time-state" dir="auto">
-        <bdi>{text === '' ? t('time.none') : text}</bdi>
-      </strong>
+      <span className="time-state-box">
+        <strong className="time-state" data-testid="time-state" dir="auto">
+          <bdi>{text === '' ? t('time.none') : text}</bdi>
+        </strong>
+        {stateSizers.map((s) => (
+          <span key={s} className="time-state time-state-sizer" aria-hidden="true">
+            {s}
+          </span>
+        ))}
+      </span>
       {middle}
       {!full && (
         <span className="time-end" aria-hidden="true" dir="auto">
@@ -208,18 +229,20 @@ export function TimeControls({ variant = 'full', middle }: TimeControlsProps) {
             },
             TIME_MODES.map((m) => [m, t(MODE_LABEL[m])] as const),
           )}
-          {mode === 'window' &&
-            select(
-              t('time.window'),
-              String(windowYears),
-              (v) => {
-                const n = Number(v);
-                if (isTimeWindowYears(n)) store.setWindowYears(n);
-              },
-              TIME_WINDOW_YEARS.map(
-                (w) => [String(w), t('time.window.option', { n: String(w) })] as const,
-              ),
-            )}
+          {/* 【なぜ】窓の幅は、累積では使わないが、消さずに押せない欄として残す。出たり消えたりすると、
+              つまみの幅が変わるため（D-90）。 */}
+          {select(
+            t('time.window'),
+            String(windowYears),
+            (v) => {
+              const n = Number(v);
+              if (isTimeWindowYears(n)) store.setWindowYears(n);
+            },
+            TIME_WINDOW_YEARS.map(
+              (w) => [String(w), t('time.window.option', { n: String(w) })] as const,
+            ),
+            mode !== 'window',
+          )}
           {select(
             t('time.speed'),
             String(speed),
@@ -245,6 +268,7 @@ export function TimeControls({ variant = 'full', middle }: TimeControlsProps) {
       )}
       <InfoTip topic={t('time.info.topic')}>
         <p data-testid="time-note-info">{t('time.noteShort')}</p>
+        <p>{t('time.note.mode')}</p>
         <p>{t('time.note')}</p>
         <p>{t('time.note.range')}</p>
       </InfoTip>

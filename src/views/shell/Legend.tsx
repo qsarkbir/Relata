@@ -18,10 +18,10 @@ import { Icon } from '../ui/icons';
  *
  * @param shape - 形
  * @param r - 半径
+ * @param c - 中心の座標（横と縦で同じ）
  * @returns path の d
  */
-function shapePath(shape: NodeShape, r: number): string {
-  const c = 7;
+function shapePath(shape: NodeShape, r: number, c: number): string {
   switch (shape) {
     case 'circle':
       return `M${String(c - r)} ${String(c)}a${String(r)} ${String(r)} 0 1 0 ${String(2 * r)} 0a${String(r)} ${String(r)} 0 1 0 ${String(-2 * r)} 0`;
@@ -34,13 +34,42 @@ function shapePath(shape: NodeShape, r: number): string {
   }
 }
 
+/** 大きさを表さない見本（色と形）の半径と、見本の欄の最小の幅（px）。 */
+const PLAIN_RADIUS = 5;
+const SWATCH_MIN = 14;
+/** 大きさの見本の半径の上限（px）。これより大きい設定では、比を保って全部を縮める。 */
+const SIZE_RADIUS_MAX = 12;
+
+/**
+ * 大きさの見本を縮める割合。
+ *
+ * 【なぜ】1 つずつ上限で切ると、違う値の丸が同じ大きさになり、凡例として読めない（2026-12-25 の利用者の
+ * 画面で「0.002」と「0.004」が同じ大きさだった）。全部に同じ割合を掛け、比を保つ。既定の大きさ（最大 10 px）
+ * では縮めないので、図のノードと同じ大きさになる。
+ *
+ * @param items - 凡例の項目
+ * @returns 0 より大きく 1 以下の割合
+ */
+function sizeSwatchRatio(items: readonly LegendItemSpec[]): number {
+  const largest = Math.max(0, ...items.map((item) => item.r ?? 0));
+  return largest > SIZE_RADIUS_MAX ? SIZE_RADIUS_MAX / largest : 1;
+}
+
 /**
  * 凡例の 1 項目の見本。
  *
- * @param props - 項目
+ * @param props - 項目、大きさの見本を縮める割合、見本の欄の幅
  * @returns 見本の SVG（文字だけの行では null）
  */
-function Swatch({ item }: { readonly item: LegendItemSpec }) {
+function Swatch({
+  item,
+  ratio,
+  column,
+}: {
+  readonly item: LegendItemSpec;
+  readonly ratio: number;
+  readonly column: number;
+}) {
   if (item.mark === 'none') return null;
   if (item.mark === 'line' || item.mark === 'arrow') {
     return (
@@ -57,11 +86,17 @@ function Swatch({ item }: { readonly item: LegendItemSpec }) {
       </svg>
     );
   }
-  // 【なぜ】大きさの見本は半径の比を保ちつつ、行の高さ（14px）に収める。
-  const r = Math.max(2.5, Math.min(6.5, item.r ?? 5));
+  const r = item.r === undefined ? PLAIN_RADIUS : item.r * ratio;
+  const side = Math.max(SWATCH_MIN, Math.ceil(2 * r));
+  // 【なぜ】欄の幅は全部の行でそろえ、文字の始まりの位置を合わせる。高さは見本ごとに要る分だけにする。
   return (
-    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-      <path d={shapePath(item.shape ?? 'circle', r)} fill={item.fill} />
+    <svg
+      width={column}
+      height={side}
+      viewBox={`${String((side - column) / 2)} 0 ${String(column)} ${String(side)}`}
+      aria-hidden="true"
+    >
+      <path d={shapePath(item.shape ?? 'circle', r, side / 2)} fill={item.fill} />
     </svg>
   );
 }
@@ -121,6 +156,8 @@ export function Legend() {
     });
   }, [nodeData, graph, settings, communities, sizeValues, cumulativeMax, t, locale]);
   if (items.length === 0) return null;
+  const ratio = sizeSwatchRatio(items);
+  const column = Math.max(SWATCH_MIN, ...items.map((item) => Math.ceil(2 * (item.r ?? 0) * ratio)));
   const label = t(open ? 'legend.collapse' : 'legend.expand');
   return (
     <section className="shell-legend shell-float" aria-labelledby="shell-legend-title">
@@ -147,7 +184,7 @@ export function Legend() {
             className={item.bold === true ? 'shell-legend-heading' : 'shell-legend-item'}
             dir="auto"
           >
-            <Swatch item={item} />
+            <Swatch item={item} ratio={ratio} column={column} />
             <bdi>{item.label}</bdi>
           </li>
         ))}

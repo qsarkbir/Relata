@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MAP_VIEW } from '../core/project';
+import { OMITTED_ENCODING } from '../core/encode';
+import { DEFAULT_GRAPH_VIEW, DEFAULT_MAP_VIEW, OMITTED_MAP_VIEW } from '../core/project';
 import { sampleDataset } from '../core/model/fixtures/sampleDataset';
 import { createDataStore } from './dataStore';
 import { bindFilterToData, createFilterStore } from './filterStore';
@@ -9,7 +10,7 @@ import {
   bindMapViewToData,
   createMapViewStore,
   geoSourceToSave,
-  isDefaultMapView,
+  isOmittableMapView,
 } from './mapViewStore';
 import { applySnapshot, takeSnapshot } from './project';
 
@@ -25,9 +26,38 @@ function stores() {
 }
 
 describe('FR-MP-01・D-59: 地図の設定のスナップショット', () => {
-  it('FR-MP-01: 既定のままなら view.map、view.geoSource、view.workspace を保存しない', () => {
-    const { data, filter, map, workspace } = stores();
-    const snap = takeSnapshot(data, filter, { map, workspace });
+  it('FR-PJ-01 / FR-VG-04: 以前の版の、グラフの設定だけがあるファイルは、地図を平方根で開く（D-08 改訂）', () => {
+    const old = stores();
+    old.graph.getState().setView({ ...DEFAULT_GRAPH_VIEW, encoding: OMITTED_ENCODING });
+    old.map.getState().reset({ map: OMITTED_MAP_VIEW });
+    const snap = takeSnapshot(old.data, old.filter, { graph: old.graph, map: old.map });
+    // 以前の版の形: 既定（当時は平方根）のままの地図の設定は、書かれていない。
+    expect(snap?.view.graph).toBeDefined();
+    expect(snap?.view.map).toBeUndefined();
+    const next = stores();
+    if (snap !== null)
+      applySnapshot(snap, next.data, next.filter, { graph: next.graph, map: next.map });
+    expect(next.map.getState().map).toEqual(OMITTED_MAP_VIEW);
+    expect(next.map.getState().map.encoding.edgeWidth.scale).toBe('sqrt');
+    expect(next.graph.getState().view?.encoding.edgeWidth.scale).toBe('sqrt');
+  });
+
+  it('FR-PJ-01 / FR-VG-04: 今の既定（線形）の地図は、保存して開き直しても線形のまま', () => {
+    const { data, filter, map, graph } = stores();
+    graph.getState().setView(DEFAULT_GRAPH_VIEW);
+    const snap = takeSnapshot(data, filter, { graph, map });
+    expect(snap?.view.map?.encoding.nodeSize.scale).toBe('linear');
+    const next = stores();
+    if (snap !== null)
+      applySnapshot(snap, next.data, next.filter, { graph: next.graph, map: next.map });
+    expect(next.map.getState().map).toEqual(DEFAULT_MAP_VIEW);
+  });
+
+  it('FR-MP-01: 省ける設定のままなら view.map、view.geoSource、view.workspace を保存しない', () => {
+    const { data, filter, map, workspace, graph } = stores();
+    graph.getState().setView(DEFAULT_GRAPH_VIEW);
+    map.getState().reset({ map: OMITTED_MAP_VIEW });
+    const snap = takeSnapshot(data, filter, { graph, map, workspace });
     expect(snap?.view.map).toBeUndefined();
     expect(snap?.view.geoSource).toBeUndefined();
     expect(snap?.view.workspace).toBeUndefined();
@@ -75,12 +105,13 @@ describe('FR-MP-01・D-59: 地図の設定のスナップショット', () => {
     expect(geoSourceToSave(undefined, { geoAttrs })).toBeUndefined();
   });
 
-  it('FR-MP-01: 表示範囲だけ null に戻した設定は既定と同じ内容とみなす', () => {
+  it('FR-MP-01: 表示範囲だけ null に戻した設定は、省いてよい内容とみなす', () => {
     const m = createMapViewStore();
+    m.getState().reset({ map: OMITTED_MAP_VIEW });
     m.getState().setViewport({ lon: 1, lat: 2, zoom: 3 });
-    expect(isDefaultMapView(m.getState().map)).toBe(false);
+    expect(isOmittableMapView(m.getState().map)).toBe(false);
     m.getState().setViewport(null);
-    expect(isDefaultMapView(m.getState().map)).toBe(true);
+    expect(isOmittableMapView(m.getState().map)).toBe(true);
   });
 
   it('FR-MP-01: データを置き換えると表示範囲と出どころは戻り、背景は保つ', () => {

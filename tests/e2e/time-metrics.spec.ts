@@ -141,6 +141,64 @@ test.describe('FR-MT-07: 時点ごとの指標', () => {
     expect(lines).toContain('d,人物 d,,,1');
   });
 
+  test('FR-MT-07 / FR-UI-02: 開いた直後も窓の大きさを変えても帯の下が大きく空かず、計算すると伸びる（D-90）', async ({
+    page,
+  }) => {
+    // 保存した高さは 400 px。計算の結果は保存しないので、開いた直後は操作の行しか無い。
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await startApp(page);
+    await openProject(page, project());
+    const p = panel(page);
+    const resizer = page.getByRole('separator', { name: '時間の帯の高さ' });
+    /** 最後の操作の下端から、段の下端までの空き。 */
+    const blank = () =>
+      p.evaluate((el) => {
+        const last = el.querySelector('.time-metrics-controls');
+        if (last === null) throw new Error('操作の行がありません');
+        return el.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom;
+      });
+    for (const size of [
+      { width: 1280, height: 720 },
+      { width: 2560, height: 1270 },
+      { width: 1024, height: 700 },
+    ]) {
+      await page.setViewportSize(size);
+      await expect(p.getByRole('button', { name: '計算', exact: true })).toBeInViewport();
+      await expect.poll(blank).toBeLessThan(60);
+    }
+    await page.setViewportSize({ width: 1280, height: 1100 });
+    // 動かす余地が無い間は、分割バーを出さない。
+    await expect(resizer).toHaveCount(0);
+    const before = (await p.boundingBox())?.height ?? 0;
+    await p.getByRole('button', { name: '計算', exact: true }).click();
+    await selectNode(page, 'b');
+    await expect(p.getByRole('table')).toBeAttached();
+    // 結果が出ると、保存した高さ（400 px）まで伸び、その先は中でスクロールする。
+    await expect.poll(async () => Math.round((await p.boundingBox())?.height ?? 0)).toBe(400);
+    expect(before).toBeLessThan(200);
+    // 分割バーで縮められ、値は段の実際の高さに合う。
+    await resizer.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(resizer).toHaveAttribute('aria-valuenow', '376');
+
+    // 低くしてから一気に広げても、中身がすべて入る高さまでしか保存しない（年表に切り替えて急に高くならない）。
+    for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowDown');
+    await expect(resizer).toHaveAttribute('aria-valuenow', '184');
+    const grip = await resizer.boundingBox();
+    if (grip === null) throw new Error('分割バーがありません');
+    const x = grip.x + grip.width / 4;
+    await page.mouse.move(x, grip.y + 4);
+    await page.mouse.down();
+    await page.mouse.move(x, grip.y - 500);
+    await page.mouse.up();
+    const grown = Math.round((await p.boundingBox())?.height ?? 0);
+    expect(grown).toBeGreaterThan(184);
+    // 年表の段の高さは「保存した高さ」なので、指標の段で見えていた高さを超えない（年表の下限より高いとき）。
+    await openBand(page, '年表');
+    const chart = page.getByRole('tabpanel', { name: '年表', exact: true });
+    await expect(chart).toHaveAttribute('style', new RegExp(`min\\(${String(grown)}px`));
+  });
+
   test('FR-MT-07: 再生の方式を変えると、結果は古いと知らせる', async ({ page }) => {
     await startApp(page);
     await openProject(page, project());

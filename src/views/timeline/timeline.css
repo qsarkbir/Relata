@@ -205,6 +205,17 @@
   flex: 1;
   min-inline-size: 0;
 }
+/* 時刻の文と、幅を取るための見えない文を、同じ升に重ねる。升の幅は、いちばん長い文で決まる（D-90）。 */
+.time-state-box {
+  display: inline-grid;
+}
+.time-state-box > * {
+  grid-area: 1 / 1;
+}
+.time-state-sizer {
+  visibility: hidden;
+  font-weight: bold;
+}
 .time-state {
   min-inline-size: 96px;
   text-align: center;

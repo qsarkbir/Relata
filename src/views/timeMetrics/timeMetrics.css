@@ -5,7 +5,9 @@
   gap: 6px;
   padding: 8px 12px;
   overflow: auto;
-  block-size: 100%;
+  /* 【なぜ】高さは中身に合わせ、段の上限（TimeBand の max-block-size）を超えた分だけスクロールする（D-90）。 */
+  flex: 0 1 auto;
+  min-block-size: 0;
   box-sizing: border-box;
 }
 .time-metrics-controls {

@@ -725,7 +725,9 @@
     flex-shrink: 0;
   }
   .time-band .bottom-body {
-    block-size: auto !important; /* style 属性の高さ（広い画面の分割バー用）を、狭い画面では使わない */
+    /* style 属性の高さと上限（広い画面の分割バー用）を、狭い画面では使わない */
+    block-size: auto !important;
+    max-block-size: none !important;
   }
   .shell-top-right {
     inset-block-start: 62px;

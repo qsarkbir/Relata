@@ -81,8 +81,21 @@ export function TimeBand() {
     return { el, inner };
   };
   /**
-   * 広げられる高さの上限。中央の列の {@link BOTTOM_MAX_RATIO} と、図が下限（240 px）を下回らない余裕の
-   * 小さいほう。いまの実際の高さより低くはしない。
+   * 時点ごとの指標の中身が、スクロールせずにすべて入る段の高さ。
+   *
+   * @returns 高さ（CSS ピクセル）。年表のときは、棒グラフがいくらでも伸びるので Infinity
+   */
+  const contentHeight = (): number => {
+    const view = panel.current?.querySelector<HTMLElement>(
+      '.bottom-body:not([hidden]) > .time-metrics',
+    );
+    const body = view?.parentElement;
+    if (view === null || view === undefined || body === null || body === undefined) return Infinity;
+    return Math.ceil(body.getBoundingClientRect().height + view.scrollHeight - view.clientHeight);
+  };
+  /**
+   * 広げられる高さの上限。中央の列の {@link BOTTOM_MAX_RATIO}、図が下限（240 px）を下回らない余裕、
+   * 中身がすべて入る高さのうち、最も小さいもの。いまの実際の高さより低くはしない。
    *
    * @param current - いまの実際の高さ
    * @returns 上限（CSS ピクセル）
@@ -98,8 +111,27 @@ export function TimeBand() {
       frame === undefined ? Infinity : Math.max(0, frame.offsetHeight - GRAPH_HEIGHT_MIN);
     return Math.max(
       current,
-      Math.min(WORKSPACE_HEIGHT_MAX, Math.floor(col.inner * BOTTOM_MAX_RATIO), current + slack),
+      Math.min(
+        WORKSPACE_HEIGHT_MAX,
+        Math.floor(col.inner * BOTTOM_MAX_RATIO),
+        current + slack,
+        // 【なぜ】見えている高さより大きい値を保存すると、年表に切り替えたときに帯が急に高くなる（PR #96 のレビュー）。
+        contentHeight(),
+      ),
     );
+  };
+  // 分割バーで高さを変えられるか。時点ごとの指標は中身に合わせて縮むので、下限より低いときは動かす余地が無い。
+  const [resizable, setResizable] = useState(true);
+  /**
+   * 段の中身が高さに入りきらず、中でスクロールしているか。
+   *
+   * @returns 入りきっていなければ true
+   */
+  const overflows = (): boolean => {
+    const view = panel.current?.querySelector<HTMLElement>(
+      '.bottom-body:not([hidden]) > .time-metrics',
+    );
+    return view !== null && view !== undefined && view.scrollHeight > view.clientHeight + 1;
   };
   // 開いているタブの下限（中身で決まる。D-49）。
   const floor = tab === 'timeline' ? timelineFloor : WORKSPACE_HEIGHT_MIN;
@@ -112,7 +144,10 @@ export function TimeBand() {
     const measure = () => {
       const now = Math.round(body.getBoundingClientRect().height);
       setEffective(now);
-      setGrowthMax(growthLimit(now));
+      // 時点ごとの指標は、中身がすべて入っていれば、それより高くはならない（D-90）。
+      const fits = tab === 'timeMetrics' && !overflows();
+      setGrowthMax(fits ? now : growthLimit(now));
+      setResizable(!fits || now > WORKSPACE_HEIGHT_MIN);
       if (head !== null && view !== null) {
         const bodyStyle = getComputedStyle(body);
         const padding =
@@ -189,6 +224,8 @@ export function TimeBand() {
     e.preventDefault();
     // 下限にいるのに縮める操作は、保存した高さも変えない（見た目が変わらないのに値だけ動くのを避ける）。
     if (change < base && base <= floor) return;
+    // 中身がすべて入っている指標の段は、それより高くならない。保存した高さも変えない（同じ理由）。
+    if (change > base && tab === 'timeMetrics' && !overflows()) return;
     // 広げる向きだけ、窓の余裕で丸める。
     patch({ height: change > base ? Math.min(change, growthLimit(base)) : change });
   };
@@ -204,6 +241,7 @@ export function TimeBand() {
     if (start !== null) {
       const wanted = start.height + (start.y - e.clientY);
       if (wanted < start.height && start.height <= floor) return;
+      if (wanted > liveHeight() && tab === 'timeMetrics' && !overflows()) return;
       patch({
         height: wanted > start.height ? Math.min(wanted, growthLimit(start.height)) : wanted,
       });
@@ -219,7 +257,7 @@ export function TimeBand() {
   if (!visible) return null;
   return (
     <section ref={panel} className="time-band" aria-label={t('band.region')} data-open={open}>
-      {open && (
+      {open && resizable && (
         // 【なぜ】WAI-ARIA の「ウィンドウ分割バー」。フォーカスでき、矢印キーで動かせる。
         //   ドラッグでもキーでも同じ patchWorkspace を通すので、保存と範囲の制限が 1 か所に集まる。
         <div
@@ -287,7 +325,10 @@ export function TimeBand() {
         role={open ? 'tabpanel' : undefined}
         aria-labelledby={open ? tabElementId(PREFIX, 'timeMetrics') : undefined}
         className="bottom-body bottom-body-time-metrics"
-        style={{ blockSize: `max(${String(WORKSPACE_HEIGHT_MIN)}px, ${bodySize})` }}
+        // 【なぜ】高さを決め打ちにせず、上限だけを与える。計算する前は操作の 2 行しか無いのに、保存した高さ
+        //   （既定 290 px）をそのまま使うと、起動して復元した直後などに、下が大きく空く（2026-12-25 の利用者の
+        //   指摘。D-90）。計算の結果が出ると、上限まで中身に合わせて伸び、その先は中でスクロールする。
+        style={{ maxBlockSize: `max(${String(WORKSPACE_HEIGHT_MIN)}px, ${bodySize})` }}
         hidden={!open || tab !== 'timeMetrics'}
       >
         <TimeMetricsView active={open && tab === 'timeMetrics'} />
