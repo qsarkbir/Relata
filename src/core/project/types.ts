@@ -101,7 +101,10 @@ export interface ProjectView {
    * 既定（ノードの `geo`）にする（`resolveGeoSource`）。
    */
   readonly geoSource?: GeoSource;
-  /** 地図の設定（D-59）。無ければ既定（`DEFAULT_MAP_VIEW`）。 */
+  /**
+   * 地図の設定（D-59）。無ければ、`graph` があるときは以前の版の既定（`OMITTED_MAP_VIEW`。スケールは平方根）、
+   * `graph` も無いときは今の既定（`DEFAULT_MAP_VIEW`。線形）で補う（D-08 改訂）。
+   */
   readonly map?: MapViewSettings;
   /** 指標の設定（コミュニティの解像度と種。D-71）。無ければ既定（`DEFAULT_METRICS_VIEW`）。 */
   readonly metrics?: MetricsViewSettings;

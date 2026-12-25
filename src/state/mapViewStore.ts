@@ -152,11 +152,13 @@ export function createMapViewStore() {
 }
 
 /**
- * データの置き換えで、前のデータに結びついた設定を初期化する（表示範囲と座標の出どころ）。
- * 背景とタイルの設定は利用者の好みなので保つ。
+ * データの置き換えで、前のデータに結びついた設定を初期化する（表示範囲、座標の出どころ、大きさ・太さ・色の割り当て）。
+ * 背景とタイルなど、そのほかの設定は利用者の好みなので保つ。
  *
  * 【なぜ】表示範囲は前のデータの座標に合わせた値なので、null（新しいデータに合わせる）に戻す。
- * 座標の出どころは前のデータの属性名を指すことがある。プロジェクトを開くときは applySnapshot が置き直す。
+ * 座標の出どころと割り当ては、前のデータの属性名を指すことがある。割り当てを残すと、以前の版のファイル
+ * （スケールは平方根。`OMITTED_MAP_VIEW`）の後に読み込んだ新しいデータで、地図だけが平方根になる。グラフの
+ * 割り当ても、データを替えると既定に戻る（`bindGraphViewToData`）。プロジェクトを開くときは applySnapshot が置き直す。
  *
  * @param store - 地図のストア
  * @param data - データのストア
@@ -169,7 +171,9 @@ export function bindMapViewToData(
   return data.subscribe((s, prev) => {
     if (s.dataset === prev.dataset) return;
     const { map } = store.getState();
-    store.getState().reset({ map: { ...map, viewport: null } });
+    store.getState().reset({
+      map: { ...map, viewport: null, encoding: DEFAULT_MAP_VIEW.encoding },
+    });
   });
 }
 
