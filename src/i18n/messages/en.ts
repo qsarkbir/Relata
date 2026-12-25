@@ -1157,8 +1157,6 @@ export const en = {
   'time.period.cumulative': 'up to {time}',
   'time.state.cumulative': '{period} (cumulative)',
   'time.state.window': '{period} (within the last {years} yr)',
-  'time.noteRestricted':
-    'Playback runs only within the selected range ({range}). It changes the display only.',
   'time.note.range':
     'While a timeline range is selected, the start, end, stepping, slider and stop at the end of playback are limited to that range. Clearing the range restores the whole axis. A time outside the range is moved to its nearest end.',
   'time.fadeShort': '{time} · dimmed: {nodes} nodes, {edges} edges',
