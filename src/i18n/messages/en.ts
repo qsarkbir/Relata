@@ -1017,7 +1017,7 @@ export const en = {
   'timeMetrics.note.cumulative':
     'Computed on the nodes and edges that had appeared by each time point (cumulative).',
   'timeMetrics.note.window':
-    'Computed on the nodes and edges within the {years}-year window ending at each time point (moving window).',
+    'Computed on the nodes and edges within the {years}-year window ending at each time point (within window).',
   'timeMetrics.note.undated':
     '{n} undated edges are counted at the time points where both end nodes are present.',
   'timeMetrics.note.unstable':
@@ -1142,15 +1142,15 @@ export const en = {
   'time.speed': 'Speed',
   'time.speed.option': '{n} yr/s',
   'time.mode': 'Display mode',
-  'time.mode.cumulative': 'Everything up to then (cumulative)',
-  'time.mode.window': 'Recent period only (moving window)',
+  'time.mode.cumulative': 'Cumulative',
+  'time.mode.window': 'Within window',
   'time.window': 'Window width',
   'time.window.option': '{n} yr',
   'time.clear': 'Clear time',
   'time.note':
     'Playback changes the display only. It dims nodes and edges outside the time, without hiding them, and counts, tables and metrics do not change. To filter by time, select a range in the timeline. Elements without a date are not dimmed (an edge without a date is dimmed if an endpoint is outside the time).',
   'time.note.mode':
-    'The display mode sets how much is shown for the current time. “Everything up to then (cumulative)” shows whatever has appeared from the beginning up to the current time. “Recent period only (moving window)” shows only what falls in the years just before the current time, as set by “Window width”. In the graph, everything else is dimmed.',
+    'The display mode sets how much is shown for the current time. “Cumulative” shows whatever has appeared from the beginning up to the current time. “Within window” shows only what falls in the years just before the current time, as set by “Window width”. In the graph, everything else is dimmed.',
   'time.noteShort': 'Playback changes the display only. To filter, select a range in the timeline.',
   'time.info.topic': 'About time playback',
   'time.noAxis': 'There are no dates, so playback is unavailable.',
@@ -1362,7 +1362,7 @@ export const en = {
   'map.playback.seconds': 'Time to arrive',
   'map.playback.secondsValue': '{seconds} s',
   'map.playback.info':
-    'With "Follow the date range", a particle moves from the source to the target over the date range of the relation. A letter dated to the day passes in an instant, while one dated only to the year takes about a year, so differences in speed reflect how uncertain the dates are, not how fast anything travelled. With "Constant", each particle leaves at the start of its date range and reaches the target in the chosen time, whatever the playback speed. The playback speed sets how many years of data the trip covers, so changing the speed also moves particles that are under way. When playback stops at the end of the timeline, particles still under way stop there too. Each relation has its own particle (up to 10 per line, newest first), and particles are not drawn for relations whose line has faded out of the moving window. Exported figures draw the particles where they are on screen.',
+    'With "Follow the date range", a particle moves from the source to the target over the date range of the relation. A letter dated to the day passes in an instant, while one dated only to the year takes about a year, so differences in speed reflect how uncertain the dates are, not how fast anything travelled. With "Constant", each particle leaves at the start of its date range and reaches the target in the chosen time, whatever the playback speed. The playback speed sets how many years of data the trip covers, so changing the speed also moves particles that are under way. When playback stops at the end of the timeline, particles still under way stop there too. Each relation has its own particle (up to 10 per line, newest first), and particles are not drawn for relations whose line has faded out of the window. Exported figures draw the particles where they are on screen.',
   'map.playback.degree': 'Size nodes by cumulative degree',
   'map.playback.outside': 'This selection is outside the current playback time.',
   'map.geo.note':

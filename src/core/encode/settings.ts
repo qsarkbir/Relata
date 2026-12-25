@@ -54,12 +54,17 @@ export interface EncodingSettings {
 }
 
 // 【TS】`oneOf` などの型付きの定数: 注釈 `: EncodingSettings` で型に合うか検査する。
-/** 既定の割り当て。大きさと太さは平方根（D-08）。 */
+/**
+ * 既定の割り当て。大きさと太さは線形（D-08 改訂。2026-12-25）。
+ *
+ * 【なぜ】平方根だと、中心性の小さなノードまで大きく描かれ、値の差が図から読み取りにくい。値の差をそのまま
+ * 大きさの差にし、差を抑えたいときは利用者が平方根か対数を選ぶ。
+ */
 export const DEFAULT_ENCODING: EncodingSettings = {
-  nodeSize: { source: { kind: 'constant' }, scale: 'sqrt', min: 2.5, max: 10 },
+  nodeSize: { source: { kind: 'constant' }, scale: 'linear', min: 2.5, max: 10 },
   nodeColor: { kind: 'nodeType' },
   nodeShape: { kind: 'nodeType' },
-  edgeWidth: { source: { kind: 'weight' }, scale: 'sqrt', min: 0.5, max: 2.5 },
+  edgeWidth: { source: { kind: 'weight' }, scale: 'linear', min: 0.5, max: 2.5 },
 };
 
 interface Fail {

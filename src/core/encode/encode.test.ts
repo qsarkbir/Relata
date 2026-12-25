@@ -339,9 +339,9 @@ describe('FR-VG-04: parseEncodingSettings', () => {
     const r = parseEncodingSettings(JSON.parse(JSON.stringify(DEFAULT_ENCODING)));
     expect(r).toEqual({ ok: true, value: DEFAULT_ENCODING });
   });
-  it('既定のスケールは平方根（D-08）', () => {
-    expect(DEFAULT_ENCODING.nodeSize.scale).toBe('sqrt');
-    expect(DEFAULT_ENCODING.edgeWidth.scale).toBe('sqrt');
+  it('FR-VG-04: 既定のスケールは線形（D-08 改訂）', () => {
+    expect(DEFAULT_ENCODING.nodeSize.scale).toBe('linear');
+    expect(DEFAULT_ENCODING.edgeWidth.scale).toBe('linear');
   });
   it('空のオブジェクトは既定値、全項目の往復', () => {
     expect(parseEncodingSettings({})).toEqual({ ok: true, value: DEFAULT_ENCODING });

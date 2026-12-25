@@ -8,7 +8,7 @@
  * - 折れ線の座標は「レイアウトの座標」で、ズームのたびに `zoom` 倍して px にする。太さ・ずらし・矢じりは
  *   最初から px で持つ（設計書 §8.1「大きさは画面の px」）。束の区間のまとめ（BundleGraph）は、ズームでは作り直さない。
  * - 太さの目盛りの最大は、全期間の最大の重み `maxWeight`（再生で W が変わっても目盛りは動かさない）。
- *   幅 = 最大の幅 × スケール関数(W / maxWeight)。スケールの既定は平方根（D-08）。幅の下限 `minWidth` で、
+ *   幅 = 最大の幅 × スケール関数(W / maxWeight)。スケールの既定は線形（D-08 改訂）。幅の下限 `minWidth` で、
  *   W が小さい束も見えるようにする（W が 0 の束は描かない）。
  * - 帯（`bands`）: エッジごとにリボンを作るが、すべて不透明で塗り、**層全体に 1 回だけ不透明度を掛ける**
  *   （SVG は `<g opacity>`、PDF は透過グループ）。【なぜ】同じ束を通る複数のエッジのリボンがほぼ重なるので、
@@ -57,7 +57,7 @@ export interface SceneBundling {
   // 【TS】`ArrayLike<number>` は「length と添字で読める数の並び」。`Float64Array` も普通の配列も渡せる
   //       （読むだけなので、書き換えられる型は要らない）。
   readonly weights?: ArrayLike<number>;
-  /** 太さのスケール。既定は平方根（D-08）。 */
+  /** 太さのスケール。既定は線形（D-08 改訂）。 */
   readonly scale?: ScaleKind;
   /** 最大の太さ（px）。既定 {@link DEFAULT_BUNDLE_MAX_WIDTH}。 */
   readonly maxWidth?: number;
@@ -187,14 +187,14 @@ function finitePositive(v: number | undefined, fallback: number): number {
  * @param input - 束ねた結果と設定
  * @returns 解決済みの設定と、重みから幅への関数
  * @example
- * resolveBundleWidthScale({ paths, graph }).widthOf(4); // 最大が 16 なら sqrt(4/16) × 14 = 7
+ * resolveBundleWidthScale({ paths, graph }).widthOf(4); // 最大が 16 なら 4/16 × 14 = 3.5
  */
 export function resolveBundleWidthScale(
   // 【TS】`Pick<T, 'a' | 'b'>` は、型 T から指定した項目だけを取り出した型。この関数が読む項目だけを
   //       要求するので、`SceneBundling` 全体（paths など）を渡さなくてもテストや凡例から呼べる。
   input: Pick<SceneBundling, 'graph' | 'scale' | 'maxWidth' | 'minWidth' | 'maxWeight'>,
 ): BundleWidthScale {
-  const kind = input.scale ?? 'sqrt';
+  const kind = input.scale ?? 'linear';
   const maxWidth = finitePositive(input.maxWidth, DEFAULT_BUNDLE_MAX_WIDTH);
   const rawMin = input.minWidth;
   const minWidth = Math.min(
@@ -210,7 +210,7 @@ export function resolveBundleWidthScale(
     for (const w of input.graph.weight) if (w > maxWeight) maxWeight = w;
     for (const w of input.graph.edgeWeights) if (w > maxWeight) maxWeight = w;
   }
-  // 【なぜ】範囲の下端を 0 にして makeScale を使う。平方根では、幅が W の平方根に比例する（下限より上で）。
+  // 【なぜ】範囲の下端を 0 にして makeScale を使う。線形では幅が W に、平方根では W の平方根に比例する（下限より上で）。
   const scale = makeScale([maxWeight], kind, { min: 0, max: maxWidth });
   const widthOf = (weight: number): number =>
     weight > 0 && maxWeight > 0 ? Math.max(minWidth, scale.apply(weight)) : 0;
@@ -218,7 +218,7 @@ export function resolveBundleWidthScale(
 }
 
 /**
- * 帯の太さの凡例の見本（重みと幅の組）。最大の重みから、重みを 1/4 ずつにした 3 つ（平方根では幅が 1、1/2、1/4）。
+ * 帯の太さの凡例の見本（重みと幅の組）。最大の重みから、重みを 1/4 ずつにした 3 つ（線形では幅も 1、1/4、1/16、平方根では 1、1/2、1/4）。
  *
  * @param scale - {@link resolveBundleWidthScale} の結果
  * @returns 大きい順の見本。最大の重みが 0 なら空

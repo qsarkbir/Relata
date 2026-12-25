@@ -73,27 +73,27 @@ const far: readonly Spec[] = [
 ];
 
 describe('FR-VG-14: 帯の太さ', () => {
-  it('既定は平方根: 幅は W の平方根に比例し、最大の W が最大の幅になる', () => {
+  it('既定は線形: 幅は W に比例し、最大の W が最大の幅になる', () => {
     const f = fixture(far);
     const scene = buildScene(f.graph, f.positions, {}, { zoom: 0.1, bundled: f.bundled });
     expect(scene.bundle?.style).toBe('bands');
-    expect(scene.bundle?.widthScale.kind).toBe('sqrt');
+    expect(scene.bundle?.widthScale.kind).toBe('linear');
     const a = mid(ribbonOf(scene, 'a')).thickness;
     const b = mid(ribbonOf(scene, 'b')).thickness;
     expect(b).toBeCloseTo(14, 6); // W = 4 = 最大
-    expect(a).toBeCloseTo(7, 6); // sqrt(1/4) × 14
-    expect(b / a).toBeCloseTo(Math.sqrt(4 / 1), 6);
+    expect(a).toBeCloseTo(3.5, 6); // 1/4 × 14
+    expect(b / a).toBeCloseTo(4, 6);
   });
 
-  it('スケールを線形にすると、幅は W に比例する', () => {
+  it('スケールを平方根にすると、幅は W の平方根に比例する', () => {
     const f = fixture(far);
     const scene = buildScene(
       f.graph,
       f.positions,
       {},
-      { zoom: 0.1, bundled: { ...f.bundled, scale: 'linear' } },
+      { zoom: 0.1, bundled: { ...f.bundled, scale: 'sqrt' } },
     );
-    expect(mid(ribbonOf(scene, 'a')).thickness).toBeCloseTo(3.5, 6);
+    expect(mid(ribbonOf(scene, 'a')).thickness).toBeCloseTo(7, 6); // sqrt(1/4) × 14
   });
 
   it('FR-VG-13: ズームで太さ（px）は変わらず、位置だけが変わる', () => {
@@ -135,7 +135,7 @@ describe('FR-VG-14: 帯の太さ', () => {
       {},
       { zoom: 0.1, bundled: { ...f.bundled, weights: w } },
     );
-    expect(mid(ribbonOf(scene, 'b')).thickness).toBeCloseTo(7, 6); // sqrt(1/4) × 14
+    expect(mid(ribbonOf(scene, 'b')).thickness).toBeCloseTo(3.5, 6); // 1/4 × 14
     expect(scene.bundle?.widthScale.maxWeight).toBe(4);
   });
 
@@ -145,8 +145,8 @@ describe('FR-VG-14: 帯の太さ', () => {
     const samples = bundleLegendSamples(scale);
     expect(samples.map((s) => s.weight)).toEqual([4, 1, 0.25]);
     expect(samples[0]?.width).toBeCloseTo(14, 6);
-    expect(samples[1]?.width).toBeCloseTo(7, 6);
-    expect(samples[2]?.width).toBeCloseTo(3.5, 6);
+    expect(samples[1]?.width).toBeCloseTo(3.5, 6);
+    expect(samples[2]?.width).toBeCloseTo(1, 6); // 14/16 = 0.875 は、幅の下限 1 px に丸める
   });
 });
 

@@ -97,6 +97,18 @@ test.describe('FR-VG-03 / FR-TB-01: 中心性でノードの大きさを決め�
         return (w.c ?? 0) > (w.a ?? 0) + 2 && (w.d ?? 0) > (w.f ?? 0) + 2;
       })
       .toBe(true);
+    // 既定のスケールは線形で、凡例の丸は値ごとに違う大きさになる（D-08 改訂。以前は上限で切れて同じに見えた）。
+    await expect(page.getByLabel('サイズのスケール', { exact: true })).toHaveValue('linear');
+    const radii = await legend
+      .locator('.shell-legend-item path')
+      .evaluateAll((paths) =>
+        paths
+          .slice(-3)
+          .map((el) => (el instanceof SVGGraphicsElement ? el.getBBox().width / 2 : 0)),
+      );
+    expect(radii[0]).toBeCloseTo(2.5, 1);
+    expect(radii[1]).toBeCloseTo(6.25, 1);
+    expect(radii[2]).toBeCloseTo(10, 1);
     await page.screenshot({ path: 'test-results/centrality-size-graph.png' });
 
     // 選んだ中心性の列が、表に自動で出る（2026-12-12 の利用者の決定）。
