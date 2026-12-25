@@ -180,6 +180,23 @@ test.describe('FR-MT-07: 時点ごとの指標', () => {
     await resizer.focus();
     await page.keyboard.press('ArrowDown');
     await expect(resizer).toHaveAttribute('aria-valuenow', '376');
+
+    // 低くしてから一気に広げても、中身がすべて入る高さまでしか保存しない（年表に切り替えて急に高くならない）。
+    for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowDown');
+    await expect(resizer).toHaveAttribute('aria-valuenow', '184');
+    const grip = await resizer.boundingBox();
+    if (grip === null) throw new Error('分割バーがありません');
+    const x = grip.x + grip.width / 4;
+    await page.mouse.move(x, grip.y + 4);
+    await page.mouse.down();
+    await page.mouse.move(x, grip.y - 500);
+    await page.mouse.up();
+    const grown = Math.round((await p.boundingBox())?.height ?? 0);
+    expect(grown).toBeGreaterThan(184);
+    // 年表の段の高さは「保存した高さ」なので、指標の段で見えていた高さを超えない（年表の下限より高いとき）。
+    await openBand(page, '年表');
+    const chart = page.getByRole('tabpanel', { name: '年表', exact: true });
+    await expect(chart).toHaveAttribute('style', new RegExp(`min\\(${String(grown)}px`));
   });
 
   test('FR-MT-07: 再生の方式を変えると、結果は古いと知らせる', async ({ page }) => {

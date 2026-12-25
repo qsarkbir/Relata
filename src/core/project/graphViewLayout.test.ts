@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { OMITTED_ENCODING } from '../encode';
 import { DEFAULT_GRAPH_VIEW, parseGraphView } from './graphView';
 
 describe('FR-VG-02: 配置の設定の保存（D-24）', () => {
-  it('FR-VG-02: 項目が無ければ既定値のまま（v0.1 のファイルと同じ）', () => {
+  it('FR-VG-02: 項目が無ければ既定で補う。スケールは以前の既定（v0.1 のファイルと同じ見た目）', () => {
     const r = parseGraphView({});
-    expect(r).toEqual({ ok: true, value: DEFAULT_GRAPH_VIEW });
+    expect(r).toEqual({ ok: true, value: { ...DEFAULT_GRAPH_VIEW, encoding: OMITTED_ENCODING } });
     expect(r.ok && 'columnOrder' in r.value).toBe(false);
   });
   it('FR-VG-02: 層状・地理座標の方式、列の順、緯度経度の属性が往復する', () => {

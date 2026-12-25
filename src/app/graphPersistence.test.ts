@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_GRAPH_VIEW, parseGraphView } from '../core/project/graphView';
+import { OMITTED_ENCODING } from '../core/encode';
 import { toNodeId } from '../core/model';
 import { sampleDataset } from '../core/model/fixtures/sampleDataset';
 import { DEFAULT_FILTER_STATE } from '../core/filter';
@@ -7,7 +8,10 @@ import { DEFAULT_IMPORT_SETTINGS, serializeProject, parseProject } from '../io/p
 
 describe('FR-PJ-01 / NFR-08: グラフ表示の保存', () => {
   it('旧設定を既定補完し、位置・固定・seed・viewport・表示を往復する', () => {
-    expect(parseGraphView({})).toEqual({ ok: true, value: DEFAULT_GRAPH_VIEW });
+    expect(parseGraphView({})).toEqual({
+      ok: true,
+      value: { ...DEFAULT_GRAPH_VIEW, encoding: OMITTED_ENCODING },
+    });
     const id = sampleDataset().nodes[0]?.id;
     if (id === undefined) throw new Error('fixture');
     const graph = {

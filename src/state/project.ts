@@ -11,7 +11,7 @@ import type { GraphViewState } from './graphViewStore';
 import { isDefaultBundlingView } from './graphViewStore';
 import type { WorkspaceViewState } from './workspaceStore';
 import type { MapViewState } from './mapViewStore';
-import { geoSourceToSave, isDefaultMapView } from './mapViewStore';
+import { geoSourceToSave, isOmittableMapView } from './mapViewStore';
 import type { TimelineViewState } from './timelineStore';
 import { isDefaultTimeline } from './timelineStore';
 import { DEFAULT_TABLE_VIEW, DEFAULT_TIMELINE, DEFAULT_WORKSPACE } from '../core/project';
@@ -20,7 +20,7 @@ import type { DisplayState } from './displayStore';
 import { DEFAULT_CALENDAR_DISPLAY, isDefaultTimeSettings } from '../core/time';
 import type { TimeStoreState } from './timeStore';
 import type { MetricsSettingsState } from './metricsSettingsStore';
-import { isDefaultMetricsView } from '../core/project';
+import { OMITTED_MAP_VIEW, isDefaultMetricsView } from '../core/project';
 import { selectTimeSettings } from './timeStore';
 /** 保存用表示状態の共通型。 */
 export type ProjectSnapshotView = ProjectView;
@@ -113,8 +113,12 @@ export function takeSnapshot(
       ...(timeline === undefined || isDefaultTimeline(timeline) ? {} : { timeline }),
       // 【なぜ】再生中かどうかは保存しない（開いた直後に動き出さないため）。既定と同じなら書かない。
       ...(time === undefined || isDefaultTimeSettings(time) ? {} : { time }),
-      // 【なぜ】地図の設定と座標の出どころも、既定と同じなら書かない（D-59。任意の項目）。
-      ...(mapState === undefined || isDefaultMapView(mapState.map) ? {} : { map: mapState.map }),
+      // 【なぜ】地図の設定は、省いたときに補う設定と同じなら書かない（D-59。任意の項目）。ただし、グラフの設定も
+      //   無いファイルは「表示を一度も保存していない」と読むので（applySnapshot）、そのときは必ず書く。
+      ...(mapState === undefined || (graphView != null && isOmittableMapView(mapState.map))
+        ? {}
+        : { map: mapState.map }),
+      // 座標の出どころも、既定と同じなら書かない。
       ...(geoSource === undefined ? {} : { geoSource }),
       // 【なぜ】指標の設定も、既定（解像度 1、種 1）と同じなら書かない（任意の項目。D-24）。
       ...(metrics === undefined || isDefaultMetricsView(metrics) ? {} : { metrics }),
@@ -158,8 +162,12 @@ export function applySnapshot(
     .reset(snapshot.view.timeline ?? withDatedTarget(snapshot.dataset, DEFAULT_TIMELINE));
   targets.time?.getState().reset(snapshot.view.time);
   // 【なぜ】項目が無いファイル（版 2 以前）は既定に戻す（前のプロジェクトの背景や表示範囲を残さない）。
+  //   ただし、グラフの設定があって地図の設定だけが無いファイルは、以前の版が既定（平方根）のまま省いたものなので、
+  //   そのときの見た目で開く（D-08 改訂）。どちらも無いファイル（公開の見本など）は、今の既定で開く。
+  const savedMap =
+    snapshot.view.map ?? (snapshot.view.graph === undefined ? undefined : OMITTED_MAP_VIEW);
   targets.map?.getState().reset({
-    ...(snapshot.view.map === undefined ? {} : { map: snapshot.view.map }),
+    ...(savedMap === undefined ? {} : { map: savedMap }),
     ...(snapshot.view.geoSource === undefined ? {} : { geoSource: snapshot.view.geoSource }),
   });
   // 【なぜ】項目が無いファイル（版 3 以前、既定のままのファイル）は既定に戻す（前のプロジェクトの種を残さない）。

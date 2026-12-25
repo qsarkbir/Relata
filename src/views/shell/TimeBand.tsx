@@ -81,8 +81,21 @@ export function TimeBand() {
     return { el, inner };
   };
   /**
-   * 広げられる高さの上限。中央の列の {@link BOTTOM_MAX_RATIO} と、図が下限（240 px）を下回らない余裕の
-   * 小さいほう。いまの実際の高さより低くはしない。
+   * 時点ごとの指標の中身が、スクロールせずにすべて入る段の高さ。
+   *
+   * @returns 高さ（CSS ピクセル）。年表のときは、棒グラフがいくらでも伸びるので Infinity
+   */
+  const contentHeight = (): number => {
+    const view = panel.current?.querySelector<HTMLElement>(
+      '.bottom-body:not([hidden]) > .time-metrics',
+    );
+    const body = view?.parentElement;
+    if (view === null || view === undefined || body === null || body === undefined) return Infinity;
+    return Math.ceil(body.getBoundingClientRect().height + view.scrollHeight - view.clientHeight);
+  };
+  /**
+   * 広げられる高さの上限。中央の列の {@link BOTTOM_MAX_RATIO}、図が下限（240 px）を下回らない余裕、
+   * 中身がすべて入る高さのうち、最も小さいもの。いまの実際の高さより低くはしない。
    *
    * @param current - いまの実際の高さ
    * @returns 上限（CSS ピクセル）
@@ -98,7 +111,13 @@ export function TimeBand() {
       frame === undefined ? Infinity : Math.max(0, frame.offsetHeight - GRAPH_HEIGHT_MIN);
     return Math.max(
       current,
-      Math.min(WORKSPACE_HEIGHT_MAX, Math.floor(col.inner * BOTTOM_MAX_RATIO), current + slack),
+      Math.min(
+        WORKSPACE_HEIGHT_MAX,
+        Math.floor(col.inner * BOTTOM_MAX_RATIO),
+        current + slack,
+        // 【なぜ】見えている高さより大きい値を保存すると、年表に切り替えたときに帯が急に高くなる（PR #96 のレビュー）。
+        contentHeight(),
+      ),
     );
   };
   // 分割バーで高さを変えられるか。時点ごとの指標は中身に合わせて縮むので、下限より低いときは動かす余地が無い。

@@ -1156,7 +1156,7 @@ export const en = {
   'time.noAxis': 'There are no dates, so playback is unavailable.',
   'time.period.cumulative': 'up to {time}',
   'time.state.cumulative': '{period} (cumulative)',
-  'time.state.window': '{period} (moving window of {years} yr)',
+  'time.state.window': '{period} (within the last {years} yr)',
   'time.noteRestricted':
     'Playback runs only within the selected range ({range}). It changes the display only.',
   'time.note.range':

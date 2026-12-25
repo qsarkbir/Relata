@@ -39,6 +39,7 @@ export {
 export type { BundlingViewSettings, BundlingViewStyle } from './bundlingView';
 export {
   DEFAULT_MAP_VIEW,
+  OMITTED_MAP_VIEW,
   MAP_BACKGROUNDS,
   MAP_EDGE_DIRECTIONS,
   MAP_EDGE_SHAPES,

@@ -20,7 +20,7 @@ export type {
   EdgeWidthEncoding,
   EncodingSettings,
 } from './settings';
-export { DEFAULT_ENCODING, parseEncodingSettings } from './settings';
+export { DEFAULT_ENCODING, OMITTED_ENCODING, parseEncodingSettings } from './settings';
 
 export type {
   ScaleTick,

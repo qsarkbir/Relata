@@ -22,7 +22,7 @@
 
 - **k-partite グラフと射影**: 人物と組織のような二部・多部のデータを、人物どうしのネットワークに射影し、つながりの根拠（共通の組織）をたどれます。
 - **欠損の可視化**: 属性ごと・時期ごとの欠損率の一覧と、欠損をもつノード・エッジの破線の表示。
-- **時間**: 年表（幅のある年代を保った棒グラフ）、年表やパネルでの時間フィルタ、時間の再生（累積・移動窓。再生は表示だけを変え、件数は変えません）。表示する暦を西暦・ヒジュラ暦・併記から選べます。
+- **時間**: 年表（幅のある年代を保った棒グラフ）、年表やパネルでの時間フィルタ、時間の再生（累積・窓内。再生は表示だけを変え、件数は変えません）。表示する暦を西暦・ヒジュラ暦・併記から選べます。
 - **表ビュー**: 下の段にノードとエッジの表。グラフ上の範囲選択と連動します。
 - **配置**: 力学モデルに加えて、層状（型ごとの列）と地理座標の配置。
 - **確からしさ**: 「確実／おそらく／可能性あり」をノードとエッジに持たせ、絞り込みと書き出しに使えます。
@@ -110,7 +110,7 @@ Main additions in Phase 2 (v0.2):
 
 - **k-partite graphs and projection**: project bipartite or multipartite data, such as people and organizations, onto a network of people, and trace the evidence for each tie (the shared organizations).
 - **Missing data**: missing-value rates by attribute and by period, and dashed outlines for nodes and edges with missing values.
-- **Time**: a timeline that keeps uncertain date ranges, time filters from the timeline or the panel, and playback (cumulative or moving window; playback changes only the display, not the counts). Show dates in the Gregorian or Hijri calendar, or both.
+- **Time**: a timeline that keeps uncertain date ranges, time filters from the timeline or the panel, and playback (cumulative or within a window of recent years; playback changes only the display, not the counts). Show dates in the Gregorian or Hijri calendar, or both.
 - **Table view**: node and edge tables in the bottom panel, linked to range selection on the graph.
 - **Layouts**: layered (one column per type) and geographic layouts, in addition to the force-directed layout.
 - **Certainty**: mark nodes and edges as certain, probable or possible, and use this in filters and exports.

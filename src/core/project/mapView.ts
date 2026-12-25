@@ -5,7 +5,12 @@
  * 地図の画面の一時的な状態（ドラッグ中の矩形、選択など）は保存しない。
  */
 import { checkTileUrl, MAX_GEO_LAT, MAX_GEO_LON } from '../geo';
-import { DEFAULT_ENCODING, parseEncodingSettings, type EncodingSettings } from '../encode';
+import {
+  DEFAULT_ENCODING,
+  OMITTED_ENCODING,
+  parseEncodingSettings,
+  type EncodingSettings,
+} from '../encode';
 import { isPlainObject, type ParseResult } from '../model';
 import {
   DEFAULT_BUNDLING_VIEW,
@@ -140,6 +145,17 @@ export const DEFAULT_MAP_VIEW: MapViewSettings = {
   labels: 'selected',
   playback: { particles: true, particlePace: 'span', particleSeconds: 1.5, cumulativeDegree: true },
   bundling: DEFAULT_BUNDLING_VIEW,
+};
+
+/**
+ * ファイルに `view.map`（か、その `encoding`）が無いときに補う地図の設定。スケールだけが {@link DEFAULT_MAP_VIEW} と違う。
+ *
+ * 【なぜ】以前の版は、地図の設定が既定（当時は平方根）のままなら書かなかった。開いただけで見た目が変わらないよう、
+ * 省かれていれば平方根と読む（`OMITTED_ENCODING` と同じ）。
+ */
+export const OMITTED_MAP_VIEW: MapViewSettings = {
+  ...DEFAULT_MAP_VIEW,
+  encoding: { ...OMITTED_ENCODING, nodeShape: DEFAULT_MAP_VIEW.encoding.nodeShape },
 };
 
 /** ズームの範囲。MapLibre の標準（0〜22）。 */
@@ -311,9 +327,11 @@ export function parseMapViewDetailed(x: unknown): ParseResult<ParsedMapView> {
       reset,
     ),
     encoding:
-      encoding?.ok === true
-        ? { ...encoding.value, nodeShape: DEFAULT_MAP_VIEW.encoding.nodeShape }
-        : DEFAULT_MAP_VIEW.encoding,
+      encoding === undefined
+        ? OMITTED_MAP_VIEW.encoding
+        : encoding.ok
+          ? { ...encoding.value, nodeShape: DEFAULT_MAP_VIEW.encoding.nodeShape }
+          : DEFAULT_MAP_VIEW.encoding,
     labels: oneOf(own(x, 'labels'), MAP_LABELS, DEFAULT_MAP_VIEW.labels, 'labels', reset),
     playback: {
       particles: bool('particles'),

@@ -67,6 +67,19 @@ export const DEFAULT_ENCODING: EncodingSettings = {
   edgeWidth: { source: { kind: 'weight' }, scale: 'linear', min: 0.5, max: 2.5 },
 };
 
+/**
+ * ファイルでスケールの項目が省かれているときに補う割り当て。2026-12-25 より前の既定（平方根）。
+ *
+ * 【なぜ】既定と同じ設定はファイルに書かないことがある（D-24）。省いた項目を今の既定（線形）で補うと、以前の版で
+ * 保存したプロジェクトの見た目が、開いただけで変わる。「書いていなければ平方根」という読み方を変えず、
+ * 線形は必ず書く（D-08 改訂）。
+ */
+export const OMITTED_ENCODING: EncodingSettings = {
+  ...DEFAULT_ENCODING,
+  nodeSize: { ...DEFAULT_ENCODING.nodeSize, scale: 'sqrt' },
+  edgeWidth: { ...DEFAULT_ENCODING.edgeWidth, scale: 'sqrt' },
+};
+
 interface Fail {
   ok: false;
   path: string;
@@ -168,7 +181,7 @@ function sub(
 /**
  * 外から来た値（`unknown`）を検査して EncodingSettings に組み立て直す（`parseFilterState` と同じ流儀）。
  *
- * 無い項目は既定値で補う（D-24）。あるのに型が違う、min が max より大きい、は壊れた箇所を
+ * 無い項目は {@link OMITTED_ENCODING} で補う（D-24、D-08 改訂）。あるのに型が違う、min が max より大きい、は壊れた箇所を
  * `path` つきで失敗にする。余分な項目は落とす。
  *
  * @param x - JSON.parse の結果など
@@ -176,7 +189,7 @@ function sub(
  */
 export function parseEncodingSettings(x: unknown): ParseResult<EncodingSettings> {
   if (!isPlainObject(x)) return fail('', 'オブジェクトが必要です');
-  const D = DEFAULT_ENCODING;
+  const D = OMITTED_ENCODING;
 
   // nodeSize
   const sizeO = sub(x, 'nodeSize', '');

@@ -102,7 +102,7 @@ export {
   bindMapViewToData,
   createMapViewStore,
   geoSourceToSave,
-  isDefaultMapView,
+  isOmittableMapView,
   mapViewStore,
   currentGeoSource,
 } from './mapViewStore';

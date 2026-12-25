@@ -1,6 +1,6 @@
 import { createStore } from 'zustand/vanilla';
 import type { StoreApi } from 'zustand/vanilla';
-import { DEFAULT_MAP_VIEW, resolveGeoSource } from '../core/project';
+import { DEFAULT_MAP_VIEW, OMITTED_MAP_VIEW, resolveGeoSource } from '../core/project';
 import type { CustomTiles, GraphViewSettings, MapViewSettings, MapViewport } from '../core/project';
 import { graphViewStore, isDefaultBundlingView } from './graphViewStore';
 import { DEFAULT_GEO_SOURCE, sameGeoSource } from '../core/geo';
@@ -65,16 +65,18 @@ export interface MapViewState {
 }
 
 /**
- * 地図の設定が既定と同じ内容かを調べる。
+ * 地図の設定をファイルに書かなくてよいか（省いたときに補う設定と同じ内容か）を調べる。
  *
- * 【なぜ】既定のままなら保存しない（任意の項目。D-24）。参照ではなく内容で比べる。
+ * 【なぜ】任意の項目は、補う値と同じなら書かない（D-24）。比べる相手はアプリの既定ではなく、省かれたときに補う
+ * {@link OMITTED_MAP_VIEW}。アプリの既定（線形）は、書かないと次に開いたとき平方根になる（D-08 改訂）。
+ * 参照ではなく内容で比べる。
  * 設定は JSON に書ける単純な値だけなので、項目ごとに比べる。
  *
  * @param m - 設定
- * @returns 既定と同じなら true
+ * @returns 書かなくてよいなら true
  */
-export function isDefaultMapView(m: MapViewSettings): boolean {
-  const d = DEFAULT_MAP_VIEW;
+export function isOmittableMapView(m: MapViewSettings): boolean {
+  const d = OMITTED_MAP_VIEW;
   if (m === d) return true;
   return (
     m.background === d.background &&
