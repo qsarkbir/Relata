@@ -97,8 +97,8 @@ test.describe('時間の再生', () => {
     await playButton(page).click();
     // 再生中は、ボタンの名前が「一時停止」に変わる。
     await expect(pauseButton(page)).toBeVisible();
-    // 時刻が変わっていく（文が「まで（累積）」の形になり、年が増える）。
-    await expect(timeState(page)).toContainText('まで（累積）');
+    // 時刻が変わっていく（文が「年まで」の形になり、年が増える）。
+    await expect(timeState(page)).toHaveText(/^\d+年まで$/u);
     const first = (await timeState(page).textContent()) ?? '';
     await expect(timeState(page)).not.toHaveText(first);
     await pauseButton(page).click();
@@ -135,7 +135,7 @@ test.describe('時間の再生', () => {
     await expect(pauseButton(page)).toBeVisible();
     await expect(playButton(page)).toBeVisible({ timeout: 30_000 });
     // 最後まで進んだので、累積ではすべてのノードが時刻の中（薄いものは無い）。
-    await expect(timeState(page)).toContainText('まで（累積）');
+    await expect(timeState(page)).toHaveText(/^\d+年まで$/u);
     await expect(fadedNodes(page)).toHaveCount(0);
   });
 
@@ -198,7 +198,7 @@ test.describe('時間の再生', () => {
     const cursor = bottom(page).getByTestId('time-cursor');
     await expect(cursor).toBeAttached();
     await expect(cursor.locator('.tl-time-window')).toHaveCount(0);
-    await expect(timeState(page)).toContainText('まで（累積）');
+    await expect(timeState(page)).toHaveText(/^\d+年まで$/u);
     const cumulative = await fadedNodes(page).count();
 
     await controls(page).getByLabel('表示方式').selectOption('window');
@@ -207,7 +207,8 @@ test.describe('時間の再生', () => {
     // 移動窓は、終わった（窓より前の）ものも薄くするので、累積より薄い要素が増える。
     await expect.poll(() => fadedNodes(page).count()).toBeGreaterThan(cumulative);
     const windowed = await fadedNodes(page).count();
-    await expect(timeState(page)).toContainText('直近10年の窓');
+    // 期間だけを書く。方式の名前と窓の幅は、同じ行の選択欄に出ているので繰り返さない（D-90）。
+    await expect(timeState(page)).toHaveText(/^\d+年〜\d+年$/u);
 
     // 窓を 100 年に広げると、薄い要素は減る。
     await controls(page).getByLabel('窓の幅').selectOption('100');
@@ -217,6 +218,33 @@ test.describe('時間の再生', () => {
     await controls(page).getByLabel('表示方式').selectOption('cumulative');
     await expect(cursor.locator('.tl-time-window')).toHaveCount(0);
     await expect.poll(() => fadedNodes(page).count()).toBe(cumulative);
+  });
+
+  test('FR-TM-02 / FR-UI-02: 時刻や表示方式を変えても、つまみの位置と幅は変わらない（D-90）', async ({
+    page,
+  }) => {
+    await loadSample(page);
+    await openBand(page, '年表');
+    for (const width of [1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await controls(page).getByLabel('表示方式').selectOption('cumulative');
+      await seekRatio(page, 0.5);
+      await controls(page).getByRole('button', { name: '時刻を解除' }).click();
+      const slider = controls(page).getByRole('slider', { name: '時刻', exact: true });
+      const place = async () => {
+        const box = await slider.boundingBox();
+        return [Math.round(box?.x ?? -1), Math.round(box?.width ?? -1)];
+      };
+      const unset = await place();
+      // 3 桁の年（7 世紀）と 4 桁の年、期間の両端を書く移動窓で比べる。
+      await seekRatio(page, 0);
+      expect(await place()).toEqual(unset);
+      await seekRatio(page, 1);
+      expect(await place()).toEqual(unset);
+      await controls(page).getByLabel('表示方式').selectOption('window');
+      await expect(timeState(page)).toHaveText(/〜/u);
+      expect(await place()).toEqual(unset);
+    }
   });
 
   test('FR-TM-03: 年表のカーソルは時刻と連動して動き、適用中の条件の行には再生の項目が無い', async ({
@@ -261,7 +289,7 @@ test.describe('時間の再生', () => {
     const slider = controls(page).getByRole('slider', { name: '時刻' });
     await slider.focus();
     await page.keyboard.press('ArrowRight');
-    await expect(timeState(page)).toContainText('まで（累積）');
+    await expect(timeState(page)).toHaveText(/^\d+年まで$/u);
     const before = (await timeState(page).textContent()) ?? '';
     await page.keyboard.press('ArrowRight');
     await expect.poll(async () => (await timeState(page).textContent()) ?? '').not.toBe(before);

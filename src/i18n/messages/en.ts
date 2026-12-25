@@ -1142,18 +1142,21 @@ export const en = {
   'time.speed': 'Speed',
   'time.speed.option': '{n} yr/s',
   'time.mode': 'Display mode',
-  'time.mode.cumulative': 'Cumulative (up to the time)',
-  'time.mode.window': 'Moving window (recent period only)',
+  'time.mode.cumulative': 'Everything up to then (cumulative)',
+  'time.mode.window': 'Recent period only (moving window)',
   'time.window': 'Window width',
   'time.window.option': '{n} yr',
   'time.clear': 'Clear time',
   'time.note':
     'Playback changes the display only. It dims nodes and edges outside the time, without hiding them, and counts, tables and metrics do not change. To filter by time, select a range in the timeline. Elements without a date are not dimmed (an edge without a date is dimmed if an endpoint is outside the time).',
+  'time.note.mode':
+    'The display mode sets how much is shown for the current time. “Everything up to then (cumulative)” shows whatever has appeared from the beginning up to the current time. “Recent period only (moving window)” shows only what falls in the years just before the current time, as set by “Window width”. In the graph, everything else is dimmed.',
   'time.noteShort': 'Playback changes the display only. To filter, select a range in the timeline.',
   'time.info.topic': 'About time playback',
   'time.noAxis': 'There are no dates, so playback is unavailable.',
-  'time.state.cumulative': 'up to {time} (cumulative)',
-  'time.state.window': '{range} (moving window of {years} yr)',
+  'time.period.cumulative': 'up to {time}',
+  'time.state.cumulative': '{period} (cumulative)',
+  'time.state.window': '{period} (moving window of {years} yr)',
   'time.noteRestricted':
     'Playback runs only within the selected range ({range}). It changes the display only.',
   'time.note.range':

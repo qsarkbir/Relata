@@ -22,9 +22,41 @@ export function useTimeFade(active = true): GraphFade {
 }
 
 /**
- * 時刻の説明の文を作る（適用中の条件の行、年表、グラフの注記で共通）。
+ * 今の時刻で示している期間だけの文を作る（時間の帯の再生の操作）。
  *
  * 累積は「1450年まで」、移動窓は「1441年〜1450年」。表示する暦で書き、暦の併記にも従う。
+ *
+ * 【なぜ】帯の同じ行に「表示方式」と「窓の幅」が出ているので、方式の名前と窓の幅は書かない（同じことを
+ * 2 か所に書くと、別の情報に見える。2026-12-25 の利用者の指摘）。
+ *
+ * @param t - 翻訳
+ * @param display - 表示する暦
+ * @param s - 時間の設定（`at` が null なら空文字）
+ * @returns 文
+ */
+export function timePeriodText(t: Translate, display: CalendarDisplay, s: TimeSettings): string {
+  if (s.at === null) return '';
+  switch (s.mode) {
+    case 'cumulative':
+      return t('time.period.cumulative', {
+        time: renderingsText(t, describeDay(s.at, display, 'year')),
+      });
+    case 'window': {
+      const w = timeWindowOf(s, binCalendarOf(display));
+      return w === null
+        ? ''
+        : renderingsText(t, describeDayRange({ earliest: w.from, latest: w.to }, display, 'year'));
+    }
+    default:
+      return assertNever(s.mode, 'TimeMode');
+  }
+}
+
+/**
+ * 時刻の説明の文を、表示方式の名前も添えて作る（図の上の注記）。
+ *
+ * 累積は「1450年まで（累積）」、移動窓は「1441年〜1450年（直近10年の窓）」。注記の近くには表示方式の欄が
+ * 無いので、期間の文（{@link timePeriodText}）に方式を足す。
  *
  * @param t - 翻訳
  * @param display - 表示する暦
@@ -33,22 +65,12 @@ export function useTimeFade(active = true): GraphFade {
  */
 export function timeStateText(t: Translate, display: CalendarDisplay, s: TimeSettings): string {
   if (s.at === null) return '';
+  const period = timePeriodText(t, display, s);
   switch (s.mode) {
     case 'cumulative':
-      return t('time.state.cumulative', {
-        time: renderingsText(t, describeDay(s.at, display, 'year')),
-      });
-    case 'window': {
-      const w = timeWindowOf(s, binCalendarOf(display));
-      const range =
-        w === null
-          ? ''
-          : renderingsText(
-              t,
-              describeDayRange({ earliest: w.from, latest: w.to }, display, 'year'),
-            );
-      return t('time.state.window', { range, years: String(s.windowYears) });
-    }
+      return t('time.state.cumulative', { period });
+    case 'window':
+      return t('time.state.window', { period, years: String(s.windowYears) });
     default:
       return assertNever(s.mode, 'TimeMode');
   }

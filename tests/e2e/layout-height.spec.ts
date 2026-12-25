@@ -202,7 +202,9 @@ for (const size of [
     await reveal(page.locator('.timeline-legend'));
     await openBand(page, '時点ごとの指標');
     const body = page.locator('.bottom-body-time-metrics');
-    expect((await body.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(120);
+    // 段は中身に合わせた高さで（D-90）、中身を押しつぶしていない。
+    expect(await body.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    expect((await body.locator('.time-metrics').boundingBox())?.height ?? 0).toBeGreaterThan(60);
     await reveal(body.locator('button, select, input').last());
   });
 }
