@@ -12,7 +12,7 @@ import {
 } from '../../core/time';
 import type { TimeMode } from '../../core/time';
 import type { MessageKey } from '../../i18n';
-import { getPlaybackAxis, getTimeAxis, selectFilterState, timeStore } from '../../state';
+import { getPlaybackAxis, selectFilterState, timeStore } from '../../state';
 import { useData, useDisplay, useFilter, useT, useTime, useTimelineView } from '../hooks';
 import { renderingsText } from '../filter/timeText';
 import { timePeriodText } from '../timeFade';
@@ -43,7 +43,7 @@ interface TimeControlsProps {
  *
  * 再生、一時停止、コマ送り（前後）、時刻のつまみ、速度、方式（累積／窓内）、窓の幅、時刻の解除。
  * すべて `timeStore` の操作を呼ぶだけで、この部品は時計も写しも持たない（時計は `app/playbackClock.ts`）。
- * 再生は表示だけを変える（R-17）。時刻で絞り込むときは年表で範囲を選ぶことを、画面に書く。
+ * 再生は表示だけを変える（R-17）。時刻で絞り込むときは年表で範囲を選ぶことを、(i) の説明に書く。
  *
  * キーボード: すべて Tab で届くボタン、選択、つまみ（矢印キーで区切りを 1 つずつ）。再生中かどうかは
  * ボタンの名前（再生／一時停止）で伝え、時刻は文字でも出す（色だけに頼らない）。
@@ -67,8 +67,6 @@ export function TimeControls({ variant = 'full', middle }: TimeControlsProps) {
     () => (dataset === null ? null : getPlaybackAxis(dataset, timeline, display, filters)),
     [dataset, timeline, display, filters],
   );
-  const restricted =
-    axis !== null && dataset !== null && getTimeAxis(dataset, timeline, display) !== axis;
   const store = timeStore.getState();
   const disabled = axis === null;
   const text = timePeriodText(t, display, { at, mode, windowYears, speed });
@@ -259,11 +257,12 @@ export function TimeControls({ variant = 'full', middle }: TimeControlsProps) {
           </button>
         </>
       )}
-      {/* 【なぜ】状態を表す文（再生できない理由、再生が選んだ範囲に限られること）は、時刻の横に短く残す
-          （D-38、R-17: 画面にこの違いを書く）。変わらない説明だけを (i) に入れる。 */}
-      {(axis === null || restricted) && (
+      {/* 【なぜ】ここに出すのは、再生できない理由だけ。再生が選んだ範囲に限られることは書かない。範囲を
+          選んだ人には当然の動きで、絞り込んでいることは適用中の条件の札に出ているため（D-92）。
+          詳しい説明は (i) にある。 */}
+      {axis === null && (
         <span className="hint time-note" data-testid="time-note">
-          {axis === null ? t('time.noAxis') : t('time.noteRestricted', { range: ends ?? '' })}
+          {t('time.noAxis')}
         </span>
       )}
       <InfoTip topic={t('time.info.topic')}>

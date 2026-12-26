@@ -422,12 +422,9 @@ test.describe('時間の再生: 年表の範囲に限る', () => {
     await loadSample(page);
     await dragRange(page, 0.4, 0.6);
     const { left, right } = await bandEdges(page);
-    // 【なぜ】D-49: 範囲の説明は (i) のダイアログの先頭にある。
-    await controls(page)
-      .getByRole('button', { name: /時間の再生について/ })
-      .click();
-    await expect(page.getByTestId('time-note')).toContainText('選んだ範囲');
-    await page.keyboard.press('Escape');
+    // 【なぜ】D-92: 範囲に限ることの注意書きは出さない。絞り込んでいることは、適用中の条件の行で分かる。
+    await expect(page.getByTestId('time-note')).toHaveCount(0);
+    await expect(conditions(page)).toContainText('時間（ノード）');
     const next = controls(page).getByRole('button', { name: '次のコマ' });
     // 先頭へ: 範囲の中の最初の区切り。
     await next.click();
@@ -442,7 +439,6 @@ test.describe('時間の再生: 年表の範囲に限る', () => {
     const limitedMax = Number(await slider.getAttribute('max'));
     // 範囲を解除すると全体に戻る。
     await bottom(page).getByRole('button', { name: '範囲を解除' }).click();
-    await expect(controls(page)).not.toContainText('選んだ範囲');
     await expect
       .poll(async () => Number(await slider.getAttribute('max')))
       .toBeGreaterThan(limitedMax);

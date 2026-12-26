@@ -1122,7 +1122,6 @@ export const ja = {
   'time.period.cumulative': '{time}まで',
   'time.state.cumulative': '{period}（累積）',
   'time.state.window': '{period}（直近{years}年の窓）',
-  'time.noteRestricted': '再生は選んだ範囲（{range}）の中だけで動きます。表示だけを変えます。',
   'time.note.range':
     '年表で範囲を選んでいる間は、再生の始まり・終わり・コマ送り・つまみ・終わりでの停止がその範囲に限られます。範囲を解除すると全体に戻ります。時刻が範囲の外にあるときは、範囲の端に寄せます。',
   'time.fadeShort': '{time}・薄く表示 ノード {nodes}・エッジ {edges}',
