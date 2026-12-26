@@ -8,7 +8,7 @@
 
 **Relata**（ラテン語で「関係づけられたもの」）は、歴史研究のためのネットワーク可視化ツールです。表データ（CSV、Excel など）を読み込み、絞り込み、ネットワーク指標を計算し、グラフ・地図・年表・表で見られるようにします。サーバーを持たない静的なブラウザアプリで、**読み込んだデータはブラウザの外に送りません**。
 
-> **開発中です（v0.4）。** フェーズ 4（拡張）の前半までを公開しています。公開サイトへの反映状況と未完了事項は [進行表](docs/progress.md) と [v0.4 の公開前チェック](docs/release-v0.4.md) を確認してください。
+> **開発中です（v0.4.5）。** 公開サイトへの反映状況と未完了事項は [進行表](docs/progress.md) と [v0.4 の公開前チェック](docs/release-v0.4.md) を確認してください。
 
 ### できること
 
@@ -48,7 +48,7 @@ v0.4 で加わった主な機能:
 
 最初は空画面のサンプルから試せます（承認済みのマグリブの学者とスーフィーのデータと、チュートリアル用の架空の書簡網）。配置と指標の計算中は進行表示から取り消せます。公開先は [GitHub Pages](https://qsarkbir.github.io/Relata/) です。
 
-v0.4.0 の後に加えた機能（v0.4.x として出す予定。公開サイトには反映済み）: 旧 Palladio のプロジェクトファイル、GEXF・GraphML の直接の読み込み（読み込みのウィザードの「他のツールのファイルから」）と、地図・グラフで同じ地点のノードを 1 つにまとめる表示。性能測定の条件とブラウザごとの確認状況は、公開前チェックに記録しています。
+v0.4.5 で加えた機能は、旧 Palladio のプロジェクトファイル、GEXF・GraphML の直接の読み込み（読み込みのウィザードの「他のツールのファイルから」）と、地図・グラフで同じ地点のノードを 1 つにまとめる表示です。性能測定の条件とブラウザごとの確認状況は、公開前チェックに記録しています。
 
 > **Safari について:** Mac の Safari での動作は、2026-12-17 に確かめました。iPhone と iPad でも、2026-12-24 に確かめました。v0.1 では Chrome、Edge、Firefox と WebKit（Safari と同じ描画エンジン）での自動テストが通っています。v0.2 から v0.4 の自動テストは Chromium で行いました。
 
@@ -96,7 +96,7 @@ npm run test:e2e  # E2E テスト（Playwright）
 
 **Relata** (Latin for "things related") is a network visualization tool for historical research. It loads tabular data (CSV, Excel, etc.), lets you filter it, computes network metrics, and shows the result as graphs, maps, timelines, and tables. It is a static, serverless browser app: **your data never leaves your browser**.
 
-> **Under development (v0.4).** The first half of Phase 4 (extensions) is published. See [progress](docs/progress.md) and the [v0.4 release checklist](docs/release-v0.4.md) (in Japanese) for deployment status and remaining checks.
+> **Under development (v0.4.5).** See [progress](docs/progress.md) and the [v0.4 release checklist](docs/release-v0.4.md) (in Japanese) for deployment status and remaining checks.
 
 ### What you can do
 
@@ -136,7 +136,7 @@ Main additions in v0.4:
 
 Try the samples on the empty screen (the approved Maghrib scholars and Sufis dataset, and the fictional correspondence network for the tutorial). Layout and metric jobs can be cancelled from the progress panel. The deployment URL is [GitHub Pages](https://qsarkbir.github.io/Relata/).
 
-Direct import of legacy Palladio projects, GEXF and GraphML is planned for later v0.4.x releases. The release checklist records performance measurement conditions and verification status for each browser.
+Version 0.4.5 adds direct import of legacy Palladio projects, GEXF and GraphML, and lets you group nodes at the same location on the map and graph. The release checklist records performance measurement conditions and verification status for each browser.
 
 > **About Safari:** Relata was checked in Safari on a Mac on 2026-12-17. It was also checked on an iPhone and an iPad on 2026-12-24. For v0.1, automated tests passed in Chrome, Edge, Firefox and WebKit, the engine Safari uses. The automated tests for v0.2 through v0.4 ran in Chromium.
 
