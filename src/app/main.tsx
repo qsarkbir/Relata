@@ -5,7 +5,7 @@ import { App } from './App';
 import { translate } from '../i18n';
 import type { Locale } from '../i18n';
 import { autosave, startTabWatch } from './autosaveService';
-import { beginSession, isStartDialogHidden } from './startup';
+import { beginSession, isStartDialogHidden, saveStartDialogHidden } from './startup';
 import { applyDocumentLocale, resolveInitialLocale, saveLocale } from './locale';
 
 // 【TS】`getElementById` の戻り値は `HTMLElement | null`。null かもしれないので、
@@ -38,6 +38,13 @@ function syncLocale(): void {
 uiStore.subscribe(syncLocale);
 syncLocale();
 
+// 起動時のダイアログを出すかの設定を読み、変わったらブラウザに保存する（D-95）。
+uiStore.getState().setStartDialogHidden(isStartDialogHidden());
+uiStore.subscribe((state, previous) => {
+  if (state.startDialogHidden !== previous.startDialogHidden)
+    saveStartDialogHidden(state.startDialogHidden);
+});
+
 // 【なぜ】StrictMode は開発中だけ、副作用の書き方の誤りを見つけやすくする検査を追加する（本番の動作は変わらない）。
 createRoot(container).render(
   <StrictMode>
@@ -54,7 +61,6 @@ void beginSession({
   autosave,
   data: dataStore,
   ui: uiStore,
-  dialogHidden: isStartDialogHidden(),
 });
 startTabWatch();
 // 【なぜ】1 秒待つ間にタブを閉じても失われないよう、非表示になるときに今すぐ保存する。

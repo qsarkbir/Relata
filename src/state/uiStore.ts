@@ -62,6 +62,11 @@ export interface UiState {
   /** 起動時のダイアログで「前回の続き」を選べるか（前回の自動保存があるか）。 */
   readonly canResume: boolean;
   /**
+   * 起動時のダイアログを出さない設定か（「次回から表示しない」。D-95）。
+   * 【なぜ】起動時のダイアログと「Relata について」の 2 か所から変えるので、値はここの 1 か所で持つ。
+   */
+  readonly startDialogHidden: boolean;
+  /**
    * 左パネル（D-62）を開いているか。
    * 【なぜ】人ごとの画面の好みで、プロジェクトの内容ではないので保存しない（D-44、方針 Q4）。
    */
@@ -142,6 +147,12 @@ export interface UiState {
    * @param canResume - 前回の自動保存があり、「前回の続き」を選べるなら true
    */
   readonly showStartDialog: (canResume: boolean) => void;
+  /**
+   * 次の起動から、起動時のダイアログを出すかを変える。ブラウザへの保存は app 側が `subscribe` で行う。
+   *
+   * @param hidden - 出さないなら true
+   */
+  readonly setStartDialogHidden: (hidden: boolean) => void;
 }
 
 /**
@@ -161,6 +172,7 @@ export function createUiStore(initialLocale: Locale = DEFAULT_LOCALE) {
     tasks: [],
     openDialog: null,
     canResume: false,
+    startDialogHidden: false,
     panelOpen: true,
     panelTab: 'filter',
     panelBack: null,
@@ -232,6 +244,9 @@ export function createUiStore(initialLocale: Locale = DEFAULT_LOCALE) {
     },
     showStartDialog: (canResume) => {
       set({ openDialog: 'start', canResume });
+    },
+    setStartDialogHidden: (hidden) => {
+      set({ startDialogHidden: hidden });
     },
   }));
 }

@@ -20,7 +20,6 @@ import { useGlobalShortcuts } from '../views/shell/useGlobalShortcuts';
 import { useData, useT, useUi, useWorkspaceView } from '../views/hooks';
 import { uiStore } from '../state';
 import { autosave, clearAutosave, discardAutosave } from './autosaveService';
-import { saveStartDialogHidden } from './startup';
 import { usePlaybackClock } from './playbackClock';
 import './fonts.css';
 import './ui-tokens.css';
@@ -132,7 +131,6 @@ export function App() {
         onResume={() => {
           void autosave.restore();
         }}
-        onHiddenChange={saveStartDialogHidden}
       />
       <ExportMenu />
       <AboutDialog />

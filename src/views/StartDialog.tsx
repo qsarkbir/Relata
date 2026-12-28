@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { uiStore } from '../state';
 import { useT, useUi } from './hooks';
 import { ModalDialog } from './ModalDialog';
@@ -12,8 +12,6 @@ const NOTE_ID = 'start-note';
 export interface StartDialogProps {
   /** 「前回の続き」: 前回の自動保存を復元する。自動保存は app が持つので、呼ぶ側が渡す（D-26）。 */
   readonly onResume: () => void;
-  /** 「次回から表示しない」を切り替えた。設定の保存も app が行う。 */
-  readonly onHiddenChange: (hidden: boolean) => void;
 }
 
 /**
@@ -24,13 +22,13 @@ export interface StartDialogProps {
  * - 「プロジェクトを開く」: ファイルを選ぶ。選ぶまでダイアログは残り、選ぶのをやめたら選び直せる
  *   （選んだ後に閉じるのは、ファイルを受け取る ProjectMenu）。
  *
- * @param props - 復元の操作、設定の保存
+ * @param props - 復元の操作
  * @returns ダイアログ
  */
-export function StartDialog({ onResume, onHiddenChange }: StartDialogProps) {
+export function StartDialog({ onResume }: StartDialogProps) {
   const t = useT();
   const canResume = useUi((s) => s.canResume);
-  const [hidden, setHidden] = useState(false);
+  const hidden = useUi((s) => s.startDialogHidden);
   const newButton = useRef<HTMLButtonElement>(null);
   const resumeButton = useRef<HTMLButtonElement>(null);
   const close = (): void => {
@@ -49,8 +47,7 @@ export function StartDialog({ onResume, onHiddenChange }: StartDialogProps) {
             type="checkbox"
             checked={hidden}
             onChange={(e) => {
-              setHidden(e.currentTarget.checked);
-              onHiddenChange(e.currentTarget.checked);
+              uiStore.getState().setStartDialogHidden(e.currentTarget.checked);
             }}
           />
           {t('start.hide')}

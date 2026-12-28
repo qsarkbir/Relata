@@ -558,6 +558,7 @@ export const ja = {
   'panel.expand': '{panel}を開く',
   'about.open': 'Relata について',
   'about.tabs': 'Relata についての項目',
+  'about.startDialog': '起動時に、始め方を選ぶダイアログを表示する',
   'about.tab.overview': '概要',
   'about.tab.tutorial': 'チュートリアル',
   'about.tab.privacy': 'データと通信',

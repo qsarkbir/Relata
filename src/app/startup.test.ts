@@ -19,6 +19,7 @@ async function begin(options: {
 }) {
   const data = createDataStore();
   const ui = createUiStore();
+  ui.getState().setStartDialogHidden(options.dialogHidden ?? false);
   const restore = vi.fn(() => Promise.resolve());
   const inspect = vi.fn(() => {
     options.during?.({ data, ui });
@@ -28,7 +29,6 @@ async function begin(options: {
     autosave: { inspect, restore },
     data,
     ui,
-    dialogHidden: options.dialogHidden ?? false,
   });
   return { ui: ui.getState(), restore };
 }

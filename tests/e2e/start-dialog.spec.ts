@@ -9,6 +9,7 @@ import {
   expectCounts,
   fixturePath,
   loadedNotice,
+  menuItem,
   readAutosave,
   seedAutosave,
   waitForAutosave,
@@ -80,7 +81,7 @@ test('FR-PJ-06 / FR-PJ-02: 選ぶまで復元せず、「前回の続き」で�
   await expectCounts(page, [14, 15], [17, 17]);
 });
 
-test('FR-PJ-06: 「次回から表示しない」にすると、次からはダイアログを出さずに前回の作業を復元する', async ({
+test('FR-PJ-06: 「次回から表示しない」にすると、次からはダイアログを出さずに前回の作業を復元し、「Relata について」で表示に戻せる', async ({
   page,
 }) => {
   await page.goto('./');
@@ -90,6 +91,19 @@ test('FR-PJ-06: 「次回から表示しない」にすると、次からはダ�
   await page.reload();
   await expect(loadedNotice(page)).toContainText('復元しました');
   await expect(startDialog(page)).toBeHidden();
+
+  // 操作: 「Relata について」で表示に戻す。期待: 次に開くと、またダイアログが出る。
+  await (await menuItem(page, 'Relata について')).click();
+  const show = page
+    .getByRole('dialog', { name: 'Relata について' })
+    .getByRole('checkbox', { name: '起動時に、始め方を選ぶダイアログを表示する' });
+  await expect(show).not.toBeChecked();
+  await show.check();
+  await page.reload();
+  await expect(startDialog(page)).toBeVisible();
+  await expect(
+    startDialog(page).getByRole('checkbox', { name: '次回から表示しない' }),
+  ).not.toBeChecked();
 });
 
 test('FR-PJ-06 / FR-IN-08: 壊れた自動保存で「前回の続き」を選ぶと、失敗を知らせて最初の画面に戻る', async ({

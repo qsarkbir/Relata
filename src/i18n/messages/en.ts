@@ -571,6 +571,7 @@ export const en = {
   'panel.expand': 'Expand {panel}',
   'about.open': 'About Relata',
   'about.tabs': 'About Relata sections',
+  'about.startDialog': 'Show the start dialog when Relata opens',
   'about.tab.overview': 'Overview',
   'about.tab.tutorial': 'Tutorial',
   'about.tab.privacy': 'Data & network',

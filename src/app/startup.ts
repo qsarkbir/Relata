@@ -38,8 +38,6 @@ export interface SessionDeps {
   readonly autosave: Pick<Autosave, 'inspect' | 'restore'>;
   readonly data: StoreApi<DataState>;
   readonly ui: StoreApi<UiState>;
-  /** 起動時のダイアログを出さない設定か。 */
-  readonly dialogHidden: boolean;
 }
 
 /**
@@ -48,17 +46,12 @@ export interface SessionDeps {
  * - ダイアログを出さない設定なら、前回の自動保存があればそのまま復元する（FR-PJ-02）。
  * - それ以外は、前回の自動保存の有無を調べてから、起動時のダイアログを開く。復元は利用者が選んでから行う。
  *
- * @param deps - 自動保存、ストア、設定
+ * @param deps - 自動保存、ストア（設定は uiStore から読む）
  */
 // 【TS】`Pick<Autosave, 'inspect' | 'restore'>` は、型から指定した項目だけを取り出すユーティリティ型。
 //       使う操作だけを求めるので、テストで偽物を作りやすい。
-export async function beginSession({
-  autosave,
-  data,
-  ui,
-  dialogHidden,
-}: SessionDeps): Promise<void> {
-  if (dialogHidden) {
+export async function beginSession({ autosave, data, ui }: SessionDeps): Promise<void> {
+  if (ui.getState().startDialogHidden) {
     await autosave.restore();
     return;
   }
