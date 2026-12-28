@@ -1,0 +1,54 @@
+/*
+ * 起動時のダイアログ（FR-PJ-06、D-95）。値は ui-tokens.css の --ui-… から取る。
+ */
+.start-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+}
+.start-cat {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+.start-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rl-dialog-body .start-note {
+  margin: 4px 0 0;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  line-height: 1.45;
+}
+/* 「次回から表示しない」は、選ぶ操作の邪魔をしないよう、ダイアログの端に小さく置く。 */
+.start-hide {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 24px;
+  margin-inline-end: auto;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  cursor: pointer;
+}
+
+/* 狭い画面では、絵を上、操作を下に積む。絵を小さくして、操作までスクロールせずに届くようにする。 */
+@media (max-width: 719.98px) {
+  .start-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .start-cat {
+    inline-size: min(100%, 240px);
+    margin-inline: auto;
+  }
+}
+/* 指で触る端末では、押せる高さを確保する（デザイン仕様書 §2.3）。 */
+@media (pointer: coarse), (max-width: 719.98px) {
+  .start-hide {
+    min-block-size: 44px;
+  }
+}

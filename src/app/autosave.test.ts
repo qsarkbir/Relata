@@ -450,6 +450,65 @@ describe('autosave', () => {
     expect(a.onProblem).not.toHaveBeenCalled();
   });
 
+  it('FR-PJ-06: inspect は有無だけを答え、復元も変更もしない。復元しなければ、次のデータで上書きする（D-95）', async () => {
+    const m = memory();
+    const first = setup(m);
+    await expect(first.auto.inspect()).resolves.toBe(false);
+    first.auto.start();
+    first.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    const saved = m.value;
+
+    const b = setup(m);
+    b.auto.start();
+    await expect(b.auto.inspect()).resolves.toBe(true);
+    expect(b.data.getState().dataset).toBeNull();
+    // 操作: 次のデータを開き、自動保存の前に閉じる。期待: 前回の保存は、閉じたデータのものではないので残る。
+    b.data.getState().setDataset(sampleDataset());
+    b.data.getState().setDataset(null);
+    await expect(b.auto.discard()).resolves.toBe('done');
+    expect(m.value).toBe(saved);
+    // 操作: 次のデータを開いたままにする。期待: 1 秒後に上書きする。
+    b.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(m.saves).toBe(2);
+    expect(b.onProblem).not.toHaveBeenCalled();
+  });
+
+  it('FR-PJ-06: 復元しなかった保存が、より新しい版なら上書きせずに止める（D-33 (6)、D-95）', async () => {
+    const m = memory();
+    m.value = '{"app":"Relata","formatVersion":999}';
+    const { data, auto, onProblem } = setup(m);
+    auto.start();
+    await auto.inspect();
+    data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(m.saves).toBe(0);
+    expect(onProblem.mock.calls).toEqual([['stopped']]);
+  });
+
+  it('FR-PJ-06: 復元しなかった保存は、別のタブが開いている間は上書きしない（D-89、D-95）', async () => {
+    const m = memory();
+    const others = { open: true };
+    const isOpen = () => Promise.resolve(others.open);
+    const a = setup(m, isOpen);
+    const b = setup(m, isOpen);
+    a.auto.start();
+    a.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    b.auto.start();
+    await b.auto.inspect();
+    b.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(m.saves).toBe(1);
+    expect(b.onProblem.mock.calls).toEqual([['waiting']]);
+    // 操作: 別のタブが閉じた後に変更する。期待: 自動保存が始まる。
+    others.open = false;
+    b.filter.getState().setShowIsolated(!selectFilterState(b.filter.getState()).showIsolated);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(m.saves).toBe(2);
+  });
+
   it('FR-PJ-02: 残した保存の後も、元のタブは自動保存を続けられる（D-89）', async () => {
     const m = memory();
     const isOpen = () => Promise.resolve(true);

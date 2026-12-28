@@ -7,7 +7,7 @@
 // 【なぜ】tests/ の tsconfig には DOM の型が無い。`page.evaluate` に渡す関数はブラウザの中で動き、
 //   `indexedDB` や `document` を使うので、このファイルだけ DOM の型を足す（設定ファイルは変えない）。
 /// <reference lib="dom" />
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { join } from 'node:path';
 
 /** 見本のプロジェクトファイルの置き場（tests/fixtures/e2e/。make-fixtures.ts で作る）。 */
@@ -19,12 +19,32 @@ export function fixturePath(name: string): string {
 export const TOTAL = { nodes: 15, edges: 17 } as const;
 
 /**
+ * 起動時のダイアログ（FR-PJ-06）を「次回から表示しない」にしておく。
+ *
+ * 【なぜ】ほとんどのテストは、最初の画面か、復元された画面から始める。ダイアログそのものは
+ * start-dialog.spec.ts で確かめる。
+ *
+ * @param target - ページか、ブラウザの文脈（開く前に呼ぶ）
+ */
+export async function hideStartDialog(target: Page | BrowserContext): Promise<void> {
+  await target.addInitScript(() => {
+    // 【なぜ】about:blank などでは localStorage に触れると例外になる。
+    try {
+      window.localStorage.setItem('relata.startDialog', 'hidden');
+    } catch {
+      // アプリのページではないので、何もしない。
+    }
+  });
+}
+
+/**
  * アプリを開き、最初の描画が終わる（見出しとヘッダのボタンが出る）まで待つ。
  *
  * 【なぜ】`goto` の完了（load イベント）は、React の最初の描画の完了を保証しない。描画の前にキー操作や
  * クリックをすると、操作が空振りする。「見えるまで待つ」を共通にして、取りこぼしを防ぐ。
  */
 export async function startApp(page: Page): Promise<void> {
+  await hideStartDialog(page);
   await page.goto('./');
   await expect(page.getByRole('heading', { name: 'Relata', level: 1 })).toBeVisible();
   await expect(page.getByTestId('project-file-input')).toBeAttached();

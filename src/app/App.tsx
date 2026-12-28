@@ -3,6 +3,7 @@ import { MainViews } from '../views/MainViews';
 import { AboutDialog } from '../views/AboutDialog';
 import { ExportMenu } from '../views/export/ExportMenu';
 import { SampleCard, SamplesDialog } from '../views/SampleCard';
+import { StartDialog } from '../views/StartDialog';
 import { ProjectMenu } from '../views/ProjectMenu';
 import { ImportWizard } from '../views/ImportWizard';
 import { DataIssueNotice } from '../views/import/DataIssueNotice';
@@ -18,7 +19,8 @@ import { KeysDialog } from '../views/shell/shortcuts';
 import { useGlobalShortcuts } from '../views/shell/useGlobalShortcuts';
 import { useData, useT, useUi, useWorkspaceView } from '../views/hooks';
 import { uiStore } from '../state';
-import { clearAutosave, discardAutosave } from './autosaveService';
+import { autosave, clearAutosave, discardAutosave } from './autosaveService';
+import { saveStartDialogHidden } from './startup';
 import { usePlaybackClock } from './playbackClock';
 import './fonts.css';
 import './ui-tokens.css';
@@ -125,6 +127,12 @@ export function App() {
         onProjectClosed={() => {
           void discardAutosave();
         }}
+      />
+      <StartDialog
+        onResume={() => {
+          void autosave.restore();
+        }}
+        onHiddenChange={saveStartDialogHidden}
       />
       <ExportMenu />
       <AboutDialog />

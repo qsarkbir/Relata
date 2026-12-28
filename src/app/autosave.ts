@@ -1,5 +1,5 @@
 import type { StoreApi } from 'zustand/vanilla';
-import { serializeProject } from '../io/project';
+import { parseProject, serializeProject } from '../io/project';
 import { selectFilterState, takeSnapshot } from '../state';
 import type { DataState, FilterStoreState, UiState } from '../state';
 import { loadProjectText } from '../views/projectLoad';
@@ -52,6 +52,15 @@ export interface AutosaveDeps {
 
 /** 自動保存の操作。 */
 export interface Autosave {
+  /**
+   * 前回の保存があるかだけを調べる。読み込みはしない（起動時のダイアログの「前回の続き」のため。D-95）。
+   *
+   * 復元しないまま次のデータを保存するときの守り（別のタブの作業、より新しい版の保存を上書きしない）も、
+   * ここで見た中身を基準に働く。保存先が使えないときは、問題を知らせて false を返す。
+   *
+   * @returns 保存があれば true
+   */
+  readonly inspect: () => Promise<boolean>;
   /**
    * 前回の保存があれば読み込む。失敗してもアプリを止めない。
    * 読み取りが戻った時点で、すでにデータが入っていたら（利用者が先にファイルを開いたら）適用しない。
@@ -129,6 +138,9 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
   // 【なぜ】閉じたときに、別のタブのために残した保存か。中身は lastSeen と同じなので、上の照合だけでは
   //   「自分の保存」とみなされ、次のデータで上書きしてしまう（PR #93 の再レビュー）。
   let keptForOthers = false;
+  // 【なぜ】起動時に見つけたが、利用者が「前回の続き」を選ばず、まだ復元していない保存か（D-95）。復元して
+  //   いないので、より新しい版の保存かどうかも、別のタブの作業かどうかも、まだ確かめていない。
+  let unrestored = false;
   const othersOpen = async (): Promise<boolean> => (await deps.otherTabsOpen?.()) ?? false;
   const isStopped = (): boolean => stopped;
 
@@ -178,9 +190,21 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
       }
       // 【なぜ】残した保存は、別のタブが開いている間は上書きしない。自動保存は止めずに見合わせるだけにし、
       //   別のタブが閉じた後の次の変更から、また保存する。
-      if (current !== null && keptForOthers && (await othersOpen())) {
+      if (current !== null && (keptForOthers || unrestored) && (await othersOpen())) {
         problem('waiting');
         return;
+      }
+      // 【なぜ】復元していれば、新しい版の保存はそのときに見つかって止まる（D-33 (6)）。復元していない保存は、
+      //   上書きする直前にここで確かめる。起動のたびに大きな保存を解析しないよう、必要になるまで待つ。
+      if (current !== null && unrestored) {
+        const previous = parseProject(current);
+        if (!previous.ok && previous.kind === 'newer-version') {
+          stopped = true;
+          clearTimeout(timer);
+          timer = undefined;
+          problem('stopped');
+          return;
+        }
       }
       if (isStopped()) return;
     }
@@ -188,6 +212,7 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
       await deps.storage.save(text);
       lastSeen = text;
       keptForOthers = false;
+      unrestored = false;
       told.clear();
     } catch (e) {
       problem(classify(e));
@@ -214,6 +239,16 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
   };
 
   return {
+    inspect: async () => {
+      try {
+        lastSeen = await deps.storage.load();
+      } catch {
+        problem('unavailable');
+        return false;
+      }
+      unrestored = lastSeen !== null;
+      return unrestored;
+    },
     restore: async () => {
       const before = data.getState().dataset;
       const taskId = deps.ui?.getState().startTask({ key: 'project.task.restore' });
@@ -232,6 +267,7 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
         if (data.getState().dataset !== before) return;
         // 【なぜ】復元の適用が「変更」として保存し直されないよう、適用の間だけ見張りを無視する。
         applying = true;
+        unrestored = false;
         try {
           // 通常の読み込みと同じ道を通す。壊れた保存は失敗として知らせるだけで、アプリは止まらない。
           const result = loadProjectText(text, 'autosave', deps.targets);
@@ -351,6 +387,8 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
         keptForOthers = true;
         return 'kept';
       }
+      // 【なぜ】まだ復元も上書きもしていない前回の保存は、いま閉じたプロジェクトのものではないので残す（D-95）。
+      if (unrestored) return 'done';
       // 【なぜ】待っている間に次のデータを開いていたら消さない。1 秒後の保存が上書きする。
       if (data.getState().dataset !== null) return 'done';
       try {

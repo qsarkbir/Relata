@@ -9,8 +9,9 @@ import { DEFAULT_LOCALE } from '../i18n';
  * - `export`: 書き出し（図、グラフのデータ、CSV）
  * - `save`: 保存（プロジェクトの保存と、自動保存を消す操作）
  * - `keys`: キーボード操作の一覧（FR-UI-06）
+ * - `start`: 起動時のダイアログ（FR-PJ-06）。{@link UiState.showStartDialog} で開く
  */
-export type DialogId = 'about' | 'export' | 'save' | 'keys' | 'new' | 'samples';
+export type DialogId = 'about' | 'export' | 'save' | 'keys' | 'new' | 'samples' | 'start';
 
 /**
  * 処理の名前。翻訳キーと差し込みの値で持つ。
@@ -58,6 +59,8 @@ export interface UiState {
   readonly tasks: readonly Task[];
   /** 開いているダイアログ。無ければ null。 */
   readonly openDialog: DialogId | null;
+  /** 起動時のダイアログで「前回の続き」を選べるか（前回の自動保存があるか）。 */
+  readonly canResume: boolean;
   /**
    * 左パネル（D-62）を開いているか。
    * 【なぜ】人ごとの画面の好みで、プロジェクトの内容ではないので保存しない（D-44、方針 Q4）。
@@ -133,6 +136,12 @@ export interface UiState {
    * @param dialog - 開くダイアログ。閉じるときは null
    */
   readonly setOpenDialog: (dialog: DialogId | null) => void;
+  /**
+   * 起動時のダイアログを開く。
+   *
+   * @param canResume - 前回の自動保存があり、「前回の続き」を選べるなら true
+   */
+  readonly showStartDialog: (canResume: boolean) => void;
 }
 
 /**
@@ -151,6 +160,7 @@ export function createUiStore(initialLocale: Locale = DEFAULT_LOCALE) {
     locale: initialLocale,
     tasks: [],
     openDialog: null,
+    canResume: false,
     panelOpen: true,
     panelTab: 'filter',
     panelBack: null,
@@ -219,6 +229,9 @@ export function createUiStore(initialLocale: Locale = DEFAULT_LOCALE) {
     },
     setOpenDialog: (dialog) => {
       set({ openDialog: dialog });
+    },
+    showStartDialog: (canResume) => {
+      set({ openDialog: 'start', canResume });
     },
   }));
 }
