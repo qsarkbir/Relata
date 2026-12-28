@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Relata のアイコン（D-94）。ここを直したら npm run icons:generate で PNG を作り直す -->
+  <!-- 3 つに折った地図。中央の面だけ明るくして、折り目を見せる -->
+  <path d="M2 6.5 11.3 3v22.5L2 29Z" fill="#2a45c4" />
+  <path d="M11.3 3 20.7 6.5V29l-9.4-3.5Z" fill="#6f86ee" />
+  <path d="M20.7 6.5 30 3v22.5L20.7 29Z" fill="#2a45c4" />
+  <!-- 地図の上のネットワーク。16px でもつぶれないよう、ノードは 3 つ、線は 2 本に絞る -->
+  <path d="M7 21 16 11l9 8.5" fill="none" stroke="#fff" stroke-width="2.4" />
+  <circle cx="7" cy="21" r="3" fill="#fff" />
+  <circle cx="16" cy="11" r="3.6" fill="#fff" />
+  <circle cx="25" cy="19.5" r="3" fill="#fff" />
+</svg>

@@ -9,6 +9,7 @@
   },
   "scripts": {
     "sample:generate": "node scripts/generate-sample.mjs",
+    "icons:generate": "node scripts/generate-icons.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",

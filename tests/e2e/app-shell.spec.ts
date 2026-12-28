@@ -35,6 +35,29 @@ test.describe('アプリの外枠（日本語のブラウザ）', () => {
     expect(urls.length).toBeGreaterThan(0);
     expect(urls.filter((url) => !url?.startsWith('./'))).toEqual([]);
   });
+
+  test('NFR-01 / D-94: タブとホーム画面のアイコンが、画像として配信される', async ({
+    page,
+    request,
+  }) => {
+    await page.goto('./');
+
+    // index.html に書いたアイコンの場所を、すべて絶対の URL で取り出す。
+    // 【TS】引数の型を書いて、集めた要素が link だと伝える。`href` を型の付いた値として読める。
+    const iconUrls = await page
+      .locator('link[rel="icon"], link[rel="apple-touch-icon"]')
+      .evaluateAll((links: HTMLLinkElement[]) => links.map((link) => link.href));
+    expect(iconUrls).toHaveLength(3);
+
+    // 期待: どれも画像として返る。
+    // 【なぜ】preview のサーバーは、無いファイルにも index.html を 200 で返す。種類まで見ないと、
+    //       場所の書き誤りに気づけない。
+    for (const iconUrl of iconUrls) {
+      const response = await request.get(iconUrl);
+      expect(response.ok()).toBe(true);
+      expect(response.headers()['content-type']).toMatch(/^image\//u);
+    }
+  });
 });
 
 test.describe('FR-UI-01 / D-16: 言語の自動判定', () => {
