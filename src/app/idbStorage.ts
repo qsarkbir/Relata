@@ -22,6 +22,18 @@ function promisify<T>(req: IDBRequest<T>): Promise<T> {
 }
 
 /**
+ * 保存先から読んだ値を、自動保存の文字列として受け取る。
+ *
+ * 【なぜ】文字列以外（壊れた保存）は、無いものとして扱う。アプリを止めない。
+ *
+ * @param value - 読んだ値
+ * @returns 文字列。文字列でなければ null
+ */
+function asSaved(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
+/**
  * IndexedDB に自動保存の文字列を 1 件だけ持つ保存先を作る（FR-PJ-02、NFR-02: 端末の中だけ）。
  *
  * 【なぜ】保存の形は `serializeProject` の JSON 文字列そのもの。復元は通常の読み込みと同じ道を通り、
@@ -91,17 +103,37 @@ export function createIdbStorage(factory: IDBFactory | undefined): AutosaveStora
     }
   };
 
+  // 今の中身を読み、条件に合うときだけ変える。変えたら true。
+  // 【なぜ】読むことと変えることを 1 つの readwrite のトランザクションで行う。ブラウザは、同じ保存先への
+  //   readwrite を（別のタブのものも含めて）1 つずつ順に行うので、間に別のタブの保存が入らない。
+  const changeIf = async (
+    allowed: (current: string | null) => boolean,
+    change: (store: IDBObjectStore) => void,
+  ): Promise<boolean> => {
+    let changed = false;
+    await withStore<unknown>('readwrite', (store) => {
+      const reading = store.get(KEY) as IDBRequest<unknown>; // 理由: 標準の型は any。unknown として扱う
+      reading.addEventListener('success', () => {
+        if (!allowed(asSaved(reading.result))) return;
+        change(store);
+        changed = true;
+      });
+      return reading;
+    });
+    return changed;
+  };
+
   return {
-    load: async () => {
-      const v = await withStore<unknown>('readonly', (s) => s.get(KEY));
-      // 【なぜ】文字列以外（壊れた保存）は、無いものとして扱う。アプリを止めない。
-      return typeof v === 'string' ? v : null;
-    },
-    save: async (text) => {
-      await withStore('readwrite', (s) => s.put(text, KEY));
-    },
-    clear: async () => {
-      await withStore('readwrite', (s) => s.delete(KEY));
-    },
+    load: async () => asSaved(await withStore<unknown>('readonly', (s) => s.get(KEY))),
+    save: (text, expected) =>
+      changeIf(
+        (current) => current === null || current === expected,
+        (s) => s.put(text, KEY),
+      ),
+    clear: (expected) =>
+      changeIf(
+        (current) => current === null || expected === undefined || current === expected,
+        (s) => s.delete(KEY),
+      ),
   };
 }

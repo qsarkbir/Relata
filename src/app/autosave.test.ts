@@ -41,14 +41,17 @@ function memory(): AutosaveStorage & { value: string | null; saves: number } {
     value: null as string | null,
     saves: 0,
     load: () => Promise.resolve(m.value),
-    save: (t: string) => {
+    save: (t: string, expected: string | null) => {
+      if (m.value !== null && m.value !== expected) return Promise.resolve(false);
       m.value = t;
       m.saves++;
-      return Promise.resolve();
+      return Promise.resolve(true);
     },
-    clear: () => {
+    clear: (expected?: string) => {
+      if (m.value !== null && expected !== undefined && m.value !== expected)
+        return Promise.resolve(false);
       m.value = null;
-      return Promise.resolve();
+      return Promise.resolve(true);
     },
   };
   return m;
@@ -165,7 +168,7 @@ describe('autosave', () => {
   it('FR-PJ-02: IndexedDB が無い環境の保存先は reject する（呼ぶ側が知らせる）', async () => {
     const s = createIdbStorage(undefined);
     await expect(s.load()).rejects.toThrow();
-    await expect(s.save('x')).rejects.toThrow();
+    await expect(s.save('x', null)).rejects.toThrow();
   });
 
   it('FR-PJ-02: 容量の不足は quota として、種類ごとに一度だけ知らせる', async () => {
@@ -229,7 +232,9 @@ describe('autosave', () => {
     const flaky: AutosaveStorage = {
       ...memory(),
       save: () =>
-        fail ? Promise.reject(new DOMException('full', 'QuotaExceededError')) : Promise.resolve(),
+        fail
+          ? Promise.reject(new DOMException('full', 'QuotaExceededError'))
+          : Promise.resolve(true),
     };
     const { data, onProblem, auto } = setup(flaky);
     auto.start();
@@ -251,15 +256,15 @@ describe('autosave', () => {
     const slow: AutosaveStorage = {
       load: () => Promise.resolve(null),
       save: () =>
-        new Promise<void>((resolve) => {
+        new Promise<boolean>((resolve) => {
           release = () => {
             order.push('save-done');
-            resolve();
+            resolve(true);
           };
         }),
       clear: () => {
         order.push('clear');
-        return Promise.resolve();
+        return Promise.resolve(true);
       },
     };
     const { data, auto } = setup(slow);
@@ -280,16 +285,16 @@ describe('autosave', () => {
     const slow: AutosaveStorage = {
       load: () => Promise.resolve(null),
       save: () =>
-        new Promise<void>((resolve) => {
+        new Promise<boolean>((resolve) => {
           const n = releases.length + 1;
           releases.push(() => {
             order.push(`save-${String(n)}-done`);
-            resolve();
+            resolve(true);
           });
         }),
       clear: () => {
         order.push('clear');
-        return Promise.resolve();
+        return Promise.resolve(true);
       },
     };
     const { data, filter, auto } = setup(slow);
@@ -297,13 +302,14 @@ describe('autosave', () => {
     data.getState().setDataset(sampleDataset());
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS); // 1 つ目の保存が止まっている
     const cleared = auto.clear();
-    // 操作: 待っている間にフィルタを変え、1 秒後に 2 つ目の保存が始まる。
+    // 操作: 待っている間にフィルタを変え、1 秒後に 2 つ目の保存を予約する（1 つ目の後に始まる）。
     filter.getState().setShowIsolated(!selectFilterState(filter.getState()).showIsolated);
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
-    expect(releases).toHaveLength(2);
+    expect(releases).toHaveLength(1);
     // 期待: 1 つ目が終わっても、2 つ目が残っているので、まだ消さない。
     releases[0]?.();
     await vi.advanceTimersByTimeAsync(10);
+    expect(releases).toHaveLength(2);
     expect(order).toEqual(['save-1-done']);
     releases[1]?.();
     await expect(cleared).resolves.toBe(true);
@@ -507,6 +513,108 @@ describe('autosave', () => {
     b.filter.getState().setShowIsolated(!selectFilterState(b.filter.getState()).showIsolated);
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
     expect(m.saves).toBe(2);
+  });
+
+  it('FR-PJ-06 / FR-PJ-02: 別のタブが、閉じる直前に保存した作業は上書きも削除もしない（PR #102 のレビュー）', async () => {
+    const m = memory();
+    m.value = 'A';
+    // 別のタブが、開いているかを調べている間に B を保存して閉じる。
+    const closing = (): Promise<boolean> => {
+      m.value = 'B';
+      return Promise.resolve(false);
+    };
+    const t = setup(m, closing);
+    t.auto.start();
+    await t.auto.inspect();
+    t.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(m.value).toBe('B');
+    expect(t.onProblem.mock.calls).toEqual([['conflict']]);
+
+    // 閉じたプロジェクトの保存を消すときも同じ。
+    const m2 = memory();
+    const u = setup(m2, () => {
+      m2.value = 'B';
+      return Promise.resolve(false);
+    });
+    u.auto.start();
+    u.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    u.data.getState().setDataset(null);
+    await expect(u.auto.discard()).resolves.toBe('kept');
+    expect(m2.value).toBe('B');
+  });
+
+  describe('FR-PJ-06 / FR-PJ-02: 保存先の中身を確かめられない間は書かない（PR #102 のレビュー）', () => {
+    const NEWER = '{"app":"Relata","formatVersion":999}';
+
+    it.each([
+      ['起動時の読み取りだけが失敗', 1],
+      ['保存の直前の読み取りだけが失敗', 2],
+    ])('%s: 新しい版の保存を残し、次の変更で確かめて止まる', async (_label, failing) => {
+      const m = memory();
+      m.value = NEWER;
+      let reads = 0;
+      const t = setup({
+        ...m,
+        load: () => {
+          reads++;
+          return reads === failing ? Promise.reject(new Error('x')) : Promise.resolve(NEWER);
+        },
+        save: m.save,
+      });
+      t.auto.start();
+      await t.auto.inspect();
+      for (let i = 0; i < 2; i++) {
+        t.data.getState().setDataset(sampleDataset());
+        await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+      }
+      expect(m.saves).toBe(0);
+      expect(m.value).toBe(NEWER);
+      expect(t.onProblem.mock.calls).toEqual([['unavailable'], ['stopped']]);
+    });
+
+    it('起動時の読み取りが終わる前にデータを開いて flush しても、読み取りを待ってから確かめる', async () => {
+      const m = memory();
+      m.value = NEWER;
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const t = setup({ ...m, load: () => gate.then(() => NEWER), save: m.save });
+      t.auto.start();
+      const inspected = t.auto.inspect();
+      t.data.getState().setDataset(sampleDataset());
+      const flushed = t.auto.flush();
+      await vi.advanceTimersByTimeAsync(10);
+      expect(m.saves).toBe(0);
+      release();
+      await inspected;
+      await flushed;
+      expect(m.saves).toBe(0);
+      expect(m.value).toBe(NEWER);
+      expect(t.onProblem.mock.calls).toEqual([['stopped']]);
+    });
+
+    it('読めるようになれば、前回の普通の保存は上書きして、自動保存を続ける', async () => {
+      const m = memory();
+      const first = setup(m);
+      first.auto.start();
+      first.data.getState().setDataset(sampleDataset());
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+      let fail = true;
+      const t = setup({
+        ...m,
+        load: () => (fail ? Promise.reject(new Error('x')) : Promise.resolve(m.value)),
+        save: m.save,
+      });
+      t.auto.start();
+      await t.auto.inspect();
+      fail = false;
+      t.data.getState().setDataset(sampleDataset());
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+      expect(m.saves).toBe(2);
+    });
   });
 
   it('FR-PJ-02: 残した保存の後も、元のタブは自動保存を続けられる（D-89）', async () => {
