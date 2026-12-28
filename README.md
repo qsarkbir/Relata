@@ -80,6 +80,10 @@ Relata は、Stanford 大学 Humanities + Design の [Palladio](https://github.c
 | [docs/progress.md](docs/progress.md)         | 進行表（今どこにいて、次に何をするか） |
 | [CLAUDE.md](CLAUDE.md)                       | コーディング規約                       |
 
+### 不具合の報告・要望
+
+GitHub の [Issues](https://github.com/qsarkbir/Relata/issues) へお寄せください（GitHub のアカウントが必要です）。投稿は公開されるので、未公開のデータは載せないでください。
+
 ### 開発
 
 Node.js 24 系（[.nvmrc](.nvmrc)）が必要です。
@@ -162,6 +166,10 @@ Relata carries over the features of [Palladio](https://github.com/humanitiesplus
 
 - Carried over: loading tabular data, facet and time filters, linked graph/map/table views, saving projects
 - Added: an ID-based data model (distinguishing people with the same name), directed graphs, k-partite graphs and projection, visualization of missing data, Hijri, Julian, Solar Hijri and Rumi dates and uncertain date ranges, right-to-left Arabic script display and variant-insensitive search, edge bundling, SVG and PDF export
+
+### Reporting problems and requesting features
+
+Please use [GitHub Issues](https://github.com/qsarkbir/Relata/issues) (a GitHub account is required). Posts are public, so please do not include unpublished data.
 
 ### Development
 

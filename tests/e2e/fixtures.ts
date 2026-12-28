@@ -67,7 +67,7 @@ export function siteHost(): string {
 //   使わなくても毎回自動で実行される。`use` を呼ぶ前が準備、後が後始末。
 export const test = base.extend<{
   guardNetwork: true;
-  /** 起動時のダイアログ（FR-PJ-06）を出すか。既定は出さない。 */
+  /** スタート画面（FR-PJ-06）を出すか。既定は出さない。 */
   startDialog: boolean;
   applyStartDialog: true;
 }>({

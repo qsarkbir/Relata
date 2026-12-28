@@ -38,7 +38,7 @@ function syncLocale(): void {
 uiStore.subscribe(syncLocale);
 syncLocale();
 
-// 起動時のダイアログを出すかの設定を読み、変わったらブラウザに保存する（D-95）。
+// スタート画面を出すかの設定を読み、変わったらブラウザに保存する（D-95）。
 uiStore.getState().setStartDialogHidden(isStartDialogHidden());
 uiStore.subscribe((state, previous) => {
   if (state.startDialogHidden !== previous.startDialogHidden)
@@ -56,7 +56,7 @@ createRoot(container).render(
 //       復元の適用そのものは、`restore` が見張りから外す。復元は描画の後に行い、IndexedDB が遅くても画面は先に出る。
 //       失敗しても `restore` は例外を投げない。
 autosave.start();
-// 起動時のダイアログを出すか、前回の自動保存をそのまま復元するかは、`beginSession` が決める（D-95）。
+// スタート画面を出すか、前回の自動保存をそのまま復元するかは、`beginSession` が決める（D-95）。
 void beginSession({
   autosave,
   data: dataStore,

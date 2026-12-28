@@ -1,5 +1,5 @@
 /**
- * 起動時のダイアログ（FR-PJ-06、D-95）の E2E。ほかの spec では出さない設定にしてある（fixtures.ts）。
+ * スタート画面（FR-PJ-06、D-95）の E2E。ほかの spec では出さない設定にしてある（fixtures.ts）。
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
@@ -96,7 +96,7 @@ test('FR-PJ-06: 「次回から表示しない」にすると、次からはダ�
   await (await menuItem(page, 'Relata について')).click();
   const show = page
     .getByRole('dialog', { name: 'Relata について' })
-    .getByRole('checkbox', { name: '起動時に、始め方を選ぶダイアログを表示する' });
+    .getByRole('checkbox', { name: '起動時にスタート画面を表示する' });
   await expect(show).not.toBeChecked();
   await show.check();
   await page.reload();

@@ -19,7 +19,7 @@ export function fixturePath(name: string): string {
 export const TOTAL = { nodes: 15, edges: 17 } as const;
 
 /**
- * 起動時のダイアログ（FR-PJ-06）を「次回から表示しない」にしておく。
+ * スタート画面（FR-PJ-06）を「次回から表示しない」にしておく。
  *
  * 【なぜ】ほとんどのテストは、最初の画面か、復元された画面から始める。ダイアログそのものは
  * start-dialog.spec.ts で確かめる。

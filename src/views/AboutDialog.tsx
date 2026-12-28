@@ -13,6 +13,9 @@ import { tabElementId, tabPanelElementId } from './ui/tabIds';
 /** Palladio のリポジトリ。 */
 const PALLADIO_URL = 'https://github.com/humanitiesplusdesign/palladio';
 
+/** 不具合の報告と要望の受付（GitHub の Issues）。 */
+const FEEDBACK_URL = 'https://github.com/qsarkbir/Relata/issues';
+
 /** LICENSE の 'Copyright (c) …' で始まる行（著作権表示）。 */
 const COPYRIGHT_LINES: readonly string[] = licenseText
   .split('\n')
@@ -98,7 +101,7 @@ export function AboutDialog() {
             <p className="rl-muted rl-num">{t('about.version', { version: APP_VERSION })}</p>
             <p>{t('app.tagline')}</p>
           </div>
-          {/* 【なぜ】メニューに「設定」が無いので、起動時のダイアログの表示を戻す操作はここに置く（D-95）。
+          {/* 【なぜ】メニューに「設定」が無いので、スタート画面の表示を戻す操作はここに置く（D-95）。
               狭い画面でもスクロールせずに見つかるよう、長い説明より前に出す。 */}
           <label className="rl-check about-start">
             <input
@@ -110,6 +113,13 @@ export function AboutDialog() {
             />
             {t('about.startDialog')}
           </label>
+          <p>
+            <a href={FEEDBACK_URL} target="_blank" rel="noopener noreferrer">
+              {t('about.feedback')}
+            </a>
+            {/* 【なぜ】GitHub の投稿は誰でも読める。未公開の史料のデータを貼ってしまうと取り消せない。 */}
+            <span className="rl-muted about-feedback-note">{t('about.feedback.note')}</span>
+          </p>
           <p>{t('about.origin')}</p>
           <p>
             <a href={PALLADIO_URL} target="_blank" rel="noopener noreferrer">

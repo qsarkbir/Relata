@@ -9,7 +9,7 @@ import { DEFAULT_LOCALE } from '../i18n';
  * - `export`: 書き出し（図、グラフのデータ、CSV）
  * - `save`: 保存（プロジェクトの保存と、自動保存を消す操作）
  * - `keys`: キーボード操作の一覧（FR-UI-06）
- * - `start`: 起動時のダイアログ（FR-PJ-06）。{@link UiState.showStartDialog} で開く
+ * - `start`: スタート画面（FR-PJ-06）。{@link UiState.showStartDialog} で開く
  */
 export type DialogId = 'about' | 'export' | 'save' | 'keys' | 'new' | 'samples' | 'start';
 
@@ -59,11 +59,11 @@ export interface UiState {
   readonly tasks: readonly Task[];
   /** 開いているダイアログ。無ければ null。 */
   readonly openDialog: DialogId | null;
-  /** 起動時のダイアログで「前回の続き」を選べるか（前回の自動保存があるか）。 */
+  /** スタート画面で「前回の続き」を選べるか（前回の自動保存があるか）。 */
   readonly canResume: boolean;
   /**
-   * 起動時のダイアログを出さない設定か（「次回から表示しない」。D-95）。
-   * 【なぜ】起動時のダイアログと「Relata について」の 2 か所から変えるので、値はここの 1 か所で持つ。
+   * スタート画面を出さない設定か（「次回から表示しない」。D-95）。
+   * 【なぜ】スタート画面と「Relata について」の 2 か所から変えるので、値はここの 1 か所で持つ。
    */
   readonly startDialogHidden: boolean;
   /**
@@ -142,13 +142,13 @@ export interface UiState {
    */
   readonly setOpenDialog: (dialog: DialogId | null) => void;
   /**
-   * 起動時のダイアログを開く。
+   * スタート画面を開く。
    *
    * @param canResume - 前回の自動保存があり、「前回の続き」を選べるなら true
    */
   readonly showStartDialog: (canResume: boolean) => void;
   /**
-   * 次の起動から、起動時のダイアログを出すかを変える。ブラウザへの保存は app 側が `subscribe` で行う。
+   * 次の起動から、スタート画面を出すかを変える。ブラウザへの保存は app 側が `subscribe` で行う。
    *
    * @param hidden - 出さないなら true
    */

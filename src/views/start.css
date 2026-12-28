@@ -1,5 +1,5 @@
 /*
- * 起動時のダイアログ（FR-PJ-06、D-95）。値は ui-tokens.css の --ui-… から取る。
+ * スタート画面（FR-PJ-06、D-95）。値は ui-tokens.css の --ui-… から取る。
  */
 .start-body {
   display: grid;
