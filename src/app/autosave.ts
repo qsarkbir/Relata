@@ -1,7 +1,7 @@
 import type { StoreApi } from 'zustand/vanilla';
-import { serializeProject } from '../io/project';
+import { parseProject, serializeProject } from '../io/project';
 import { selectFilterState, takeSnapshot } from '../state';
-import type { DataState, FilterStoreState, UiState } from '../state';
+import type { DataState, FilterStoreState, PreviousAutosave, UiState } from '../state';
 import { loadProjectText } from '../views/projectLoad';
 import type { ProjectLoadTargets } from '../views/projectLoad';
 
@@ -9,10 +9,24 @@ import type { ProjectLoadTargets } from '../views/projectLoad';
 export interface AutosaveStorage {
   /** 保存してある文字列。無ければ null。使えない環境では reject。 */
   readonly load: () => Promise<string | null>;
-  /** 保存する（上書き）。 */
-  readonly save: (text: string) => Promise<void>;
-  /** 消す。 */
-  readonly clear: () => Promise<void>;
+  /**
+   * 保存する。保存先の今の中身が空か `expected` と同じときだけ上書きする。
+   *
+   * 【なぜ】「読んで確かめる」と「書く」を別々に行うと、その間に別のタブが保存した作業を上書きしうる。
+   * 比べることと書くことを、保存先の中で切り離せない 1 つの操作にする（PR #102 のレビュー）。
+   *
+   * @param text - 保存する文字列
+   * @param expected - 呼ぶ側が確かめた、保存先の中身（空だったなら null）
+   * @returns 保存したら true、中身が違っていて書かなかったら false
+   */
+  readonly save: (text: string, expected: string | null) => Promise<boolean>;
+  /**
+   * 消す。`expected` を渡すと、保存先の今の中身が同じときだけ消す（理由は `save` と同じ）。
+   *
+   * @param expected - 呼ぶ側が確かめた、保存先の中身。省略すると、中身によらず消す
+   * @returns 消したら（または、すでに空なら）true、中身が違っていて残したら false
+   */
+  readonly clear: (expected?: string) => Promise<boolean>;
 }
 
 /** 自動保存の待ち時間（ミリ秒。FR-PJ-02、§10）。 */
@@ -22,7 +36,7 @@ export const AUTOSAVE_DELAY_MS = 1000;
  * 自動保存の問題の種類（D-33 (4)、(6)）。種類ごとに、利用者へ一度だけ知らせる。
  */
 export type AutosaveProblem =
-  /** 保存先が使えない（IndexedDB が無い、開けない）。 */
+  /** 保存先が使えない（IndexedDB が無い、開けない、今の中身を読めない）。 */
   | 'unavailable'
   /** 容量が足りない。 */
   | 'quota'
@@ -33,7 +47,9 @@ export type AutosaveProblem =
   /** 別のタブが後から自動保存したので、このタブの自動保存を止めた（上書きしない）。 */
   | 'conflict'
   /** プロジェクトを閉じたときに残した保存を、別のタブがまだ使っているので、上書きを見合わせている（D-89）。 */
-  | 'waiting';
+  | 'waiting'
+  /** 起動時に確かめられなかった前回の保存が見つかったので、利用者が選ぶまで上書きを見合わせている（D-95）。 */
+  | 'found';
 
 /** createAutosave の部品。 */
 export interface AutosaveDeps {
@@ -53,10 +69,21 @@ export interface AutosaveDeps {
 /** 自動保存の操作。 */
 export interface Autosave {
   /**
+   * 前回の保存があるかだけを調べる。読み込みはしない（スタート画面の「前回の続き」のため。D-95）。
+   *
+   * 復元しないまま次のデータを保存するときの守り（別のタブの作業、より新しい版の保存を上書きしない）も、
+   * ここで見た中身を基準に働く。
+   *
+   * @returns あれば 'found'、無ければ 'none'。読めなければ、問題を知らせて 'unknown'
+   */
+  readonly inspect: () => Promise<PreviousAutosave>;
+  /**
    * 前回の保存があれば読み込む。失敗してもアプリを止めない。
    * 読み取りが戻った時点で、すでにデータが入っていたら（利用者が先にファイルを開いたら）適用しない。
    */
   readonly restore: () => Promise<void>;
+  /** 見合わせていた上書きを、利用者の選択で行う（問題 'found' への答え。D-95）。 */
+  readonly overwrite: () => Promise<void>;
   /** 変更の見張りを始める。最初から張ってよい（復元の適用中の変更は無視する）。返す関数で止める。 */
   readonly start: () => () => void;
   /** 待っている保存があれば、今すぐ行う（タブを閉じる前など）。 */
@@ -122,15 +149,35 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
   let applying = false;
   const told = new Set<AutosaveProblem>();
   // 【なぜ】このタブが最後に見た保存の中身（復元で読んだもの、このタブが書いたもの）。undefined は「まだ
-  //   知らない」（読めなかったときなど）で、そのときは照合しない。書く前に保存先を読み、ここと違えば、
+  //   知らない」（読んでいる途中、読めなかったとき）で、そのときは読めるまで書かない。書く前に保存先を読み、ここと違えば、
   //   別のタブが後から保存したとみなして上書きしない（2026-12-12 のレビュー C-01、利用者の決定）。
   //   以前は「最後に変更したタブのものだけが残る」と知らせるだけで、別のタブの作業を黙って上書きした。
   let lastSeen: string | null | undefined;
   // 【なぜ】閉じたときに、別のタブのために残した保存か。中身は lastSeen と同じなので、上の照合だけでは
   //   「自分の保存」とみなされ、次のデータで上書きしてしまう（PR #93 の再レビュー）。
   let keptForOthers = false;
+  // 【なぜ】起動時に見つけたが、利用者が「前回の続き」を選ばず、まだ復元していない保存か（D-95）。復元して
+  //   いないので、より新しい版の保存かどうかも、別のタブの作業かどうかも、まだ確かめていない。
+  let unrestored = false;
+  // 【なぜ】起動時には読めず、保存の直前の読み直しで初めて見つかった保存か。利用者は、前回の保存があることも、
+  //   上書きされることもまだ知らされていないので、選ぶまで上書きしない（PR #102 のレビュー）。
+  let undecided = false;
+  // 【なぜ】起動時の読み取りが終わる前に保存が始まることがある（読み取りが遅い間に利用者がデータを開いた
+  //   とき）。その保存は、読み取りの結果を待ってから、何を上書きするのかを確かめる（PR #102 のレビュー）。
+  let firstRead: Promise<string | null> | undefined;
   const othersOpen = async (): Promise<boolean> => (await deps.otherTabsOpen?.()) ?? false;
   const isStopped = (): boolean => stopped;
+
+  // 保存先を読み、その中身を照合の基準として覚える。まだ復元していないので、前回の保存として守る。
+  const readBaseline = (): Promise<string | null> => {
+    const reading = deps.storage.load().then((text) => {
+      lastSeen = text;
+      unrestored = text !== null;
+      return text;
+    });
+    firstRead = reading;
+    return reading;
+  };
 
   // 【なぜ】失敗は黙らせない。ただし毎回知らせると邪魔なので、種類ごとに一度だけ。動作は続ける。
   //   保存に成功したら覚えを消す。いったん直った後にまた失敗したら、もう一度知らせる
@@ -141,9 +188,20 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
     deps.onProblem(p);
   };
 
-  const write = async (): Promise<void> => {
+  // 別のタブが後から保存していたので、このタブの自動保存を止める。
+  // 【なぜ】以後このタブは書かない。書き直せば、別のタブの作業を消してしまう。
+  //   このタブの作業は「保存」でファイルに残してもらう。待っている保存も捨てる。
+  const stopForConflict = (): void => {
+    stopped = true;
+    clearTimeout(timer);
     timer = undefined;
-    if (stopped) return;
+    problem('conflict');
+  };
+
+  const write = async (): Promise<void> => {
+    // 起動時の読み取りが続いていれば待つ。失敗は、下で読み直すので、ここでは見送る。
+    await firstRead?.catch(() => null);
+    if (isStopped()) return;
     const snapshot = takeSnapshot(data, filter, {
       ...(deps.targets.graph === undefined ? {} : { graph: deps.targets.graph }),
       ...(deps.targets.workspace === undefined ? {} : { workspace: deps.targets.workspace }),
@@ -161,33 +219,63 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
       problem('serialize');
       return;
     }
-    // 別のタブが後から保存していないかを確かめる。保存先が空（消した後）なら上書きしてよい。
-    //   読めないときは確かめずに書く（書く方の失敗として知らせる）。
-    if (lastSeen !== undefined) {
-      const current = await deps.storage.load().catch(() => null);
-      // 【なぜ】関数を通して読む。await の間に変わりうる値を、TypeScript が「false のまま」と誤って絞り込むため。
-      if (isStopped()) return;
-      if (current !== null && current !== lastSeen) {
-        // 【なぜ】以後このタブは書かない。書き直せば、別のタブの作業を消してしまう。
-        //   このタブの作業は「保存」でファイルに残してもらう。待っている保存も捨てる。
-        stopped = true;
-        clearTimeout(timer);
-        timer = undefined;
-        problem('conflict');
+    // 上書きする前に、保存先の今の中身を確かめる。
+    // 【なぜ】読めないときは書かない。中身が分からないまま書くと、別のタブの作業や、より新しい版の保存を
+    //   消しうる。知らせておき、次の変更でまた確かめる（PR #102 のレビュー）。
+    let current: string | null;
+    try {
+      if (lastSeen === undefined) {
+        current = await readBaseline();
+        undecided = current !== null;
+      } else {
+        current = await deps.storage.load();
+      }
+    } catch (e) {
+      problem(classify(e));
+      return;
+    }
+    // 【なぜ】関数を通して読む。await の間に変わりうる値を、TypeScript が「false のまま」と誤って絞り込むため。
+    if (isStopped()) return;
+    // 保存先が空（消した後）なら、照合せずに書いてよい。
+    if (current !== null) {
+      if (current !== lastSeen) {
+        stopForConflict();
         return;
       }
-      // 【なぜ】残した保存は、別のタブが開いている間は上書きしない。自動保存は止めずに見合わせるだけにし、
-      //   別のタブが閉じた後の次の変更から、また保存する。
-      if (current !== null && keptForOthers && (await othersOpen())) {
+      // 【なぜ】残した保存と、まだ復元していない保存は、別のタブが開いている間は上書きしない。自動保存は
+      //   止めずに見合わせるだけにし、別のタブが閉じた後の次の変更から、また保存する。
+      if ((keptForOthers || unrestored) && (await othersOpen())) {
         problem('waiting');
         return;
       }
       if (isStopped()) return;
+      // 【なぜ】復元していれば、新しい版の保存はそのときに見つかって止まる（D-33 (6)）。復元していない保存は、
+      //   上書きする直前にここで確かめる。起動のたびに大きな保存を解析しないよう、必要になるまで待つ。
+      if (unrestored) {
+        const previous = parseProject(current);
+        if (!previous.ok && previous.kind === 'newer-version') {
+          stopped = true;
+          clearTimeout(timer);
+          timer = undefined;
+          problem('stopped');
+          return;
+        }
+      }
+      if (undecided) {
+        problem('found');
+        return;
+      }
     }
     try {
-      await deps.storage.save(text);
+      // 【なぜ】確かめた後に別のタブが保存していたら、書かれずに false が返る。
+      if (!(await deps.storage.save(text, current))) {
+        stopForConflict();
+        return;
+      }
       lastSeen = text;
       keptForOthers = false;
+      unrestored = false;
+      undecided = false;
       told.clear();
     } catch (e) {
       problem(classify(e));
@@ -197,7 +285,9 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
   // 保存を始め、進行中の保存として覚えておく。終わったら（次の保存が始まっていなければ）忘れる。
   // 【なぜ】`clear` が進行中の保存の完了を待つため。タイマーからも flush からも、ここを通す。
   const startWrite = (): Promise<void> => {
-    const p = write();
+    // 【なぜ】前の保存が終わってから始める。並べて走らせると、後の保存は、前の保存が書いた自分の中身を
+    //   「別のタブが書いたもの」と取り違える。
+    const p = inflight === undefined ? write() : inflight.then(write, write);
     inflight = p;
     void p.finally(() => {
       if (inflight === p) inflight = undefined;
@@ -209,29 +299,42 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
     if (stopped || applying) return;
     if (timer !== undefined) clearTimeout(timer);
     timer = setTimeout(() => {
+      timer = undefined;
       void startWrite();
     }, delay);
   };
 
   return {
+    inspect: async () => {
+      try {
+        return (await readBaseline()) === null ? 'none' : 'found';
+      } catch {
+        problem('unavailable');
+        return 'unknown';
+      }
+    },
     restore: async () => {
       const before = data.getState().dataset;
+      // 利用者が選び直した復元（問題 'found' への答え）で読めなければ、もう一度知らせる。
+      told.delete('unavailable');
+      told.delete('found');
       const taskId = deps.ui?.getState().startTask({ key: 'project.task.restore' });
       try {
         let text: string | null;
         try {
-          text = await deps.storage.load();
+          // 保存先の今の中身を覚える（適用しないときも。照合の基準にする）。
+          text = await readBaseline();
         } catch {
           problem('unavailable');
           return;
         }
-        // 保存先の今の中身を覚える（適用しないときも。照合の基準にする）。
-        lastSeen = text;
         if (text === null) return;
         // 【なぜ】読み取りの間に利用者がファイルを開いていたら、その作業を優先する（D-33 (2)）。
         if (data.getState().dataset !== before) return;
         // 【なぜ】復元の適用が「変更」として保存し直されないよう、適用の間だけ見張りを無視する。
         applying = true;
+        unrestored = false;
+        undecided = false;
         try {
           // 通常の読み込みと同じ道を通す。壊れた保存は失敗として知らせるだけで、アプリは止まらない。
           const result = loadProjectText(text, 'autosave', deps.targets);
@@ -247,11 +350,18 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
         if (taskId !== undefined) deps.ui?.getState().endTask(taskId);
       }
     },
+    overwrite: async () => {
+      undecided = false;
+      await startWrite();
+    },
     start: () => {
       const unsubData = data.subscribe((s: DataState, prev: DataState) => {
         // 【なぜ】前の知らせは、次のデータを読み込むと画面から消える。自動保存を見合わせている間は、データが
         //   替わるたびに知らせ直さないと、保存されていないことに気づけない（PR #93 の 3 回目のレビュー）。
-        if (s.dataset !== prev.dataset) told.delete('waiting');
+        if (s.dataset !== prev.dataset) {
+          told.delete('waiting');
+          told.delete('found');
+        }
         if (s.dataset !== prev.dataset || s.importSettings !== prev.importSettings) schedule();
       });
       const unsubFilter = filter.subscribe((s: FilterStoreState, prev: FilterStoreState) => {
@@ -305,6 +415,7 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
     flush: async () => {
       if (timer === undefined) return;
       clearTimeout(timer);
+      timer = undefined;
       await startWrite();
     },
     clear: async () => {
@@ -319,6 +430,8 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
       try {
         await deps.storage.clear();
         lastSeen = null;
+        unrestored = false;
+        undecided = false;
         return true;
       } catch {
         return false;
@@ -351,10 +464,13 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
         keptForOthers = true;
         return 'kept';
       }
+      // 【なぜ】まだ復元も上書きもしていない前回の保存は、いま閉じたプロジェクトのものではないので残す（D-95）。
+      if (unrestored) return 'done';
       // 【なぜ】待っている間に次のデータを開いていたら消さない。1 秒後の保存が上書きする。
       if (data.getState().dataset !== null) return 'done';
       try {
-        await deps.storage.clear();
+        // 【なぜ】別のタブの有無を調べている間に、そのタブが保存して閉じていたら残す。
+        if (!(await deps.storage.clear(current))) return 'kept';
         lastSeen = null;
         return 'done';
       } catch {

@@ -558,6 +558,9 @@ export const ja = {
   'panel.expand': '{panel}を開く',
   'about.open': 'Relata について',
   'about.tabs': 'Relata についての項目',
+  'about.startDialog': '起動時にスタート画面を表示する',
+  'about.feedback': '不具合の報告・要望（GitHub）',
+  'about.feedback.note': '投稿は公開されます。未公開のデータは載せないでください。',
   'about.tab.overview': '概要',
   'about.tab.tutorial': 'チュートリアル',
   'about.tab.privacy': 'データと通信',
@@ -711,6 +714,12 @@ export const ja = {
   'project.dismiss': '閉じる',
   'project.autosave.cleared': '保存してある分を消しました。作業を続けると、また自動保存されます。',
   'project.autosave.kept': '別のタブで保存した作業かもしれないため、自動保存は残しました。',
+  'project.autosave.found':
+    '前回の自動保存が残っていたため、今のデータはまだ自動保存していません。どちらを残すか選んでください。',
+  'project.autosave.found.restore': '前回の自動保存を開く…',
+  'project.autosave.found.overwrite': '今のデータで上書きする',
+  'project.autosave.found.name': '前回の自動保存',
+  'project.autosave.found.warning': '今のデータの、ファイルに保存していない変更は失われます。',
   'project.autosave.waiting':
     '別のタブの作業を上書きしないため、このタブの内容はまだ自動保存していません。別のタブを閉じると、次の変更から自動保存します。すぐに残すときは「保存」でファイルに保存してください。',
   'project.autosave.clearFailed':
@@ -1460,6 +1469,13 @@ export const ja = {
   'dialog.close': '閉じる',
   'dialog.cancel': 'キャンセル',
   'dialog.back': '戻る',
+  'start.resume': '前回の続き',
+  'start.new': '新規プロジェクト',
+  'start.note.none': '前回の自動保存はありません。',
+  'start.note.unknown':
+    '前回の自動保存を確認できませんでした。ページを再読み込みすると、もう一度確かめます。',
+  'start.note.overwrite': '別のデータを開くと、前回の自動保存は上書きされます。',
+  'start.hide': '次回から表示しない',
   'replace.title': 'データを置き換えますか？',
   'replace.current': '現在',
   'replace.next': '変更後',

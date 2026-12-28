@@ -253,7 +253,7 @@ bdi,
 }
 /* 「Relata について」（UI 改善 第二弾 §6.7）: 骨格は共通のダイアログ。タブは本文の上端に留める。 */
 dialog.about-dialog[data-size='about'] {
-  block-size: min(38rem, calc(100dvh - 32px));
+  block-size: min(44rem, calc(100dvh - 32px));
 }
 .about-nav {
   position: sticky;
@@ -302,6 +302,13 @@ dialog.about-dialog[data-size='about'] {
   .about-nav-select select {
     inline-size: 100%;
   }
+}
+/* 設定の 1 行（スタート画面の表示）。 */
+.about-start {
+  margin-block-end: 14px;
+}
+.about-feedback-note {
+  display: block;
 }
 .about-steps {
   padding-inline-start: 1.5rem;

@@ -41,14 +41,17 @@ function memory(): AutosaveStorage & { value: string | null; saves: number } {
     value: null as string | null,
     saves: 0,
     load: () => Promise.resolve(m.value),
-    save: (t: string) => {
+    save: (t: string, expected: string | null) => {
+      if (m.value !== null && m.value !== expected) return Promise.resolve(false);
       m.value = t;
       m.saves++;
-      return Promise.resolve();
+      return Promise.resolve(true);
     },
-    clear: () => {
+    clear: (expected?: string) => {
+      if (m.value !== null && expected !== undefined && m.value !== expected)
+        return Promise.resolve(false);
       m.value = null;
-      return Promise.resolve();
+      return Promise.resolve(true);
     },
   };
   return m;
@@ -165,7 +168,7 @@ describe('autosave', () => {
   it('FR-PJ-02: IndexedDB が無い環境の保存先は reject する（呼ぶ側が知らせる）', async () => {
     const s = createIdbStorage(undefined);
     await expect(s.load()).rejects.toThrow();
-    await expect(s.save('x')).rejects.toThrow();
+    await expect(s.save('x', null)).rejects.toThrow();
   });
 
   it('FR-PJ-02: 容量の不足は quota として、種類ごとに一度だけ知らせる', async () => {
@@ -229,7 +232,9 @@ describe('autosave', () => {
     const flaky: AutosaveStorage = {
       ...memory(),
       save: () =>
-        fail ? Promise.reject(new DOMException('full', 'QuotaExceededError')) : Promise.resolve(),
+        fail
+          ? Promise.reject(new DOMException('full', 'QuotaExceededError'))
+          : Promise.resolve(true),
     };
     const { data, onProblem, auto } = setup(flaky);
     auto.start();
@@ -251,15 +256,15 @@ describe('autosave', () => {
     const slow: AutosaveStorage = {
       load: () => Promise.resolve(null),
       save: () =>
-        new Promise<void>((resolve) => {
+        new Promise<boolean>((resolve) => {
           release = () => {
             order.push('save-done');
-            resolve();
+            resolve(true);
           };
         }),
       clear: () => {
         order.push('clear');
-        return Promise.resolve();
+        return Promise.resolve(true);
       },
     };
     const { data, auto } = setup(slow);
@@ -280,16 +285,16 @@ describe('autosave', () => {
     const slow: AutosaveStorage = {
       load: () => Promise.resolve(null),
       save: () =>
-        new Promise<void>((resolve) => {
+        new Promise<boolean>((resolve) => {
           const n = releases.length + 1;
           releases.push(() => {
             order.push(`save-${String(n)}-done`);
-            resolve();
+            resolve(true);
           });
         }),
       clear: () => {
         order.push('clear');
-        return Promise.resolve();
+        return Promise.resolve(true);
       },
     };
     const { data, filter, auto } = setup(slow);
@@ -297,13 +302,14 @@ describe('autosave', () => {
     data.getState().setDataset(sampleDataset());
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS); // 1 つ目の保存が止まっている
     const cleared = auto.clear();
-    // 操作: 待っている間にフィルタを変え、1 秒後に 2 つ目の保存が始まる。
+    // 操作: 待っている間にフィルタを変え、1 秒後に 2 つ目の保存を予約する（1 つ目の後に始まる）。
     filter.getState().setShowIsolated(!selectFilterState(filter.getState()).showIsolated);
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
-    expect(releases).toHaveLength(2);
+    expect(releases).toHaveLength(1);
     // 期待: 1 つ目が終わっても、2 つ目が残っているので、まだ消さない。
     releases[0]?.();
     await vi.advanceTimersByTimeAsync(10);
+    expect(releases).toHaveLength(2);
     expect(order).toEqual(['save-1-done']);
     releases[1]?.();
     await expect(cleared).resolves.toBe(true);
@@ -448,6 +454,219 @@ describe('autosave', () => {
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
     expect(m.saves).toBe(2);
     expect(a.onProblem).not.toHaveBeenCalled();
+  });
+
+  it('FR-PJ-06: inspect は有無だけを答え、復元も変更もしない。復元しなければ、次のデータで上書きする（D-95）', async () => {
+    const m = memory();
+    const first = setup(m);
+    await expect(first.auto.inspect()).resolves.toBe('none');
+    first.auto.start();
+    first.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    const saved = m.value;
+
+    const b = setup(m);
+    b.auto.start();
+    await expect(b.auto.inspect()).resolves.toBe('found');
+    expect(b.data.getState().dataset).toBeNull();
+    // 操作: 次のデータを開き、自動保存の前に閉じる。期待: 前回の保存は、閉じたデータのものではないので残る。
+    b.data.getState().setDataset(sampleDataset());
+    b.data.getState().setDataset(null);
+    await expect(b.auto.discard()).resolves.toBe('done');
+    expect(m.value).toBe(saved);
+    // 操作: 次のデータを開いたままにする。期待: 1 秒後に上書きする。
+    b.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(m.saves).toBe(2);
+    expect(b.onProblem).not.toHaveBeenCalled();
+  });
+
+  it('FR-PJ-06: 復元しなかった保存が、より新しい版なら上書きせずに止める（D-33 (6)、D-95）', async () => {
+    const m = memory();
+    m.value = '{"app":"Relata","formatVersion":999}';
+    const { data, auto, onProblem } = setup(m);
+    auto.start();
+    await auto.inspect();
+    data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(m.saves).toBe(0);
+    expect(onProblem.mock.calls).toEqual([['stopped']]);
+  });
+
+  it('FR-PJ-06: 復元しなかった保存は、別のタブが開いている間は上書きしない（D-89、D-95）', async () => {
+    const m = memory();
+    const others = { open: true };
+    const isOpen = () => Promise.resolve(others.open);
+    const a = setup(m, isOpen);
+    const b = setup(m, isOpen);
+    a.auto.start();
+    a.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    b.auto.start();
+    await b.auto.inspect();
+    b.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(m.saves).toBe(1);
+    expect(b.onProblem.mock.calls).toEqual([['waiting']]);
+    // 操作: 別のタブが閉じた後に変更する。期待: 自動保存が始まる。
+    others.open = false;
+    b.filter.getState().setShowIsolated(!selectFilterState(b.filter.getState()).showIsolated);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(m.saves).toBe(2);
+  });
+
+  it('FR-PJ-06 / FR-PJ-02: 別のタブが、閉じる直前に保存した作業は上書きも削除もしない（PR #102 のレビュー）', async () => {
+    const m = memory();
+    m.value = 'A';
+    // 別のタブが、開いているかを調べている間に B を保存して閉じる。
+    const closing = (): Promise<boolean> => {
+      m.value = 'B';
+      return Promise.resolve(false);
+    };
+    const t = setup(m, closing);
+    t.auto.start();
+    await t.auto.inspect();
+    t.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    expect(m.value).toBe('B');
+    expect(t.onProblem.mock.calls).toEqual([['conflict']]);
+
+    // 閉じたプロジェクトの保存を消すときも同じ。
+    const m2 = memory();
+    const u = setup(m2, () => {
+      m2.value = 'B';
+      return Promise.resolve(false);
+    });
+    u.auto.start();
+    u.data.getState().setDataset(sampleDataset());
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+    u.data.getState().setDataset(null);
+    await expect(u.auto.discard()).resolves.toBe('kept');
+    expect(m2.value).toBe('B');
+  });
+
+  describe('FR-PJ-06 / FR-PJ-02: 保存先の中身を確かめられない間は書かない（PR #102 のレビュー）', () => {
+    const NEWER = '{"app":"Relata","formatVersion":999}';
+
+    it.each([
+      ['起動時の読み取りだけが失敗', 1],
+      ['保存の直前の読み取りだけが失敗', 2],
+    ])('%s: 新しい版の保存を残し、次の変更で確かめて止まる', async (_label, failing) => {
+      const m = memory();
+      m.value = NEWER;
+      let reads = 0;
+      const t = setup({
+        ...m,
+        load: () => {
+          reads++;
+          return reads === failing ? Promise.reject(new Error('x')) : Promise.resolve(NEWER);
+        },
+        save: m.save,
+      });
+      t.auto.start();
+      await t.auto.inspect();
+      for (let i = 0; i < 2; i++) {
+        t.data.getState().setDataset(sampleDataset());
+        await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+      }
+      expect(m.saves).toBe(0);
+      expect(m.value).toBe(NEWER);
+      expect(t.onProblem.mock.calls).toEqual([['unavailable'], ['stopped']]);
+    });
+
+    it('起動時の読み取りが終わる前にデータを開いて flush しても、読み取りを待ってから確かめる', async () => {
+      const m = memory();
+      m.value = NEWER;
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const t = setup({ ...m, load: () => gate.then(() => NEWER), save: m.save });
+      t.auto.start();
+      const inspected = t.auto.inspect();
+      t.data.getState().setDataset(sampleDataset());
+      const flushed = t.auto.flush();
+      await vi.advanceTimersByTimeAsync(10);
+      expect(m.saves).toBe(0);
+      release();
+      await inspected;
+      await flushed;
+      expect(m.saves).toBe(0);
+      expect(m.value).toBe(NEWER);
+      expect(t.onProblem.mock.calls).toEqual([['stopped']]);
+    });
+
+    /**
+     * 前回の保存 A を置き、起動時の読み取りだけを失敗させてから、別のデータ B を開く。
+     *
+     * @param previous - 保存先に残っている前回の保存。無ければ null
+     * @returns 保存先と、組み立てた自動保存
+     */
+    async function openAfterFailedInspect(previous: string | null) {
+      const m = memory();
+      m.value = previous;
+      let fail = true;
+      const t = setup({
+        ...m,
+        load: () => (fail ? Promise.reject(new Error('x')) : Promise.resolve(m.value)),
+        save: m.save,
+      });
+      t.auto.start();
+      await expect(t.auto.inspect()).resolves.toBe('unknown');
+      fail = false;
+      t.data.getState().setDataset({ ...sampleDataset(), meta: { title: 'B' } });
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+      return { m, t };
+    }
+
+    /**
+     * 普通の版の保存を作る（題名は見本のもの）。
+     *
+     * @returns 保存した中身
+     */
+    async function normalSave(): Promise<string> {
+      const m = memory();
+      const t = setup(m);
+      t.auto.start();
+      t.data.getState().setDataset(sampleDataset());
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+      if (m.value === null) throw new Error('保存されていません');
+      return m.value;
+    }
+
+    it('読めるようになり、保存先が空なら、そのまま自動保存を始める', async () => {
+      const { m, t } = await openAfterFailedInspect(null);
+      expect(m.value).toContain('"B"');
+      expect(t.onProblem.mock.calls).toEqual([['unavailable']]);
+    });
+
+    it('読めるようになって前回の保存が見つかったら、選ぶまで上書きしない。上書きを選ぶと保存する', async () => {
+      const previous = await normalSave();
+      const { m, t } = await openAfterFailedInspect(previous);
+      expect(t.onProblem.mock.calls).toEqual([['unavailable'], ['found']]);
+      // 操作: 選ばずに変更を続ける。期待: 残ったまま。
+      t.filter.getState().setShowIsolated(true);
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+      expect(m.value).toBe(previous);
+      // 操作: 上書きを選ぶ。期待: すぐに保存し、以後も続ける。
+      await t.auto.overwrite();
+      expect(m.value).toContain('"B"');
+      t.filter.getState().setShowIsolated(false);
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+      expect(m.value).toContain('"showIsolated":false');
+    });
+
+    it('見つかった前回の保存を開くと、今のデータを置き換え、以後はそれを自動保存する', async () => {
+      const previous = await normalSave();
+      const { m, t } = await openAfterFailedInspect(previous);
+      await t.auto.restore();
+      expect(t.data.getState().dataset?.meta.title).toBe(sampleDataset().meta.title);
+      expect(m.value).toBe(previous);
+      t.filter.getState().setShowIsolated(true);
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+      expect(m.value).not.toBe(previous);
+      expect(m.value).not.toContain('"B"');
+    });
   });
 
   it('FR-PJ-02: 残した保存の後も、元のタブは自動保存を続けられる（D-89）', async () => {

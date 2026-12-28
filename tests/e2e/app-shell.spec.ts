@@ -206,6 +206,11 @@ test.describe('FR-UI-05: Relata について', () => {
     // 期待: 由来とライセンス。
     await expect(dialog).toContainText('Palladio');
     await expect(dialog).toContainText('BSD-3-Clause');
+    // 期待: 不具合の報告・要望の受付へのリンク。
+    await expect(dialog.getByRole('link', { name: /^Report a problem/ })).toHaveAttribute(
+      'href',
+      'https://github.com/qsarkbir/Relata/issues',
+    );
     // 期待: ライブラリの表に 3 つ（名前の完全一致。react が react-dom に部分一致しないように）。
     // 表は「ライブラリ・フォント」のタブにある（内容ごとにタブに分けた。2026-12 の利用者の確認）。
     await dialog.getByRole('tab', { name: 'Libraries & fonts' }).click();

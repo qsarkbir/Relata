@@ -1,10 +1,12 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { assertNever } from '../core/util/assertNever';
-import { useProjectNotice, useT } from './hooks';
+import { useData, useProjectNotice, useT } from './hooks';
 import { describeFailure } from './projectDescribe';
 import type { ProjectNotice as Notice } from './projectNotice';
 import { tRich } from './richText';
 import { palladioHandoffStore } from './palladioHandoff';
+import { ConfirmDialog } from './ui/ConfirmDialog';
+import { Icon } from './ui/icons';
 import { uiStore } from '../state';
 
 /**
@@ -30,11 +32,20 @@ function isAlert(n: Notice): boolean {
     case 'autosave-stopped':
     case 'autosave-conflict':
     case 'autosave-waiting':
+    case 'autosave-found':
     case 'autosave-clear-failed':
       return true;
     default:
       return assertNever(n);
   }
+}
+
+/** {@link ProjectNotice} の props。自動保存は app が持つので、操作は呼ぶ側が渡す（D-26）。 */
+export interface ProjectNoticeProps {
+  /** 見つかった前回の自動保存を開く（今のデータを置き換える）。 */
+  readonly onRestoreAutosave: () => void;
+  /** 見つかった前回の自動保存を、今のデータで上書きする。 */
+  readonly onOverwriteAutosave: () => void;
 }
 
 /**
@@ -46,10 +57,14 @@ function isAlert(n: Notice): boolean {
  * 【なぜ】読み上げの入れ物（role="alert"、role="status"）は常に置き、中身だけ差し替える。
  * 後から入れた入れ物は、読み上げられないことがあるため。色だけで区別しないよう、見出しの文言と枠線も使う。
  *
+ * @param props - 見つかった前回の自動保存の扱い
  * @returns 知らせの領域
  */
-export function ProjectNotice() {
+export function ProjectNotice({ onRestoreAutosave, onOverwriteAutosave }: ProjectNoticeProps) {
   const t = useT();
+  const title = useData((s) => s.dataset?.meta.title ?? '');
+  // 前回の自動保存を開く前の確認を出しているか。今のデータは、どこにも保存されていないため。
+  const [confirmRestore, setConfirmRestore] = useState(false);
   const notice = useProjectNotice((s) => s.notice);
   const report = useProjectNotice((s) => s.report);
   const reportOpen = useProjectNotice((s) => s.reportOpen);
@@ -96,6 +111,32 @@ export function ProjectNotice() {
         return t('project.autosave.conflict');
       case 'autosave-waiting':
         return t('project.autosave.waiting');
+      case 'autosave-found':
+        return (
+          <>
+            {t('project.autosave.found')}
+            <span className="project-notice-actions">
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmRestore(true);
+                }}
+              >
+                {t('project.autosave.found.restore')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  dismiss();
+                  focusMenu();
+                  onOverwriteAutosave();
+                }}
+              >
+                {t('project.autosave.found.overwrite')}
+              </button>
+            </span>
+          </>
+        );
       case 'autosave-clear-failed':
         return t('project.autosave.clearFailed');
       case 'autosave-cleared':
@@ -131,6 +172,32 @@ export function ProjectNotice() {
 
   return (
     <div className="project-notice-slot">
+      <ConfirmDialog
+        open={confirmRestore}
+        title={t('replace.title')}
+        confirmLabel={t('replace.confirmOpen')}
+        onCancel={() => {
+          setConfirmRestore(false);
+        }}
+        onConfirm={() => {
+          setConfirmRestore(false);
+          dismiss();
+          onRestoreAutosave();
+        }}
+      >
+        <dl className="rl-compare">
+          <dt>{t('replace.current')}</dt>
+          <dd>
+            <bdi>{title}</bdi>
+          </dd>
+          <dt>{t('replace.next')}</dt>
+          <dd>{t('project.autosave.found.name')}</dd>
+        </dl>
+        <div className="rl-callout">
+          <Icon name="warning" />
+          <p>{t('project.autosave.found.warning')}</p>
+        </div>
+      </ConfirmDialog>
       <div role="alert" className="project-alert-slot">
         {alertNotice !== null && (
           <section className="project-notice project-notice-error">

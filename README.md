@@ -16,7 +16,7 @@
 2. プレビューで文字コードとシートを確かめ、列の用途・型・暦・複数値の区切り・欠損記号を設定します。警告を確認してから読み込みを確定します。
 3. ファセット・数値範囲・検索で絞り込み、グラフと指標を確認します。グラフではレイアウト、サイズ・色・形、向きの表現を選び、検索・拡大・移動・ドラッグ固定ができます。
 4. 「書き出す…」で対象と形式を選び、図を SVG・PNG（1・2・4 倍）・PDF で、ネットワークを GraphML・GEXF で、データと指標を CSV で書き出せます。図には凡例と出典表記を入れるかを選べます。PDF は日本語とアラビア文字を正しく出すため文字を輪郭として描くので、PDF の中の文字は検索できません。CSV式保護を有効にして書き出した値は、読み込み時にも保護解除を明示すると元へ戻せます。
-5. 「プロジェクトを保存…」で配置・フィルタ・表示設定を含むRelataプロジェクトをダウンロードします。「プロジェクトを開く…」で再開できます。自動保存は同じブラウザ内に残ります（削除は「プロジェクトを保存…」の「このブラウザの自動保存」から）。
+5. アプリを開くと、「前回の続き」（自動保存から）「新規プロジェクト」「プロジェクトを開く」を選べます。「次回から表示しない」を選ぶと、次からは前回の自動保存をそのまま復元します（「Relata について」で元に戻せます）。「プロジェクトを保存…」で配置・フィルタ・表示設定を含むRelataプロジェクトをダウンロードします。「プロジェクトを開く…」で再開できます。自動保存は同じブラウザ内に残ります（削除は「プロジェクトを保存…」の「このブラウザの自動保存」から）。
 
 フェーズ 2（v0.2）で加わった主な機能:
 
@@ -79,6 +79,10 @@ Relata は、Stanford 大学 Humanities + Design の [Palladio](https://github.c
 | [docs/design.md](docs/design.md)             | 設計書・開発計画書（どう作るか）       |
 | [docs/progress.md](docs/progress.md)         | 進行表（今どこにいて、次に何をするか） |
 | [CLAUDE.md](CLAUDE.md)                       | コーディング規約                       |
+
+### 不具合の報告・要望
+
+GitHub の [Issues](https://github.com/qsarkbir/Relata/issues) へお寄せください（GitHub のアカウントが必要です）。投稿は公開されるので、未公開のデータは載せないでください。
 
 ### 開発
 
@@ -162,6 +166,10 @@ Relata carries over the features of [Palladio](https://github.com/humanitiesplus
 
 - Carried over: loading tabular data, facet and time filters, linked graph/map/table views, saving projects
 - Added: an ID-based data model (distinguishing people with the same name), directed graphs, k-partite graphs and projection, visualization of missing data, Hijri, Julian, Solar Hijri and Rumi dates and uncertain date ranges, right-to-left Arabic script display and variant-insensitive search, edge bundling, SVG and PDF export
+
+### Reporting problems and requesting features
+
+Please use [GitHub Issues](https://github.com/qsarkbir/Relata/issues) (a GitHub account is required). Posts are public, so please do not include unpublished data.
 
 ### Development
 

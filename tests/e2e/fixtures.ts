@@ -9,6 +9,7 @@
  */
 import { test as base } from '@playwright/test';
 import { crc32, deflateSync } from 'node:zlib';
+import { hideStartDialog } from './support';
 
 export * from '@playwright/test';
 
@@ -64,7 +65,20 @@ export function siteHost(): string {
 
 // 【TS】`base.extend` は fixture を足した新しい `test` を返す。`{ auto: true }` は、テストが名前を
 //   使わなくても毎回自動で実行される。`use` を呼ぶ前が準備、後が後始末。
-export const test = base.extend<{ guardNetwork: true }>({
+export const test = base.extend<{
+  guardNetwork: true;
+  /** スタート画面（FR-PJ-06）を出すか。既定は出さない。 */
+  startDialog: boolean;
+  applyStartDialog: true;
+}>({
+  startDialog: [false, { option: true }],
+  applyStartDialog: [
+    async ({ context, startDialog }, use) => {
+      if (!startDialog) await hideStartDialog(context);
+      await use(true);
+    },
+    { auto: true },
+  ],
   guardNetwork: [
     async ({ context, baseURL }, use) => {
       // 【なぜ】テストしているサイトのホストだけは通す。手元では localhost、公開後の確認（T3-08）では

@@ -173,6 +173,8 @@ export function ProjectMenu({ onClearAutosave, onProjectClosed }: ProjectMenuPro
           // 【なぜ】同じファイルをもう一度選んでも change が起きるよう、選択を空に戻す。
           e.currentTarget.value = '';
           if (file === undefined) return;
+          // スタート画面から選んだときは、ここで閉じる（選ぶのをやめたときは残す。D-95）。
+          if (uiStore.getState().openDialog === 'start') close();
           if (hasData) setPending(file);
           else void openProjectFile(file, uiStore);
         }}

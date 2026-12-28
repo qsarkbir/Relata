@@ -24,6 +24,7 @@ const PROBLEM_NOTICE: Readonly<Record<AutosaveProblem, ProjectNotice>> = {
   stopped: { kind: 'autosave-stopped' },
   conflict: { kind: 'autosave-conflict' },
   waiting: { kind: 'autosave-waiting' },
+  found: { kind: 'autosave-found' },
 };
 
 /** このタブが開いている印と、ほかのタブの有無（D-89）。 */

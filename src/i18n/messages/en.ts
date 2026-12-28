@@ -571,6 +571,9 @@ export const en = {
   'panel.expand': 'Expand {panel}',
   'about.open': 'About Relata',
   'about.tabs': 'About Relata sections',
+  'about.startDialog': 'Show the start screen when Relata opens',
+  'about.feedback': 'Report a problem or request a feature (GitHub)',
+  'about.feedback.note': 'Posts are public. Please do not include unpublished data.',
   'about.tab.overview': 'Overview',
   'about.tab.tutorial': 'Tutorial',
   'about.tab.privacy': 'Data & network',
@@ -732,6 +735,13 @@ export const en = {
     'Cleared the saved copy. If you keep working, it will be autosaved again.',
   'project.autosave.kept':
     'The autosave was kept because it may contain work saved in another tab.',
+  'project.autosave.found':
+    'A previous autosave was found, so the current data is not being autosaved yet. Choose which one to keep.',
+  'project.autosave.found.restore': 'Open the previous autosave…',
+  'project.autosave.found.overwrite': 'Overwrite it with the current data',
+  'project.autosave.found.name': 'Previous autosave',
+  'project.autosave.found.warning':
+    'Changes to the current data that are not saved to a file will be lost.',
   'project.autosave.waiting':
     'This tab is not being autosaved yet, so that the work in your other tab is not overwritten. Close the other tab, and autosaving resumes with your next change. To keep your work now, use Save.',
   'project.autosave.clearFailed':
@@ -1495,6 +1505,12 @@ export const en = {
   'dialog.close': 'Close',
   'dialog.cancel': 'Cancel',
   'dialog.back': 'Back',
+  'start.resume': 'Continue where you left off',
+  'start.new': 'New project',
+  'start.note.none': 'There is no autosave from a previous visit in this browser.',
+  'start.note.unknown': 'Could not check for a previous autosave. Reload the page to check again.',
+  'start.note.overwrite': 'Opening other data overwrites the previous autosave.',
+  'start.hide': 'Don’t show this again',
   'replace.title': 'Replace the current data?',
   'replace.current': 'Current',
   'replace.next': 'New',
