@@ -296,7 +296,7 @@ function hasWebGL2(): boolean {
  * 簡易背景のデータの絶対 URL を作る。
  *
  * 【なぜ】MapLibre は GeoJSON を Worker で読み、Worker からの相対 URL は基準がずれるので、絶対にしておく。
- * `import.meta.env.BASE_URL` は Vite の `base`（`/Relata/`）。
+ * `import.meta.env.BASE_URL` は Vite の `base`（相対の `./`。D-93）なので、開いているページの場所を基準に解決する。
  *
  * @returns 絶対 URL
  */

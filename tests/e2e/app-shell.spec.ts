@@ -11,13 +11,29 @@ test.describe('アプリの外枠（日本語のブラウザ）', () => {
     page,
   }) => {
     // 操作: ビルド済みのアプリを開く。
-    // 【なぜ】相対の './' にする。baseURL が /Relata/ なので、base の外（'/'）を開く誤りを防げる。
+    // 【なぜ】相対の './' にする。baseURL が下の階層（/Relata/ など）でも、その外（'/'）を開かずに済む。
     await page.goto('./');
 
     // 期待: 見出し「Relata」が見える。
     await expect(page.getByRole('heading', { name: 'Relata', level: 1 })).toBeVisible();
     // 期待: ブラウザが ja-JP なので html の lang は ja（読み上げや字形選択のため）。
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  });
+
+  test('NFR-01 / D-93: index.html はサイトの置き場所によらず、JS と CSS を相対の場所から読む', async ({
+    request,
+  }) => {
+    // 操作: 配信された index.html を、ブラウザで解釈する前の文字のまま受け取る。
+    const html = await (await request.get('./')).text();
+
+    // src と href の値をすべて取り出す。
+    const urls = [...html.matchAll(/(?:src|href)="([^"]*)"/gu)].map((match) => match[1]);
+
+    // 期待: どれも './' で始まる。
+    // 【なぜ】'/assets/…' や '/Relata/assets/…' だと、独自ドメインの根と GitHub Pages の既定の場所の
+    //       どちらかで 404 になり、画面が真っ白になる。
+    expect(urls.length).toBeGreaterThan(0);
+    expect(urls.filter((url) => !url?.startsWith('./'))).toEqual([]);
   });
 });
 
