@@ -56,9 +56,9 @@ export async function beginSession({ autosave, data, ui }: SessionDeps): Promise
     return;
   }
   // 【なぜ】有無が分かってから開く。先に開くと、「前回の続き」が後から押せるようになり、フォーカスも動く。
-  const canResume = await autosave.inspect();
+  const previousAutosave = await autosave.inspect();
   // 【なぜ】調べている間に利用者が何かを始めていたら、その作業に割り込まない（D-33 (2) と同じ考え方）。
   const { openDialog, importRequest, showStartDialog } = ui.getState();
   if (data.getState().dataset !== null || openDialog !== null || importRequest > 0) return;
-  showStartDialog(canResume);
+  showStartDialog(previousAutosave);
 }

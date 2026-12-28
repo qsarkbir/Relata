@@ -1,7 +1,7 @@
 import type { StoreApi } from 'zustand/vanilla';
 import { parseProject, serializeProject } from '../io/project';
 import { selectFilterState, takeSnapshot } from '../state';
-import type { DataState, FilterStoreState, UiState } from '../state';
+import type { DataState, FilterStoreState, PreviousAutosave, UiState } from '../state';
 import { loadProjectText } from '../views/projectLoad';
 import type { ProjectLoadTargets } from '../views/projectLoad';
 
@@ -47,7 +47,9 @@ export type AutosaveProblem =
   /** 別のタブが後から自動保存したので、このタブの自動保存を止めた（上書きしない）。 */
   | 'conflict'
   /** プロジェクトを閉じたときに残した保存を、別のタブがまだ使っているので、上書きを見合わせている（D-89）。 */
-  | 'waiting';
+  | 'waiting'
+  /** 起動時に確かめられなかった前回の保存が見つかったので、利用者が選ぶまで上書きを見合わせている（D-95）。 */
+  | 'found';
 
 /** createAutosave の部品。 */
 export interface AutosaveDeps {
@@ -70,16 +72,18 @@ export interface Autosave {
    * 前回の保存があるかだけを調べる。読み込みはしない（スタート画面の「前回の続き」のため。D-95）。
    *
    * 復元しないまま次のデータを保存するときの守り（別のタブの作業、より新しい版の保存を上書きしない）も、
-   * ここで見た中身を基準に働く。保存先が使えないときは、問題を知らせて false を返す。
+   * ここで見た中身を基準に働く。
    *
-   * @returns 保存があれば true
+   * @returns あれば 'found'、無ければ 'none'。読めなければ、問題を知らせて 'unknown'
    */
-  readonly inspect: () => Promise<boolean>;
+  readonly inspect: () => Promise<PreviousAutosave>;
   /**
    * 前回の保存があれば読み込む。失敗してもアプリを止めない。
    * 読み取りが戻った時点で、すでにデータが入っていたら（利用者が先にファイルを開いたら）適用しない。
    */
   readonly restore: () => Promise<void>;
+  /** 見合わせていた上書きを、利用者の選択で行う（問題 'found' への答え。D-95）。 */
+  readonly overwrite: () => Promise<void>;
   /** 変更の見張りを始める。最初から張ってよい（復元の適用中の変更は無視する）。返す関数で止める。 */
   readonly start: () => () => void;
   /** 待っている保存があれば、今すぐ行う（タブを閉じる前など）。 */
@@ -155,6 +159,9 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
   // 【なぜ】起動時に見つけたが、利用者が「前回の続き」を選ばず、まだ復元していない保存か（D-95）。復元して
   //   いないので、より新しい版の保存かどうかも、別のタブの作業かどうかも、まだ確かめていない。
   let unrestored = false;
+  // 【なぜ】起動時には読めず、保存の直前の読み直しで初めて見つかった保存か。利用者は、前回の保存があることも、
+  //   上書きされることもまだ知らされていないので、選ぶまで上書きしない（PR #102 のレビュー）。
+  let undecided = false;
   // 【なぜ】起動時の読み取りが終わる前に保存が始まることがある（読み取りが遅い間に利用者がデータを開いた
   //   とき）。その保存は、読み取りの結果を待ってから、何を上書きするのかを確かめる（PR #102 のレビュー）。
   let firstRead: Promise<string | null> | undefined;
@@ -217,7 +224,12 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
     //   消しうる。知らせておき、次の変更でまた確かめる（PR #102 のレビュー）。
     let current: string | null;
     try {
-      current = lastSeen === undefined ? await readBaseline() : await deps.storage.load();
+      if (lastSeen === undefined) {
+        current = await readBaseline();
+        undecided = current !== null;
+      } else {
+        current = await deps.storage.load();
+      }
     } catch (e) {
       problem(classify(e));
       return;
@@ -249,6 +261,10 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
           return;
         }
       }
+      if (undecided) {
+        problem('found');
+        return;
+      }
     }
     try {
       // 【なぜ】確かめた後に別のタブが保存していたら、書かれずに false が返る。
@@ -259,6 +275,7 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
       lastSeen = text;
       keptForOthers = false;
       unrestored = false;
+      undecided = false;
       told.clear();
     } catch (e) {
       problem(classify(e));
@@ -290,14 +307,17 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
   return {
     inspect: async () => {
       try {
-        return (await readBaseline()) !== null;
+        return (await readBaseline()) === null ? 'none' : 'found';
       } catch {
         problem('unavailable');
-        return false;
+        return 'unknown';
       }
     },
     restore: async () => {
       const before = data.getState().dataset;
+      // 利用者が選び直した復元（問題 'found' への答え）で読めなければ、もう一度知らせる。
+      told.delete('unavailable');
+      told.delete('found');
       const taskId = deps.ui?.getState().startTask({ key: 'project.task.restore' });
       try {
         let text: string | null;
@@ -314,6 +334,7 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
         // 【なぜ】復元の適用が「変更」として保存し直されないよう、適用の間だけ見張りを無視する。
         applying = true;
         unrestored = false;
+        undecided = false;
         try {
           // 通常の読み込みと同じ道を通す。壊れた保存は失敗として知らせるだけで、アプリは止まらない。
           const result = loadProjectText(text, 'autosave', deps.targets);
@@ -329,11 +350,18 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
         if (taskId !== undefined) deps.ui?.getState().endTask(taskId);
       }
     },
+    overwrite: async () => {
+      undecided = false;
+      await startWrite();
+    },
     start: () => {
       const unsubData = data.subscribe((s: DataState, prev: DataState) => {
         // 【なぜ】前の知らせは、次のデータを読み込むと画面から消える。自動保存を見合わせている間は、データが
         //   替わるたびに知らせ直さないと、保存されていないことに気づけない（PR #93 の 3 回目のレビュー）。
-        if (s.dataset !== prev.dataset) told.delete('waiting');
+        if (s.dataset !== prev.dataset) {
+          told.delete('waiting');
+          told.delete('found');
+        }
         if (s.dataset !== prev.dataset || s.importSettings !== prev.importSettings) schedule();
       });
       const unsubFilter = filter.subscribe((s: FilterStoreState, prev: FilterStoreState) => {
@@ -403,6 +431,7 @@ export function createAutosave(deps: AutosaveDeps): Autosave {
         await deps.storage.clear();
         lastSeen = null;
         unrestored = false;
+        undecided = false;
         return true;
       } catch {
         return false;

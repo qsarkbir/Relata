@@ -530,6 +530,14 @@
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
+
+/* 知らせの中の選択肢。ボタンどうしがくっついたり、文の途中に挟まったりしないよう、文の下に並べる。 */
+.project-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-start: 0.5rem;
+}
 .project-status-slot strong {
   font-weight: 500;
 }

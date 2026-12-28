@@ -43,6 +43,8 @@ export type ProjectNotice =
   | { readonly kind: 'autosave-conflict' }
   /** 閉じたときに残した保存を別のタブが使っているので、このタブの自動保存を見合わせている（D-89）。 */
   | { readonly kind: 'autosave-waiting' }
+  /** 起動時に読めなかった前回の自動保存が見つかり、開くか上書きするかの選択を待っている（D-95）。 */
+  | { readonly kind: 'autosave-found' }
   /** 自動保存を消した。 */
   | { readonly kind: 'autosave-cleared' }
   /** 自動保存を消せなかった。 */

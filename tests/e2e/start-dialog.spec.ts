@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import {
   alerts,
+  confirmReplaceButton,
   counts,
   expectCounts,
   fixturePath,
@@ -116,6 +117,44 @@ test('FR-PJ-06 / FR-IN-08: 壊れた自動保存で「前回の続き」を選�
   await button(page, '前回の続き').click();
   await expect(alerts(page, '前回の自動保存を復元できませんでした')).toBeVisible();
   await expect(emptyScreen(page)).toBeVisible();
+});
+
+test('FR-PJ-06 / FR-PJ-02: 起動時に自動保存を読めなかったら「無い」とは示さず、後で見つかれば、選ぶまで上書きしない', async ({
+  page,
+}) => {
+  await page.goto('./');
+  await openFromDialog(page, 'maghrib.relata.json');
+  await waitForAutosave(page);
+  const saved = await readAutosave(page);
+
+  // 起動時の最初の 1 回だけ、IndexedDB を開けないようにする。
+  await page.addInitScript(() => {
+    // 【TS】`bind` で、取り出したメソッドの `this` を元の indexedDB に固定する。
+    const original = indexedDB.open.bind(indexedDB);
+    let first = true;
+    IDBFactory.prototype.open = (name: string, version?: number) => {
+      if (first) {
+        first = false;
+        throw new DOMException('busy', 'UnknownError');
+      }
+      return original(name, version);
+    };
+  });
+  await page.reload();
+  await expect(startDialog(page)).toContainText('前回の自動保存を確認できませんでした');
+  await expect(button(page, '前回の続き')).toBeDisabled();
+
+  // 操作: 別のデータを開く。期待: 前回の保存が見つかり、選択を求める。
+  await openFromDialog(page, 'other.relata.json');
+  const notice = alerts(page, '前回の自動保存が残っていた');
+  await expect(notice).toBeVisible();
+  expect(await readAutosave(page)).toBe(saved);
+
+  // 操作: 前回の自動保存を開く。期待: 確かめてから、前回の作業に戻る。
+  await notice.getByRole('button', { name: '前回の自動保存を開く…' }).click();
+  await confirmReplaceButton(page).click();
+  await expectCounts(page, [14, 15], [17, 17]);
+  await expect(notice).toHaveCount(0);
 });
 
 test.describe('NFR-06 / FR-UI-01: 狭い画面と英語', () => {

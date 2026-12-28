@@ -1,5 +1,6 @@
 import { useRef } from 'react';
-import { uiStore } from '../state';
+import type { MessageKey } from '../i18n';
+import { uiStore, type PreviousAutosave } from '../state';
 import { useT, useUi } from './hooks';
 import { ModalDialog } from './ModalDialog';
 import { PROJECT_FILE_INPUT_ID } from './shell/AppMenu';
@@ -7,6 +8,14 @@ import './start.css';
 
 /** 注意書きの要素の ID（「前回の続き」のボタンの説明として結び付ける）。 */
 const NOTE_ID = 'start-note';
+
+/** 前回の自動保存の有無ごとの注意書き。 */
+// 【TS】`satisfies Record<PreviousAutosave, MessageKey>` は、すべての場合に正しいキーを書いたかを検査する。
+const NOTE = {
+  found: 'start.note.overwrite',
+  none: 'start.note.none',
+  unknown: 'start.note.unknown',
+} as const satisfies Record<PreviousAutosave, MessageKey>;
 
 /** {@link StartDialog} の props。 */
 export interface StartDialogProps {
@@ -27,7 +36,8 @@ export interface StartDialogProps {
  */
 export function StartDialog({ onResume }: StartDialogProps) {
   const t = useT();
-  const canResume = useUi((s) => s.canResume);
+  const previous = useUi((s) => s.previousAutosave);
+  const canResume = previous === 'found';
   const hidden = useUi((s) => s.startDialogHidden);
   const newButton = useRef<HTMLButtonElement>(null);
   const resumeButton = useRef<HTMLButtonElement>(null);
@@ -96,7 +106,7 @@ export function StartDialog({ onResume }: StartDialogProps) {
           </button>
           {/* 【なぜ】自動保存は 1 つだけなので、続きを選ばずに別のデータを開くと前回の分は消える。黙って消さない。 */}
           <p id={NOTE_ID} className="start-note">
-            {t(canResume ? 'start.note.overwrite' : 'start.note.none')}
+            {t(NOTE[previous])}
           </p>
         </div>
       </div>

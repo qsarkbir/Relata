@@ -14,6 +14,15 @@ import { DEFAULT_LOCALE } from '../i18n';
 export type DialogId = 'about' | 'export' | 'save' | 'keys' | 'new' | 'samples' | 'start';
 
 /**
+ * 起動時に調べた、前回の自動保存の有無（D-95）。
+ *
+ * - `found`: ある
+ * - `none`: 無い
+ * - `unknown`: 保存先を読めず、分からない。【なぜ】「無い」と示すと、あるのに気づかず上書きさせてしまう
+ */
+export type PreviousAutosave = 'found' | 'none' | 'unknown';
+
+/**
  * 処理の名前。翻訳キーと差し込みの値で持つ。
  *
  * 【なぜ】翻訳済みの文字列を持つと、言語を切り替えても進行表示が前の言語のまま残る。
@@ -59,8 +68,8 @@ export interface UiState {
   readonly tasks: readonly Task[];
   /** 開いているダイアログ。無ければ null。 */
   readonly openDialog: DialogId | null;
-  /** スタート画面で「前回の続き」を選べるか（前回の自動保存があるか）。 */
-  readonly canResume: boolean;
+  /** 起動時に調べた、前回の自動保存の有無。`found` のときだけ「前回の続き」を選べる。 */
+  readonly previousAutosave: PreviousAutosave;
   /**
    * スタート画面を出さない設定か（「次回から表示しない」。D-95）。
    * 【なぜ】スタート画面と「Relata について」の 2 か所から変えるので、値はここの 1 か所で持つ。
@@ -144,9 +153,9 @@ export interface UiState {
   /**
    * スタート画面を開く。
    *
-   * @param canResume - 前回の自動保存があり、「前回の続き」を選べるなら true
+   * @param previousAutosave - 前回の自動保存の有無
    */
-  readonly showStartDialog: (canResume: boolean) => void;
+  readonly showStartDialog: (previousAutosave: PreviousAutosave) => void;
   /**
    * 次の起動から、スタート画面を出すかを変える。ブラウザへの保存は app 側が `subscribe` で行う。
    *
@@ -171,7 +180,7 @@ export function createUiStore(initialLocale: Locale = DEFAULT_LOCALE) {
     locale: initialLocale,
     tasks: [],
     openDialog: null,
-    canResume: false,
+    previousAutosave: 'none',
     startDialogHidden: false,
     panelOpen: true,
     panelTab: 'filter',
@@ -242,8 +251,8 @@ export function createUiStore(initialLocale: Locale = DEFAULT_LOCALE) {
     setOpenDialog: (dialog) => {
       set({ openDialog: dialog });
     },
-    showStartDialog: (canResume) => {
-      set({ openDialog: 'start', canResume });
+    showStartDialog: (previousAutosave) => {
+      set({ openDialog: 'start', previousAutosave });
     },
     setStartDialogHidden: (hidden) => {
       set({ startDialogHidden: hidden });

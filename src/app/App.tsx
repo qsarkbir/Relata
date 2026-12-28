@@ -104,7 +104,14 @@ export function App() {
             )}
           </main>
           <div className="shell-notices">
-            <ProjectNotice />
+            <ProjectNotice
+              onRestoreAutosave={() => {
+                void autosave.restore();
+              }}
+              onOverwriteAutosave={() => {
+                void autosave.overwrite();
+              }}
+            />
           </div>
         </div>
         {/* 【なぜ】読み込みの問題は、図では左下の要約の上に小さく出す（SettingsSummary）。要約の無いデータ表示、

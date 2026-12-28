@@ -459,7 +459,7 @@ describe('autosave', () => {
   it('FR-PJ-06: inspect は有無だけを答え、復元も変更もしない。復元しなければ、次のデータで上書きする（D-95）', async () => {
     const m = memory();
     const first = setup(m);
-    await expect(first.auto.inspect()).resolves.toBe(false);
+    await expect(first.auto.inspect()).resolves.toBe('none');
     first.auto.start();
     first.data.getState().setDataset(sampleDataset());
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
@@ -467,7 +467,7 @@ describe('autosave', () => {
 
     const b = setup(m);
     b.auto.start();
-    await expect(b.auto.inspect()).resolves.toBe(true);
+    await expect(b.auto.inspect()).resolves.toBe('found');
     expect(b.data.getState().dataset).toBeNull();
     // 操作: 次のデータを開き、自動保存の前に閉じる。期待: 前回の保存は、閉じたデータのものではないので残る。
     b.data.getState().setDataset(sampleDataset());
@@ -596,12 +596,15 @@ describe('autosave', () => {
       expect(t.onProblem.mock.calls).toEqual([['stopped']]);
     });
 
-    it('読めるようになれば、前回の普通の保存は上書きして、自動保存を続ける', async () => {
+    /**
+     * 前回の保存 A を置き、起動時の読み取りだけを失敗させてから、別のデータ B を開く。
+     *
+     * @param previous - 保存先に残っている前回の保存。無ければ null
+     * @returns 保存先と、組み立てた自動保存
+     */
+    async function openAfterFailedInspect(previous: string | null) {
       const m = memory();
-      const first = setup(m);
-      first.auto.start();
-      first.data.getState().setDataset(sampleDataset());
-      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+      m.value = previous;
       let fail = true;
       const t = setup({
         ...m,
@@ -609,11 +612,60 @@ describe('autosave', () => {
         save: m.save,
       });
       t.auto.start();
-      await t.auto.inspect();
+      await expect(t.auto.inspect()).resolves.toBe('unknown');
       fail = false;
+      t.data.getState().setDataset({ ...sampleDataset(), meta: { title: 'B' } });
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+      return { m, t };
+    }
+
+    /**
+     * 普通の版の保存を作る（題名は見本のもの）。
+     *
+     * @returns 保存した中身
+     */
+    async function normalSave(): Promise<string> {
+      const m = memory();
+      const t = setup(m);
+      t.auto.start();
       t.data.getState().setDataset(sampleDataset());
       await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
-      expect(m.saves).toBe(2);
+      if (m.value === null) throw new Error('保存されていません');
+      return m.value;
+    }
+
+    it('読めるようになり、保存先が空なら、そのまま自動保存を始める', async () => {
+      const { m, t } = await openAfterFailedInspect(null);
+      expect(m.value).toContain('"B"');
+      expect(t.onProblem.mock.calls).toEqual([['unavailable']]);
+    });
+
+    it('読めるようになって前回の保存が見つかったら、選ぶまで上書きしない。上書きを選ぶと保存する', async () => {
+      const previous = await normalSave();
+      const { m, t } = await openAfterFailedInspect(previous);
+      expect(t.onProblem.mock.calls).toEqual([['unavailable'], ['found']]);
+      // 操作: 選ばずに変更を続ける。期待: 残ったまま。
+      t.filter.getState().setShowIsolated(true);
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+      expect(m.value).toBe(previous);
+      // 操作: 上書きを選ぶ。期待: すぐに保存し、以後も続ける。
+      await t.auto.overwrite();
+      expect(m.value).toContain('"B"');
+      t.filter.getState().setShowIsolated(false);
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+      expect(m.value).toContain('"showIsolated":false');
+    });
+
+    it('見つかった前回の保存を開くと、今のデータを置き換え、以後はそれを自動保存する', async () => {
+      const previous = await normalSave();
+      const { m, t } = await openAfterFailedInspect(previous);
+      await t.auto.restore();
+      expect(t.data.getState().dataset?.meta.title).toBe(sampleDataset().meta.title);
+      expect(m.value).toBe(previous);
+      t.filter.getState().setShowIsolated(true);
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
+      expect(m.value).not.toBe(previous);
+      expect(m.value).not.toContain('"B"');
     });
   });
 
