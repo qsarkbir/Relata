@@ -46,7 +46,9 @@ v0.4 で加わった主な機能:
 - **前の対象に戻る**: 詳細で隣のノードへ移った後、「（名前）に戻る」で前の人物に戻れます。
 - **プロジェクトファイルの版 4**: v0.3 までのファイルはそのまま開けます。v0.4 で保存したファイルは、v0.3 のアプリでは開けません。
 
-最初は空画面のサンプルから試せます（承認済みのマグリブの学者とスーフィーのデータと、チュートリアル用の架空の書簡網）。配置と指標の計算中は進行表示から取り消せます。公開先は [GitHub Pages](https://qsarkbir.github.io/Relata/) です。
+最初は空画面のサンプルから試せます（承認済みのマグリブの学者とスーフィーのデータと、チュートリアル用の架空の書簡網）。配置と指標の計算中は進行表示から取り消せます。公開先は <https://relata.qsarkbir.com/> です。
+
+> **URL が変わりました。** 以前の <https://qsarkbir.github.io/Relata/> を開くと、新しい URL に移ります。自動保存は URL ごとにブラウザの中に残るので、以前の URL で自動保存された作業は新しい URL には引き継がれません。プロジェクトファイルに保存したものは、新しい URL でもそのまま開けます。
 
 ### v0.4.5 の新機能
 
@@ -84,7 +86,7 @@ Node.js 24 系（[.nvmrc](.nvmrc)）が必要です。
 
 ```bash
 npm ci          # 依存パッケージを入れる
-npm run dev     # 開発サーバーを起動する（http://localhost:5173/Relata/ で開く。末尾の /Relata/ が必要）
+npm run dev     # 開発サーバーを起動する（http://localhost:5173/ で開く）
 npm run build   # dist/ に静的ファイルを出力する
 npm run typecheck
 npm run lint
@@ -140,7 +142,9 @@ Main additions in v0.4:
 - **Back to the previous node**: after moving to a neighbor in the details, **Back to (name)** returns to the previous person.
 - **Project file version 4**: files from v0.3 and earlier open as before. Files saved in v0.4 cannot be opened in v0.3.
 
-Try the samples on the empty screen (the approved Maghrib scholars and Sufis dataset, and the fictional correspondence network for the tutorial). Layout and metric jobs can be cancelled from the progress panel. The deployment URL is [GitHub Pages](https://qsarkbir.github.io/Relata/).
+Try the samples on the empty screen (the approved Maghrib scholars and Sufis dataset, and the fictional correspondence network for the tutorial). Layout and metric jobs can be cancelled from the progress panel. The app is published at <https://relata.qsarkbir.com/>.
+
+> **The URL has changed.** The former address, <https://qsarkbir.github.io/Relata/>, redirects to the new one. Autosaved work is kept in the browser separately for each URL, so work autosaved at the former address does not carry over. Projects saved as files open at the new address as before.
 
 ### What’s new in v0.4.5
 

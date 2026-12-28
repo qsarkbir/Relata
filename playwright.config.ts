@@ -12,11 +12,12 @@ if (!/^\d+$/u.test(PORT) || Number(PORT) < 1 || Number(PORT) > 65535) {
  * 手元では未設定なので、これまでどおり build してから起動する。
  */
 /**
- * 配信先のURL。【なぜ】vite.config.ts の base（/Relata/）に合わせ、末尾の `/` まで付ける。
- * テストは `page.goto('./')` のように相対で書く。`goto('/')` は base の外（サイトの根）を開いてしまい、
- * 404 になる。baseURL の末尾に `/` がないと、相対指定が `/relata` の親から解決される点にも注意。
+ * 配信先のURL。独自ドメイン（https://relata.qsarkbir.com/）と同じく、サイトの根で試す（D-93）。
+ * 【なぜ】テストは `page.goto('./')` のように相対で書く。baseURL を https://qsarkbir.github.io/Relata/ の
+ * ような下の階層に替えても、同じテストがそのまま動くようにするため。そのときは末尾の `/` まで付ける
+ * （ないと、相対の指定が 1 つ上の階層から解決される）。
  */
-const BASE_URL = `http://localhost:${PORT}/Relata/`;
+const BASE_URL = `http://localhost:${PORT}/`;
 
 const SKIP_BUILD = !!process.env.E2E_SKIP_BUILD;
 
